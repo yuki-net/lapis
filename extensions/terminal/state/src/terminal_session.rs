@@ -332,7 +332,7 @@ impl TerminalSession {
     }
 
     /// テストで状態を直接組み立てるための可変参照。
-    #[cfg(test)]
+    #[cfg(any(test, feature = "testing"))]
     pub fn terminals_mut_for_tests(&mut self) -> &mut Vec<TerminalSnapshot> {
         &mut self.terminals
     }

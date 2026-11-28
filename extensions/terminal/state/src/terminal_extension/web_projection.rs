@@ -2,7 +2,7 @@
 
 use terminal::{TerminalEvent, TerminalScreen, TerminalSnapshot, TerminalStatus};
 
-pub(crate) struct Projection {
+pub struct Projection {
     pub snapshot: TerminalSnapshot,
     owner: Option<String>,
     pub events: Vec<TerminalEvent>,

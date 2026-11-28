@@ -126,7 +126,7 @@ def layer(manifest, root):
     # 拡張の中にあっても層の意味を変えない。
     parts = relative.split("/")
     if len(parts) >= 3 and parts[0] == "extensions":
-        roles = {"contract": "models", "renderer": "models", "logic": "runtime", "host": "runtime", "adapter": "infrastructure", "native": "infrastructure"}
+        roles = {"contract": "models", "renderer": "models", "logic": "runtime", "host": "runtime", "adapter": "infrastructure", "native": "infrastructure", "ui": "ui", "state": "desktop_client"}
         if parts[2] in roles:
             return roles[parts[2]]
     for prefix, value in [

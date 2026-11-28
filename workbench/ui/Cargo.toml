@@ -29,6 +29,7 @@ process = { path = "../../protocol/types/process" }
 settings = { path = "../../protocol/types/settings" }
 task = { path = "../../protocol/types/task" }
 terminal = { package = "terminal-contract", path = "../../extensions/terminal/contract" }
+terminal-ui = { path = "../../extensions/terminal/ui" }
 workspace = { path = "../../protocol/types/workspace" }
 ui-runtime = { path = "../ui-runtime" }
 ui-kit = { path = "../../workbench/ui-kit" }
@@ -43,6 +44,7 @@ tracing-subscriber.workspace = true
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
+terminal-ui = { path = "../../extensions/terminal/ui", features = ["testing"] }
 ui-runtime = { path = "../ui-runtime", features = ["testing"] }
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]

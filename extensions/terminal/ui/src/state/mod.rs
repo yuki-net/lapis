@@ -11,9 +11,10 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-use desktop_client::{ResolvedSettings, RestoredTerminal, TerminalSession};
+use desktop_client::ResolvedSettings;
 use editor_core::ConversationId;
 use terminal::{TerminalError, TerminalInput};
+use terminal_state::{RestoredTerminal, TerminalSession};
 
 use appearance::{terminal_caret, terminal_font_family, terminal_number, terminal_profile};
 use requests::{AutoStart, TerminalRequests};
@@ -21,14 +22,14 @@ use sessions::TerminalSessions;
 
 /// Terminal Resourceの変化。Shellは受信してタブをResource参照へ更新する。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum TerminalFeatureEvent {
+pub enum TerminalFeatureEvent {
     /// 新しい Terminal を開始した。
     Started(terminal::TerminalId),
     /// 新しいタブを開く操作。タブは Shell が1つ増やす。
     NewTabRequested,
 }
 
-pub(crate) struct TerminalFeature {
+pub struct TerminalFeature {
     worker: ui_runtime::client_adapter::ClientWorker<TerminalSessions>,
     live_sessions: Arc<AtomicBool>,
     extension_settings: Option<desktop_client::ExtensionContributionSession>,
@@ -157,7 +158,7 @@ impl TerminalFeature {
         cx.notify();
     }
 
-    pub(crate) fn refresh_extension_settings(&mut self, cx: &mut gpui::Context<Self>) {
+    pub fn refresh_extension_settings(&mut self, cx: &mut gpui::Context<Self>) {
         if let Some(values) = self
             .extension_settings
             .as_ref()
@@ -179,7 +180,7 @@ impl TerminalFeature {
         cx.notify();
     }
 
-    pub(crate) fn summaries(&self) -> Vec<terminal::TerminalSnapshot> {
+    pub fn summaries(&self) -> Vec<terminal::TerminalSnapshot> {
         self.terminals.clone()
     }
     pub(crate) fn persistence_summaries(&self) -> Vec<RestoredTerminal> {
@@ -420,7 +421,7 @@ impl TerminalFeature {
         );
     }
 
-    pub(crate) fn set_context(
+    pub fn set_context(
         &mut self,
         root: Option<std::path::PathBuf>,
         conversation: ConversationId,

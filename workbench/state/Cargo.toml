@@ -18,8 +18,7 @@ localization = { path = "../../protocol/types/localization" }
 settings = { path = "../../protocol/types/settings" }
 task = { path = "../../protocol/types/task" }
 terminal = { package = "terminal-contract", path = "../../extensions/terminal/contract" }
-terminal-session-api = { path = "../../extensions/terminal/api" }
-terminal-portable-renderer = { path = "../../extensions/terminal/portable-renderer" }
+terminal-state = { path = "../../extensions/terminal/state" }
 workspace = { path = "../../protocol/types/workspace" }
 workbench = { path = "../../protocol/types/workbench" }
 wire = { path = "../../protocol/wire/dto" }
@@ -28,9 +27,6 @@ serde_json.workspace = true
 getrandom.workspace = true
 zeroize.workspace = true
 futures-channel = "0.3"
-
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-terminal-renderer = { path = "../../extensions/terminal/renderer" }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = { workspace = true, features = ["wasm_js"] }
@@ -43,4 +39,5 @@ web-sys = { version = "=0.3.106", features = ["console"] }
 
 [dev-dependencies]
 futures-channel = "0.3"
+terminal-state = { path = "../../extensions/terminal/state", features = ["testing"] }
 tempfile.workspace = true

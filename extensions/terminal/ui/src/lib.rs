@@ -1,3 +1,11 @@
+//! Terminal Feature の画面と表示状態。
+//!
+//! `desktop-ui` は従来のモジュールパス `features::terminal` を保つため
+//! この crate を再エクスポートする。
+
+#[cfg(target_family = "wasm")]
+extern crate gpui_preview as gpui;
+
 use extension_ui_contract::{
     ActivationCondition, FeatureDescriptor, UiContribution, UiSlot, ViewId,
 };
@@ -12,10 +20,8 @@ mod lifecycle;
 mod state;
 mod view;
 
-pub(crate) use lifecycle::{
-    TerminalContext, TerminalLifecycle, TerminalTabSource, terminal_lifecycle,
-};
-pub(crate) use state::{TerminalFeature, TerminalFeatureEvent};
+pub use lifecycle::{TerminalContext, TerminalLifecycle, TerminalTabSource, terminal_lifecycle};
+pub use state::{TerminalFeature, TerminalFeatureEvent};
 
 /// 設定 UI が既定プロファイルを選ぶための、Host が公開した profile 一覧。
 ///
@@ -23,9 +29,9 @@ pub(crate) use state::{TerminalFeature, TerminalFeatureEvent};
 /// [`settings::SettingsSourceProvider`] 経由で公開する。設定画面は Feature の
 /// entity に依存せず、登録された供給元だけを読む。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct TerminalProfileCatalog {
-    pub(crate) profiles: Vec<(String, String)>,
-    pub(crate) default: Option<String>,
+pub struct TerminalProfileCatalog {
+    pub profiles: Vec<(String, String)>,
+    pub default: Option<String>,
 }
 
 /// Terminal が供給する設定の供給元。
@@ -99,7 +105,7 @@ impl SettingsSourceProvider for TerminalSettingsSource {
 /// Terminal を設定の供給元として登録する。設定画面より先に1回呼ぶ。
 ///
 /// 返すハンドルは Feature が profile 一覧を書き込むために保持する。
-pub(crate) fn register_settings_source(cx: &mut gpui::App) -> Rc<RefCell<TerminalProfileCatalog>> {
+pub fn register_settings_source(cx: &mut gpui::App) -> Rc<RefCell<TerminalProfileCatalog>> {
     let profiles = Rc::new(RefCell::new(TerminalProfileCatalog::default()));
     ui_runtime::settings_sources::SettingsSources::register(
         cx,
@@ -111,8 +117,8 @@ pub(crate) fn register_settings_source(cx: &mut gpui::App) -> Rc<RefCell<Termina
 }
 
 /// テスト用: profile 一覧を供給元へ公開する。
-#[cfg(test)]
-pub(crate) fn publish_test_profile_catalog(
+#[cfg(any(test, feature = "testing"))]
+pub fn publish_test_profile_catalog(
     profiles: &terminal::TerminalProfiles,
     catalog: &Rc<RefCell<TerminalProfileCatalog>>,
     cx: &mut gpui::App,
@@ -123,7 +129,7 @@ pub(crate) fn publish_test_profile_catalog(
 /// Host から取得した profile 一覧を設定の供給元へ公開する。
 ///
 /// 内容が変わったときだけ登録し直し、設定画面へ通知する。
-pub(super) fn publish_profile_catalog(
+pub(crate) fn publish_profile_catalog(
     profiles: &terminal::TerminalProfiles,
     catalog: &Rc<RefCell<TerminalProfileCatalog>>,
     cx: &mut gpui::App,
@@ -202,7 +208,7 @@ pub(crate) fn font_size_choices() -> &'static [u8] {
     &[11, 12, 13, 14, 16, 18]
 }
 
-pub(super) fn descriptor() -> FeatureDescriptor {
+pub fn descriptor() -> FeatureDescriptor {
     FeatureDescriptor::bundled(
         id::FEATURE_TERMINAL,
         [

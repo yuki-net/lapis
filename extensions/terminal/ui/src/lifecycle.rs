@@ -17,9 +17,9 @@ use workbench_shell::extension_ui::{ViewLifecycle, ViewNotifier, ViewRequest};
 
 /// ターミナルタブを作るときのコンテキスト。Task 切替で更新する。
 #[derive(Clone, Debug)]
-pub(crate) struct TerminalContext {
-    pub(crate) root: Option<std::path::PathBuf>,
-    pub(crate) conversation: editor_core::ConversationId,
+pub struct TerminalContext {
+    pub root: Option<std::path::PathBuf>,
+    pub conversation: editor_core::ConversationId,
 }
 
 /// ターミナルタブの実体を作るための情報。
@@ -28,16 +28,16 @@ pub(crate) struct TerminalContext {
 /// ウィンドウで共有する。個体の生成と `set_context` が同じ値を参照するため、
 /// Task 切替後に開いたタブも現在のコンテキストで起動する。
 #[derive(Clone)]
-pub(crate) struct TerminalTabSource {
-    pub(crate) backend: std::sync::Arc<dyn terminal::TerminalBackend>,
-    pub(crate) context: Rc<RefCell<TerminalContext>>,
+pub struct TerminalTabSource {
+    pub backend: std::sync::Arc<dyn terminal::TerminalBackend>,
+    pub context: Rc<RefCell<TerminalContext>>,
     /// Host から取得した profile 一覧を設定の供給元へ公開するため。
-    pub(crate) settings: Rc<RefCell<TerminalProfileCatalog>>,
-    pub(crate) extension_settings: Option<desktop_client::ExtensionContributionSession>,
+    pub settings: Rc<RefCell<TerminalProfileCatalog>>,
+    pub extension_settings: Option<desktop_client::ExtensionContributionSession>,
 }
 
 /// Terminal Feature がタブ個体と Session を所有する実装。
-pub(crate) struct TerminalLifecycle {
+pub struct TerminalLifecycle {
     source: TerminalTabSource,
     /// この機能が作ったタブ実体。個体 ID ごとに1つだけ持つ。
     instances: BTreeMap<ViewInstanceId, gpui::Entity<TerminalFeature>>,
@@ -63,12 +63,12 @@ impl TerminalLifecycle {
     }
 
     /// この機能が今持っている全タブ実体。永続化と代表個体の取得に使う。
-    pub(crate) fn entities(&self) -> Vec<gpui::Entity<TerminalFeature>> {
+    pub fn entities(&self) -> Vec<gpui::Entity<TerminalFeature>> {
         self.instances.values().cloned().collect()
     }
 
     /// 共有コンテキストを差し替える。以降に開くタブにも同じ値を使う。
-    pub(crate) fn set_context(&self, context: TerminalContext) {
+    pub fn set_context(&self, context: TerminalContext) {
         *self.source.context.borrow_mut() = context;
     }
 
@@ -142,7 +142,7 @@ impl ViewLifecycle for TerminalLifecycle {
         let extension_settings = self.source.extension_settings.clone();
         let feature = cx.new(|cx| {
             TerminalFeature::new(
-                desktop_client::TerminalSession::new(backend),
+                terminal_state::TerminalSession::new(backend),
                 context.root.clone(),
                 context.conversation.clone(),
                 settings,
@@ -207,7 +207,7 @@ impl ViewLifecycle for TerminalLifecycle {
         std::mem::take(&mut *self.requests.borrow_mut())
     }
 
-    fn persisted_resources(&self, cx: &gpui::App) -> Vec<desktop_client::RestoredTerminal> {
+    fn persisted_resources(&self, cx: &gpui::App) -> Vec<terminal_state::RestoredTerminal> {
         self.instances
             .values()
             .flat_map(|tab| tab.read(cx).persistence_summaries())
@@ -222,7 +222,7 @@ impl ViewLifecycle for TerminalLifecycle {
 }
 
 /// Terminal のタブ個体を所有する実装を作る。
-pub(crate) fn terminal_lifecycle(source: TerminalTabSource) -> Rc<RefCell<TerminalLifecycle>> {
+pub fn terminal_lifecycle(source: TerminalTabSource) -> Rc<RefCell<TerminalLifecycle>> {
     Rc::new(RefCell::new(TerminalLifecycle::new(source)))
 }
 

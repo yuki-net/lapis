@@ -5,11 +5,11 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-use desktop_client::{RestoredTerminal, TerminalSession};
 use editor_core::ConversationId;
 use terminal::TerminalError;
 #[cfg(test)]
 use terminal::TerminalStatus;
+use terminal_state::{RestoredTerminal, TerminalSession};
 
 pub(super) struct TerminalSessions {
     pub session: TerminalSession,

@@ -13,8 +13,7 @@ pub(crate) mod search;
 pub(crate) mod settings;
 pub(crate) use ui_runtime::{settings_coordinator, settings_sources};
 pub(crate) mod tasks;
-#[path = "../../../../extensions/terminal/ui/mod.rs"]
-pub(crate) mod terminal;
+pub(crate) use terminal_ui as terminal;
 pub(crate) mod update;
 
 pub mod id {
