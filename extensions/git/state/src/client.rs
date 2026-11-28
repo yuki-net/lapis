@@ -403,3 +403,25 @@ impl GitSession {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::apply_git_status;
+    use editor_core::WorkspaceId;
+
+    #[test]
+    fn stale_git_events_do_not_replace_newer_revision() {
+        let snapshot = |revision| git::GitSnapshot {
+            workspace_id: WorkspaceId::new("workspace"),
+            worktree_id: None,
+            revision,
+            branch: format!("branch-{revision}"),
+            head: String::new(),
+            files: vec![],
+        };
+        let mut current = None;
+        assert!(apply_git_status(&mut current, snapshot(15)));
+        assert!(!apply_git_status(&mut current, snapshot(14)));
+        assert_eq!(current.unwrap().branch, "branch-15");
+    }
+}

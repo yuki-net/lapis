@@ -23,6 +23,7 @@ document = { path = "../../protocol/types/document" }
 editor-core = { path = "../../protocol/types/editor-core" }
 extension-ui-contract = { path = "../../protocol/types/extension-ui" }
 git = { package = "git-contract", path = "../../extensions/git/contract" }
+git-ui = { path = "../../extensions/git/ui" }
 language = { path = "../../protocol/types/language" }
 localization = { path = "../../protocol/types/localization" }
 process = { path = "../../protocol/types/process" }

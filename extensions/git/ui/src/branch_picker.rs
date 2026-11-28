@@ -1,11 +1,4 @@
 use super::GitFeature;
-use crate::{
-    components::{
-        Icon, IconName, Menu, MenuEntry, MenuItemSpec, Popup, PopupPlacement, PopupScope,
-        SearchInput, SearchInputEvent, TreeItem, header_button,
-    },
-    theme,
-};
 use editor_core::WorkspaceId;
 use git::GitAction;
 use gpui::{
@@ -13,6 +6,13 @@ use gpui::{
     prelude::*, px,
 };
 use std::collections::{BTreeMap, HashSet};
+use ui_kit::{
+    components::{
+        Icon, IconName, Menu, MenuEntry, MenuItemSpec, Popup, PopupPlacement, PopupScope,
+        SearchInput, SearchInputEvent, TreeItem, header_button,
+    },
+    theme,
+};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Branch {
@@ -119,7 +119,7 @@ fn branch_rows(
     rows
 }
 
-pub(crate) struct BranchPicker {
+pub struct BranchPicker {
     git: Entity<GitFeature>,
     input: Entity<SearchInput>,
     open: bool,
@@ -139,11 +139,7 @@ pub(crate) struct BranchPicker {
 }
 
 impl BranchPicker {
-    pub(crate) fn new(
-        git: Entity<GitFeature>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    pub fn new(git: Entity<GitFeature>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let input = cx.new(|cx| SearchInput::new("ブランチを検索…", cx));
         let subscriptions =
             vec![
@@ -203,7 +199,7 @@ impl BranchPicker {
         self.loading = false;
         self.pending_selection = None;
         if let Some(focus) = self.previous_focus.take() {
-            crate::gpui_compat::focus(window, &focus, cx);
+            ui_kit::gpui_compat::focus(window, &focus, cx);
         }
         cx.notify();
     }
@@ -223,7 +219,7 @@ impl BranchPicker {
         self.input
             .update(cx, |input, cx| input.set_text(String::new(), cx));
         self.reload(cx);
-        crate::gpui_compat::focus(window, &self.input.focus_handle(cx), cx);
+        ui_kit::gpui_compat::focus(window, &self.input.focus_handle(cx), cx);
         cx.notify();
     }
     fn reload(&mut self, cx: &mut Context<Self>) {

@@ -1,0 +1,10 @@
+[package]
+name = "git-state"
+version.workspace = true
+edition.workspace = true
+description.workspace = true
+license.workspace = true
+
+[dependencies]
+editor-core = { path = "../../../protocol/types/editor-core" }
+git = { package = "git-contract", path = "../contract" }

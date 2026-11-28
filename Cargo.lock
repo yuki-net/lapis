@@ -2186,6 +2186,7 @@ dependencies = [
  "futures-util",
  "getrandom 0.3.4",
  "git-contract",
+ "git-state",
  "gloo-timers",
  "localization",
  "process",
@@ -2222,6 +2223,7 @@ dependencies = [
  "futures-util",
  "getrandom 0.3.4",
  "git-contract",
+ "git-ui",
  "gloo-timers",
  "gpui",
  "gpui-pre",
@@ -3358,6 +3360,29 @@ name = "git-contract"
 version = "0.1.0"
 dependencies = [
  "git",
+]
+
+[[package]]
+name = "git-state"
+version = "0.1.0"
+dependencies = [
+ "editor-core",
+ "git-contract",
+]
+
+[[package]]
+name = "git-ui"
+version = "0.1.0"
+dependencies = [
+ "desktop-client",
+ "editor-core",
+ "extension-ui-contract",
+ "git-contract",
+ "gpui",
+ "gpui-pre",
+ "ui-kit",
+ "ui-runtime",
+ "workbench-shell",
 ]
 
 [[package]]
