@@ -194,9 +194,7 @@ impl TerminalBackend for LocalTerminalBackend {
         profile: Option<&TerminalProfileId>,
     ) -> Result<TerminalId, TerminalError> {
         let size = normalized_size(TerminalSize::new(columns, rows));
-        let profile = self
-            .profiles
-            .resolve(profile)?
+        let profile = terminal_host::resolve_profile(&self.profiles, profile)?
             .ok_or_else(|| TerminalError::new("利用できるTerminal profileがありません"))?
             .clone();
         let cwd = shell_directory(cwd, &profile.program)?;

@@ -1,3 +1,4 @@
+use super::labels::{event_text, mode_label, status_label};
 use super::state::{TasksFeature, task_status_color, truncate_chars};
 use crate::{
     components::{ScrollAxis, action_button, panel_empty_state, scroll_viewport},
@@ -41,8 +42,8 @@ impl TasksFeature {
                             .text_color(task_status_color(status, cx))
                             .child(format!(
                                 "{} · {} · {}",
-                                status.label(),
-                                record.execution.mode.label(),
+                                status_label(status),
+                                mode_label(record.execution.mode),
                                 record.execution.runner
                             )),
                     ),
@@ -103,7 +104,7 @@ impl TasksFeature {
                 .gap_1();
             let start = record.events.len().saturating_sub(80);
             for event in &record.events[start..] {
-                let text = truncate_chars(event.event.display_text().trim(), 500);
+                let text = truncate_chars(event_text(&event.event).trim(), 500);
                 if text.is_empty() {
                     continue;
                 }
@@ -126,7 +127,7 @@ impl TasksFeature {
                             div()
                                 .text_size(px(11.0))
                                 .text_color(task_status_color(status, cx))
-                                .child(status.label()),
+                                .child(status_label(status)),
                         )
                         .child(div().flex_1())
                         .child(actions),

@@ -438,7 +438,10 @@ mod tests {
             }),
         );
         assert_eq!(record.events.len(), 1);
-        assert_eq!(record.events[0].event.display_text(), "pong");
+        assert!(matches!(
+            &record.events[0].event,
+            TaskEvent::MessageDelta { text } if text == "pong"
+        ));
 
         // 連続する delta は1件のイベントへ合成される。
         apply_acp_update(
@@ -448,7 +451,10 @@ mod tests {
             }),
         );
         assert_eq!(record.events.len(), 1);
-        assert_eq!(record.events[0].event.display_text(), "pong!");
+        assert!(matches!(
+            &record.events[0].event,
+            TaskEvent::MessageDelta { text } if text == "pong!"
+        ));
     }
 
     #[test]

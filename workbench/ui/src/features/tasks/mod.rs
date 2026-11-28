@@ -3,9 +3,11 @@ use extension_ui_contract::{
     ActivationCondition, FeatureDescriptor, UiContribution, UiSlot, ViewId,
 };
 
+mod labels;
 mod state;
 mod view;
 
+pub use labels::{event_text, mode_label, status_label};
 pub(crate) use state::TasksFeature;
 
 pub(super) fn descriptor() -> FeatureDescriptor {
