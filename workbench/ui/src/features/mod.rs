@@ -11,8 +11,7 @@ pub(crate) mod preview;
 pub(crate) mod resource_manager;
 pub(crate) mod search;
 pub(crate) mod settings;
-pub(crate) mod settings_coordinator;
-pub(crate) mod settings_sources;
+pub(crate) use ui_runtime::{settings_coordinator, settings_sources};
 pub(crate) mod tasks;
 #[path = "../../../../extensions/terminal/ui/mod.rs"]
 pub(crate) mod terminal;

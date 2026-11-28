@@ -29,7 +29,7 @@ pub(crate) enum TerminalFeatureEvent {
 }
 
 pub(crate) struct TerminalFeature {
-    worker: crate::client_adapter::ClientWorker<TerminalSessions>,
+    worker: ui_runtime::client_adapter::ClientWorker<TerminalSessions>,
     live_sessions: Arc<AtomicBool>,
     extension_settings: Option<desktop_client::ExtensionContributionSession>,
     pub(super) terminals: Vec<terminal::TerminalSnapshot>,
@@ -94,7 +94,7 @@ pub(crate) struct TerminalFeature {
     requests: TerminalRequests,
     pub(super) message: String,
     message_from_poll: bool,
-    pub(super) scroll: crate::components::ScrollState,
+    pub(super) scroll: ui_kit::components::ScrollState,
 }
 
 impl gpui::EventEmitter<TerminalFeatureEvent> for TerminalFeature {}
@@ -260,8 +260,7 @@ impl TerminalFeature {
         cx: &mut gpui::Context<Self>,
     ) -> Self {
         let terminals = session.terminals().to_vec();
-        let coordinator =
-            crate::features::settings_coordinator::SettingsCoordinator::try_shared(cx);
+        let coordinator = ui_runtime::settings_coordinator::SettingsCoordinator::try_shared(cx);
         let values = extension_settings
             .as_ref()
             .and_then(|session| session.resolved())
@@ -303,7 +302,7 @@ impl TerminalFeature {
         let sessions = TerminalSessions::new(session, root.clone(), conversation.clone());
         let live_sessions = Arc::clone(&sessions.live_sessions);
         let mut feature = Self {
-            worker: crate::client_adapter::ClientWorker::new(sessions),
+            worker: ui_runtime::client_adapter::ClientWorker::new(sessions),
             live_sessions,
             extension_settings,
             terminals,
@@ -346,7 +345,7 @@ impl TerminalFeature {
             requests: TerminalRequests::default(),
             message: String::new(),
             message_from_poll: false,
-            scroll: crate::components::ScrollState::new(),
+            scroll: ui_kit::components::ScrollState::new(),
         };
         if let Some(coordinator) = coordinator {
             cx.observe(&coordinator, |feature, coordinator, cx| {
@@ -858,7 +857,7 @@ impl TerminalFeature {
         }
         self.input_flush_scheduled = true;
         cx.spawn(async move |this, cx| {
-            crate::timer::Timer::after(super::input::INPUT_BATCH_DELAY).await;
+            ui_kit::timer::Timer::after(super::input::INPUT_BATCH_DELAY).await;
             this.update(cx, |feature, cx| {
                 feature.input_flush_scheduled = false;
                 feature.flush_pending_inputs(cx);

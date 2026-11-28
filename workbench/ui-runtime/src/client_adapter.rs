@@ -1,4 +1,4 @@
-use crate::app::SessionViewHandle;
+use crate::session_view::SessionViewHandle;
 use desktop_client::{
     ConversationRecord, ConversationSession, ConversationViewState, DocumentTab, EditorSession,
     SessionViewWatch,
@@ -20,7 +20,7 @@ fn session_view_watch(handle: &SessionViewHandle) -> &SessionViewWatch {
     }
 }
 
-pub(crate) struct DocumentClient {
+pub struct DocumentClient {
     pub editor: EditorSession,
     pub conversation: ConversationSession,
     pub edit_chain: EditChain,
@@ -38,12 +38,12 @@ pub(crate) struct DocumentClient {
     /// 参加直後に一度だけ snapshot を返した Workspace。shell の表示を揃える。
     session_view_reconciled: Option<WorkspaceId>,
     #[cfg(not(target_family = "wasm"))]
-    pub(crate) extension_loading: Option<crate::extension_loading::ExtensionLoading>,
+    pub extension_loading: Option<crate::extension_loading::ExtensionLoading>,
 }
 
 impl DocumentClient {
     #[cfg(not(target_family = "wasm"))]
-    pub(crate) fn new(
+    pub fn new(
         editor: EditorSession,
         conversation: ConversationSession,
         git: std::sync::Arc<dyn git::GitConnection>,
@@ -66,7 +66,7 @@ impl DocumentClient {
     }
 
     #[cfg(target_family = "wasm")]
-    pub(crate) fn new(
+    pub fn new(
         editor: EditorSession,
         conversation: ConversationSession,
         git: std::sync::Arc<dyn git::GitConnection>,
@@ -89,7 +89,7 @@ impl DocumentClient {
 }
 
 #[derive(Clone)]
-pub(crate) struct ClientSnapshot {
+pub struct ClientSnapshot {
     pub sequence: u64,
     pub synchronization_error: Option<String>,
     pub document_owners: std::collections::HashMap<DocumentId, u64>,
@@ -109,14 +109,14 @@ pub(crate) struct ClientSnapshot {
     pub workspace_view: desktop_client::WorkspaceViewState,
 }
 
-pub(crate) struct DocumentCloseReport {
+pub struct DocumentCloseReport {
     pub close: Result<desktop_client::DocumentCloseProgress, desktop_client::DocumentCloseFailure>,
     pub persistence: Result<(), String>,
     pub snapshot: ClientSnapshot,
 }
 
 impl DocumentCloseReport {
-    pub(crate) fn error(&self) -> Option<String> {
+    pub fn error(&self) -> Option<String> {
         let errors = [
             self.close.as_ref().err().map(ToString::to_string),
             self.persistence.as_ref().err().cloned(),
@@ -132,7 +132,7 @@ impl DocumentCloseReport {
 impl DocumentClient {
     /// HostのWorkbenchを、未保存変更が無い場合だけEditorへ適用する。
     #[cfg(not(target_family = "wasm"))]
-    pub(crate) fn restore_workbench(
+    pub fn restore_workbench(
         &mut self,
         shared: desktop_client::SharedWorkspaceView,
     ) -> Result<ClientSnapshot, String> {
@@ -159,7 +159,7 @@ impl DocumentClient {
 
     /// Workspace を閉じたときに購読を解除する。以後の delta は適用しない。
     /// 解除は 1 回だけ送る。Workspace が無い状態で繰り返し呼ばれても何もしない。
-    pub(crate) fn close_session_view(&mut self) {
+    pub fn close_session_view(&mut self) {
         #[cfg(not(target_family = "wasm"))]
         if let Some(loading) = &mut self.extension_loading {
             loading.set_workspace(None);
@@ -185,7 +185,7 @@ impl DocumentClient {
     /// 適用する。UI はこれを worker で呼び、結果を Editor の snapshot として受け取る。
     /// snapshot が空（まだ誰も共有していない）の場合も購読済みとして扱い、以後の
     /// ローカル変更を共有へ送れるようにする。
-    pub(crate) fn apply_session_view(&mut self) -> Result<Option<ClientSnapshot>, String> {
+    pub fn apply_session_view(&mut self) -> Result<Option<ClientSnapshot>, String> {
         let Some(workspace) = self.editor.workspace_id().cloned() else {
             // Workspace が無い間は購読もしない。既に解除済みなら何もしない。
             if self.session_view_open.take().is_some() {
@@ -230,7 +230,7 @@ impl DocumentClient {
     }
 
     /// バックグラウンド復帰などで snapshot を取り直してから共有 view を適用する。
-    pub(crate) fn resync_session_view(&mut self) -> Result<Option<ClientSnapshot>, String> {
+    pub fn resync_session_view(&mut self) -> Result<Option<ClientSnapshot>, String> {
         let Some(handle) = &self.session_view else {
             return Ok(None);
         };
@@ -254,7 +254,7 @@ impl DocumentClient {
     /// 共有するのはタブの構成とアクティブ文書だけで、カーソル位置やスクロールは送らない。
     /// 直前に適用した共有値と同じタブ構成なら送らないため、自分の更新が event として
     /// 戻ってきても再送や再適用のループにならない。
-    pub(crate) fn publish_session_view(&mut self) -> Result<(), String> {
+    pub fn publish_session_view(&mut self) -> Result<(), String> {
         let Some(handle) = &self.session_view else {
             return Ok(());
         };
@@ -294,7 +294,7 @@ impl DocumentClient {
     }
 
     /// close済みIDは、表示状態保存や正本再取得の結果から独立して返す。
-    pub(crate) fn close_documents(
+    pub fn close_documents(
         &mut self,
         decisions: &[(
             DocumentId,
@@ -326,7 +326,7 @@ impl DocumentClient {
     }
 
     /// 正本の再取得が失敗しても確認済み所属を返す。未確認cacheは復旧まで編集しない。
-    pub(crate) fn reconcile_snapshot(&mut self) -> ClientSnapshot {
+    pub fn reconcile_snapshot(&mut self) -> ClientSnapshot {
         #[cfg(not(target_family = "wasm"))]
         if let Some(loading) = &mut self.extension_loading {
             loading.set_workspace(self.editor.workspace_id().cloned());
@@ -361,7 +361,7 @@ impl DocumentClient {
 }
 
 #[derive(Clone)]
-pub(crate) struct PersistedView {
+pub struct PersistedView {
     pub document: Option<(DocumentId, std::ops::Range<usize>, usize, f32, f32)>,
     pub layout: ConversationViewState,
     pub execution: Option<editor_core::ExecutionId>,
@@ -372,18 +372,18 @@ pub(crate) struct PersistedView {
 
 impl DocumentClient {
     /// Workspace の選択ダイアログを開く。UI 側は `WorkspaceDialog` を直接呼ばない。
-    pub(crate) fn choose_workspace_path(&self) -> Option<std::path::PathBuf> {
+    pub fn choose_workspace_path(&self) -> Option<std::path::PathBuf> {
         self.editor.file_dialog().choose_workspace_path()
     }
 
     /// Workbenchの表示変更を、debounceされたローカル保存を待たずに共有先へ通知する。
-    pub(crate) fn publish_workbench(&mut self, view: ConversationViewState) -> Result<(), String> {
+    pub fn publish_workbench(&mut self, view: ConversationViewState) -> Result<(), String> {
         self.conversation
             .publish_workbench(&self.editor, view)
             .map_err(|error| error.to_string())
     }
 
-    pub(crate) fn persist_view(&mut self, view: PersistedView) -> Result<(), String> {
+    pub fn persist_view(&mut self, view: PersistedView) -> Result<(), String> {
         let epoch = self.edit_chain.epoch();
         let recovered = self.edit_chain.apply(epoch, || Ok(())).is_err();
         if recovered {
@@ -418,13 +418,15 @@ impl DocumentClient {
     }
 }
 
-pub(crate) use crate::client_worker::{ClientWorker, EditChain, EditEpoch, ResponseGate};
+pub use crate::client_worker::{ClientWorker, EditChain, EditEpoch, ResponseGate};
 
+#[cfg(any(test, feature = "testing"))]
+pub mod fixture;
 #[cfg(test)]
-pub(crate) mod tests;
+mod tests;
 
 impl<State: Send + 'static> ClientWorker<State> {
-    pub(crate) fn submit<Entity: 'static, Output: Send + 'static>(
+    pub fn submit<Entity: 'static, Output: Send + 'static>(
         &self,
         cx: &mut Context<Entity>,
         operation: impl FnOnce(&mut State) -> Result<Output, String> + Send + 'static,

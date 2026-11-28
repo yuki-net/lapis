@@ -2242,8 +2242,8 @@ dependencies = [
  "terminal-contract",
  "tracing",
  "tracing-subscriber",
- "ttf-parser 0.25.1",
  "ui-kit",
+ "ui-runtime",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
@@ -9960,7 +9960,26 @@ dependencies = [
  "settings",
  "syntect",
  "tracing",
+ "ttf-parser 0.25.1",
  "web-time",
+]
+
+[[package]]
+name = "ui-runtime"
+version = "0.1.0"
+dependencies = [
+ "desktop-client",
+ "document",
+ "editor-core",
+ "extension-ui-contract",
+ "git-contract",
+ "gpui",
+ "gpui-pre",
+ "serde_json",
+ "settings",
+ "terminal-contract",
+ "ui-kit",
+ "workspace",
 ]
 
 [[package]]

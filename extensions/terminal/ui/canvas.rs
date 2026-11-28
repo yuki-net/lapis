@@ -177,7 +177,7 @@ impl Element for TerminalElement {
             }
             match &*line.layout {
                 TerminalLineLayout::Whole(shaped) => {
-                    crate::gpui_compat::paint_line(shaped, line.origin, row_height, window, cx);
+                    ui_kit::gpui_compat::paint_line(shaped, line.origin, row_height, window, cx);
                 }
                 TerminalLineLayout::Cells(cells) => {
                     for cell in cells {
@@ -185,7 +185,7 @@ impl Element for TerminalElement {
                             line.origin.x + px(cell.column as f32 * cell_width),
                             line.origin.y,
                         );
-                        crate::gpui_compat::paint_line(
+                        ui_kit::gpui_compat::paint_line(
                             &cell.shaped,
                             origin,
                             row_height,

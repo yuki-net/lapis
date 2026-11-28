@@ -1,10 +1,7 @@
 mod app;
 #[cfg(target_family = "wasm")]
 extern crate gpui_preview as gpui;
-#[cfg_attr(not(target_family = "wasm"), allow(dead_code))]
-mod bundled_font;
-mod client_adapter;
-mod client_worker;
+pub(crate) use ui_runtime::client_adapter;
 pub(crate) use workbench_shell::commands;
 mod desktop;
 #[cfg(all(debug_assertions, not(target_family = "wasm")))]
@@ -12,7 +9,7 @@ mod desktop;
 mod devtools;
 mod entry;
 #[cfg(not(target_family = "wasm"))]
-mod extension_loading;
+pub(crate) use ui_runtime::extension_loading;
 pub use workbench_shell::extension_ui;
 mod features;
 pub(crate) use ui_kit::gpui_compat;

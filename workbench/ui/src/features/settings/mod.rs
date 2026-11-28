@@ -1,6 +1,8 @@
 use gpui::prelude::*;
 use web::{WebOperation, WebState};
 
+#[cfg(test)]
+mod coordinator_tests;
 mod extensions;
 mod fields;
 mod navigation;

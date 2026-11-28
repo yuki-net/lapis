@@ -3,6 +3,7 @@
 #[cfg(target_family = "wasm")]
 extern crate gpui_preview as gpui;
 
+pub mod bundled_font;
 pub mod components;
 pub mod gpui_compat;
 pub mod layout_profile;

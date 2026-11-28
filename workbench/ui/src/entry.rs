@@ -18,7 +18,7 @@ pub fn web_fonts() -> Vec<Cow<'static, [u8]>> {
         Cow::Borrowed(include_bytes!("../assets/IBMPlexSans-SemiBold.ttf") as &[u8]),
     ];
     // UI 用の IBM Plex Sans だけではターミナルの罫線・ブロック要素を描けない。
-    fonts.extend(crate::bundled_font::fonts());
+    fonts.extend(ui_kit::bundled_font::fonts());
     fonts
 }
 

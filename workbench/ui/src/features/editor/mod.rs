@@ -1155,7 +1155,7 @@ mod tests {
     fn fixture(cx: &mut gpui::TestAppContext) -> (gpui::Entity<Editor>, ClientSnapshot) {
         use document::DocumentConnection;
 
-        let port = crate::client_adapter::tests::Fixture::default();
+        let port = ui_runtime::client_adapter::fixture::Fixture::default();
         let mut client = port.client();
         let opened = client.reconcile_snapshot();
         let ids = opened

@@ -540,7 +540,7 @@ fn failed_context_admission_suppresses_polling_until_retry_is_admitted() {
 
 #[test]
 fn polling_during_an_action_does_not_drop_the_action_result() {
-    let worker = crate::client_adapter::ClientWorker::new(());
+    let worker = ui_runtime::client_adapter::ClientWorker::new(());
     let mut requests = TerminalRequests::default();
     let token = requests.begin_action();
     let poll = requests
@@ -720,7 +720,7 @@ fn terminal_view_draws_rows_reuses_shaped_lines_and_coalesces_notifies(
     use gpui::AppContext;
 
     cx.update(|cx| {
-        crate::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx);
+        ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx);
     });
     let window = cx.add_window(|_, cx| {
         let (_, backend) = feature();
@@ -1061,7 +1061,7 @@ fn workspace_change_rejects_previous_poll_and_switch_results() {
         .session
         .start(Path::new("workspace"), 80, 24)
         .unwrap();
-    let worker = crate::client_adapter::ClientWorker::new(sessions);
+    let worker = ui_runtime::client_adapter::ClientWorker::new(sessions);
     let mut requests = TerminalRequests::default();
     let poll = requests.begin_poll().unwrap();
     let old_snapshot = worker
@@ -1153,7 +1153,7 @@ fn rapid_conversation_switches_only_project_the_latest_snapshot() {
         .session
         .start(Path::new("workspace"), 80, 24)
         .unwrap();
-    let worker = crate::client_adapter::ClientWorker::new(sessions);
+    let worker = ui_runtime::client_adapter::ClientWorker::new(sessions);
     let mut requests = TerminalRequests::default();
     requests.gate.invalidate();
     let first = requests.begin_action();
@@ -1640,7 +1640,7 @@ fn releasing_a_stale_resource_allows_the_visible_tab_to_auto_start(cx: &mut gpui
 #[gpui::test]
 fn long_session_list_menu_stays_within_the_window(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
-        crate::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+        ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
     });
     let (feature, visual) = cx.add_window_view(|_, cx| {
         let (_, backend) = feature();

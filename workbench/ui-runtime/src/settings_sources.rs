@@ -18,7 +18,7 @@ type Provider = Rc<dyn SettingsSourceProvider>;
 
 /// 設定キーごとの供給元。
 #[derive(Clone, Default)]
-pub(crate) struct SettingsSources {
+pub struct SettingsSources {
     providers: BTreeMap<SettingKey, Provider>,
 }
 
@@ -26,14 +26,14 @@ impl gpui::Global for SettingsSources {}
 
 impl SettingsSources {
     /// 置き場を用意する。設定画面より先に1回だけ呼ぶ。
-    pub(crate) fn init(cx: &mut gpui::App) {
+    pub fn init(cx: &mut gpui::App) {
         if cx.try_global::<Self>().is_none() {
             cx.set_global(Self::default());
         }
     }
 
     /// 供給元を登録し、購読者へ通知する。同じキーは後から登録した側で置き換える。
-    pub(crate) fn register(cx: &mut gpui::App, provider: Provider) {
+    pub fn register(cx: &mut gpui::App, provider: Provider) {
         let mut next = cx.try_global::<Self>().cloned().unwrap_or_default();
         for key in provider.keys() {
             next.providers.insert(*key, provider.clone());
@@ -42,7 +42,7 @@ impl SettingsSources {
     }
 
     /// 選択候補と表示名。供給元が無いキーは空。
-    pub(crate) fn options(cx: &gpui::App, key: SettingKey) -> Vec<(SettingValue, String)> {
+    pub fn options(cx: &gpui::App, key: SettingKey) -> Vec<(SettingValue, String)> {
         cx.try_global::<Self>()
             .and_then(|sources| sources.providers.get(&key))
             .map(|provider| provider.options(key))
@@ -50,7 +50,7 @@ impl SettingsSources {
     }
 
     /// 保存値が無いときに選択状態として見せる実効既定値。
-    pub(crate) fn default_value(cx: &gpui::App, key: SettingKey) -> Option<SettingValue> {
+    pub fn default_value(cx: &gpui::App, key: SettingKey) -> Option<SettingValue> {
         cx.try_global::<Self>()
             .and_then(|sources| sources.providers.get(&key))
             .and_then(|provider| provider.default_value(key))
@@ -58,7 +58,7 @@ impl SettingsSources {
 
     /// 定義データが供給元を要求しているキーか。設定画面の分岐はここだけに閉じる。
     #[cfg(test)]
-    pub(crate) fn is_provided(key: SettingKey) -> bool {
+    pub fn is_provided(key: SettingKey) -> bool {
         settings::catalog()
             .definition(key)
             .is_some_and(|definition| {

@@ -1,3 +1,6 @@
+//! `DocumentClient` のテスト用 fixture。client_adapter のテストと desktop-ui の
+//! window_host / editor のテストが共有する。
+
 use super::*;
 use desktop_client::{
     ConversationRepository, WorkspaceDialog, WorkspaceRepository, WorkspaceStateRepository,
@@ -7,13 +10,12 @@ use document::{Document, DocumentConnection, DocumentError, ExternalChange, Revi
 use std::{
     collections::{HashMap, HashSet},
     path::Path,
-    sync::{Arc, Mutex, mpsc},
-    time::Duration,
+    sync::{Arc, Mutex},
 };
 use workspace::WorkspaceError;
 
 #[derive(Default)]
-pub(crate) struct State {
+pub struct State {
     pub documents: HashMap<DocumentId, Document>,
     pub attached: HashSet<DocumentId>,
     pub closed: Vec<DocumentId>,
@@ -23,45 +25,8 @@ pub(crate) struct State {
     pub fail_persist: bool,
 }
 
-#[test]
-fn terminal_persistence_rejects_other_task_and_pending_context_without_erasing_resources() {
-    use terminal::{TerminalId, TerminalSize, TerminalSnapshot, TerminalStatus};
-    let fixture = Fixture::default();
-    let mut client = fixture.client();
-    let owner = client.conversation.active_id().clone();
-    let terminal = TerminalSnapshot::empty(
-        TerminalId::new("terminal-a"),
-        PathBuf::from("task-a"),
-        TerminalStatus::Running,
-        TerminalSize::new(80, 24),
-    );
-    let mut view = Fixture::view();
-    view.terminal_owner = Some(owner.clone());
-    view.terminals = vec![terminal.clone()];
-    client.persist_view(view).unwrap();
-    for invalid_owner in [None, Some(ConversationId::new("task-b"))] {
-        let mut view = Fixture::view();
-        view.terminal_owner = invalid_owner;
-        client.persist_view(view).unwrap();
-        let record = client.conversation.active_record().unwrap();
-        assert_eq!(record.terminals.len(), 1);
-        assert_eq!(record.terminals[0].id.as_ref(), Some(&terminal.id));
-    }
-    let mut view = Fixture::view();
-    view.terminal_owner = Some(owner);
-    client.persist_view(view).unwrap();
-    assert!(
-        client
-            .conversation
-            .active_record()
-            .unwrap()
-            .terminals
-            .is_empty()
-    );
-}
-
 #[derive(Clone, Default)]
-pub(crate) struct Fixture(pub Arc<Mutex<State>>);
+pub struct Fixture(pub Arc<Mutex<State>>);
 impl Fixture {
     fn cache(id: &DocumentId, document: &Document) -> DocumentCache {
         DocumentCache {
@@ -266,7 +231,7 @@ impl git::GitConnection for Fixture {
     }
 }
 
-pub(crate) fn plan(
+pub fn plan(
     client: &DocumentClient,
 ) -> Vec<(
     DocumentId,
@@ -285,104 +250,4 @@ pub(crate) fn plan(
             )
         })
         .collect()
-}
-
-#[test]
-fn restoring_a_remote_workbench_keeps_local_dirty_edits() {
-    let fixture = Fixture::default();
-    let mut client = fixture.client();
-    client.editor.replace_range(0..0, "未保存の入力").unwrap();
-    let shared = desktop_client::SharedWorkspaceView {
-        workspace_id: WorkspaceId::new("workspace"),
-        open_documents: Vec::new(),
-        active_path: None,
-        active_document_id: None,
-    };
-    let error = match client.restore_workbench(shared) {
-        Ok(_) => panic!("未保存の変更があるのにHostの状態を適用しました"),
-        Err(error) => error,
-    };
-    assert!(error.contains("未保存"), "予期しないエラー: {error}");
-    assert_eq!(client.editor.active_text().unwrap(), "未保存の入力");
-    assert!(client.editor.is_dirty());
-}
-
-#[test]
-fn close_report_keeps_commits_when_view_persistence_or_snapshot_fails() {
-    for (persistence_failure, snapshot_failure) in [(true, false), (false, true), (true, true)] {
-        let fixture = Fixture::default();
-        let mut client = fixture.client();
-        let decisions = plan(&client);
-        for (id, _, _) in &decisions {
-            client.document_owners.insert(id.clone(), 1);
-        }
-        {
-            let mut state = fixture.0.lock().unwrap();
-            state.fail_persist = persistence_failure;
-            state.fail_attach_after_close = snapshot_failure;
-        }
-        let report = client.close_documents(&decisions[..1], Fixture::view());
-        assert_eq!(report.close.unwrap().closed, vec![decisions[0].0.clone()]);
-        assert_eq!(report.persistence.is_err(), persistence_failure);
-        assert_eq!(
-            report.snapshot.synchronization_error.is_some(),
-            snapshot_failure
-        );
-        assert_eq!(report.snapshot.tabs.len(), 2);
-        assert!(
-            !report
-                .snapshot
-                .document_owners
-                .contains_key(&decisions[0].0)
-        );
-        assert!(!fixture.0.lock().unwrap().attached.contains(&decisions[0].0));
-        {
-            let mut state = fixture.0.lock().unwrap();
-            state.fail_attach = false;
-            state.fail_attach_after_close = false;
-            state.fail_persist = false;
-        }
-        let fresh = client.snapshot().unwrap();
-        assert!(fresh.sequence > report.snapshot.sequence);
-        assert_eq!(fresh.tabs.len(), 2);
-        assert!(
-            client
-                .close_documents(&plan(&client), Fixture::view())
-                .close
-                .is_ok()
-        );
-        assert!(client.snapshot().unwrap().tabs.is_empty());
-        assert_eq!(fixture.0.lock().unwrap().closed.len(), 3);
-    }
-}
-
-#[test]
-fn lost_worker_reply_is_uncertain_even_when_one_close_committed() {
-    let fixture = Fixture::default();
-    let client = fixture.client();
-    let decisions = plan(&client);
-    let worker = ClientWorker::new(client);
-    let receiver = worker
-        .try_request(move |client| -> Result<(), String> {
-            client.close_documents(&decisions[..1], Fixture::view());
-            panic!("response lost after operation");
-        })
-        .unwrap();
-    assert!(matches!(
-        receiver.recv_timeout(Duration::from_secs(2)),
-        Err(mpsc::RecvTimeoutError::Disconnected)
-    ));
-    // 返信senderの破棄とworker queueの破棄は別。unwind中に受理された要求も
-    // 実行されず切断されることを待ってから、以降の受理拒否を確認する。
-    if let Ok(reply) = worker.try_request(|client| client.snapshot()) {
-        assert!(matches!(
-            reply.recv_timeout(Duration::from_secs(2)),
-            Err(mpsc::RecvTimeoutError::Disconnected)
-        ));
-    }
-    assert!(worker.try_request(|client| client.snapshot()).is_err());
-    let state = fixture.0.lock().unwrap();
-    assert_eq!(state.closed.len(), 1);
-    assert_eq!(state.attached.len(), 2);
-    assert_eq!(state.documents.len(), 3);
 }

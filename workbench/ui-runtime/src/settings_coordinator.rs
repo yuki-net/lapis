@@ -4,34 +4,35 @@ use desktop_client::{ResolvedSettings, SettingsSession, SettingsWatch};
 use gpui::{App, AppContext, Context, Entity, Global};
 use settings::{SettingKey, SettingValue, SettingsError, SettingsScope};
 
-use crate::{client_adapter::ClientWorker, theme};
+use crate::{client_adapter::ClientWorker, settings_sources::SettingsSources};
 use extension_ui_contract::ThemeId;
+use ui_kit::theme;
 
 const CAPACITY: usize = 64;
 
 /// 1つのユーザー操作としてまとめて保存する設定変更。
 #[derive(Clone, Debug)]
-pub(crate) struct Change {
+pub struct Change {
     /// `None` は保存値を消して既定値へ戻す。
     values: Vec<(SettingKey, Option<SettingValue>)>,
 }
 
 impl Change {
-    pub(crate) fn set(key: SettingKey, value: SettingValue) -> Self {
+    pub fn set(key: SettingKey, value: SettingValue) -> Self {
         Self {
             values: vec![(key, Some(value))],
         }
     }
 
     /// 保存値を消して既定値へ戻す。
-    pub(crate) fn clear(key: SettingKey) -> Self {
+    pub fn clear(key: SettingKey) -> Self {
         Self {
             values: vec![(key, None)],
         }
     }
 
     /// 複数項目を 1 回の保存にまとめる。`None` は既定値へ戻す。
-    pub(crate) fn update(values: Vec<(SettingKey, Option<SettingValue>)>) -> Self {
+    pub fn update(values: Vec<(SettingKey, Option<SettingValue>)>) -> Self {
         Self { values }
     }
 
@@ -53,7 +54,7 @@ impl Change {
 struct SettingsGlobal(Entity<SettingsCoordinator>);
 impl Global for SettingsGlobal {}
 
-pub(crate) struct SettingsCoordinator {
+pub struct SettingsCoordinator {
     worker: ClientWorker<SettingsSession>,
     /// 保存済みの実効値。購読で更新される。
     confirmed: ResolvedSettings,
@@ -62,14 +63,14 @@ pub(crate) struct SettingsCoordinator {
     active: bool,
     quit_when_idle: bool,
     shutting_down: bool,
-    pub(crate) values: ResolvedSettings,
-    pub(crate) message: String,
+    pub values: ResolvedSettings,
+    pub message: String,
 }
 
 impl SettingsCoordinator {
-    pub(crate) fn init(session: SettingsSession, cx: &mut App) {
+    pub fn init(session: SettingsSession, cx: &mut App) {
         // 供給元の置き場を設定画面より先に用意する。
-        crate::features::settings_sources::SettingsSources::init(cx);
+        SettingsSources::init(cx);
         let values = session.settings();
         let watch = session.subscribe();
         let entity = cx.new(|cx: &mut Context<Self>| {
@@ -90,23 +91,23 @@ impl SettingsCoordinator {
         cx.set_global(SettingsGlobal(entity));
     }
 
-    #[cfg(test)]
-    pub(super) fn test_is_idle(&self) -> bool {
+    #[cfg(any(test, feature = "testing"))]
+    pub fn test_is_idle(&self) -> bool {
         self.pending.is_empty()
     }
 
-    pub(crate) fn shared(cx: &App) -> Entity<Self> {
+    pub fn shared(cx: &App) -> Entity<Self> {
         cx.global::<SettingsGlobal>().0.clone()
     }
 
     /// 設定が未初期化の環境（テストなど）では `None`。
-    pub(crate) fn try_shared(cx: &App) -> Option<Entity<Self>> {
+    pub fn try_shared(cx: &App) -> Option<Entity<Self>> {
         cx.try_global::<SettingsGlobal>()
             .map(|global| global.0.clone())
     }
 
     #[cfg(any(not(target_family = "wasm"), test))]
-    pub(crate) fn quit_after_pending(&mut self, cx: &mut Context<Self>) {
+    pub fn quit_after_pending(&mut self, cx: &mut Context<Self>) {
         self.quit_when_idle = true;
         self.finish_quit(cx);
     }
@@ -145,7 +146,7 @@ impl SettingsCoordinator {
                         break;
                     }
                     Err(std::sync::mpsc::TryRecvError::Empty) => {
-                        crate::timer::Timer::after(std::time::Duration::from_millis(5)).await;
+                        ui_kit::timer::Timer::after(std::time::Duration::from_millis(5)).await;
                     }
                 }
             }
@@ -161,7 +162,7 @@ impl SettingsCoordinator {
         }
     }
 
-    pub(crate) fn change(&mut self, change: Change, cx: &mut Context<Self>) {
+    pub fn change(&mut self, change: Change, cx: &mut Context<Self>) {
         if self.shutting_down {
             return;
         }
@@ -221,7 +222,7 @@ impl SettingsCoordinator {
     }
 
     /// 複数の設定を1回の保存でまとめて更新する。`None` は既定値へ戻す。
-    pub(crate) fn clear(&mut self, key: SettingKey, cx: &mut Context<Self>) {
+    pub fn clear(&mut self, key: SettingKey, cx: &mut Context<Self>) {
         self.change(Change::clear(key), cx)
     }
 
@@ -245,10 +246,10 @@ impl SettingsCoordinator {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::time::Instant;
     use settings::{SettingsDocument, SettingsRepository, UI_SYNTAX_THEME, UI_THEME};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
+    use ui_kit::time::Instant;
 
     #[derive(Default)]
     struct Repository {
@@ -370,29 +371,6 @@ mod tests {
             })
         });
         drain(cx, &coordinator);
-    }
-
-    #[gpui::test]
-    fn pending_save_survives_feature_release(cx: &mut gpui::TestAppContext) {
-        let repository = Arc::new(Repository::default());
-        let coordinator = setup(cx, repository.clone());
-        cx.update(|cx| {
-            let feature = cx.new(crate::features::settings::SettingsFeature::new);
-            feature.update(cx, |feature, cx| {
-                feature.choose(
-                    settings::UI_THEME,
-                    settings::SettingValue::text("lapis.white"),
-                    cx,
-                );
-            });
-            drop(feature);
-        });
-        drain(cx, &coordinator);
-        assert_eq!(
-            stored_theme(repository.saved.lock().unwrap().last().unwrap()),
-            Some("lapis.white")
-        );
-        cx.update(|cx| assert_eq!(coordinator.read(cx).confirmed.theme(), "lapis.white"));
     }
 
     #[gpui::test]

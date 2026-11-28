@@ -1,10 +1,10 @@
-use crate::features::id;
 use extension_ui_contract::{
     ActivationCondition, FeatureDescriptor, UiContribution, UiSlot, ViewId,
 };
 use settings::{SettingKey, SettingValue, SettingsSourceProvider};
 use std::cell::RefCell;
 use std::rc::Rc;
+use workbench_shell::ids as id;
 
 mod canvas;
 mod input;
@@ -101,7 +101,7 @@ impl SettingsSourceProvider for TerminalSettingsSource {
 /// 返すハンドルは Feature が profile 一覧を書き込むために保持する。
 pub(crate) fn register_settings_source(cx: &mut gpui::App) -> Rc<RefCell<TerminalProfileCatalog>> {
     let profiles = Rc::new(RefCell::new(TerminalProfileCatalog::default()));
-    crate::features::settings_sources::SettingsSources::register(
+    ui_runtime::settings_sources::SettingsSources::register(
         cx,
         Rc::new(TerminalSettingsSource {
             profiles: profiles.clone(),
@@ -140,7 +140,7 @@ pub(super) fn publish_profile_catalog(
         return;
     }
     *catalog.borrow_mut() = next;
-    crate::features::settings_sources::SettingsSources::register(
+    ui_runtime::settings_sources::SettingsSources::register(
         cx,
         Rc::new(TerminalSettingsSource {
             profiles: catalog.clone(),
@@ -154,7 +154,7 @@ pub(super) fn publish_profile_catalog(
 /// `monospace` のような総称名は解決できないため、Web だけは同梱した family 名を返す。
 pub(crate) fn default_font_family() -> &'static str {
     #[cfg(target_family = "wasm")]
-    const DEFAULT: &str = crate::bundled_font::FAMILY;
+    const DEFAULT: &str = ui_kit::bundled_font::FAMILY;
     #[cfg(windows)]
     const DEFAULT: &str = "Cascadia Mono";
     #[cfg(target_os = "macos")]
@@ -183,7 +183,7 @@ pub(crate) fn line_height_choices() -> &'static [u8] {
 /// 選んだ瞬間に別フォントへ落ちるため、Web は同梱 family だけを候補にする。
 pub(crate) fn font_choices() -> &'static [&'static str] {
     #[cfg(target_family = "wasm")]
-    const FONTS: &[&str] = &[crate::bundled_font::FAMILY];
+    const FONTS: &[&str] = &[ui_kit::bundled_font::FAMILY];
     #[cfg(windows)]
     const FONTS: &[&str] = &["Cascadia Mono", "Consolas", "Courier New"];
     #[cfg(target_os = "macos")]
