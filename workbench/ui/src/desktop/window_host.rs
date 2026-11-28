@@ -708,7 +708,7 @@ fn apply_panel_layout(
 #[cfg(test)]
 mod close_tests {
     use super::*;
-    use crate::client_adapter::tests::{Fixture, plan};
+    use ui_runtime::client_adapter::fixture::{Fixture, plan};
 
     fn group() -> WindowGroup {
         WindowGroup {

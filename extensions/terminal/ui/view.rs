@@ -1,11 +1,11 @@
 use super::TerminalFeature;
 use super::canvas::{TerminalColors, TerminalElement};
-use crate::{
+use gpui::{Context, Pixels, Render, ScrollHandle, Window, canvas, div, point, prelude::*, px};
+use terminal::{TerminalCursor, TerminalId};
+use ui_kit::{
     components::{Menu, MenuEntry, MenuItemSpec, ScrollAxis, scroll_viewport},
     theme,
 };
-use gpui::{Context, Pixels, Render, ScrollHandle, Window, canvas, div, point, prelude::*, px};
-use terminal::{TerminalCursor, TerminalId};
 
 /// セル幅を決めるサンプル文字。
 const CELL_SAMPLE: char = 'M';
@@ -186,7 +186,7 @@ impl Render for TerminalFeature {
                         .on_mouse_down(
                             gpui::MouseButton::Left,
                             cx.listener(|this, _, window, cx| {
-                                crate::gpui_compat::focus(window, &this.focus, cx)
+                                ui_kit::gpui_compat::focus(window, &this.focus, cx)
                             }),
                         )
                         .on_mouse_down(
@@ -269,7 +269,7 @@ impl TerminalFeature {
             cx,
             |this, window, cx| {
                 this.request_new_tab(cx);
-                crate::gpui_compat::focus(window, &this.focus, cx);
+                ui_kit::gpui_compat::focus(window, &this.focus, cx);
             },
         ));
         // 特定の profile で始める操作は例外として残す。標準フローは自動起動。
@@ -286,7 +286,7 @@ impl TerminalFeature {
                     this.context_menu = None;
                     this.default_profile = Some(id.clone());
                     this.request_new_tab(cx);
-                    crate::gpui_compat::focus(window, &this.focus, cx);
+                    ui_kit::gpui_compat::focus(window, &this.focus, cx);
                     cx.notify();
                 },
             );
@@ -315,7 +315,7 @@ impl TerminalFeature {
             cx,
             |this, window, cx| {
                 this.send_clipboard(cx);
-                crate::gpui_compat::focus(window, &this.focus, cx);
+                ui_kit::gpui_compat::focus(window, &this.focus, cx);
             },
         ));
         entries.push(menu_entry(
@@ -365,7 +365,7 @@ impl TerminalFeature {
                       cx: &mut Context<TerminalFeature>| {
                     this.attach(id.clone(), cx);
                     this.context_menu = None;
-                    crate::gpui_compat::focus(window, &this.focus, cx);
+                    ui_kit::gpui_compat::focus(window, &this.focus, cx);
                 },
             );
             entries.push(MenuEntry::new(
@@ -393,7 +393,7 @@ impl TerminalFeature {
             cx,
             |this, window, cx| this.confirm_terminate(window, cx),
         ));
-        crate::components::floating_tree(anchor, point(px(0.0), px(0.0))).child(
+        ui_kit::components::floating_tree(anchor, point(px(0.0), px(0.0))).child(
             div()
                 .on_mouse_down_out(cx.listener(|this, _, _, cx| {
                     this.context_menu = None;

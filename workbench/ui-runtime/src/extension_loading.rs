@@ -4,10 +4,10 @@ use std::sync::{Arc, mpsc};
 use desktop_client::ExtensionContributionSession;
 use editor_core::WorkspaceId;
 
-pub(crate) type Loader =
+pub type Loader =
     Arc<dyn Fn(WorkspaceId, u64, ExtensionContributionSession, mpsc::Receiver<()>) + Send + Sync>;
 
-pub(crate) struct ExtensionLoading {
+pub struct ExtensionLoading {
     session: ExtensionContributionSession,
     loader: Loader,
     workspace: Option<WorkspaceId>,
@@ -15,7 +15,7 @@ pub(crate) struct ExtensionLoading {
 }
 
 impl ExtensionLoading {
-    pub(crate) fn new(session: ExtensionContributionSession, loader: Loader) -> Self {
+    pub fn new(session: ExtensionContributionSession, loader: Loader) -> Self {
         Self {
             session,
             loader,
@@ -24,7 +24,7 @@ impl ExtensionLoading {
         }
     }
 
-    pub(crate) fn set_workspace(&mut self, workspace: Option<WorkspaceId>) {
+    pub fn set_workspace(&mut self, workspace: Option<WorkspaceId>) {
         if self.workspace == workspace {
             return;
         }

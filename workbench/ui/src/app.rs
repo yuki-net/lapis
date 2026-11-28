@@ -7,10 +7,7 @@ use gpui::{App, AppContext, Application};
 use crate::root::DesktopRoot;
 
 /// Workspace の view state 共有のハンドル。Desktop は購読 session、Web は watch。
-#[cfg(not(target_family = "wasm"))]
-pub type SessionViewHandle = std::sync::Arc<desktop_client::SessionViewSync>;
-#[cfg(target_family = "wasm")]
-pub type SessionViewHandle = desktop_client::SessionViewWatch;
+pub use ui_runtime::session_view::SessionViewHandle;
 
 pub(crate) use workbench_shell::actions::*;
 pub(crate) use workbench_shell::commands::{EXTRA_COMMANDS, InvokeCommand};

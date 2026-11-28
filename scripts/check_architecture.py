@@ -140,6 +140,7 @@ def layer(manifest, root):
         ("host/extensions-entry/", "infrastructure"),
         ("host/transport/", "transport"),
         ("host/app/", "host"), ("workbench/ui/", "ui"),
+        ("workbench/ui-runtime/", "ui"),
         ("workbench/ui-kit/", "workbench_ui"),
         ("workbench/shell/", "workbench_shell"),
         ("tools/", "tools"),

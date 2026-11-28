@@ -25,7 +25,7 @@ impl<State> Drop for WorkerHandle<State> {
 }
 
 #[cfg(not(target_family = "wasm"))]
-pub(crate) struct ClientWorker<State> {
+pub struct ClientWorker<State> {
     handle: Arc<WorkerHandle<State>>,
 }
 
@@ -40,7 +40,7 @@ impl<State> Clone for ClientWorker<State> {
 
 #[cfg(not(target_family = "wasm"))]
 impl<State: Send + 'static> ClientWorker<State> {
-    pub(crate) fn new(mut state: State) -> Self {
+    pub fn new(mut state: State) -> Self {
         let (sender, receiver) = mpsc::sync_channel::<Job<State>>(QUEUE_CAPACITY);
         let cancelled = Arc::new(AtomicBool::new(false));
         let worker_cancelled = cancelled.clone();
@@ -57,7 +57,7 @@ impl<State: Send + 'static> ClientWorker<State> {
         }
     }
 
-    pub(crate) fn request<Output: Send + 'static>(
+    pub fn request<Output: Send + 'static>(
         &self,
         operation: impl FnOnce(&mut State) -> Result<Output, String> + Send + 'static,
     ) -> mpsc::Receiver<Result<Output, String>> {
@@ -71,7 +71,7 @@ impl<State: Send + 'static> ClientWorker<State> {
         }
     }
 
-    pub(crate) fn try_request<Output: Send + 'static>(
+    pub fn try_request<Output: Send + 'static>(
         &self,
         operation: impl FnOnce(&mut State) -> Result<Output, String> + Send + 'static,
     ) -> Result<mpsc::Receiver<Result<Output, String>>, String> {
@@ -91,7 +91,7 @@ impl<State: Send + 'static> ClientWorker<State> {
 }
 
 #[cfg(target_family = "wasm")]
-pub(crate) struct ClientWorker<State> {
+pub struct ClientWorker<State> {
     state: std::rc::Rc<std::cell::RefCell<State>>,
 }
 
@@ -106,13 +106,13 @@ impl<State> Clone for ClientWorker<State> {
 
 #[cfg(target_family = "wasm")]
 impl<State: 'static> ClientWorker<State> {
-    pub(crate) fn new(state: State) -> Self {
+    pub fn new(state: State) -> Self {
         Self {
             state: std::rc::Rc::new(std::cell::RefCell::new(state)),
         }
     }
 
-    pub(crate) fn request<Output: 'static>(
+    pub fn request<Output: 'static>(
         &self,
         operation: impl FnOnce(&mut State) -> Result<Output, String> + 'static,
     ) -> mpsc::Receiver<Result<Output, String>> {
@@ -127,7 +127,7 @@ impl<State: 'static> ClientWorker<State> {
     }
 
     /// ブラウザーにはworker threadが無いため、同じthreadで実行して結果を返す。
-    pub(crate) fn try_request<Output: 'static>(
+    pub fn try_request<Output: 'static>(
         &self,
         operation: impl FnOnce(&mut State) -> Result<Output, String> + 'static,
     ) -> Result<mpsc::Receiver<Result<Output, String>>, String> {
@@ -139,15 +139,15 @@ impl<State: 'static> ClientWorker<State> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct RequestToken {
+pub struct RequestToken {
     generation: u64,
     sequence: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct EditEpoch(u64);
+pub struct EditEpoch(u64);
 
-pub(crate) struct EditChain {
+pub struct EditChain {
     epoch: EditEpoch,
     broken: bool,
 }
@@ -162,11 +162,11 @@ impl Default for EditChain {
 }
 
 impl EditChain {
-    pub(crate) fn epoch(&self) -> EditEpoch {
+    pub fn epoch(&self) -> EditEpoch {
         self.epoch
     }
 
-    pub(crate) fn restart(&mut self) -> EditEpoch {
+    pub fn restart(&mut self) -> EditEpoch {
         self.epoch.0 = self
             .epoch
             .0
@@ -176,7 +176,7 @@ impl EditChain {
         self.epoch
     }
 
-    pub(crate) fn apply<Output>(
+    pub fn apply<Output>(
         &mut self,
         epoch: EditEpoch,
         operation: impl FnOnce() -> Result<Output, String>,
@@ -193,20 +193,20 @@ impl EditChain {
 }
 
 #[derive(Default)]
-pub(crate) struct ResponseGate {
+pub struct ResponseGate {
     generation: u64,
     issued: u64,
     applied: u64,
 }
 
 impl ResponseGate {
-    pub(crate) fn invalidate(&mut self) {
+    pub fn invalidate(&mut self) {
         self.generation = self.generation.wrapping_add(1);
         self.issued = 0;
         self.applied = 0;
     }
 
-    pub(crate) fn issue(&mut self) -> RequestToken {
+    pub fn issue(&mut self) -> RequestToken {
         self.issued = self
             .issued
             .checked_add(1)
@@ -217,7 +217,7 @@ impl ResponseGate {
         }
     }
 
-    pub(crate) fn accept(&mut self, token: RequestToken) -> bool {
+    pub fn accept(&mut self, token: RequestToken) -> bool {
         if token.generation != self.generation
             || token.sequence != self.issued
             || token.sequence <= self.applied

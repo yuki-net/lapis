@@ -10,11 +10,11 @@
 //! (U+2800–U+28FF) を 1 セル幅で持つフォントを選んでいる。
 
 /// 同梱フォントの family 名。GPUI はこの名前でフォントを引く。
-pub(crate) const FAMILY: &str = "Cascadia Mono";
+pub const FAMILY: &str = "Cascadia Mono";
 
 /// 起動時に読み込む同梱フォント。通常表示と強調表示を賄う。
 #[cfg(target_family = "wasm")]
-pub(crate) fn fonts() -> Vec<std::borrow::Cow<'static, [u8]>> {
+pub fn fonts() -> Vec<std::borrow::Cow<'static, [u8]>> {
     vec![
         std::borrow::Cow::Borrowed(include_bytes!("../assets/CascadiaMono-Regular.ttf")),
         std::borrow::Cow::Borrowed(include_bytes!("../assets/CascadiaMono-Bold.ttf")),

@@ -8,8 +8,9 @@ scripts/check_architecture.py は crate 間の依存方向に加え、Desktop La
 | --- | --- | --- |
 | `apps/desktop/` | Desktop の起動 entry・Composition Root・表示状態の保存 | 共通 UI の Window / Panel 実装、Host 上の実行資源 |
 | `workbench/state/`・`workbench/ui/` | Client の Feature 実装、Resource への配線、表示 cache | Host 上の実行資源、共通 Window / Panel の実装 |
+| `workbench/ui-runtime/` | Client の worker（`ClientWorker` / `ResponseGate`）、Host 共有 view の購読（`SessionViewHandle`）、設定の保存と購読（settings coordinator / sources）、拡張宣言の読み込み状態 | Feature の画面、Host の正規状態 |
 | `workbench/shell/` | Window / Panel / Tab の状態、Dock 配置、Shell の描画 | Feature の実装、Host の正規状態 |
-| `workbench/ui-kit/` | 共通 Widget、Theme / Token、通知・ローカライズの表示基盤 | Feature 固有の画面、Host の判断 |
+| `workbench/ui-kit/` | 共通 Widget、Theme / Token、通知・ローカライズの表示基盤、同梱フォント（Cascadia Mono）の family と読み込み | Feature 固有の画面、Host の判断 |
 | `tools/devtools/` | 開発時のみ使う Inspector・診断 UI（desktop-ui から `#[path]` で読み込む） | 製品の画面構成、Host の正規状態 |
 | `tools/wasm-smoke/` | Web の端子・接続を検証する Wasm smoke クレート | 製品の画面構成、Host の正規状態 |
 | `apps/web/` | Web の Wasm entry（ページ起動、Host 接続、prototype backend）と配信ページ | Desktop と共通の UI 実装、Host の正規状態 |
@@ -173,7 +174,8 @@ WindowGroup の再起動復元は未実装。後続では group / window の永�
 
 - `workbench/ui` は単一 crate（`desktop-ui`）のまま、Dashboard の Layout と Window の所有を Shell が担う。target 固有の起動 entry は `apps/desktop/app`（Desktop）と `apps/web/wasm`（crate `web`、Web）が持つ。
 - Terminal と Git の UI と Client 状態は `extensions/<機能>/ui` / `extensions/<機能>/state` に置き、`workbench/ui` / `workbench/state` から `#[path]` で読み込む。モジュールパスと crate 構成は変えず、crate 抽出は次の段階で行う。
-- `kit` は tokens / theme / components / `LayoutProfile` / `InteractionPolicy` を持ち、Desktop と Web の両方から使う。kit は Host や Client の状態を所有しない。
+- `workbench/ui-runtime`（crate `ui-runtime`）は Client の worker、Host 共有 view の購読、設定の保存を所有する。`workbench/ui` は従来のモジュールパスを保つため再エクスポートするが、`extensions/terminal/ui` は `ui_runtime::*` / `ui_kit::*` / `workbench_shell::*` を直接参照し、`desktop-ui` の内部パスへ依存しない。crate 抽出（F-4 / F-5）は次の段階で行う。
+- `kit` は tokens / theme / components / `LayoutProfile` / `InteractionPolicy` を持ち、Desktop と Web の両方から使う。kit は Host や Client の状態を所有しない。Web の Terminal が使う同梱フォント（`bundled_font`）も kit が持つ。
 - `apps/desktop/app` はネイティブ window の起動（`run`）と Composition Root を持ち、`desktop_ui::desktop_application` / `initialize` / `open_desktop_window` / `on_last_window_closed` をイベントループから呼ぶ。
 - `workbench/ui/src/desktop` は window options と `window_host`（Window と Feature の所有、WindowGroup）を持つ。`window_host` は両 target の Shell / Root が共有するため、Desktop 専用の entry として切り出さない。
 - Web の起動（`run_web`）、wasm 用の backend 組み立て、prototype backend、Host 接続の wasm entry は `apps/web/wasm`（crate `web`）が持つ。ネイティブではビルドしない。

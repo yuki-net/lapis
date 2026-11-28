@@ -1,0 +1,31 @@
+[package]
+name = "ui-runtime"
+version.workspace = true
+edition.workspace = true
+description.workspace = true
+license.workspace = true
+
+[features]
+# desktop-ui のテストが共有 fixture を使うための公開。通常のビルドでは持たない。
+testing = []
+
+[dependencies]
+desktop-client = { path = "../state" }
+document = { path = "../../protocol/types/document" }
+editor-core = { path = "../../protocol/types/editor-core" }
+extension-ui-contract = { path = "../../protocol/types/extension-ui" }
+git = { package = "git-contract", path = "../../extensions/git/contract" }
+settings = { path = "../../protocol/types/settings" }
+terminal = { package = "terminal-contract", path = "../../extensions/terminal/contract" }
+ui-kit = { path = "../ui-kit" }
+workspace = { path = "../../protocol/types/workspace" }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+gpui.workspace = true
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+gpui_preview = { package = "gpui-pre", version = "=0.3.9", default-features = false }
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+serde_json.workspace = true

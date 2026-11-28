@@ -25,3 +25,4 @@ gloo-timers = { version = "0.3", features = ["futures"] }
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
+ttf-parser = "0.25"

@@ -13,7 +13,7 @@ use extension_ui_contract::ViewInstanceId;
 use gpui::{AnyView, App, Subscription};
 
 use super::{TerminalFeature, TerminalFeatureEvent, TerminalProfileCatalog};
-use crate::extension_ui::{ViewLifecycle, ViewNotifier, ViewRequest};
+use workbench_shell::extension_ui::{ViewLifecycle, ViewNotifier, ViewRequest};
 
 /// ターミナルタブを作るときのコンテキスト。Task 切替で更新する。
 #[derive(Clone, Debug)]
@@ -351,7 +351,7 @@ mod tests {
     fn new_tab_event_becomes_a_request(cx: &mut gpui::TestAppContext) {
         let (mut registry, instance) = cx.update(|cx| {
             let lifecycle = lifecycle();
-            let mut registry = crate::extension_ui::FeatureRegistry::default();
+            let mut registry = workbench_shell::extension_ui::FeatureRegistry::default();
             registry.register_view_lifecycle("example.extension.view".into(), lifecycle.clone());
             let instance = ViewInstanceId::new("terminal:one");
             let view = lifecycle.borrow_mut().create(&instance, cx).unwrap();

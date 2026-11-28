@@ -1,7 +1,7 @@
 #[derive(Default)]
 pub(super) struct TerminalRequests {
-    pub(super) gate: crate::client_adapter::ResponseGate,
-    poll_gate: crate::client_adapter::ResponseGate,
+    pub(super) gate: ui_runtime::client_adapter::ResponseGate,
+    poll_gate: ui_runtime::client_adapter::ResponseGate,
     poll_pending: bool,
     pub(super) pending_actions: usize,
     pub(super) context_unavailable: bool,
@@ -18,17 +18,17 @@ pub(super) enum AutoStart {
 }
 
 impl TerminalRequests {
-    pub(super) fn begin_action(&mut self) -> crate::client_worker::RequestToken {
+    pub(super) fn begin_action(&mut self) -> ui_runtime::client_worker::RequestToken {
         self.pending_actions += 1;
         self.gate.issue()
     }
 
-    pub(super) fn finish_action(&mut self, token: crate::client_worker::RequestToken) -> bool {
+    pub(super) fn finish_action(&mut self, token: ui_runtime::client_worker::RequestToken) -> bool {
         self.pending_actions = self.pending_actions.saturating_sub(1);
         self.gate.accept(token)
     }
 
-    pub(super) fn begin_poll(&mut self) -> Option<crate::client_worker::RequestToken> {
+    pub(super) fn begin_poll(&mut self) -> Option<ui_runtime::client_worker::RequestToken> {
         // 応答は受理だけなので、進行中の action が画面取得を妨げない。
         // poll は専用の gate を使い、action の結果を上書きしない。
         if self.context_unavailable || self.poll_pending {
@@ -38,7 +38,7 @@ impl TerminalRequests {
         Some(self.poll_gate.issue())
     }
 
-    pub(super) fn finish_poll(&mut self, token: crate::client_worker::RequestToken) -> bool {
+    pub(super) fn finish_poll(&mut self, token: ui_runtime::client_worker::RequestToken) -> bool {
         // 古い応答で新しい poll の pending を解除しない。
         if !self.poll_gate.accept(token) {
             return false;
