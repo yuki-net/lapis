@@ -11,6 +11,7 @@ use terminal_session_api::v1::{
     self, Exit, IdRequest, ListRequest, ListResponse, ReadRequest, ReadResponse, ResizeRequest,
     Session as SessionInfo, StartRequest, StartResponse, WriteRequest,
 };
+use terminal_types::{TerminalError, TerminalProfile, TerminalProfileId, TerminalProfiles};
 
 /// 実行アダプターが公開された Host 能力へ接続する。
 pub trait TerminalHost {
@@ -74,6 +75,25 @@ pub mod sessions {
         pub exit: Option<ExitStatus>,
         pub read_error: Option<String>,
         pub write_error: Option<String>,
+    }
+}
+
+/// 要求された profile を Host が公開したものから解決する。未指定なら既定 profile。
+///
+/// 未知の ID は Host が公開していない profile として拒否する。既定 profile が
+/// 未設定、または一覧に存在しない場合は `None` を返し、呼び出し側が起動可否を決める。
+pub fn resolve_profile<'a>(
+    profiles: &'a TerminalProfiles,
+    requested: Option<&TerminalProfileId>,
+) -> Result<Option<&'a TerminalProfile>, TerminalError> {
+    match requested {
+        Some(id) => profiles.find(id).map(Some).ok_or_else(|| {
+            TerminalError::new(format!(
+                "Terminal profile が見つかりません: {}",
+                id.as_str()
+            ))
+        }),
+        None => Ok(profiles.default.as_ref().and_then(|id| profiles.find(id))),
     }
 }
 
@@ -491,6 +511,43 @@ impl TerminalLogic {
 mod tests {
     use super::*;
     use std::{cell::RefCell, rc::Rc};
+
+    #[test]
+    fn profiles_resolve_only_ids_that_the_host_published() {
+        let profiles = TerminalProfiles::new(
+            vec![
+                TerminalProfile::new("default", "Default", "sh"),
+                TerminalProfile::new("zsh", "zsh", "zsh").with_args(["-l"]),
+            ],
+            Some(TerminalProfileId::new("default")),
+        );
+        assert_eq!(
+            resolve_profile(&profiles, None)
+                .unwrap()
+                .map(|profile| profile.id.as_str()),
+            Some("default")
+        );
+        assert_eq!(
+            resolve_profile(&profiles, Some(&TerminalProfileId::new("zsh")))
+                .unwrap()
+                .unwrap()
+                .args,
+            vec!["-l"]
+        );
+        assert!(
+            resolve_profile(&profiles, Some(&TerminalProfileId::new("missing"))).is_err(),
+            "unknown profile IDs must be rejected"
+        );
+    }
+
+    #[test]
+    fn profiles_without_a_published_default_resolve_to_none() {
+        let profiles = TerminalProfiles::new(
+            vec![TerminalProfile::new("bash", "bash", "bash")],
+            Some(TerminalProfileId::new("missing")),
+        );
+        assert!(resolve_profile(&profiles, None).unwrap().is_none());
+    }
 
     struct FakeHost(Rc<RefCell<Vec<String>>>);
     impl TerminalHost for FakeHost {

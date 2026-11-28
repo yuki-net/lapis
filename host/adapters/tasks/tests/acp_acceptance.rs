@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use editor_core::{ConversationId, ExecutionId, TaskId, WorkspaceId};
 use local_acp::opencode_spec;
 use local_tasks::{LocalTaskBackend, run_task_worker};
-use task::{Execution, ExecutionStatus, Task};
+use task::{Execution, ExecutionStatus, Task, TaskEvent};
 use task_state::{TaskBackend, TaskRecord};
 
 /// OpenCode の実行ファイルが見つからなければ `None`。
@@ -121,7 +121,12 @@ fn opencode_answers_a_prompt_through_the_acp_boundary() {
     let text = record
         .events
         .iter()
-        .map(|event| event.event.display_text())
+        .filter_map(|event| match &event.event {
+            TaskEvent::MessageDelta { text }
+            | TaskEvent::ReasoningDelta { text }
+            | TaskEvent::CommandOutput { text } => Some(text.as_str()),
+            _ => None,
+        })
         .collect::<String>();
     // display までのデータの流れを可視化する（失敗時のみ表示される）。
     println!("{text}");

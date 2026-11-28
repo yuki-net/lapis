@@ -402,7 +402,11 @@ fn run_task_smoke(arguments: &[std::ffi::OsString]) {
             if event.sequence <= last_sequence {
                 continue;
             }
-            println!("{} {}", event.sequence, event.event.display_text());
+            println!(
+                "{} {}",
+                event.sequence,
+                desktop_ui::event_text(&event.event)
+            );
             last_sequence = event.sequence;
         }
         let execution_status = record.execution.status;
@@ -431,7 +435,10 @@ fn run_task_smoke(arguments: &[std::ffi::OsString]) {
             }
         }
         if record.execution.status.is_terminal() {
-            println!("status={}", record.execution.status.label());
+            println!(
+                "status={}",
+                desktop_ui::status_label(record.execution.status)
+            );
             let expected = if cancel_on_running {
                 task::ExecutionStatus::Cancelled
             } else {

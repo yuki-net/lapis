@@ -447,7 +447,9 @@ mod tests {
                     .content(text_content("all green")),
             ))
             .expect("initial completion must be displayed");
-        let text = event.display_text();
+        let TaskEvent::MessageDelta { text } = event else {
+            panic!("initial completion must be reported as a message delta");
+        };
         assert!(
             text.contains("[完了]"),
             "completion label missing: {text:?}"

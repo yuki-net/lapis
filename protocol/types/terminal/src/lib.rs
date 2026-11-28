@@ -104,22 +104,6 @@ impl TerminalProfiles {
     pub fn find(&self, id: &TerminalProfileId) -> Option<&TerminalProfile> {
         self.profiles.iter().find(|profile| &profile.id == id)
     }
-
-    /// 要求された profile を解決する。未指定なら既定 profile。
-    pub fn resolve(
-        &self,
-        requested: Option<&TerminalProfileId>,
-    ) -> Result<Option<&TerminalProfile>, TerminalError> {
-        match requested {
-            Some(id) => self.find(id).map(Some).ok_or_else(|| {
-                TerminalError::new(format!(
-                    "Terminal profile が見つかりません: {}",
-                    id.as_str()
-                ))
-            }),
-            None => Ok(self.default.as_ref().and_then(|id| self.find(id))),
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -499,37 +483,6 @@ impl std::error::Error for TerminalError {}
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn profiles_resolve_only_ids_that_the_host_published() {
-        let profiles = TerminalProfiles::new(
-            vec![
-                TerminalProfile::new("default", "Default", "sh"),
-                TerminalProfile::new("zsh", "zsh", "zsh").with_args(["-l"]),
-            ],
-            Some(TerminalProfileId::new("default")),
-        );
-        assert_eq!(
-            profiles
-                .resolve(None)
-                .unwrap()
-                .map(|profile| profile.id.as_str()),
-            Some("default")
-        );
-        assert_eq!(
-            profiles
-                .resolve(Some(&TerminalProfileId::new("zsh")))
-                .unwrap()
-                .unwrap()
-                .args,
-            vec!["-l"]
-        );
-        assert!(
-            profiles
-                .resolve(Some(&TerminalProfileId::new("missing")))
-                .is_err()
-        );
-    }
 
     #[test]
     fn terminal_profile_serializes_env_and_args() {

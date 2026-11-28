@@ -28,18 +28,6 @@ impl ExecutionStatus {
     pub fn is_terminal(self) -> bool {
         matches!(self, Self::Succeeded | Self::Failed | Self::Cancelled)
     }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Queued => "待機中",
-            Self::Running => "実行中",
-            Self::WaitingForInput => "入力待ち",
-            Self::WaitingForApproval => "承認待ち",
-            Self::Succeeded => "成功",
-            Self::Failed => "失敗",
-            Self::Cancelled => "取消済み",
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -48,15 +36,6 @@ pub enum TaskMode {
     #[default]
     Default,
     Plan,
-}
-
-impl TaskMode {
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Default => "Default",
-            Self::Plan => "Plan",
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -122,30 +101,6 @@ pub enum TaskEvent {
     Error {
         message: String,
     },
-}
-
-impl TaskEvent {
-    pub fn display_text(&self) -> String {
-        match self {
-            Self::StatusChanged { status } => format!("状態: {}", status.label()),
-            Self::MessageDelta { text }
-            | Self::ReasoningDelta { text }
-            | Self::CommandOutput { text } => text.clone(),
-            Self::CommandCompleted { command, success } => format!(
-                "{}: {command}",
-                if *success {
-                    "コマンド完了"
-                } else {
-                    "コマンド失敗"
-                }
-            ),
-            Self::FileChanged { path } => format!("ファイル変更: {path}"),
-            Self::InputRequested { prompt, .. } => format!("入力が必要です: {prompt}"),
-            Self::ApprovalRequested { summary, .. } => format!("承認が必要です: {summary}"),
-            Self::Warning { message } => format!("警告: {message}"),
-            Self::Error { message } => format!("エラー: {message}"),
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

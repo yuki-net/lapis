@@ -185,8 +185,7 @@ impl TerminalService {
             return Err(TerminalError::new("missing authenticated context"));
         }
         let profiles = self.profiles()?;
-        let profile = profiles
-            .resolve(profile)?
+        let profile = terminal_host::resolve_profile(&profiles, profile)?
             .ok_or_else(|| TerminalError::new("No Terminal profile is available"))?
             .clone();
         let size = normalized_size(TerminalSize::new(columns, rows));
