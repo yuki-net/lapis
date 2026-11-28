@@ -2196,9 +2196,7 @@ dependencies = [
  "task",
  "tempfile",
  "terminal-contract",
- "terminal-portable-renderer",
- "terminal-renderer",
- "terminal-session-api",
+ "terminal-state",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
@@ -2240,6 +2238,7 @@ dependencies = [
  "syntect",
  "task",
  "terminal-contract",
+ "terminal-ui",
  "tracing",
  "tracing-subscriber",
  "ui-kit",
@@ -9314,11 +9313,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "terminal-state"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "terminal-contract",
+ "terminal-portable-renderer",
+ "terminal-renderer",
+ "terminal-session-api",
+]
+
+[[package]]
 name = "terminal-types"
 version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "terminal-ui"
+version = "0.1.0"
+dependencies = [
+ "desktop-client",
+ "editor-core",
+ "extension-ui-contract",
+ "futures-util",
+ "gpui",
+ "gpui-pre",
+ "serde_json",
+ "settings",
+ "terminal-contract",
+ "terminal-state",
+ "ui-kit",
+ "ui-runtime",
+ "workbench-shell",
 ]
 
 [[package]]

@@ -27,6 +27,8 @@ members = [
     "extensions/terminal/host",
     "extensions/terminal/portable-renderer",
     "extensions/terminal/renderer",
+    "extensions/terminal/state",
+    "extensions/terminal/ui",
 ]
 exclude = ["vendor/gpui", "vendor/portable-pty"]
 resolver = "3"

@@ -16,10 +16,10 @@ STAGES = ("architecture", "format", "check", "test", "lint", "build")
 # surface → cargo scopeのマップ
 SURFACE_SCOPES = {
     "repository": [],  # repositoryはcargoコマンドを使わない
-    "rust_core": ["--workspace", "--all-targets", "--exclude", "lapis", "--exclude", "desktop-ui", "--exclude", "host", "--exclude", "ui-kit", "--exclude", "ui-runtime", "--exclude", "workbench-shell"],
+    "rust_core": ["--workspace", "--all-targets", "--exclude", "lapis", "--exclude", "desktop-ui", "--exclude", "host", "--exclude", "ui-kit", "--exclude", "ui-runtime", "--exclude", "workbench-shell", "--exclude", "terminal-ui"],
     "host": ["-p", "host", "--all-targets"],
-    "desktop": ["-p", "lapis", "--all-targets", "-p", "desktop-ui", "-p", "lapis-launcher", "-p", "ui-kit", "-p", "ui-runtime", "-p", "workbench-shell"],
-    "backend": ["--workspace", "--all-targets", "--exclude", "lapis", "--exclude", "desktop-ui", "--exclude", "ui-kit", "--exclude", "ui-runtime", "--exclude", "workbench-shell"],
+    "desktop": ["-p", "lapis", "--all-targets", "-p", "desktop-ui", "-p", "lapis-launcher", "-p", "ui-kit", "-p", "ui-runtime", "-p", "workbench-shell", "-p", "terminal-ui"],
+    "backend": ["--workspace", "--all-targets", "--exclude", "lapis", "--exclude", "desktop-ui", "--exclude", "ui-kit", "--exclude", "ui-runtime", "--exclude", "workbench-shell", "--exclude", "terminal-ui"],
 }
 
 

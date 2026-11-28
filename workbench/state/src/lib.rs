@@ -13,8 +13,6 @@ mod extensions;
 mod process;
 mod settings_resolve;
 mod settings_store;
-#[path = "../../../extensions/terminal/state/terminal_extension.rs"]
-pub mod terminal_extension;
 mod update;
 mod view_state;
 mod web_access;
@@ -34,6 +32,8 @@ pub use session_view::{SessionViewCursor, SessionViewReplica, SessionViewWatch};
 pub use session_view::{SessionViewSession, SessionViewSync};
 pub use settings_resolve::{ResolvedSetting, ResolvedSettings};
 pub use settings_store::{SettingsModel, SettingsWatch};
+pub use terminal_state::terminal_extension;
+pub use terminal_state::{RestoredTerminal, TerminalInputFailure, TerminalSession};
 pub use update::{UpdateController, UpdateStatus, UpdateWatch};
 pub use view_state::{DocumentViewState, WorkspaceStateRepository, WorkspaceViewState};
 pub use web_access::{
@@ -57,8 +57,6 @@ mod editor_session;
 mod search_session;
 mod settings_session;
 mod task_session;
-#[path = "../../../extensions/terminal/state/terminal_session.rs"]
-mod terminal_session;
 
 pub use editor_session::{
     DocumentCloseFailure, DocumentCloseProgress, DocumentCloseStage, DocumentTab, EditorSession,
@@ -66,7 +64,6 @@ pub use editor_session::{
 pub use search_session::WorkspaceSearchSession;
 pub use settings_session::SettingsSession;
 pub use task_session::TaskSession;
-pub use terminal_session::{RestoredTerminal, TerminalInputFailure, TerminalSession};
 
 #[cfg(test)]
 mod tests;
