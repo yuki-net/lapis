@@ -11,7 +11,6 @@ use std::time::Duration;
 
 use lapis_launcher::{ManifestInfo, StageOptions, Staged, Verifier};
 
-/// manifest と package の取得元。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ManifestSource {
     /// GitHub Releases の asset。
@@ -27,7 +26,6 @@ pub enum ManifestSource {
 }
 
 impl ManifestSource {
-    /// GitHub Releases の既定の配布元。
     pub const GITHUB_BASE: &'static str = "https://github.com/yuki-net/lapis/releases";
 
     /// 設定値から取得元を組み立てる。location が無い取得元は既定を使う。
