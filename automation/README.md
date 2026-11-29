@@ -1,13 +1,6 @@
 # automation
 
-Issue → 実装 → レビュー → マージを自動化するための設定・手順。
-
-## 状態
-
-- **M1（この PR）**: 仕様・policy・roles・App 手順・鍵の手順・skill・秘密混入テスト
-- M2 以降: 別ユーザー `orcaworker` + Orca pair、ブローカー、App 作成、dispatch、reviewer
-
-dispatch / reviewer の実行コードはまだ無い。M2〜M4 で `automation/` と `reviewer/` に足す。
+Issue → 実装 → レビュー → マージを自動化するための設定・手順。役割と人間承認の境界は [docs/specs/automation.md](../docs/specs/automation.md) を正本とする。
 
 ## 読む順
 
