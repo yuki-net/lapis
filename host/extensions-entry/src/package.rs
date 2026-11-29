@@ -55,6 +55,9 @@ const MANIFEST_FIELDS: [&str; 8] = [
     "key_id",
     "signature",
 ];
+/// 必須ではない manifest の field。省略時の意味（`bundled` は false）が決まっている
+/// ため、旧 package もそのまま読める。
+const OPTIONAL_MANIFEST_FIELDS: [&str; 1] = ["bundled"];
 const REQUIREMENT_FIELDS: [&str; 3] = ["contract", "minimum", "maximum"];
 const FILE_FIELDS: [&str; 2] = ["path", "sha256"];
 
@@ -93,6 +96,9 @@ pub struct PackageManifest {
     pub requires: Vec<ContractRequirement>,
     /// 拡張が利用を希望する能力。宣言だけでは権限を与えない。
     pub capabilities: Vec<PackageCapability>,
+    /// Host に同梱される package の宣言。取り外し対象でないことを目録へ写す。
+    /// 省略時は false。
+    pub bundled: bool,
     pub files: Vec<PackageFile>,
 }
 
@@ -120,6 +126,17 @@ enum InstallPolicy {
     Missing,
     BundledUpgrade,
     DevelopmentRefresh,
+}
+
+impl InstallPolicy {
+    /// Host が同梱物として導入する登録か。この経路でだけ manifest の `bundled`
+    /// 宣言を目録へ写す（利用者が手動で導入した package が同梱扱いにならないため）。
+    fn is_bundled(self) -> bool {
+        matches!(
+            self,
+            Self::Missing | Self::BundledUpgrade | Self::DevelopmentRefresh
+        )
+    }
 }
 
 impl VerifiedPackage {
@@ -512,6 +529,8 @@ impl ExtensionLoader {
                 }
             }
         }
+        // manifest が `bundled` を宣言しても、同梱経路の登録でだけ目録へ写す。
+        let bundled = manifest.bundled && policy.is_bundled();
         match self.contracts.check(&manifest.requires) {
             Ok(()) => {
                 // 展開先の実体を先に用意し、目録を書けたときだけ置き換える。目録を
@@ -531,11 +550,14 @@ impl ExtensionLoader {
                     return Err(PackageError::Catalog(error));
                 }
                 let result = (|| -> Result<(), PackageError> {
-                    catalog.register(ExtensionEntry::new(
-                        manifest.id.clone(),
-                        manifest.version.clone(),
-                        ExtensionState::installed(enabled),
-                    ))?;
+                    catalog.register(
+                        ExtensionEntry::new(
+                            manifest.id.clone(),
+                            manifest.version.clone(),
+                            ExtensionState::installed(enabled),
+                        )
+                        .with_bundled(bundled),
+                    )?;
                     crate::journal::advance(
                         catalog.root(),
                         &manifest.id,
@@ -592,11 +614,14 @@ impl ExtensionLoader {
                     // 目録を先に「非互換」へ変え、その後に旧版の実体を消す。順序を逆に
                     // すると、目録を書けなかったときに「導入済みなのに実体が無い」状態を
                     // 残す。拡張データは再導入で引き継げるよう消さない。
-                    catalog.register(ExtensionEntry::new(
-                        manifest.id.clone(),
-                        manifest.version.clone(),
-                        ExtensionState::incompatible(),
-                    ))?;
+                    catalog.register(
+                        ExtensionEntry::new(
+                            manifest.id.clone(),
+                            manifest.version.clone(),
+                            ExtensionState::incompatible(),
+                        )
+                        .with_bundled(bundled),
+                    )?;
                     remove_directory(&catalog.installed_directory(&manifest.id)?)?;
                 }
                 Ok(Some(InstallOutcome::Incompatible {
@@ -657,11 +682,14 @@ impl ExtensionLoader {
         let result = (|| -> Result<(), PackageError> {
             backup_removal(catalog, id)?;
             crate::journal::advance(catalog.root(), id, PendingPhase::BackedUp)?;
-            catalog.register(ExtensionEntry::new(
-                entry.id.clone(),
-                entry.version,
-                ExtensionState::unavailable(),
-            ))?;
+            catalog.register(
+                ExtensionEntry::new(
+                    entry.id.clone(),
+                    entry.version,
+                    ExtensionState::unavailable(),
+                )
+                .with_bundled(entry.bundled),
+            )?;
             crate::journal::advance(catalog.root(), id, PendingPhase::Swapped)?;
             Ok(())
         })();
@@ -874,15 +902,17 @@ fn parse_manifest(
             object.get("schema").unwrap_or(&Value::Null)
         )));
     }
-    let mut fields = if unsigned && allow_unsigned {
+    let mut required = if unsigned && allow_unsigned {
         MANIFEST_FIELDS[..6].to_vec()
     } else {
         MANIFEST_FIELDS.to_vec()
     };
     if schema == Some(CAPABILITY_PACKAGE_SCHEMA) {
-        fields.push("capabilities");
+        required.push("capabilities");
     }
-    reject_unknown_and_missing(object, &fields, "manifest")?;
+    let mut allowed = required.clone();
+    allowed.extend(OPTIONAL_MANIFEST_FIELDS);
+    reject_unknown_and_missing(object, &required, &allowed, "manifest")?;
     if !unsigned || !allow_unsigned {
         let key_id = object["key_id"]
             .as_str()
@@ -911,6 +941,13 @@ fn parse_manifest(
     } else {
         Vec::new()
     };
+    let bundled = match object.get("bundled") {
+        None | Some(Value::Bool(false)) => false,
+        Some(Value::Bool(true)) => true,
+        Some(_) => {
+            return Err(PackageError::Malformed("bundled は bool が必要です".into()));
+        }
+    };
     let files = parse_files(&object["files"])?;
     Ok(PackageManifest {
         kind,
@@ -918,6 +955,7 @@ fn parse_manifest(
         version,
         requires,
         capabilities,
+        bundled,
         files,
     })
 }
@@ -934,7 +972,7 @@ fn parse_capabilities(value: &Value) -> Result<Vec<PackageCapability>, PackageEr
         let object = entry
             .as_object()
             .ok_or_else(|| PackageError::Malformed("capability は object が必要です".into()))?;
-        reject_unknown_and_missing(object, &["id", "version"], "capability")?;
+        reject_unknown_and_missing(object, &["id", "version"], &["id", "version"], "capability")?;
         let id: crate::ContractId =
             serde_json::from_value(object["id"].clone()).map_err(|error| {
                 PackageError::Malformed(format!("capability ID が不正です: {error}"))
@@ -975,7 +1013,7 @@ fn parse_requirements(value: &Value) -> Result<Vec<ContractRequirement>, Package
         let object = item
             .as_object()
             .ok_or_else(|| PackageError::Malformed("requires の項目が object でない".to_owned()))?;
-        reject_unknown_and_missing(object, &REQUIREMENT_FIELDS, "requires")?;
+        reject_unknown_and_missing(object, &REQUIREMENT_FIELDS, &REQUIREMENT_FIELDS, "requires")?;
         let contract: crate::ContractId = serde_json::from_value(object["contract"].clone())
             .map_err(|error| PackageError::Malformed(format!("contract が不正: {error}")))?;
         let minimum = semver::Version::parse(
@@ -1008,7 +1046,7 @@ fn parse_files(value: &Value) -> Result<Vec<PackageFile>, PackageError> {
         let object = item
             .as_object()
             .ok_or_else(|| PackageError::Malformed("files の項目が object でない".to_owned()))?;
-        reject_unknown_and_missing(object, &FILE_FIELDS, "files")?;
+        reject_unknown_and_missing(object, &FILE_FIELDS, &FILE_FIELDS, "files")?;
         let path = object["path"]
             .as_str()
             .ok_or_else(|| PackageError::Malformed("path が文字列でない".to_owned()))?;
@@ -1191,15 +1229,16 @@ fn sha256_hex(bytes: &[u8]) -> String {
 
 fn reject_unknown_and_missing(
     object: &serde_json::Map<String, Value>,
-    fields: &[&str],
+    required: &[&str],
+    allowed: &[&str],
     label: &str,
 ) -> Result<(), PackageError> {
-    if let Some(unknown) = object.keys().find(|key| !fields.contains(&key.as_str())) {
+    if let Some(unknown) = object.keys().find(|key| !allowed.contains(&key.as_str())) {
         return Err(PackageError::Malformed(format!(
             "{label} に未知の field: {unknown}"
         )));
     }
-    if let Some(missing) = fields.iter().find(|field| !object.contains_key(**field)) {
+    if let Some(missing) = required.iter().find(|field| !object.contains_key(**field)) {
         return Err(PackageError::Malformed(format!(
             "{label} に field が足りない: {missing}"
         )));

@@ -97,6 +97,11 @@ pub struct HostExtension {
     /// この field を書かない旧い Host の宣言は `false` として読む。
     #[serde(default)]
     pub incompatible: bool,
+    /// Host に同梱された拡張。取り外し対象ではなく、ストアではバッジ表示だけを行う。
+    ///
+    /// この field を書かない旧い Host の宣言は `false` として読む。
+    #[serde(default)]
+    pub bundled: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -227,6 +232,7 @@ mod tests {
                 enabled: false,
                 active: None,
                 incompatible: false,
+                bundled: true,
             }],
             contributions: vec![HostExtensionContributions {
                 extension_id: "dev.example.terminal".to_owned(),
@@ -264,6 +270,7 @@ mod tests {
         )
         .unwrap();
         assert!(!declaration.incompatible);
+        assert!(!declaration.bundled);
         let old_response: HostExtensionsListResponse =
             serde_json::from_str(r#"{"extensions":[]}"#).unwrap();
         assert!(old_response.contributions.is_empty());

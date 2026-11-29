@@ -9,7 +9,8 @@ use crate::{ExtensionCatalog, ExtensionEntry, ExtensionState};
 ///
 /// `installed` / `enabled` / `incompatible` は目録の状態をそのまま写す。`incompatible`
 /// は「package は読めたが互換性がなく、実体を置いていない」ことを表し、このとき
-/// `installed` と `enabled` はどちらも false になる。
+/// `installed` と `enabled` はどちらも false になる。`bundled` は Host 同梱 package として
+/// 導入された宣言であり、取り外し対象でないことを Client の表示で示す。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExtensionDeclaration {
     pub id: String,
@@ -17,6 +18,7 @@ pub struct ExtensionDeclaration {
     pub installed: bool,
     pub enabled: bool,
     pub incompatible: bool,
+    pub bundled: bool,
 }
 
 /// 目録の全 declaration。`id` の順に並べる。
@@ -57,6 +59,7 @@ fn declaration(entry: &ExtensionEntry) -> ExtensionDeclaration {
         installed: state.is_installed(),
         enabled: state.is_enabled(),
         incompatible: state.is_incompatible(),
+        bundled: entry.bundled,
     }
 }
 
@@ -108,22 +111,32 @@ mod tests {
                 .unwrap();
         }
 
+        catalog
+            .register(ExtensionEntry::bundled(
+                id("dev.example.bundled"),
+                version("0.4.0"),
+                ExtensionState::installed(true),
+            ))
+            .unwrap();
+
         let declarations = ExtensionDeclarations::from_catalog(&catalog);
-        assert_eq!(declarations.extensions.len(), 4);
+        assert_eq!(declarations.extensions.len(), 5);
         let one = declarations.find("dev.example.one").unwrap();
-        assert!(one.installed && one.enabled && !one.incompatible);
+        assert!(one.installed && one.enabled && !one.incompatible && !one.bundled);
         let two = declarations.find("dev.example.two").unwrap();
         assert!(two.installed && !two.enabled);
         let three = declarations.find("dev.example.three").unwrap();
         assert!(!three.installed && !three.enabled && !three.incompatible);
         let four = declarations.find("dev.example.four").unwrap();
         assert!(!four.installed && !four.enabled && four.incompatible);
+        let bundled = declarations.find("dev.example.bundled").unwrap();
+        assert!(bundled.installed && bundled.bundled);
         assert_eq!(
             declarations
                 .loaded()
                 .map(|declaration| declaration.id.as_str())
                 .collect::<Vec<_>>(),
-            vec!["dev.example.one"],
+            vec!["dev.example.bundled", "dev.example.one"],
             "有効な拡張だけを読み込み対象にする"
         );
     }

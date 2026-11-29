@@ -1,6 +1,7 @@
 {
   "id": "lapis.terminal",
   "version": "0.2.0",
+  "bundled": true,
   "requires": [
     {
       "contract": "lapis.extension",

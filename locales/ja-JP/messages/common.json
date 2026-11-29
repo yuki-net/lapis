@@ -120,6 +120,7 @@
   "settings.extensions.enable": "次回から有効にする",
   "settings.extensions.disable": "次回から無効にする",
   "settings.extensions.read-only": "この接続では管理できません",
+  "settings.extensions.bundled": "同梱",
   "settings.extensions.workspace-required": "拡張を管理するには Workspace を開いてください",
   "settings.extensions.saved": "保存しました。Host の再起動時に反映されます",
   "tab.close-resource.title": "実行中の作業を閉じますか？",

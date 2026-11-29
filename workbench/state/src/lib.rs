@@ -1,7 +1,8 @@
 use std::path::PathBuf;
 
 pub use client_api::{
-    HostExtensionCapabilitiesResponse, HostExtensionCapability, HostExtensionSetCapabilityRequest,
+    HostExtension, HostExtensionCapabilitiesResponse, HostExtensionCapability,
+    HostExtensionSetCapabilityRequest,
 };
 pub use document::Encoding;
 
