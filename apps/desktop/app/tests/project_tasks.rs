@@ -93,12 +93,13 @@ fn resolving_selected_task_keeps_dirty_editor_and_running_terminal_context() {
         Some(&terminal)
     );
     let terminal_b = terminals.start(&other, 80, 24).unwrap();
-    let bound = terminals
-        .terminals()
-        .iter()
-        .find(|value| value.id == terminal_b)
-        .unwrap()
-        .clone();
+    let bound = desktop_client::RestoredTerminal {
+        id: Some(terminal_b.clone()),
+        cwd: other.clone(),
+        status: terminal::TerminalStatus::Running,
+        columns: 80,
+        rows: 24,
+    };
     tasks
         .capture_bound(
             &mut editor,

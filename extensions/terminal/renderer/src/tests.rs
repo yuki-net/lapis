@@ -503,7 +503,8 @@ fn resize_after_scrollback_wrap_does_not_panic() {
         engine.process(format!("\x1b[31mL{index}\x1b[0m\r\n").as_bytes());
     }
 
-    let (screen, delta) = engine.resize(TerminalSize::new(64, 8));
+    let delta = engine.resize(TerminalSize::new(64, 8));
+    let screen = engine.snapshot();
 
     assert_eq!(screen.size, TerminalSize::new(64, 8));
     assert_eq!(screen.rows.len(), 8);
@@ -512,6 +513,25 @@ fn resize_after_scrollback_wrap_does_not_panic() {
         delta.changed_rows.len() <= 8,
         "resize delta must report at most the visible rows"
     );
+}
+
+#[test]
+fn resize_with_same_size_keeps_the_screen_and_revision() {
+    let (mut engine, _writes) = engine();
+    let processed = engine.process(b"hello");
+    let screen = engine.snapshot().clone();
+
+    let resized = engine.resize(screen.size);
+
+    assert_eq!(
+        resized.revision, processed.revision,
+        "同じサイズでは版を進めない"
+    );
+    assert!(
+        resized.changed_rows.is_empty(),
+        "同じサイズでは差分を作らない"
+    );
+    assert_eq!(engine.snapshot(), &screen, "画面を作り直さない");
 }
 
 #[test]

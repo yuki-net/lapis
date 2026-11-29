@@ -337,7 +337,7 @@ impl TerminalService {
                 },
             )
             .map_err(TerminalError::new)?;
-        let (_, delta) = session.engine.resize(size);
+        let delta = session.engine.resize(size);
         session.revision = delta.revision;
         session.history.push_back(delta);
         trim_history(session);

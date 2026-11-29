@@ -180,10 +180,7 @@ impl NativeRenderer {
         self.engine.snapshot()
     }
 
-    pub fn resize(
-        &mut self,
-        size: terminal::TerminalSize,
-    ) -> (terminal::TerminalScreen, terminal::TerminalDelta) {
+    pub fn resize(&mut self, size: terminal::TerminalSize) -> terminal::TerminalDelta {
         self.engine.resize(size)
     }
 

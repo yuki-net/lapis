@@ -481,8 +481,27 @@ impl ConversationSession {
         selected_execution: Option<ExecutionId>,
         terminals: Option<&[TerminalSnapshot]>,
     ) -> Result<(), WorkspaceError> {
+        // 旧来の snapshot 入力は境界で軽量な保存用の値へ落とす。
+        let terminals = terminals.map(|terminals| {
+            terminals
+                .iter()
+                .map(|terminal| RestoredTerminal {
+                    id: Some(terminal.id.clone()),
+                    cwd: terminal.cwd.clone(),
+                    status: terminal.status,
+                    columns: terminal.screen.size.columns,
+                    rows: terminal.screen.size.rows,
+                })
+                .collect::<Vec<_>>()
+        });
         let owner = self.active.clone();
-        self.capture_bound(editor, view, selected_execution, Some(&owner), terminals)
+        self.capture_bound(
+            editor,
+            view,
+            selected_execution,
+            Some(&owner),
+            terminals.as_deref(),
+        )
     }
 
     /// 表示中Terminalの参照はEditorのTaskへ移さず、実際の所有Taskに保存します。
@@ -492,7 +511,7 @@ impl ConversationSession {
         view: ConversationViewState,
         selected_execution: Option<ExecutionId>,
         terminal_owner: Option<&ConversationId>,
-        terminals: Option<&[TerminalSnapshot]>,
+        terminals: Option<&[RestoredTerminal]>,
     ) -> Result<(), WorkspaceError> {
         if let Some(record) = self
             .records
@@ -517,16 +536,8 @@ impl ConversationSession {
                 .iter_mut()
                 .find(|record| Some(&record.id) == terminal_owner)
         {
-            record.terminals = terminals
-                .iter()
-                .map(|terminal| RestoredTerminal {
-                    id: Some(terminal.id.clone()),
-                    cwd: terminal.cwd.clone(),
-                    status: terminal.status,
-                    columns: terminal.screen.size.columns,
-                    rows: terminal.screen.size.rows,
-                })
-                .collect();
+            // 画面全体を持たない保存用の値なので、そのまま複製する。
+            record.terminals = terminals.to_vec();
         }
         self.save(editor)
     }

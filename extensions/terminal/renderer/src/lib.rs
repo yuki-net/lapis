@@ -132,8 +132,22 @@ impl TerminalEngine {
         delta
     }
 
-    pub fn resize(&mut self, size: TerminalSize) -> (TerminalScreen, TerminalDelta) {
-        self.size = normalized_size(size);
+    /// 画面サイズを変更し、差分だけを返す。呼出側が画面全体を必要とする場合は
+    /// [`Self::snapshot`] を読む。
+    pub fn resize(&mut self, size: TerminalSize) -> TerminalDelta {
+        let size = normalized_size(size);
+        if self.size == size {
+            // 同じサイズでは画面を作り直さない。差分も無い。
+            return TerminalDelta {
+                revision: self.revision,
+                size: self.size,
+                changed_rows: Vec::new(),
+                cursor: self.last_screen.cursor,
+                modes: self.last_screen.modes,
+                scrollback: None,
+            };
+        }
+        self.size = size;
         self.term.resize(engine_size(self.size));
         self.revision += 1;
         let screen = self.screen();
@@ -165,8 +179,9 @@ impl TerminalEngine {
             modes: screen.modes,
             scrollback: scrollback_delta,
         };
-        self.last_screen = screen.clone();
-        (screen, delta)
+        // delta の組み立てが終わったら、screen をそのまま保持する。全体複製はしない。
+        self.last_screen = screen;
+        delta
     }
 
     pub fn input(&mut self, input: &TerminalInput) -> Result<(), TerminalError> {
