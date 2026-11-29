@@ -5,8 +5,8 @@
 
 use client_api::capability::{
     DOCUMENTS_READ, DOCUMENTS_WRITE, EXTENSIONS_EXECUTE, EXTENSIONS_MANAGE, EXTENSIONS_READ,
-    FILES_READ, FILES_WRITE, WORKBENCH_WRITE, WORKSPACE_SYNC, WORKSPACES, WORKSPACES_CONNECT,
-    WORKSPACES_SWITCH,
+    FILES_READ, FILES_WRITE, WORKBENCH_WRITE, WORKSPACE_SYNC, WORKSPACE_TERMINAL, WORKSPACES,
+    WORKSPACES_CONNECT, WORKSPACES_SWITCH,
 };
 
 /// Web Client が Host へ要求する capability。
@@ -15,6 +15,7 @@ pub const CAPABILITIES: &[&str] = &[
     WORKSPACES_CONNECT,
     WORKSPACES_SWITCH,
     WORKSPACE_SYNC,
+    WORKSPACE_TERMINAL,
     WORKBENCH_WRITE,
     DOCUMENTS_READ,
     DOCUMENTS_WRITE,
@@ -39,6 +40,12 @@ mod tests {
             );
             assert!(client_api::CapabilityId::try_new(*capability).is_ok());
         }
+    }
+
+    #[test]
+    fn terminal_capability_is_requested_without_management_access() {
+        assert!(CAPABILITIES.contains(&WORKSPACE_TERMINAL));
+        assert!(!CAPABILITIES.contains(&client_api::capability::HOST_MANAGE));
     }
 
     #[test]
