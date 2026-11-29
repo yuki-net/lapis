@@ -11,7 +11,7 @@ from pathlib import Path
 from scripts.ci.console import configure
 
 ROOT = Path(__file__).resolve().parents[2]
-PATCHES = ("external-inspector", "windows", "drag")
+PATCHES = ("external-inspector", "windows", "drag", "zero-size-svg")
 
 
 def main() -> int:
