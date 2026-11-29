@@ -3092,6 +3092,12 @@ impl Window {
     ) -> Result<()> {
         self.invalidator.debug_assert_paint();
 
+        // 0 サイズの要素はレイアウトされるが描画するものがない。ここで止めないと
+        // 毎フレーム SVG レンダラーが失敗し、同じログだけが増え続ける。
+        if bounds.size.is_zero() {
+            return Ok(());
+        }
+
         let element_opacity = self.element_opacity();
         let scale_factor = self.scale_factor();
 

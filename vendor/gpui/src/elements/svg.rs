@@ -219,3 +219,50 @@ impl Transformation {
             .translate(center.scale(scale_factor).negate())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::{
+        self as gpui, Bounds, Hsla, TestAppContext, TransformationMatrix, point, px, size,
+    };
+
+    #[gpui::test]
+    fn zero_sized_svg_is_not_painted(cx: &mut TestAppContext) {
+        let cx = cx.add_empty_window();
+        let origin = point(px(8.), px(8.));
+        let color = Hsla::default();
+        let transformation = TransformationMatrix::unit();
+
+        let zero_sized_bounds = [
+            Bounds {
+                origin,
+                size: size(px(0.), px(16.)),
+            },
+            Bounds {
+                origin,
+                size: size(px(16.), px(0.)),
+            },
+            Bounds {
+                origin,
+                size: size(px(0.), px(0.)),
+            },
+        ];
+
+        for bounds in zero_sized_bounds {
+            let result = cx.update(|window, cx| {
+                window
+                    .invalidator
+                    .set_phase(crate::window::DrawPhase::Paint);
+                let result =
+                    window.paint_svg(bounds, "icons/test.svg".into(), transformation, color, cx);
+                window.invalidator.set_phase(crate::window::DrawPhase::None);
+                result
+            });
+
+            assert!(
+                result.is_ok(),
+                "0 サイズの SVG は描画を試みない: {bounds:?}"
+            );
+        }
+    }
+}
