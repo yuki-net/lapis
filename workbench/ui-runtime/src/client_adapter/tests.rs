@@ -4,16 +4,17 @@ use std::{sync::mpsc, time::Duration};
 
 #[test]
 fn terminal_persistence_rejects_other_task_and_pending_context_without_erasing_resources() {
-    use terminal::{TerminalId, TerminalSize, TerminalSnapshot, TerminalStatus};
+    use terminal::TerminalId;
     let fixture = Fixture::default();
     let mut client = fixture.client();
     let owner = client.conversation.active_id().clone();
-    let terminal = TerminalSnapshot::empty(
-        TerminalId::new("terminal-a"),
-        PathBuf::from("task-a"),
-        TerminalStatus::Running,
-        TerminalSize::new(80, 24),
-    );
+    let terminal = desktop_client::RestoredTerminal {
+        id: Some(TerminalId::new("terminal-a")),
+        cwd: PathBuf::from("task-a"),
+        status: terminal::TerminalStatus::Running,
+        columns: 80,
+        rows: 24,
+    };
     let mut view = Fixture::view();
     view.terminal_owner = Some(owner.clone());
     view.terminals = vec![terminal.clone()];
@@ -24,7 +25,7 @@ fn terminal_persistence_rejects_other_task_and_pending_context_without_erasing_r
         client.persist_view(view).unwrap();
         let record = client.conversation.active_record().unwrap();
         assert_eq!(record.terminals.len(), 1);
-        assert_eq!(record.terminals[0].id.as_ref(), Some(&terminal.id));
+        assert_eq!(record.terminals[0].id.as_ref(), terminal.id.as_ref());
     }
     let mut view = Fixture::view();
     view.terminal_owner = Some(owner);

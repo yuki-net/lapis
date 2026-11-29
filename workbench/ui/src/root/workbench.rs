@@ -317,13 +317,9 @@ impl DesktopRoot {
     pub(crate) fn persisted_view(&self, cx: &gpui::App) -> PersistedView {
         let mut layout = self.shell.read(cx).view_state();
         self.workbench.persisted_view(&mut layout);
-        let terminals = self
-            .terminal
-            .borrow()
-            .entities()
-            .iter()
-            .flat_map(|tab| tab.read(cx).summaries())
-            .collect();
+        // 保存に必要なのは id / cwd / status / columns / rows だけ。
+        // 画面全体の snapshot を UI thread で複製しない。
+        let terminals = self.terminal_persistence_summaries(cx);
         PersistedView {
             document: self.editor.read(cx).view_state(),
             layout,

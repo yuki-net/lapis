@@ -783,6 +783,12 @@ struct Backend {
     fail_poll_for: Mutex<Option<String>>,
     /// 起動時に要求された profile。自動起動と例外操作の検証に使う。
     started_profiles: Mutex<Vec<Option<terminal::TerminalProfileId>>>,
+    /// 起動時に要求された列数・行数。初回起動サイズの検証に使う。
+    started_sizes: Mutex<Vec<(u16, u16)>>,
+    /// 再アタッチの回数。起動直後の二重 attach を検証する。
+    attach_calls: AtomicUsize,
+    /// attach を成功させるか。既定は失敗し、起動時のフォールバックを通す。
+    attach_succeeds: std::sync::atomic::AtomicBool,
     /// Host が公開する profile 一覧。
     profiles: Mutex<terminal::TerminalProfiles>,
     fail_profiles: std::sync::atomic::AtomicBool,
@@ -795,15 +801,39 @@ impl TerminalBackend for Backend {
     fn start_profile(
         &self,
         _: &Path,
-        _: u16,
-        _: u16,
+        columns: u16,
+        rows: u16,
         profile: Option<&terminal::TerminalProfileId>,
     ) -> Result<TerminalId, TerminalError> {
         self.started_profiles.lock().unwrap().push(profile.cloned());
+        self.started_sizes.lock().unwrap().push((columns, rows));
         Ok(TerminalId::new(format!(
             "terminal-{}",
             self.next.fetch_add(1, Ordering::Relaxed)
         )))
+    }
+    fn attach(
+        &self,
+        cwd: &Path,
+        id: &TerminalId,
+    ) -> Result<terminal::TerminalSnapshot, TerminalError> {
+        self.attach_calls.fetch_add(1, Ordering::Relaxed);
+        if !self.attach_succeeds.load(Ordering::Relaxed) {
+            return Err(TerminalError::new("attach unavailable"));
+        }
+        let (columns, rows) = self
+            .started_sizes
+            .lock()
+            .unwrap()
+            .last()
+            .copied()
+            .unwrap_or((80, 24));
+        Ok(terminal::TerminalSnapshot::empty(
+            id.clone(),
+            cwd.to_owned(),
+            TerminalStatus::Running,
+            TerminalSize::new(columns, rows),
+        ))
     }
     fn profiles(&self, _: &Path) -> Result<terminal::TerminalProfiles, TerminalError> {
         if self.fail_profiles.load(Ordering::Relaxed) {
@@ -1617,6 +1647,8 @@ fn retries_a_temporarily_unavailable_profile_catalog(cx: &mut gpui::TestAppConte
         });
         entity.update(cx, |feature, cx| {
             feature.default_profile = Some(terminal::TerminalProfileId::new("cmd"));
+            // 描画前でも、既に表示領域が分かっている状況を再現する。
+            feature.pending_size = Some((80, 24));
             feature.sync_tab_presence(true, cx);
         });
         (entity, backend)
@@ -1669,6 +1701,7 @@ fn opening_the_terminal_tab_auto_starts_the_configured_default_profile(
         );
         entity.update(cx, |feature, cx| {
             feature.default_profile = Some(terminal::TerminalProfileId::new("cmd"));
+            feature.pending_size = Some((80, 24));
             feature.load_profiles(cx);
             feature.sync_tab_presence(true, cx);
         });
@@ -1698,6 +1731,99 @@ fn opening_the_terminal_tab_auto_starts_the_configured_default_profile(
 }
 
 #[gpui::test]
+fn auto_start_waits_for_the_viewport_size_and_spawns_with_it(cx: &mut gpui::TestAppContext) {
+    use gpui::AppContext;
+    let (entity, backend) = cx.update(|cx| {
+        let (_, backend) = feature();
+        let entity = cx.new(|cx| {
+            TerminalFeature::test_new(
+                TerminalSession::new(backend.clone()),
+                Some("workspace".into()),
+                ConversationId::new("task-a"),
+                cx,
+            )
+        });
+        entity.update(cx, |feature, cx| {
+            // 初回描画前は表示領域が未確定。起動を保留する。
+            feature.sync_tab_presence(true, cx);
+        });
+        (entity, backend)
+    });
+    cx.run_until_parked();
+    assert!(
+        backend.started_sizes.lock().unwrap().is_empty(),
+        "サイズが分かるまで起動しない"
+    );
+    cx.update(|cx| {
+        entity.update(cx, |feature, cx| {
+            feature.pending_size = Some((132, 43));
+            feature.ensure_auto_start(cx);
+        });
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        *backend.started_sizes.lock().unwrap(),
+        vec![(132, 43)],
+        "表示領域のサイズで PTY を起動する"
+    );
+    cx.update(|cx| {
+        let feature = entity.read(cx);
+        assert_eq!(
+            (
+                feature.terminals[0].screen.size.columns,
+                feature.terminals[0].screen.size.rows
+            ),
+            (132, 43)
+        );
+    });
+}
+
+#[gpui::test]
+fn show_resource_on_an_already_attached_terminal_does_not_attach_again(
+    cx: &mut gpui::TestAppContext,
+) {
+    use gpui::AppContext;
+    let (entity, backend) = cx.update(|cx| {
+        let (_, backend) = feature();
+        backend.attach_succeeds.store(true, Ordering::Relaxed);
+        let entity = cx.new(|cx| {
+            TerminalFeature::test_new(
+                TerminalSession::new(backend.clone()),
+                Some("workspace".into()),
+                ConversationId::new("task-a"),
+                cx,
+            )
+        });
+        entity.update(cx, |feature, cx| {
+            feature.pending_size = Some((100, 30));
+            feature.sync_tab_presence(true, cx);
+        });
+        (entity, backend)
+    });
+    cx.run_until_parked();
+    cx.update(|cx| {
+        entity.update(cx, |feature, cx| {
+            assert_eq!(feature.terminals.len(), 1);
+            assert_eq!(
+                backend.attach_calls.load(Ordering::Relaxed),
+                1,
+                "起動時に1回だけ attach する"
+            );
+            let id = feature.terminals[0].id.clone();
+            // 起動直後の Started は同じ Terminal を参照する。ここで再アタッチしない。
+            feature.selected = None;
+            feature.show_resource(id.clone(), cx);
+            assert_eq!(feature.selected.as_ref(), Some(&id));
+        });
+    });
+    assert_eq!(
+        backend.attach_calls.load(Ordering::Relaxed),
+        1,
+        "既に手元にある Terminal へは再アタッチしない"
+    );
+}
+
+#[gpui::test]
 fn auto_start_falls_back_to_the_host_default_when_the_setting_is_unknown(
     cx: &mut gpui::TestAppContext,
 ) {
@@ -1722,6 +1848,7 @@ fn auto_start_falls_back_to_the_host_default_when_the_setting_is_unknown(
         });
         entity.update(cx, |feature, cx| {
             feature.default_profile = Some(terminal::TerminalProfileId::new("removed"));
+            feature.pending_size = Some((80, 24));
             feature.load_profiles(cx);
             feature.sync_tab_presence(true, cx);
         });
@@ -1881,6 +2008,7 @@ fn reopening_the_tab_before_the_close_response_still_auto_starts(cx: &mut gpui::
         });
         entity.update(cx, |feature, cx| {
             feature.auto_start = AutoStart::Finished;
+            feature.pending_size = Some((80, 24));
             feature.close_session(cx);
             // 終了の応答より前にタブを開き直す。
             // ここで pending_auto_start を消費しても、応答後にやり直す。

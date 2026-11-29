@@ -105,7 +105,7 @@ pub struct TerminalFeature {
     /// ターミナルタブを初めて開いたときの自動起動状態。
     auto_start: AutoStart,
     /// タブ表示後に自動起動を要求されたか。
-    pending_auto_start: bool,
+    pub(super) pending_auto_start: bool,
     /// ターミナルタブが画面に出ているか。表示の切り替えだけでは終了しない。
     tab_visible: bool,
     /// 非表示タブの poll 間引き。通知回数だけを数える。
@@ -118,6 +118,8 @@ pub struct TerminalFeature {
     /// 非同期 backend が一時的に一覧を返せなかった場合、次の変更通知で再取得する。
     profiles_retry: bool,
     pub(super) last_metrics: Option<super::view::TerminalMetrics>,
+    /// 直近の描画で求めた表示領域の列数・行数。初回起動をこのサイズで行う。
+    pub(super) pending_size: Option<(u16, u16)>,
     pub(super) last_size: Option<(terminal::TerminalId, (u16, u16))>,
     /// 行の内容から shaped line を引き当てるキャッシュ。フォント変更時に捨てる。
     pub(super) line_cache: super::canvas::TerminalLineCache,
@@ -195,6 +197,7 @@ impl TerminalFeature {
         self.caret_shape = caret_shape;
         self.default_profile = default_profile;
         self.last_metrics = None;
+        self.pending_size = None;
         self.last_size = None;
         self.line_cache.clear();
         cx.notify();
@@ -288,6 +291,17 @@ impl TerminalFeature {
             return;
         }
         self.bound_resource = Some(resource.clone());
+        // 起動直後の `Started` は同じ Terminal を参照する。既に手元にあるなら
+        // 再アタッチせず、そのまま表示対象へ切り替える。
+        if self
+            .terminals
+            .iter()
+            .any(|terminal| terminal.id == resource)
+        {
+            self.selected = Some(resource);
+            cx.notify();
+            return;
+        }
         self.attach(resource, cx);
     }
     /// タブ1つ分の実体を作る。
@@ -382,6 +396,7 @@ impl TerminalFeature {
             profiles_loaded: false,
             profiles_retry: false,
             last_metrics: None,
+            pending_size: None,
             last_size: None,
             line_cache: Default::default(),
             pending_output_render: false,
@@ -585,6 +600,7 @@ impl TerminalFeature {
         self.tab_visible = visible;
         self.pending_auto_start = visible;
         // 表示中は、コンテキスト切替などで未起動に戻ったときも1回だけ起動を試みる。
+        // 表示領域のサイズが未確定なら、初回描画後の次フレームに任せる。
         if visible {
             // 非表示中に間引いていた通知を数え直し、次の通知は必ず poll する。
             self.hidden_poll.reset();
@@ -599,8 +615,15 @@ impl TerminalFeature {
     }
 
     /// profile とコンテキストが揃った時点で、保留中の自動起動を1回だけ実行する。
-    fn ensure_auto_start(&mut self, cx: &mut gpui::Context<Self>) {
-        if !self.pending_auto_start || !self.profiles_loaded || self.root.is_none() {
+    ///
+    /// 表示領域のサイズが分かるまでは起動しない。初回描画で `pending_size` が
+    /// 決まり、次のフレームでここが呼ばれる。
+    pub(super) fn ensure_auto_start(&mut self, cx: &mut gpui::Context<Self>) {
+        if !self.pending_auto_start
+            || !self.profiles_loaded
+            || self.root.is_none()
+            || self.pending_size.is_none()
+        {
             return;
         }
         self.pending_auto_start = false;
@@ -719,12 +742,18 @@ impl TerminalFeature {
         let Some(root) = self.root.clone() else {
             return;
         };
+        // 表示領域のサイズが分かっていれば、そのサイズで PTY を作る。
+        // 初回描画より前に起動する headless な経路だけ既定値へ倒す。
+        let size = self.pending_size.unwrap_or((120, 30));
         let token = self.requests.begin_action();
         let admitted = self.worker.submit(
             cx,
             move |sessions| {
-                let (result, terminals) = sessions
-                    .action(|session| session.start_profile(&root, 120, 30, profile).map(|_| ()));
+                let (result, terminals) = sessions.action(|session| {
+                    session
+                        .start_profile(&root, size.0, size.1, profile)
+                        .map(|_| ())
+                });
                 Ok((
                     result,
                     sessions.version(),
@@ -744,6 +773,10 @@ impl TerminalFeature {
                         if result.is_ok()
                             && let Some(id) = feature.selected.clone()
                         {
+                            // 初回描画で同じサイズを求めるため、直後の resize を省く。
+                            if feature.pending_size.is_some() {
+                                feature.last_size = Some((id.clone(), size));
+                            }
                             cx.emit(TerminalFeatureEvent::Started(id));
                         }
                         feature.message = result.err().unwrap_or_default();

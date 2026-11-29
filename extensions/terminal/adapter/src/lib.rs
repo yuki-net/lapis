@@ -292,7 +292,7 @@ impl TerminalBackend for LocalTerminalBackend {
                 pixel_height: 0,
             })
             .map_err(|error| TerminalError::new(error.to_string()))?;
-        let (_, delta) = terminal.engine.resize(size);
+        let delta = terminal.engine.resize(size);
         terminal
             .pending_events
             .push_back(TerminalEvent::Delta(delta.clone()));

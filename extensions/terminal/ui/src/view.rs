@@ -104,7 +104,16 @@ impl Render for TerminalFeature {
         // 表示領域に合わせて PTY のサイズを追従させる。layout 確定後の次フレームで反映する。
         self.last_metrics = Some(metrics.clone());
         let viewport = self.scroll.handle().bounds().size;
-        if let Some(size) = self.desired_size(viewport)
+        let desired = self.desired_size(viewport);
+        if let Some(size) = desired {
+            // 初回起動をこのサイズで行えるよう、確定した表示領域を記録する。
+            self.pending_size = Some(size);
+            if self.pending_auto_start {
+                // 起動判断より先にサイズを確定させる。次フレームで保留中の起動を実行する。
+                cx.on_next_frame(window, |feature, _, cx| feature.ensure_auto_start(cx));
+            }
+        }
+        if let Some(size) = desired
             && let Some(id) = self.active_id()
             && self.last_size.as_ref() != Some(&(id, size))
         {
