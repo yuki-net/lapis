@@ -2,8 +2,7 @@ use std::{error::Error, fmt};
 
 use serde::{Deserialize, Serialize};
 
-/// 開発中のpre-release protocol。Client/Host間の互換性方針と混在バージョンの検証が
-/// 互換性を壊すwire変更ごとにminorを進め、1.0への移行条件は別途判断する。
+/// 開発中のpre-release protocol。互換性を壊すwire変更ごとにminorを進める。
 pub const CURRENT_PROTOCOL: ProtocolVersion = ProtocolVersion::new(0, 14);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]

@@ -9,8 +9,8 @@ def py(*args):
     return [sys.executable, *args]
 
 
-# 承認済み拡張の native 実行と PTY。以前は Host route に置いていたが、
-# Host の build 結果ではなく拡張側の検証なので独立した route で走らせる。
+# 承認済み拡張の native 実行と PTY。Host の build 結果ではなく拡張側の検証なので
+# 独立した route で走らせる。
 # 実行順は fixture のビルドを先頭に、検証対象の依存順で並べる。
 STEPS = (
     Step(

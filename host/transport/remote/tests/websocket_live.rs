@@ -1,6 +1,4 @@
 //! WebSocket 経路と QUIC 経路が同じ認証済み runtime を共有することの検証。
-//!
-//! かつて `host/app/tests/quic.rs` の `websocket_and_quic_keep_the_same_authenticated_runtime`。
 
 mod common;
 

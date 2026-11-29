@@ -250,7 +250,6 @@ impl TerminalScreen {
     /// Deltaを適用して表示用のTerminal stateを更新する。
     /// atomic: validation失敗時は元のstateが完全に変更されない。
     pub fn apply_delta(&mut self, delta: &TerminalDelta) -> Result<(), TerminalError> {
-        // 1. validate
         if delta.size.columns == 0
             || delta.size.rows == 0
             || delta.size.columns > 512
@@ -341,7 +340,6 @@ impl TerminalScreen {
             }
         }
 
-        // 2. apply（validation済みなので安全）
         if size_changed {
             self.size = delta.size;
             self.rows = (0..delta.size.rows)

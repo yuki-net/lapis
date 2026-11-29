@@ -1,7 +1,5 @@
 //! 拡張操作の capability ゲートと拡張カタログを QUIC 無しで検証する。
 //!
-//! かつて `tests/quic.rs` に実接続で置いていた `extensions_list_reports_the_host_catalog_to_a_reader` /
-//! `extension_contributions_reach_a_remote_reader_after_restart` のロジック部分。
 //! 拡張カタログ・署名の検証は Host の責務のため Host 側に残す。
 
 mod common;
@@ -264,7 +262,6 @@ fn write_package(
 }
 
 /// 開発 mode の署名なし package でも、導入した translations は再起動後にそのまま読める。
-/// （かつて tests/quic.rs が実接続の HostExtensions 経由で検証していた内容）
 #[test]
 fn unsigned_development_package_translations_survive_a_restart() {
     use sha2::Digest as _;

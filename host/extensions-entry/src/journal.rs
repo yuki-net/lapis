@@ -905,7 +905,7 @@ mod tests {
     fn a_declaration_without_a_journal_entry_is_left_alone() {
         let root = tempfile::tempdir().unwrap();
         let mut catalog = catalog(root.path());
-        // 宣言だけを登録する段階（PR1 の配置解決）を、回復が書き換えない。
+        // 宣言だけを登録する段階を、回復が書き換えない。
         catalog.register(entry("a", true)).unwrap();
         assert_eq!(recover(&mut catalog).unwrap(), 0);
         assert!(catalog.get(&id("a")).unwrap().state.is_installed());

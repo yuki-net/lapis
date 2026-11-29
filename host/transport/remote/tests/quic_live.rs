@@ -1,7 +1,6 @@
 //! 実 QUIC 接続が必要な transport 検証。
 //!
-//! かつて `host/app/tests/quic.rs` に置いていた実接続テストを、transport を所有する
-//! この crate へ移した。認可・失効・セッション境界などの純粋ロジックは socket も
+//! 認可・失効・セッション境界などの純粋ロジックは socket も
 //! 証明書も要らない `src/` の単体テストが持つ。WebSocket 経路は `websocket_live.rs` が持つ。
 
 mod common;

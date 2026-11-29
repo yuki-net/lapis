@@ -60,7 +60,7 @@ class Step:
 
 @dataclass(frozen=True)
 class Route:
-    """path routing の 1 ルート（= 旧 ci.yml の 1 job）。"""
+    """path routing の 1 ルート。"""
 
     key: str
     name: str
