@@ -851,7 +851,7 @@ impl DesktopRoot {
                         desktop_client::SyncEvent::Documents => {
                             // Web の DocumentConnection は同期購読を持たないため、Host からの
                             // 文書変更通知で Editor に再同期を要求する。
-                            let _ = root.editor.update(cx, |editor, cx| editor.request_sync(cx));
+                            root.editor.update(cx, |editor, cx| editor.request_sync(cx));
                         }
                     });
                     if alive.is_err() {
