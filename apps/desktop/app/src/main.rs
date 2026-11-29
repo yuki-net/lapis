@@ -115,9 +115,11 @@ fn main() {
     let workbench_watch = desktop_client::WorkbenchWatch::new();
     // Workspace view の共有は接続時に遅延して購読する。Workspace を持たない Window でも
     // 後から Workspace を開いたときに同じ SessionViewSync を使えるよう常に作る。
-    let session_view = std::sync::Arc::new(desktop_client::SessionViewSync::new(
-        host.session_view(),
-        desktop_client::SessionViewWatch::new(),
+    let session_view = desktop_client::SessionViewHandle::new(std::sync::Arc::new(
+        desktop_client::SessionViewSync::new(
+            host.session_view(),
+            desktop_client::SessionViewWatch::new(),
+        ),
     ));
     // Workbench 共有は起動時の Workspace に依存させない。Workspace を持たない Window でも
     // 後から開いた Workspace で最初の snapshot が set_workspace を呼び、同期を開始する。
