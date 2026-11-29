@@ -12,7 +12,7 @@ pub struct TaskStart {
     pub conversation_id: ConversationId,
     /// 実行系の識別子。未指定は既定の runner を使う。
     ///
-    /// ACP 固有の分岐は infrastructure 側が持ち、core は文字列として扱う。
+    /// 実行系ごとの分岐は infrastructure 側が持ち、core は文字列として扱う。
     #[serde(default)]
     pub runner: Option<String>,
 }

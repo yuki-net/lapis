@@ -1280,6 +1280,6 @@ fn task_session_starts_the_acp_runner_with_the_default_mode() {
         .unwrap();
     let starts = backend.starts.lock().unwrap();
     assert_eq!(starts.len(), 1);
-    assert_eq!(starts[0].runner.as_deref(), Some(acp_contract::ACP_RUNNER));
+    assert_eq!(starts[0].runner.as_deref(), Some(ACP_RUNNER_ID));
     assert_eq!(starts[0].mode, TaskMode::Default);
 }

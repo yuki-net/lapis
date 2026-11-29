@@ -54,24 +54,24 @@ class TestPathRouting(unittest.TestCase):
         self.assertIn("desktop", jobs_for_paths(["apps/desktop/app/src/main.rs"]))
 
     def test_extension_paths_run_both_backends(self):
-        """ACP などの拡張は Host と Client の両方から参照するため両方の job を実行する。"""
+        """拡張の contract は Host と Client の両方から参照するため両方の job を実行する。"""
         self.assertEqual(
-            jobs_for_paths(["host/extensions/acp/src/session.rs"]),
+            jobs_for_paths(["host/extensions/git/src/git_action.rs"]),
             {"rust_core", "host", "desktop"},
         )
         self.assertEqual(
-            jobs_for_paths(["extensions/acp/contract/src/lib.rs"]),
+            jobs_for_paths(["extensions/git/contract/src/lib.rs"]),
             {"repository", "rust_core", "host", "desktop", "web", "extensions"},
         )
 
-    def test_moved_git_and_acp_adapters_keep_rust_surfaces(self):
+    def test_moved_git_adapter_keeps_rust_surfaces(self):
         """extensions 配下へ移した Host 実装も、旧 host/extensions と同じ面を検証する。"""
         expected = {"rust_core", "host", "desktop"}
         for path in (
             "extensions/git/adapter/src/lib.rs",
             "extensions/git/adapter/Cargo.toml",
-            "extensions/acp/adapter/src/session.rs",
-            "extensions/acp/adapter/README.md",
+            "extensions/git/adapter/src/git_action.rs",
+            "extensions/git/adapter/src/git_watch.rs",
         ):
             self.assertEqual(jobs_for_paths([path]), expected, path)
 

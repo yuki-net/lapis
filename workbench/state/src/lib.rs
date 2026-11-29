@@ -65,6 +65,8 @@ pub use editor_session::{
 };
 pub use search_session::WorkspaceSearchSession;
 pub use settings_session::SettingsSession;
+#[cfg(test)]
+pub(crate) use task_session::ACP_RUNNER_ID;
 pub use task_session::TaskSession;
 
 #[cfg(test)]

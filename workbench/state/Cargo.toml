@@ -6,7 +6,6 @@ description.workspace = true
 license.workspace = true
 
 [dependencies]
-acp-contract = { path = "../../extensions/acp/contract" }
 client-api = { path = "../../protocol/wire/client-api" }
 extension-ui-contract = { path = "../../protocol/types/extension-ui" }
 document = { path = "../../protocol/types/document" }
