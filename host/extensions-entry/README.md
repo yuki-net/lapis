@@ -25,11 +25,11 @@ Wasm component の実行はこの crate の対象外で、別プロセスの `ex
 
 ## 目録
 
-`<state>/extensions/catalog.json`（`schema: 2`）が宣言の正本である。1 件は
-`id` / `version` / `installed` / `enabled` / `incompatible` の平坦な object とする。
-`incompatible` を欠く `schema: 1` は「非互換でない」として読む。書き換えは常に現在の
-schema で行い、旧い入口には未知の schema として読み込みを拒否させる。これにより、
-新旧の入口が同じ目録を黙って壊し合わない。
+`<state>/extensions/catalog.json`（`schema: 3`）が宣言の正本である。1 件は
+`id` / `version` / `installed` / `enabled` / `incompatible` / `bundled` の平坦な object とする。
+`incompatible` を欠く `schema: 1`・`bundled` を欠く `schema: 2` はそれぞれ「非互換でない」
+「同梱でない」として読む。書き換えは常に現在の schema で行い、旧い入口には未知の
+schema として読み込みを拒否させる。これにより、新旧の入口が同じ目録を黙って壊し合わない。
 
 登録は「配置を作る → 目録を書く」順で、配置を作れない場合は目録を書かない。
 `create_dir_all` の成功だけでは判断せず、作成後に directory の実在を確かめる
@@ -82,6 +82,11 @@ manifest の形は次のとおり。
 
 署名対象は `signature` を除いた manifest を key 順に並べ、区切りを詰めた UTF-8 の
 JSON bytes である。`scripts/release/manifest.py` の `canonical_bytes` と同じ。
+
+`bundled` は省略可能な bool で、省略時は `false` として読む（旧 package もそのまま読める）。
+`true` は「Host に同梱される package」を宣言し、署名対象に含まれる。同梱経路
+（`install_if_missing` / `install_or_upgrade_bundled` / `refresh_development_bundled`）での
+導入時だけ目録の `bundled` に写し、利用者が手動で導入した package は同梱扱いにしない。
 
 能力を要求する package は `schema: 2` とし、署名対象に
 `"capabilities": [{"id": "process.pty", "version": "1.0.0"}]` を追加する。
@@ -155,17 +160,20 @@ Client は宣言を設定画面と翻訳へ適用する。`lapis.core` を翻訳
 署名者が異なる、版が比較できない、または同じ版以下の場合は自動更新しない。互換性のない
 新版は現在の版を残す。
 
-## バンドル拡張と切り離し可能な拡張（#456）
+## バンドル拡張と切り離し可能な拡張（#456, #458）
 
 - バンドル拡張（現時点では Terminal）は Host と一緒にコンパイルされ Host 内部に配置される。
   目録（ストア表示）には載るが取り外し（uninstall）はできず、更新は同梱 package の規則
   （同じ信頼鍵による新 SemVer のみ、`InstallPolicy::BundledUpgrade`）だけで行う。
-  目録での表現（`bundled` flag か `BundledUpgrade` 登録元だけで区別するか）と
-  取り外し拒否の実装は後続 Issue で決める。
+  目録での表現は #458 で決定し、manifest の省略可能な `bundled: true` を正とし、
+  同梱経路の登録時に目録の `bundled` へ写し、`ExtensionDeclaration` 経由で
+  `host.extensions.list` の `bundled` field として Client へ届ける。
+  取り外し拒否の実装は #463。
 - それ以外の拡張は切り離し可能であり、通常の package として導入・無効化・取り除きができる。
   Git は #446 により Host 非依存へ切り離される。
 - バンドル拡張の `extension.json` / `views.json` / `contributions.json` は、他の拡張と
-  同じスキーマ・同じ登録経路で扱う。
+  同じスキーマ・同じ登録経路で扱う。`extensions/terminal/extension.json` は `"bundled": true`
+  を持ち、`scripts/extensions/package.py` が署名対象の manifest へ写す。
 
 ## 中断時の回復
 

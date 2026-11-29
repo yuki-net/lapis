@@ -32,3 +32,8 @@ package 作成を検証する。まだ package 化していない既存のディ
 `extension.json` に `"capabilities": [{"id": "process.pty", "version": "1.0.0"}]`
 を追加すると schema 2 の署名対象として記録する。能力は申請だけでは使えず、Host の
 承認が必要。現在、承認操作と実行時の能力付与は未接続。
+
+`extension.json` に `"bundled": true` を追加すると、署名対象の `manifest.json` に
+`"bundled": true` が記録される（#458）。値は `true` だけを受理し、省略時は `false`。
+Host は同梱経路での導入時だけこの宣言を目録へ反映し、ストア一覧でバッジ表示する。
+現在は `extensions/terminal/extension.json` が同梱拡張としてこの宣言を持つ。

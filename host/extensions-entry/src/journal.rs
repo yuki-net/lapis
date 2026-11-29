@@ -257,12 +257,16 @@ fn restore_declaration(
             catalog.register(entry)?;
         }
         // 導入済みだったが実体を戻せなかった。実体が無いのに「導入済み」とは言えない。
+        // `bundled` の印は操作前の宣言から引き継ぐ。
         Some(entry) => {
-            catalog.register(ExtensionEntry::new(
-                entry.id,
-                entry.version,
-                crate::ExtensionState::unavailable(),
-            ))?;
+            catalog.register(
+                ExtensionEntry::new(
+                    entry.id,
+                    entry.version,
+                    crate::ExtensionState::unavailable(),
+                )
+                .with_bundled(entry.bundled),
+            )?;
         }
         None => catalog.forget(id)?,
     }

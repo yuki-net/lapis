@@ -577,11 +577,15 @@ impl SettingsFeature {
                             .into_iter()
                             .flat_map(|snapshot| snapshot.extensions().to_vec())
                             .filter(|entry| {
-                                self.matches_search(&[
+                                let mut haystack = vec![
                                     entry.id.clone(),
                                     entry.version.clone(),
                                     self.t("settings.extensions.title"),
-                                ])
+                                ];
+                                if Self::bundled_badge_shown(entry) {
+                                    haystack.push(self.t("settings.extensions.bundled"));
+                                }
+                                self.matches_search(&haystack)
                             })
                             .map(|entry| {
                                 let capability_id = entry.id.clone();
@@ -595,12 +599,16 @@ impl SettingsFeature {
                                 } else {
                                     self.t("settings.extensions.next-off")
                                 };
-                                let action = self.render_extension_action(
-                                    entry.id.clone(),
-                                    entry.enabled,
-                                    entry.installed && !entry.incompatible,
-                                    cx,
-                                );
+                                let action = if Self::bundled_badge_shown(&entry) {
+                                    self.render_bundled_badge(&entry.id, cx)
+                                } else {
+                                    self.render_extension_action(
+                                        entry.id.clone(),
+                                        entry.enabled,
+                                        entry.installed && !entry.incompatible,
+                                        cx,
+                                    )
+                                };
                                 div()
                                     .flex()
                                     .flex_col()
@@ -763,6 +771,28 @@ impl SettingsFeature {
                 );
         }
         page
+    }
+
+    /// 一覧の操作欄に同梱バッジを出すか。
+    ///
+    /// 同梱拡張は取り外し・無効化の対象外として扱う方針（取り外し拒否自体は #463）で、
+    /// 有効化トグルを出さずバッジだけを表示する。
+    pub(super) fn bundled_badge_shown(entry: &desktop_client::HostExtension) -> bool {
+        entry.bundled
+    }
+
+    /// 同梱拡張のバッジ。クリックできる操作ではない。
+    fn render_bundled_badge(&self, id: &str, cx: &mut Context<Self>) -> gpui::AnyElement {
+        div()
+            .id(gpui::SharedString::from(format!("extension-bundled-{id}")))
+            .px_3()
+            .py_2()
+            .rounded(px(4.0))
+            .bg(theme::colors(cx).background_secondary)
+            .text_size(px(11.0))
+            .text_color(theme::colors(cx).text_tertiary)
+            .child(self.t("settings.extensions.bundled"))
+            .into_any_element()
     }
 
     #[cfg(not(target_family = "wasm"))]

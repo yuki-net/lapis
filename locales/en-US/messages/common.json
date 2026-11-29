@@ -120,6 +120,7 @@
   "settings.extensions.enable": "Enable next start",
   "settings.extensions.disable": "Disable next start",
   "settings.extensions.read-only": "Management unavailable for this connection",
+  "settings.extensions.bundled": "Bundled",
   "settings.extensions.workspace-required": "Open a workspace to manage extensions",
   "settings.extensions.saved": "Saved; the change takes effect when the Host restarts",
   "tab.close-resource.title": "Close running work?",

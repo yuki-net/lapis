@@ -10,14 +10,14 @@ use crate::{ExtensionPackageId, ExtensionState, ExtensionVersion, InvalidExtensi
 
 /// 目録 file の schema。
 ///
-/// 項目を増やすときは schema を上げる。version 2 は `incompatible` を足したもので、
-/// 省略時の意味（false）が決まっているため version 1 も読める。読めない目録を空として
-/// 扱わず、未知の schema は拒否する。これにより、新しい項目を書けない旧い入口へ
-/// 目録を渡しても、宣言を黙って失わない。
-pub const CATALOG_SCHEMA: u32 = 2;
+/// 項目を増やすときは schema を上げる。version 2 は `incompatible` を、version 3 は
+/// `bundled` を足したもので、省略時の意味（false）が決まっているため version 1・2
+/// も読める。読めない目録を空として扱わず、未知の schema は拒否する。これにより、
+/// 新しい項目を書けない旧い入口へ目録を渡しても、宣言を黙って失わない。
+pub const CATALOG_SCHEMA: u32 = 3;
 
 /// 読める目録 schema。新しい順に並べる。
-const READABLE_SCHEMAS: [u32; 2] = [2, 1];
+const READABLE_SCHEMAS: [u32; 3] = [3, 2, 1];
 
 const CATALOG_FILE: &str = "catalog.json";
 const LOCK_FILE: &str = "catalog.json.lock";
@@ -26,9 +26,10 @@ const DATA_DIR: &str = "data";
 
 /// 目録に載る 1 件。package の実体とデータの置き場所は `id` から決まる。
 ///
-/// 保存形式は `id` / `version` に `installed` / `enabled` / `incompatible` を並べた
-/// 平坦な object とする。`incompatible` は互換照合に失敗した package を表し、
-/// 導入前の目録を読めるよう省略時は `false` とみなす。
+/// 保存形式は `id` / `version` に `installed` / `enabled` / `incompatible` / `bundled` を
+/// 並べた平坦な object とする。`incompatible` は互換照合に失敗した package を、
+/// `bundled` は Host 同梱 package として導入された宣言を表し、どちらも導入前の
+/// 目録を読めるよう省略時は `false` とみなす。
 /// 読むときに未知の field と `enabled` かつ未導入の組み合わせを拒否する。
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ExtensionEntry {
@@ -36,11 +37,32 @@ pub struct ExtensionEntry {
     pub version: ExtensionVersion,
     #[serde(flatten)]
     pub state: ExtensionState,
+    pub bundled: bool,
 }
 
 impl ExtensionEntry {
     pub fn new(id: ExtensionPackageId, version: ExtensionVersion, state: ExtensionState) -> Self {
-        Self { id, version, state }
+        Self {
+            id,
+            version,
+            state,
+            bundled: false,
+        }
+    }
+
+    /// 同梱 package として導入する宣言。
+    pub fn bundled(
+        id: ExtensionPackageId,
+        version: ExtensionVersion,
+        state: ExtensionState,
+    ) -> Self {
+        Self::new(id, version, state).with_bundled(true)
+    }
+
+    /// `bundled` の印だけを変える。状態遷移では印を引き継ぐ。
+    pub const fn with_bundled(mut self, bundled: bool) -> Self {
+        self.bundled = bundled;
+        self
     }
 }
 
@@ -58,6 +80,8 @@ impl<'de> Deserialize<'de> for ExtensionEntry {
             enabled: bool,
             #[serde(default)]
             incompatible: bool,
+            #[serde(default)]
+            bundled: bool,
         }
 
         let repr = Repr::deserialize(deserializer)?;
@@ -67,6 +91,7 @@ impl<'de> Deserialize<'de> for ExtensionEntry {
             id: repr.id,
             version: repr.version,
             state,
+            bundled: repr.bundled,
         })
     }
 }
@@ -179,7 +204,8 @@ impl ExtensionCatalog {
             current.id.clone(),
             current.version.clone(),
             current.state.with_enabled(enabled),
-        );
+        )
+        .with_bundled(current.bundled);
         let result = Self::insert(&mut entries, entry.clone());
         self.prepare_placement(&entry)?;
         if result != Registration::Unchanged {
@@ -482,16 +508,48 @@ mod tests {
         assert_eq!(
             serde_json::from_str::<serde_json::Value>(&saved).unwrap(),
             serde_json::json!({
-                "schema": 2,
+                "schema": 3,
                 "extensions": [{
                     "id": "dev.example.terminal",
                     "version": "0.1.0",
                     "installed": true,
                     "enabled": false,
                     "incompatible": false,
+                    "bundled": false,
                 }],
             })
         );
+    }
+
+    #[test]
+    fn a_bundled_declaration_survives_reopening_and_state_changes() {
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path().join("extensions");
+        let mut catalog = ExtensionCatalog::open(directory.clone()).unwrap();
+        catalog
+            .register(ExtensionEntry::bundled(
+                id("dev.example.terminal"),
+                version("0.1.0"),
+                ExtensionState::installed(true),
+            ))
+            .unwrap();
+
+        let reopened = ExtensionCatalog::open(directory.clone()).unwrap();
+        assert!(reopened.get(&id("dev.example.terminal")).unwrap().bundled);
+
+        // 有効状態の変更は bundled の印を引き継ぐ。
+        let mut catalog = reopened;
+        catalog
+            .set_enabled(&id("dev.example.terminal"), false)
+            .unwrap();
+        let entry = catalog.get(&id("dev.example.terminal")).unwrap();
+        assert!(entry.bundled);
+        assert!(!entry.state.is_enabled());
+
+        let saved: serde_json::Value =
+            serde_json::from_slice(&fs::read(directory.join(CATALOG_FILE)).unwrap()).unwrap();
+        assert_eq!(saved["schema"], 3);
+        assert_eq!(saved["extensions"][0]["bundled"], true);
     }
 
     #[test]
@@ -524,7 +582,26 @@ mod tests {
             .unwrap();
         let saved: serde_json::Value =
             serde_json::from_slice(&fs::read(directory.join(CATALOG_FILE)).unwrap()).unwrap();
-        assert_eq!(saved["schema"], 2);
+        assert_eq!(saved["schema"], 3);
+        assert_eq!(saved["extensions"][0]["bundled"], false);
+    }
+
+    #[test]
+    fn a_version_2_catalog_is_read_with_bundled_as_false() {
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path().join("extensions");
+        fs::create_dir_all(&directory).unwrap();
+        // `bundled` を持たない schema 2 の目録。省略分は false として読む。
+        fs::write(
+            directory.join(CATALOG_FILE),
+            r#"{"schema":2,"extensions":[{"id":"dev.example.terminal","version":"0.1.0","installed":true,"enabled":true,"incompatible":false}]}"#,
+        )
+        .unwrap();
+
+        let catalog = ExtensionCatalog::open(directory).unwrap();
+        let stored = catalog.get(&id("dev.example.terminal")).unwrap();
+        assert!(stored.state.is_installed());
+        assert!(!stored.bundled);
     }
 
     #[test]
@@ -686,13 +763,13 @@ mod tests {
         fs::create_dir_all(&directory).unwrap();
         fs::write(
             directory.join(CATALOG_FILE),
-            br#"{"schema":3,"extensions":[]}"#,
+            br#"{"schema":4,"extensions":[]}"#,
         )
         .unwrap();
 
         assert!(matches!(
             ExtensionCatalog::open(directory),
-            Err(ExtensionCatalogError::UnsupportedSchema(3))
+            Err(ExtensionCatalogError::UnsupportedSchema(4))
         ));
     }
 

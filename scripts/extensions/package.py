@@ -23,8 +23,11 @@ def package(source: Path, output: Path, *, seed: bytes | None, key_id: str | Non
         raise ValueError("extension.json が不正または大きすぎます")
     metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
     required = {"id", "version", "requires", "files"}
-    if set(metadata) not in (required, required | {"capabilities"}):
+    allowed = required | {"capabilities", "bundled"}
+    if not required <= set(metadata) <= allowed:
         raise ValueError("extension.json の項目が不正です")
+    if "bundled" in metadata and metadata["bundled"] is not True:
+        raise ValueError("bundled は true だけが有効です（省略時は false）")
     if not isinstance(metadata["id"], str) or not isinstance(metadata["version"], str):
         raise ValueError("拡張 ID と version は文字列が必要です")
     if metadata["id"] == "lapis.core":
@@ -97,6 +100,9 @@ def package(source: Path, output: Path, *, seed: bytes | None, key_id: str | Non
             seen.add((identifier, version))
         manifest["schema"] = 2
         manifest["capabilities"] = capabilities
+    if metadata.get("bundled") is True:
+        # 署名対象に含めるため、署名の前に manifest へ写す。
+        manifest["bundled"] = True
     if seed is not None:
         manifest["key_id"] = key_id
         manifest["signature"] = base64.b64encode(ed25519.sign(seed, canonical_bytes(manifest))).decode("ascii")

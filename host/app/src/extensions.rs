@@ -790,6 +790,7 @@ impl HostExtensions {
                     enabled: declaration.enabled,
                     active: None,
                     incompatible: declaration.incompatible,
+                    bundled: declaration.bundled,
                 })
                 .collect(),
             contributions: Vec::new(),
@@ -1353,6 +1354,56 @@ mod tests {
     }
 
     #[test]
+    fn a_bundled_policy_install_marks_the_list_entry_bundled_but_an_explicit_install_does_not() {
+        use sha2::Digest as _;
+        use std::io::Write as _;
+
+        let write_bundled_package = |directory: &std::path::Path, id: &str| {
+            let data = b"{}";
+            let manifest = serde_json::json!({
+                "schema": 1, "kind": "extension", "id": id, "version": "1.0.0", "bundled": true,
+                "requires": [{"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
+                "files": [{"path": "data.json", "sha256": format!("{:x}", sha2::Sha256::digest(data))}]
+            });
+            let file = std::fs::File::create(directory.join(format!("{id}.lapis"))).unwrap();
+            let mut archive = zip::ZipWriter::new(file);
+            let options = zip::write::SimpleFileOptions::default();
+            archive.start_file("manifest.json", options).unwrap();
+            archive
+                .write_all(&serde_json::to_vec(&manifest).unwrap())
+                .unwrap();
+            archive.start_file("data.json", options).unwrap();
+            archive.write_all(data).unwrap();
+            archive.finish().unwrap();
+            directory.join(format!("{id}.lapis"))
+        };
+
+        // 同梱経路で導入した package は bundled として宣言される。
+        let state = tempfile::tempdir().unwrap();
+        let bundled_dir = tempfile::tempdir().unwrap();
+        let package = write_bundled_package(bundled_dir.path(), "dev.example.bundled");
+        let host = HostExtensions::load_with_development(Some(state.path()), true);
+        host.install_bundled(bundled_dir.path()).unwrap();
+        let list = host.list().unwrap();
+        assert!(
+            list.extensions
+                .iter()
+                .any(|extension| extension.id == "dev.example.bundled" && extension.bundled)
+        );
+
+        // 同じ package を明示的に導入しても bundled にはならない。
+        let state = tempfile::tempdir().unwrap();
+        let host = HostExtensions::load_with_development(Some(state.path()), true);
+        host.install(&package, true).unwrap();
+        let list = host.list().unwrap();
+        assert!(
+            list.extensions
+                .iter()
+                .any(|extension| extension.id == "dev.example.bundled" && !extension.bundled)
+        );
+    }
+
+    #[test]
     fn bundled_language_is_loaded_once_and_respects_user_disable() {
         use base64::Engine as _;
 
@@ -1750,6 +1801,7 @@ mod tests {
                     enabled: true,
                     active: None,
                     incompatible: false,
+                    bundled: false,
                 },
                 HostExtension {
                     id: "dev.example.two".to_owned(),
@@ -1758,9 +1810,39 @@ mod tests {
                     enabled: false,
                     active: None,
                     incompatible: false,
+                    bundled: false,
                 },
             ]
         );
+    }
+
+    #[test]
+    fn the_declaration_exposes_the_bundled_flag_of_bundled_installs() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut catalog = ExtensionCatalog::open(directory.path().join("extensions")).unwrap();
+        catalog
+            .register(ExtensionEntry::bundled(
+                ExtensionPackageId::try_new("dev.example.terminal").unwrap(),
+                ExtensionVersion::parse("0.1.0").unwrap(),
+                ExtensionState::installed(true),
+            ))
+            .unwrap();
+        catalog.register(entry("dev.example.plain", true)).unwrap();
+        drop(catalog);
+
+        let list = HostExtensions::load(Some(directory.path())).list().unwrap();
+        let bundled = list
+            .extensions
+            .iter()
+            .find(|extension| extension.id == "dev.example.terminal")
+            .unwrap();
+        assert!(bundled.bundled);
+        let plain = list
+            .extensions
+            .iter()
+            .find(|extension| extension.id == "dev.example.plain")
+            .unwrap();
+        assert!(!plain.bundled);
     }
 
     #[test]

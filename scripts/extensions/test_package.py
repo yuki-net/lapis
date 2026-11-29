@@ -138,6 +138,38 @@ class PackageTests(unittest.TestCase):
             self.assertTrue(ed25519.verify(ed25519.public_key(seed), canonical_bytes(manifest), signature))
             self.assertEqual(manifest["files"][0]["sha256"], hashlib.sha256(archive.read("extension.wasm")).hexdigest())
 
+    def test_bundled_flag_is_carried_into_the_signed_manifest(self):
+        self.metadata["bundled"] = True
+        self.write_metadata()
+        seed = bytes(range(32))
+        output = self.root / "out.lapis"
+        package(self.root, output, seed=seed, key_id="publisher")
+        with zipfile.ZipFile(output) as archive:
+            manifest = json.loads(archive.read("manifest.json"))
+            self.assertIs(manifest["bundled"], True)
+            signature = base64.b64decode(manifest.pop("signature"))
+            # bundled は署名対象に含まれる。
+            self.assertTrue(ed25519.verify(ed25519.public_key(seed), canonical_bytes(manifest), signature))
+
+    def test_bundled_accepts_only_true_and_unknown_keys_are_rejected(self):
+        for bad in (False, "yes", 1):
+            self.metadata["bundled"] = bad
+            self.write_metadata()
+            with self.assertRaises(ValueError):
+                package(self.root, self.root / "out.lapis", seed=None, key_id=None)
+        self.metadata["bundled"] = True
+        self.metadata["extra"] = 1
+        self.write_metadata()
+        with self.assertRaises(ValueError):
+            package(self.root, self.root / "out.lapis", seed=None, key_id=None)
+
+    def test_repository_bundled_extensions_are_marked_bundled(self):
+        root = Path(__file__).resolve().parents[2]
+        discovered = check(root / "extensions")
+        metadata = json.loads((root / "extensions/terminal/extension.json").read_text(encoding="utf-8"))
+        self.assertIs(metadata.get("bundled"), True)
+        self.assertIn(metadata["id"], discovered)
+
     def test_capabilities_are_signed_in_new_schema(self):
         self.metadata["capabilities"] = [{"id": "process.pty", "version": "1.0.0"}]
         self.write_metadata()

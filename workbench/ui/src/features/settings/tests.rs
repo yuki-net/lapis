@@ -178,6 +178,52 @@ fn capability_failure_and_workspace_change_do_not_show_stale_approval(
 }
 
 #[gpui::test]
+fn bundled_extensions_are_listed_with_a_badge_instead_of_the_toggle(cx: &mut gpui::TestAppContext) {
+    let (feature, session) = cx.update(|cx| {
+        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        let settings = desktop_client::SettingsSession::load(Arc::new(MemorySettings)).unwrap();
+        let session = settings.extension_contributions();
+        let generation = session.begin_reload();
+        session.apply(generation, serde_json::from_value(serde_json::json!({"extensions":[
+            {"id":"lapis.terminal","version":"0.2.0","installed":true,"enabled":true,"active":true,"bundled":true},
+            {"id":"dev.example.plain","version":"1.0.0","installed":true,"enabled":true}
+        ], "contributions":[]})).unwrap()).unwrap();
+        SettingsCoordinator::init(settings, cx);
+        let feature = cx.new(SettingsFeature::new);
+        feature.update(cx, |feature, cx| feature.set_extension_contributions(Some(session.clone()), cx));
+        (feature, session)
+    });
+    cx.update(|cx| {
+        feature.update(cx, |feature, cx| {
+            let snapshot = feature
+                .extension
+                .as_ref()
+                .and_then(|session| session.snapshot())
+                .unwrap();
+            let bundled = snapshot
+                .extensions()
+                .iter()
+                .find(|entry| entry.id == "lapis.terminal")
+                .unwrap();
+            assert!(bundled.bundled);
+            assert!(SettingsFeature::bundled_badge_shown(bundled));
+            let plain = snapshot
+                .extensions()
+                .iter()
+                .find(|entry| entry.id == "dev.example.plain")
+                .unwrap();
+            // bundled を書かない旧 Host の宣言は false として読む。
+            assert!(!plain.bundled);
+            assert!(!SettingsFeature::bundled_badge_shown(plain));
+            // バッジの文言はロケールから解決でき、一覧の描画もバッジ分岐を通る。
+            assert_eq!(feature.t("settings.extensions.bundled"), "Bundled");
+            let _page = feature.render_extensions_page(cx);
+        });
+    });
+    session.disconnect();
+}
+
+#[gpui::test]
 fn contributed_settings_are_searchable_and_saved(cx: &mut gpui::TestAppContext) {
     let (feature, session) = cx.update(|cx| {
             theme::init(&ThemeId::new("lapis.dark"), None, cx);
