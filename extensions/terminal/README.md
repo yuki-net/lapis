@@ -2,14 +2,13 @@
 
 Terminal のセッション操作、公開 DTO、Client の画面モデルを配置する領域です。Host は Terminal 専用の `terminal` request を提供し、PTY とプロセス情報を Host 内で仲介します。
 
-同梱 package に含めるのは宣言だけで、実行時の挙動は `host/` が持ちます。`extension.json` は `contributions.json` と `views.json` だけを `files` に列挙し、`extension.wasm` や `process.pty` capability を持ちません。
+同梱 package に含めるのは宣言だけで、実行時の挙動は Host の組み込み（`host/adapters/terminal/`）が持ちます。`extension.json` は `contributions.json` と `views.json` だけを `files` に列挙し、`extension.wasm` や `process.pty` capability を持ちません。
 
 ## 構成
 
 - `extension.json` / `contributions.json` / `views.json`: 同梱 package の宣言。設定・翻訳・表示だけを宣言する。
-- `host/`（crate `terminal-host`）: 拡張セッション操作の判断。Host 能力を port として受け取り、実行環境の内部実装を参照しない。
 - `api/`: セッション操作の v1 DTO。操作名も `terminal.v1.*` で版を持つ。Host 内部型には依存しない。Client は専用 `terminal` wire の契約を使う。
-- `adapter/`（crate `local-terminal`）: `TerminalHost` port の PTY 実装と、Host 側の Terminal セッションサービス。Host の `BackendClient::terminals()` がこのサービスを使う。
+- Host 側の実装: セッション操作の判断（crate `terminal-host`）と `TerminalHost` port の PTY 実装・Host 側セッションサービス（crate `local-terminal`）は `host/adapters/terminal/` へ移した（#460）。Host の `BackendClient::terminals()` がこのサービスを使う。
 - `renderer/`（crate `terminal-renderer`）: Desktop のネイティブ描画器。VT/ANSI の画面状態と入力変換を担い、PTY を所有しない。
 - `portable-renderer/`（crate `terminal-portable-renderer`）: Web と Wasm でもビルドできる画面モデル。現在の Web は Host が生成した snapshot と差分を適用するため、PTY 出力の描画には使わない。
 - `ui/`（crate `terminal-ui`）: Terminal Feature の画面と表示状態。`desktop-ui` は内部で `features::terminal` として参照する。
@@ -19,9 +18,8 @@ Terminal のセッション操作、公開 DTO、Client の画面モデルを配
 
 役割ディレクトリで分けます。機能ごとの `src/` を平坦に並べると、契約と OS 依存実装と Host 状態のどれが正本か読み取れなくなるためです。
 
-- Terminal の契約（型・wire DTO・`TerminalBackend` port）の正本は `protocol/types/terminal`（crate `terminal-types`、参照名 `terminal`）が持ちます。`protocol/types/` と同じ「models」層として依存検査し、Client 側の描画・入力モデルと adapter が参照します。
-- `host/` もセッション状態と操作判断を持つため「runtime」層として扱います。Host の能力は port 経由で利用します。
-- `adapter/` は `host/adapters/*` と同じ「infrastructure」層として扱います。OS API と外部プロセスに触れるためです。
+- Terminal の契約（型・wire DTO・`TerminalBackend` port）の正本は `protocol/types/terminal`（crate `terminal-types`、参照名 `terminal`）が持ちます。`protocol/types/` と同じ「models」層として依存検査し、Client 側の描画・入力モデルと Host 側実装が参照します。
+- Host 側実装（`host/adapters/terminal/`）は `host/adapters/*` と同じ「infrastructure」層として扱います。セッション判断と、OS API・外部プロセスに触れる PTY 実装のためです（#460）。
 - `renderer/` は PTY や Host を参照しない画面モデルとして扱います。
 - 固定データを配布する必要が出たら `assets/` を追加します。現時点で Terminal は配布する固定データを持たないため作りません。
 

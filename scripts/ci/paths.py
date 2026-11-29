@@ -61,6 +61,8 @@ PATH_RULES = [
     # 含む adapter だけを先に拾う。
     (["host/adapters/extension-runtime/", "host/adapters/process/"],
      {"rust_core", "host", "desktop", "extensions"}),
+    # Terminal の host/adapter は host/adapters/terminal/ へ移した（#460）。
+    (["host/adapters/terminal/"], {"rust_core", "host", "desktop"}),
     (["host/adapters/"], {"rust_core", "host", "desktop"}),
     (["host/transport/web/"], {"rust_core", "host", "desktop", "web"}),
     (["host/transport/"], {"rust_core", "host", "desktop"}),
@@ -88,10 +90,10 @@ PATH_RULES = [
     # protocol/types/ の規則（同じ面）に当たる。ここは移設前の path の
     # 削除差分を同じ面へ割り当てるために残す。
     # Terminal 拡張は役割ごとに影響する surface が異なるため、契約と実装を
-    # 分ける（実装は PTY を含み wasm でビルドしない）。
+    # 分ける（実装は PTY を含み wasm でビルドしない）。Terminal の host/adapter の
+    # 実装は host/adapters/terminal/ へ移したため、その規則は Host 側にある。
     (["extensions/terminal/contract/"], {"rust_core", "host", "desktop", "web"}),
-    (["extensions/terminal/adapter/", "extensions/terminal/README.md"],
-     {"rust_core", "host", "desktop"}),
+    (["extensions/terminal/README.md"], {"rust_core", "host", "desktop"}),
     # Git の Host 実装は adapter（infrastructure）として extensions 配下へ
     # 移した。契約と異なり Client の wasm ではビルドしない。
     (["extensions/git/adapter/"],
