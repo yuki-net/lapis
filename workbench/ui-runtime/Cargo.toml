@@ -17,7 +17,7 @@ extension-ui-contract = { path = "../../protocol/types/extension-ui" }
 git = { package = "git-contract", path = "../../extensions/git/contract" }
 settings = { path = "../../protocol/types/settings" }
 terminal = { package = "terminal-types", path = "../../protocol/types/terminal" }
-terminal-state = { path = "../../extensions/terminal/state" }
+terminal-state = { path = "../terminal/state" }
 ui-kit = { path = "../ui-kit" }
 workspace = { path = "../../protocol/types/workspace" }
 

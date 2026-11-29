@@ -12,6 +12,7 @@ scripts/check_architecture.py は crate 間の依存方向に加え、Desktop La
 | `workbench/shell/` | Window / Panel / Tab の状態、Dock 配置、Shell の描画 | Feature の実装、Host の正規状態 |
 | `workbench/ui-kit/` | 共通 Widget、Theme / Token、通知・ローカライズの表示基盤、同梱フォント（Cascadia Mono）の family と読み込み | Feature 固有の画面、Host の判断 |
 | `workbench/ui/src/devtools/` | 開発時のみ使う Inspector・診断 UI（debug・非 wasm の desktop-ui が crate 内 module として持つ。他領域のソースを `#[path]` で読み込まない） | 製品の画面構成、Host の正規状態 |
+| `workbench/terminal/` | バンドル拡張 Terminal の client 側 crate（#461）。`renderer/` と `portable-renderer/` はクライアント側の画面モデル、`ui/` は crate `terminal-ui`（`desktop-ui` は内部で `features::terminal` として参照する）、`state/` は crate `terminal-state`（利用側が直接参照する） | Client の Window・Panel・Tab の正規状態、PTY 実装と Host 側セッションサービス |
 | `apps/web/` | Web の Wasm entry（ページ起動、Host 接続、prototype backend）、配信ページ、ブラウザー結合テスト（`apps/web/tests/`） | Desktop と共通の UI 実装、Host の正規状態 |
 | `apps/launcher/` | staging 済み package の適用と本体の起動、および検証・staging の共通実装 | 更新モードの設定、同意の判断、アプリの実行 |
 | `protocol/types/` | Transport 非依存の値・ドメイン規則・port | GPUI、通信、外部プロセスの具体実装 |
@@ -20,7 +21,7 @@ scripts/check_architecture.py は crate 間の依存方向に加え、Desktop La
 | `protocol/wire/dto/` | Transport 固有の wire DTO | domain の規則、Client の画面構成 |
 | `extensions/git/` | Git 拡張の `contract/` は wire 契約（`protocol/types/git` の DTO を再エクスポート）、`adapter/` は Host 実装（CLI 操作・監視）、`ui/` は crate `git-ui`（`desktop-ui` は内部で `features::git` として参照する）、`state/` は crate `git-state`（利用側が直接参照する） | 拡張の実装判断、Client の画面構成 |
 | `protocol/types/terminal/` | Terminal の値・wire DTO（状態・delta・入力・snapshot）と `TerminalBackend` port の正本 | PTY 実装、Client の Window・Panel・Tab の正規状態 |
-| `extensions/terminal/` | Terminal の `renderer/` と `portable-renderer/` はクライアント側の画面モデル、`ui/` は crate `terminal-ui`（`desktop-ui` は内部で `features::terminal` として参照する）、`state/` は crate `terminal-state`（利用側が直接参照する）、`extension.json` / `contributions.json` / `views.json` は設定・翻訳・表示の宣言 | Client の Window・Panel・Tab の正規状態、PTY 実装と Host 側セッションサービス |
+| `extensions/terminal/` | バンドル拡張 Terminal の同梱 package 宣言（`extension.json` / `contributions.json` / `views.json`。設定・翻訳・表示）と `api/`（crate `terminal-session-api`）だけが残る。client 側 crate は `workbench/terminal/` へ移し（#461）、Host 側実装は `host/adapters/terminal/`（#460）。最終形ではディレクトリごと廃止する（#462） | Client の画面モデル・状態、PTY 実装と Host 側セッションサービス |
 | `protocol/wire-client/` | Client共通の非同期要求・応答照合と接続世代 | UI、具体的な通信経路 |
 | `host/application/` | 操作と判断、port による外部連携 | GPUI、OS 固有 API |
 | `host/runtime/` | 正規状態、操作の直列化、購読・revision・実行資源の寿命 | Window、Panel、focus |
@@ -39,7 +40,7 @@ scripts/check_architecture.py は crate 間の依存方向に加え、Desktop La
 
 ### バンドル拡張と切り離し可能な拡張（#456）
 
-- バンドル拡張（現時点では Terminal）は Host と一緒にコンパイルされ、Host 内部に配置される。最終形では物理ディレクトリ `extensions/terminal/` は廃止される。
+- バンドル拡張（現時点では Terminal）は Host と一緒にコンパイルされ、Host 内部に配置される。最終形では物理ディレクトリ `extensions/terminal/` は廃止される。物理移動は役割ごとに段階的に進める: 契約は `protocol/types/terminal`（#459）、Host 側実装は `host/adapters/terminal/`（#460）、client 側 crate（state / ui / renderer / portable-renderer）は `workbench/terminal/`（#461）。
 - バンドル拡張は拡張ストア（目録）に表示されるが、取り外し（uninstall）はできない。更新は同梱 package の規則（`InstallPolicy::BundledUpgrade` による版の更新のみ）に限る。
 - バンドル拡張の UI 宣言（`extension.json` / `views.json` / `contributions.json`）は、他の拡張と同じ拡張スキーマ・同じ登録経路で扱う。スキーマは変えない。
 - 対して Git のような切り離し可能な拡張は Host 非依存であり、Host はその拡張なしでも成立する（#446）。

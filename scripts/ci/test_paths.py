@@ -83,7 +83,6 @@ class TestPathRouting(unittest.TestCase):
             "extensions/new-plugin/host/src/lib.rs",
             "extensions/new-plugin/assets/messages/ja.json",
             "extensions/terminal/manifest.json",
-            "extensions/terminal/ui/src/lib.rs",
             "extensions/terminal/assets/messages/ja.json",
         ):
             self.assertEqual(jobs_for_paths([path]), expected, path)
@@ -134,6 +133,23 @@ class TestPathRouting(unittest.TestCase):
             self.assertEqual(
                 jobs_for_paths([path]), {"rust_core", "host", "desktop"}, path
             )
+        # Terminal の client 側 crate は workbench/terminal/ へ移した（#461）。
+        # renderer は Host 側からも参照するため host 面も、wasm でビルドされるため
+        # web 面も検証する。移設前の path も削除差分として同じ面へ割り当てる。
+        expected_client = {"rust_core", "host", "desktop", "web"}
+        for path in (
+            "workbench/terminal/state/src/lib.rs",
+            "workbench/terminal/state/Cargo.toml",
+            "workbench/terminal/ui/src/lib.rs",
+            "workbench/terminal/ui/Cargo.toml",
+            "workbench/terminal/renderer/src/lib.rs",
+            "workbench/terminal/portable-renderer/src/lib.rs",
+            "extensions/terminal/state/src/lib.rs",
+            "extensions/terminal/ui/src/lib.rs",
+            "extensions/terminal/renderer/src/lib.rs",
+            "extensions/terminal/portable-renderer/src/lib.rs",
+        ):
+            self.assertEqual(jobs_for_paths([path]), expected_client, path)
 
     def test_terminal_extension_non_contract_paths_stay_off_web(self):
         """契約以外の拡張ファイルは wasm ビルドの対象外として扱う。"""

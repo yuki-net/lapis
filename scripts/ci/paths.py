@@ -35,6 +35,10 @@ PATH_RULES = [
     (["apps/launcher/"], {"desktop", "rust_core"}),
     (["apps/desktop/"], {"desktop"}),
     (["clients/ui/"], {"desktop", "web"}),
+    # Terminal の client 側 crate は workbench/terminal/ へ移した（#461）。renderer は
+    # host/adapters/terminal/service からも参照するため host 面も、wasm でビルド
+    # される state/ui があるため web 面も検証する。
+    (["workbench/terminal/"], {"rust_core", "host", "desktop", "web"}),
     (["workbench/state/"], {"desktop", "rust_core", "web"}),
     # devtools は debug の desktop-ui 内の module（wasm ではビルドしない）。
     (["workbench/ui/src/devtools/"], {"desktop"}),
@@ -93,6 +97,12 @@ PATH_RULES = [
     # 分ける（実装は PTY を含み wasm でビルドしない）。Terminal の host/adapter の
     # 実装は host/adapters/terminal/ へ移したため、その規則は Host 側にある。
     (["extensions/terminal/contract/"], {"rust_core", "host", "desktop", "web"}),
+    # Terminal の client 側 crate（state/ui/renderer/portable-renderer）は
+    # workbench/terminal/ へ移した（#461）。移設前の path は削除差分として現れるため、
+    # 新 path と同じ面へ割り当てる。
+    (["extensions/terminal/state/", "extensions/terminal/ui/",
+      "extensions/terminal/renderer/", "extensions/terminal/portable-renderer/"],
+     {"rust_core", "host", "desktop", "web"}),
     (["extensions/terminal/README.md"], {"rust_core", "host", "desktop"}),
     # Git の Host 実装は adapter（infrastructure）として extensions 配下へ
     # 移した。契約と異なり Client の wasm ではビルドしない。
