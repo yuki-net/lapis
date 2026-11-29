@@ -2,6 +2,9 @@ use editor_core::{ConversationId, ExecutionId, WorkspaceId};
 use std::sync::Arc;
 use task::{TaskControl, TaskError, TaskMode};
 
+/// ACP 経由ハーネスの runner 識別子。ACP 拡張本体は削除済みで、client 側の整理は #444 で行う。
+pub(crate) const ACP_RUNNER_ID: &str = "acp-opencode";
+
 pub struct TaskSession {
     backend: Arc<dyn task::TaskConnection>,
     conversation: ConversationId,
@@ -73,7 +76,7 @@ impl TaskSession {
             prompt.into(),
             mode,
             false,
-            Some(acp_contract::ACP_RUNNER.to_owned()),
+            Some(ACP_RUNNER_ID.to_owned()),
         )
     }
 
