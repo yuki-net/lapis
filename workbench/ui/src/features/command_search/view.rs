@@ -12,9 +12,9 @@ use gpui::{
 use crate::{
     components::{Icon, IconName, ScrollAxis, ScrollState, scroll_viewport},
     features::command_search::{CommandSearchProvider, SearchItem, SearchProvider},
-    theme,
 };
 use extension_ui_contract::CommandId;
+use ui_kit::theme;
 
 actions!(
     quick_search,
@@ -126,7 +126,7 @@ pub(crate) struct QuickSearch {
     focus_handle: FocusHandle,
     universal: bool,
     category: SearchCategory,
-    locale: crate::localization::Localizer,
+    locale: ui_kit::localization::Localizer,
     query: String,
     path_title: Option<String>,
     input_mode: Option<QuickInputMode>,
@@ -161,7 +161,7 @@ impl QuickSearch {
             focus_handle: cx.focus_handle(),
             universal: false,
             category: SearchCategory::All,
-            locale: crate::localization::Localizer::bundled(),
+            locale: ui_kit::localization::Localizer::bundled(),
             query: String::new(),
             path_title: None,
             input_mode: None,

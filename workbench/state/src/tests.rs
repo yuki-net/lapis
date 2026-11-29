@@ -5,6 +5,7 @@ use document::{
 };
 use editor_core::{ConversationId, DocumentId, ExecutionId, TaskId, WorkspaceId};
 use git::GitError;
+use git_state::GitSession;
 use settings::{SettingsError, SettingsRepository, SettingsScope};
 use std::{
     collections::HashMap,
@@ -20,6 +21,7 @@ use terminal::{
     TerminalBackend, TerminalDelta, TerminalError, TerminalEvent, TerminalId, TerminalInput,
     TerminalRow, TerminalRowUpdate, TerminalScreen, TerminalSize, TerminalSnapshot, TerminalStatus,
 };
+use terminal_state::{RestoredTerminal, TerminalSession};
 use workspace::{FileEntry, FileEntryKind, WorkspaceError, WorkspaceIdentity};
 
 include!("document_tests.rs");

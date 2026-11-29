@@ -1,6 +1,5 @@
 use super::*;
 use crate::features::settings_coordinator::SettingsCoordinator;
-use crate::theme;
 use desktop_client::{HostDevice, HostWebStatus, WebAccessControl};
 use extension_ui_contract::ThemeId;
 use gpui::px;
@@ -9,6 +8,7 @@ use settings::{
 };
 use std::path::PathBuf;
 use std::sync::Arc;
+use ui_kit::theme;
 
 struct MemorySettings;
 

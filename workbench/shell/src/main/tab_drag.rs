@@ -180,7 +180,7 @@ impl Shell {
                 &drag.tab,
                 &target,
                 size,
-                crate::time::Instant::now(),
+                ui_kit::time::Instant::now(),
             );
             let rect = match (&target, &result) {
                 (PanelDrop::Edge { .. }, Ok((candidate, id))) => {

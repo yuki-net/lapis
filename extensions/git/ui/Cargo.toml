@@ -10,6 +10,7 @@ desktop-client = { path = "../../../workbench/state" }
 editor-core = { path = "../../../protocol/types/editor-core" }
 extension-ui-contract = { path = "../../../protocol/types/extension-ui" }
 git = { package = "git-contract", path = "../contract" }
+git-state = { path = "../state" }
 ui-kit = { path = "../../../workbench/ui-kit" }
 ui-runtime = { path = "../../../workbench/ui-runtime" }
 workbench-shell = { path = "../../../workbench/shell" }

@@ -2,13 +2,13 @@ use crate::timer::Timer;
 use crate::{
     client_adapter::{ClientWorker, ResponseGate},
     components::{ScrollState, SearchInput, SearchInputEvent},
-    theme,
 };
 use desktop_client::TaskSession;
 use editor_core::{ExecutionId, WorkspaceId};
 use gpui::{Context, Entity, Subscription, prelude::*};
 use std::{sync::Arc, time::Duration};
 use task::{ExecutionStatus, TaskControl, TaskMode, TaskSnapshot};
+use ui_kit::theme;
 pub(crate) struct TasksFeature {
     worker: ClientWorker<TaskSession>,
     backend: Arc<dyn task::TaskConnection>,

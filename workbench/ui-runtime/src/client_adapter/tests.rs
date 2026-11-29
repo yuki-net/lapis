@@ -8,7 +8,7 @@ fn terminal_persistence_rejects_other_task_and_pending_context_without_erasing_r
     let fixture = Fixture::default();
     let mut client = fixture.client();
     let owner = client.conversation.active_id().clone();
-    let terminal = desktop_client::RestoredTerminal {
+    let terminal = terminal_state::RestoredTerminal {
         id: Some(TerminalId::new("terminal-a")),
         cwd: PathBuf::from("task-a"),
         status: terminal::TerminalStatus::Running,

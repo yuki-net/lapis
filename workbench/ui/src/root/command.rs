@@ -413,7 +413,7 @@ impl DesktopRoot {
                     |root, result, cx| {
                         if let Err(error) = result {
                             let title = root.shell.read(cx).t("notification.error.host-launch");
-                            crate::notification::publish_error(
+                            ui_kit::notification::publish_error(
                                 cx,
                                 "host.connection_launcher_failed",
                                 &title,
@@ -424,7 +424,7 @@ impl DesktopRoot {
                 );
                 if let Err(error) = admitted {
                     let title = self.shell.read(cx).t("notification.error.host-launch");
-                    crate::notification::publish_error(
+                    ui_kit::notification::publish_error(
                         cx,
                         "host.connection_launcher_failed",
                         &title,
@@ -449,7 +449,7 @@ impl DesktopRoot {
                         ),
                         Err(error) => {
                             let title = root.shell.read(cx).t("notification.error.window");
-                            crate::notification::publish_error(
+                            ui_kit::notification::publish_error(
                                 cx,
                                 "window.creation_failed",
                                 &title,
@@ -460,7 +460,12 @@ impl DesktopRoot {
                 );
                 if let Err(error) = admitted {
                     let title = self.shell.read(cx).t("notification.error.window");
-                    crate::notification::publish_error(cx, "window.creation_failed", &title, error);
+                    ui_kit::notification::publish_error(
+                        cx,
+                        "window.creation_failed",
+                        &title,
+                        error,
+                    );
                 }
             }
             UiCommand::CloseWindow => {

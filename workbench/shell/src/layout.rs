@@ -2,8 +2,8 @@
 
 #![allow(clippy::result_unit_err)]
 
-use crate::time::Instant;
 use std::collections::{BTreeMap, HashSet};
+use ui_kit::time::Instant;
 
 use super::panel_layout::{Axis, PanelEdge};
 use super::zone::Zone;
@@ -546,7 +546,7 @@ impl DockLayout {
         if matches!(target, PanelDrop::Edge { .. }) {
             let sizes = candidate
                 .zone(target_position)
-                .allocations(target_zone_size, f32::from(crate::tokens::spacing::GAP))
+                .allocations(target_zone_size, f32::from(ui_kit::tokens::spacing::GAP))
                 .ok_or(())?;
             let minimum = super::zone_policy::PanelConstraints::COMMON.interactive_min_extent;
             if !sizes.contains_key(&destination)

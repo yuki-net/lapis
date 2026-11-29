@@ -1,8 +1,8 @@
 use super::*;
 use crate::components::{ScrollAxis, scroll_items_viewport, scroll_viewport};
-use crate::theme;
 use gpui::{Context, div, px};
 use settings::{OptionSource, SettingControl, SettingDefinition};
+use ui_kit::theme;
 
 impl SettingsFeature {
     /// そのページをこの起動構成で表示できるか。

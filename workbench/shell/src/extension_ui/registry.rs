@@ -69,7 +69,7 @@ pub trait ViewLifecycle {
     }
 
     /// 機能が所有する Resource の永続化用サマリー。
-    fn persisted_resources(&self, _cx: &App) -> Vec<desktop_client::RestoredTerminal> {
+    fn persisted_resources(&self, _cx: &App) -> Vec<terminal_state::RestoredTerminal> {
         Vec::new()
     }
 

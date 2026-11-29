@@ -11,7 +11,7 @@ impl Shell {
     fn render_content(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.shell
             .layout
-            .finish_due_closes(crate::time::Instant::now());
+            .finish_due_closes(ui_kit::time::Instant::now());
         self.zone_panel_bounds.borrow_mut().clear();
         self.panel_bounds.borrow_mut().clear();
         self.zone_bounds.borrow_mut().clear();
@@ -61,13 +61,13 @@ impl Shell {
                     .flex_col()
                     .gap_2()
                     .children(
-                        cx.global::<crate::notification::Store>()
+                        cx.global::<ui_kit::notification::Store>()
                             .popups_for(window.window_handle().window_id())
                             .into_iter()
                             .cloned()
                             .map(|event| {
                                 let id = event.id;
-                                crate::components::floating_panel(
+                                ui_kit::components::floating_panel(
                                     ("notification-popup", id),
                                     SurfaceVariant::Popover,
                                     cx,
@@ -89,7 +89,7 @@ impl Shell {
                                         .cursor_pointer()
                                         .child(self.t("notification.close"))
                                         .on_click(cx.listener(move |_, _, _, cx| {
-                                            cx.global_mut::<crate::notification::Store>()
+                                            cx.global_mut::<ui_kit::notification::Store>()
                                                 .dismiss_popup(id)
                                         })),
                                 )

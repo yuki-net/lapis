@@ -1,9 +1,9 @@
 use super::*;
 use crate::client_adapter::ClientWorker;
-use crate::theme;
 use desktop_client::{HostDevice, HostWebStatus, WebAccessControl};
 use gpui::{Context, div, px};
 use std::sync::Arc;
+use ui_kit::theme;
 
 /// 値のコピー操作。`operation` があれば値を直接コピーせず、その操作へ委ねる。
 struct WebValueCopy {

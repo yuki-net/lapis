@@ -7,10 +7,11 @@ use std::{
 };
 
 use desktop_client::{
-    ConversationRepository, ConversationSession, EditorSession, GitSession, SettingsSession,
-    TaskSession, TerminalSession, WorkspaceDialog, WorkspaceRepository, WorkspaceSearchSession,
-    WorkspaceStateRepository,
+    ConversationRepository, ConversationSession, EditorSession, SettingsSession, TaskSession,
+    WorkspaceDialog, WorkspaceRepository, WorkspaceSearchSession, WorkspaceStateRepository,
 };
+use git_state::GitSession;
+use terminal_state::TerminalSession;
 use document::DocumentConnection;
 use git::GitConnection;
 use settings::SettingsRepository;

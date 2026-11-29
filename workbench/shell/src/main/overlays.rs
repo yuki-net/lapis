@@ -1,5 +1,5 @@
 use super::*;
-use crate::components::{Menu, MenuEntry, MenuItemSpec};
+use ui_kit::components::{Menu, MenuEntry, MenuItemSpec};
 
 impl Shell {
     pub fn render_settings_menu(&self, cx: &mut Context<Self>) -> Menu {

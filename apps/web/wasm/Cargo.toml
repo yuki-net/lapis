@@ -13,9 +13,11 @@ desktop-client = { path = "../../../workbench/state" }
 document = { path = "../../../protocol/types/document" }
 editor-core = { path = "../../../protocol/types/editor-core" }
 git = { package = "git-contract", path = "../../../extensions/git/contract" }
+git-state = { path = "../../../extensions/git/state" }
 settings = { path = "../../../protocol/types/settings" }
 task = { path = "../../../protocol/types/task" }
 terminal = { package = "terminal-contract", path = "../../../extensions/terminal/contract" }
+terminal-state = { path = "../../../extensions/terminal/state" }
 workspace = { path = "../../../protocol/types/workspace" }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]

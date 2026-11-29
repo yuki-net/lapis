@@ -1,8 +1,8 @@
 use super::*;
 use crate::client_adapter::ClientWorker;
-use crate::theme;
 use gpui::{Context, Focusable, Window, div, px};
 use settings::{SettingValue, SettingsScope};
+use ui_kit::theme;
 
 impl SettingsFeature {
     #[cfg(not(target_family = "wasm"))]

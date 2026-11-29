@@ -4,7 +4,7 @@ use crate::state::PanelResize;
 
 /// Compact 幅では Panel の resize を無効化する。Shell は pointer 種別を保持しないため Mouse 固定。
 fn panel_resize_enabled(viewport: gpui::Size<Pixels>) -> bool {
-    use crate::kit::layout_profile::{InputKind, InteractionPolicy, LayoutProfile};
+    use ui_kit::layout_profile::{InputKind, InteractionPolicy, LayoutProfile};
 
     let profile = LayoutProfile::resolve(None, f32::from(viewport.width));
     InteractionPolicy::for_profile(profile, InputKind::Mouse).panel_resize
@@ -121,7 +121,7 @@ impl Shell {
         let gap = f32::from(tokens::spacing::GAP);
         if mode == ResizeMode::BottomSpan {
             let delta = f32::from(event.position.x - start.x);
-            let now = crate::time::Instant::now();
+            let now = ui_kit::time::Instant::now();
             match target {
                 ResizeTarget::Left => self.set_bottom_span_left(delta <= -gap * 3.0, now),
                 ResizeTarget::Right => self.set_bottom_span_right(delta >= gap * 3.0, now),
@@ -132,7 +132,7 @@ impl Shell {
         }
         if matches!(mode, ResizeMode::RestoreLeft | ResizeMode::RestoreRight) {
             let delta = f32::from(event.position.y - start.y);
-            let now = crate::time::Instant::now();
+            let now = ui_kit::time::Instant::now();
             match mode {
                 ResizeMode::RestoreLeft if delta >= gap * 3.0 => {
                     self.set_bottom_span_left(false, now)
@@ -174,7 +174,7 @@ impl Shell {
         cx.notify();
     }
 
-    fn set_bottom_span_left(&mut self, enabled: bool, now: crate::time::Instant) {
+    fn set_bottom_span_left(&mut self, enabled: bool, now: ui_kit::time::Instant) {
         if self.shell.layout.bottom_span_left == enabled {
             return;
         }
@@ -188,7 +188,7 @@ impl Shell {
             now,
         ));
     }
-    fn set_bottom_span_right(&mut self, enabled: bool, now: crate::time::Instant) {
+    fn set_bottom_span_right(&mut self, enabled: bool, now: ui_kit::time::Instant) {
         if self.shell.layout.bottom_span_right == enabled {
             return;
         }

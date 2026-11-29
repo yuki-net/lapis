@@ -1,11 +1,11 @@
 use super::*;
 use crate::components::{Icon, IconName, ScrollAxis, scroll_viewport};
 use crate::features::settings_coordinator::Change;
-use crate::theme;
 use gpui::{Context, Focusable, Window, div, px};
 use settings::{
     Label, OptionSource, SettingControl, SettingDefinition, SettingKey, SettingOption, SettingValue,
 };
+use ui_kit::theme;
 
 impl SettingsFeature {
     /// 候補を持たない値を編集する。確定するまで保存しない。

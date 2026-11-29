@@ -12,15 +12,17 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use desktop_client::{
-    ConversationRepository, ConversationSession, EditorSession, GitSession, ProcessSession,
-    SettingsSession, TaskSession, TerminalSession, WorkspaceSearchSession,
+    ConversationRepository, ConversationSession, EditorSession, ProcessSession, SettingsSession,
+    TaskSession, WorkspaceSearchSession,
 };
+use git_state::GitSession;
 use host::BackendHost;
 use persistence::{
     HostConversationRepository, LocalConversationRepository, LocalUserSettingsRepository,
     LocalWorkspaceStateRepository,
 };
 use platform::{ConnectionGate, LocalWorkspaceSearchBackend, LoopbackBackend};
+use terminal_state::TerminalSession;
 
 /// Starts the Desktop Client. Host関連のモード (--managed-host / --task-worker) は
 /// `lapis-host.exe` が担当するため、このbinaryでは処理しない。

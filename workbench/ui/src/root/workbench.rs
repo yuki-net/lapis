@@ -307,7 +307,7 @@ impl DesktopRoot {
     fn terminal_persistence_summaries(
         &self,
         cx: &gpui::App,
-    ) -> Vec<desktop_client::RestoredTerminal> {
+    ) -> Vec<terminal_state::RestoredTerminal> {
         self.shell
             .read(cx)
             .persisted_view_resources(&self.terminal_view, cx)
@@ -434,7 +434,7 @@ impl DesktopRoot {
                     |root, result, cx| {
                         if let Err(error) = result {
                             let title = root.shell.read(cx).t("notification.error.persistence");
-                            crate::notification::publish_error(
+                            ui_kit::notification::publish_error(
                                 cx,
                                 "workspace.persistence_failed",
                                 &title,

@@ -223,8 +223,8 @@ fn deserialize_panel_tab(value: &TabRef, registry: &FeatureRegistry) -> Option<P
 mod tests {
     use super::*;
     use crate::PanelId;
-    use crate::kit::layout_profile::LayoutProfile;
     use desktop_client::{ZonePanelViewState, ZoneViewState};
+    use ui_kit::layout_profile::LayoutProfile;
 
     #[test]
     fn arbitrary_instance_id_restores_with_its_declared_view() {
@@ -585,7 +585,7 @@ mod tests {
             .move_tab_to_zone(
                 ZonePosition::Right,
                 tab_b.clone(),
-                crate::time::Instant::now(),
+                ui_kit::time::Instant::now(),
             )
             .unwrap();
         apply_view_state(
@@ -694,7 +694,7 @@ mod tests {
         let mut local = ShellState::default();
         local.layout_profile.set(LayoutProfile::Wide);
         // この端末の寸法は共有値と独立に決まる。
-        let maximum = f32::from(crate::tokens::size::DEFAULT_WINDOW_WIDTH);
+        let maximum = f32::from(ui_kit::tokens::size::DEFAULT_WINDOW_WIDTH);
         assert!(
             local
                 .layout

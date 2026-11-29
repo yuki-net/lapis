@@ -45,17 +45,17 @@ impl ZonePolicy {
             ZonePosition::Left => (
                 false,
                 Some(PanelEdge::Right),
-                f32::from(crate::tokens::size::TOOL_ISLAND_WIDTH),
+                f32::from(ui_kit::tokens::size::TOOL_ISLAND_WIDTH),
             ),
             ZonePosition::Right => (
                 false,
                 Some(PanelEdge::Left),
-                f32::from(crate::tokens::size::SIDE_PANEL_WIDTH),
+                f32::from(ui_kit::tokens::size::SIDE_PANEL_WIDTH),
             ),
             ZonePosition::Bottom => (
                 false,
                 Some(PanelEdge::Top),
-                f32::from(crate::tokens::size::BOTTOM_PANEL_HEIGHT),
+                f32::from(ui_kit::tokens::size::BOTTOM_PANEL_HEIGHT),
             ),
         };
         Self {
@@ -85,10 +85,10 @@ impl ZonePolicy {
         match self.growth_edge {
             None => 1.0,
             Some(PanelEdge::Left | PanelEdge::Right) => {
-                self.preferred_extent / f32::from(crate::tokens::size::DEFAULT_WINDOW_WIDTH)
+                self.preferred_extent / f32::from(ui_kit::tokens::size::DEFAULT_WINDOW_WIDTH)
             }
             Some(PanelEdge::Top) => {
-                self.preferred_extent / f32::from(crate::tokens::size::DEFAULT_WINDOW_HEIGHT)
+                self.preferred_extent / f32::from(ui_kit::tokens::size::DEFAULT_WINDOW_HEIGHT)
             }
         }
     }

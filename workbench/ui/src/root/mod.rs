@@ -111,7 +111,7 @@ type PersistSignature = (
     desktop_client::ConversationViewState,
     Option<editor_core::ExecutionId>,
     Option<editor_core::ConversationId>,
-    Vec<desktop_client::RestoredTerminal>,
+    Vec<terminal_state::RestoredTerminal>,
 );
 
 pub(crate) struct DesktopRoot {
@@ -602,8 +602,8 @@ impl DesktopRoot {
         ];
         let theme_source = NEXT_THEME_SOURCE.fetch_add(1, Ordering::Relaxed);
         subscriptions.push(cx.on_release(move |_, cx| {
-            let selected = crate::theme::active_id(cx);
-            let _ = crate::theme::replace_source(theme_source, Vec::new(), &selected, cx);
+            let selected = ui_kit::theme::active_id(cx);
+            let _ = ui_kit::theme::replace_source(theme_source, Vec::new(), &selected, cx);
         }));
 
         let weak = cx.entity().downgrade();
@@ -791,7 +791,7 @@ impl DesktopRoot {
                                     snapshot.contributions().iter()
                                         .flat_map(|contribution| contribution.declaration.themes.iter())
                                         .map(|theme| {
-                                            let parsed = crate::theme::ThemeDefinition::from_json(&theme.definition.to_string())?;
+                                            let parsed = ui_kit::theme::ThemeDefinition::from_json(&theme.definition.to_string())?;
                                             if parsed.id.as_str() != theme.id { return Err("theme id mismatch".to_owned()); }
                                             Ok(parsed)
                                         })
@@ -801,8 +801,8 @@ impl DesktopRoot {
                                     Ok(definitions) => {
                                         let selected = crate::features::settings_coordinator::SettingsCoordinator::try_shared(cx)
                                             .map(|settings| extension_ui_contract::ThemeId::new(settings.read(cx).values.theme().to_owned()))
-                                            .unwrap_or_else(|| crate::theme::active_id(cx));
-                                        if let Err(id) = crate::theme::replace_source(theme_source, definitions, &selected, cx) {
+                                            .unwrap_or_else(|| ui_kit::theme::active_id(cx));
+                                        if let Err(id) = ui_kit::theme::replace_source(theme_source, definitions, &selected, cx) {
                                             tracing::warn!(target: "lapis::theme", "テーマ ID が重複しています: {}", id.as_str());
                                         }
                                     }

@@ -2,13 +2,11 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use gpui::{AnyElement, Context, Div, Inspector, IntoElement, Window, div, prelude::*, px};
 
-use crate::{
-    components::{
-        ScrollAxis, ScrollState, header_button, panel_header, panel_surface, scroll_surface,
-        scroll_viewport,
-    },
-    theme, tokens,
+use crate::components::{
+    ScrollAxis, ScrollState, header_button, panel_header, panel_surface, scroll_surface,
+    scroll_viewport,
 };
+use ui_kit::{theme, tokens};
 
 use super::console::entry::{DiagnosticLevel, DiagnosticLogEntry};
 use super::console::store::store;

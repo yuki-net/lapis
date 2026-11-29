@@ -1,5 +1,5 @@
-use crate::time::Instant;
 use std::time::Duration;
+use ui_kit::time::Instant;
 
 use desktop_client::DocumentTab;
 
@@ -175,7 +175,7 @@ pub struct ShellState {
     pub resize_mode: Option<ResizeMode>,
     pub(super) panel_resize: Option<PanelResize>,
     /// 直近の viewport 幅から決めたレイアウト。Compact では Panel 配置を保存しない。
-    pub layout_profile: std::cell::Cell<crate::kit::layout_profile::LayoutProfile>,
+    pub layout_profile: std::cell::Cell<ui_kit::layout_profile::LayoutProfile>,
 }
 
 impl Default for ShellState {
@@ -203,7 +203,7 @@ impl Default for ShellState {
             resize_start_pos: None,
             resize_mode: None,
             panel_resize: None,
-            layout_profile: std::cell::Cell::new(crate::kit::layout_profile::LayoutProfile::Wide),
+            layout_profile: std::cell::Cell::new(ui_kit::layout_profile::LayoutProfile::Wide),
         }
     }
 }
@@ -421,9 +421,9 @@ impl ShellState {
 #[cfg(test)]
 mod tests {
     use crate::ids as id;
-    use crate::time::Instant;
     use extension_ui_contract::ViewId;
     use std::time::Duration;
+    use ui_kit::time::Instant;
 
     use super::*;
 

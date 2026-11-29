@@ -31,8 +31,8 @@ impl PanelToggleIcon {
 impl gpui::RenderOnce for PanelToggleIcon {
     fn render(self, _: &mut Window, cx: &mut gpui::App) -> impl IntoElement {
         let name = match self.state {
-            PanelState::Open => crate::components::IconName::PanelLeft,
-            PanelState::Close => crate::components::IconName::PanelLeftDashed,
+            PanelState::Open => ui_kit::components::IconName::PanelLeft,
+            PanelState::Close => ui_kit::components::IconName::PanelLeftDashed,
         };
         let rotation = match self.position {
             ZonePosition::Left => 0.0,
@@ -46,7 +46,7 @@ impl gpui::RenderOnce for PanelToggleIcon {
             .items_center()
             .justify_center()
             .text_color(theme::colors(cx).text_secondary)
-            .child(crate::components::Icon::new(name).with_rotation(rotation))
+            .child(ui_kit::components::Icon::new(name).with_rotation(rotation))
     }
 }
 

@@ -4,7 +4,7 @@ use gpui::{App, Context, IntoElement, Render, Window, div, prelude::*, px};
 pub struct DragPreview {
     label: String,
     visible: bool,
-    icon: Option<crate::components::FileIconId>,
+    icon: Option<ui_kit::components::FileIconId>,
     pinned: bool,
     size: gpui::Size<gpui::Pixels>,
     offset: gpui::Point<gpui::Pixels>,
@@ -13,7 +13,7 @@ pub struct DragPreview {
 impl DragPreview {
     pub fn new(
         label: String,
-        icon: Option<crate::components::FileIconId>,
+        icon: Option<ui_kit::components::FileIconId>,
         pinned: bool,
         size: gpui::Size<gpui::Pixels>,
         offset: gpui::Point<gpui::Pixels>,
@@ -45,14 +45,14 @@ impl Render for DragPreview {
             .items_center()
             .px(px(4.0))
             .gap(px(3.0))
-            .rounded(crate::tokens::radius::CONTROL)
-            .bg(crate::theme::colors(cx).button_background_focused)
+            .rounded(ui_kit::tokens::radius::CONTROL)
+            .bg(ui_kit::theme::colors(cx).button_background_focused)
             .border_1()
-            .border_color(crate::theme::colors(cx).button_border_focused)
-            .text_color(crate::theme::colors(cx).text_primary)
-            .text_size(crate::tokens::typography::FONT_SM)
+            .border_color(ui_kit::theme::colors(cx).button_border_focused)
+            .text_color(ui_kit::theme::colors(cx).text_primary)
+            .text_size(ui_kit::tokens::typography::FONT_SM)
             .when_some(self.icon, |tab, icon| {
-                tab.child(crate::components::FileIcon::new(icon).size(px(12.)))
+                tab.child(ui_kit::components::FileIcon::new(icon).size(px(12.)))
             })
             .child(
                 div()
@@ -62,7 +62,9 @@ impl Render for DragPreview {
                     .child(self.label.clone()),
             )
             .when(!self.pinned, |tab| {
-                tab.child(crate::components::Icon::new(crate::components::IconName::X).size(px(9.)))
+                tab.child(
+                    ui_kit::components::Icon::new(ui_kit::components::IconName::X).size(px(9.)),
+                )
             })
     }
 }
@@ -71,7 +73,7 @@ impl Render for DragPreview {
 #[cfg(target_os = "windows")]
 pub fn open(
     label: &str,
-    icon: Option<crate::components::FileIconId>,
+    icon: Option<ui_kit::components::FileIconId>,
     pinned: bool,
     size: gpui::Size<gpui::Pixels>,
     position: gpui::Point<gpui::Pixels>,
@@ -122,7 +124,7 @@ pub fn open(
 #[cfg(not(target_os = "windows"))]
 pub fn open(
     _: &str,
-    _: Option<crate::components::FileIconId>,
+    _: Option<ui_kit::components::FileIconId>,
     _: bool,
     _: gpui::Size<gpui::Pixels>,
     _: gpui::Point<gpui::Pixels>,

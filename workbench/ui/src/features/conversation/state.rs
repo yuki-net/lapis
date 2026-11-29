@@ -1,8 +1,9 @@
-use crate::{components::action_button, theme};
+use crate::components::action_button;
 use desktop_client::{ConversationRecord, Project, SourceRole};
 use editor_core::{ConversationId, ProjectId};
 use gpui::{Context, Render, Window, div, prelude::*};
 use std::path::PathBuf;
+use ui_kit::theme;
 
 #[derive(Clone)]
 pub(crate) enum ConversationEvent {

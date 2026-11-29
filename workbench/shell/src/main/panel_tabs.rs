@@ -30,7 +30,7 @@ impl Shell {
     ) -> gpui::Div {
         let is_panel_focused = self.shell.focused_panel.as_ref() == Some(panel_id);
         let scroll_state = self.scroll_states.panel_tabs(panel_id);
-        let max_offset = crate::gpui_compat::max_offset(&scroll_state.handle());
+        let max_offset = ui_kit::gpui_compat::max_offset(&scroll_state.handle());
         let offset = scroll_state.handle().offset();
         let has_overflow = max_offset.width > px(0.0);
         let show_right_gradient = has_overflow && -offset.x < max_offset.width - px(1.0);
@@ -206,7 +206,7 @@ impl Shell {
                             }
                             this.tab_context =
                                 Some((context_panel.clone(), context_tab.clone(), event.position));
-                            crate::gpui_compat::focus(window, &this.focus_handle, cx);
+                            ui_kit::gpui_compat::focus(window, &this.focus_handle, cx);
                             cx.notify();
                         }),
                     )
@@ -238,7 +238,7 @@ impl Shell {
                         }
                     }))
                     .when_some(file_icon, |tab_el, icon| {
-                        tab_el.child(crate::components::FileIcon::new(icon).size(px(12.0)))
+                        tab_el.child(ui_kit::components::FileIcon::new(icon).size(px(12.0)))
                     })
                     .child(label)
                     .when(!pinned, |element| {
@@ -331,7 +331,7 @@ impl Shell {
             );
         }
 
-        crate::components::panel_header()
+        ui_kit::components::panel_header()
             .child(tab_container)
             .when(has_overflow && !self.detached, |bar| {
                 bar.child(add_button("fixed"))

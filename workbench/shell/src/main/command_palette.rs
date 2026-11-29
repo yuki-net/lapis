@@ -30,9 +30,9 @@ impl Shell {
             }
         }
 
-        crate::components::floating_panel(
+        ui_kit::components::floating_panel(
             "command-palette",
-            crate::components::SurfaceVariant::Popover,
+            ui_kit::components::SurfaceVariant::Popover,
             cx,
         )
         .absolute()
@@ -55,8 +55,8 @@ impl Shell {
                 .bg(theme::colors(cx).background_secondary)
                 .text_size(px(12.0))
                 .text_color(theme::colors(cx).text_secondary)
-                .child(crate::components::Icon::new(
-                    crate::components::IconName::Search,
+                .child(ui_kit::components::Icon::new(
+                    ui_kit::components::IconName::Search,
                 ))
                 .child("Commands"),
         )

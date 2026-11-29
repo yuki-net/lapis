@@ -4,14 +4,14 @@ use crate::panel_layout::Axis;
 impl Shell {
     /// 全Zoneを同じPanel配置Rendererで描画する。
     pub fn render_main(&self, window: &mut Window, cx: &mut Context<Self>) -> gpui::Div {
-        let now = crate::time::Instant::now();
+        let now = ui_kit::time::Instant::now();
         if self.shell.layout.has_closing_panels() || self.shell.bottom_span_is_animating(now) {
             window.request_animation_frame();
         }
         let viewport = window.viewport_size();
         self.shell
             .layout_profile
-            .set(crate::kit::layout_profile::LayoutProfile::resolve(
+            .set(ui_kit::layout_profile::LayoutProfile::resolve(
                 Some(self.shell.layout_profile.get()),
                 f32::from(viewport.width),
             ));
@@ -102,7 +102,7 @@ impl Shell {
         &self,
         position: ZonePosition,
         geometry: &crate::dock_geometry::DockGeometry,
-        now: crate::time::Instant,
+        now: ui_kit::time::Instant,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
         let zone = self.shell.layout.zone(position);
@@ -261,7 +261,7 @@ mod tests {
                         shell.render_zone(
                             ZonePosition::Left,
                             &geometry,
-                            crate::time::Instant::now(),
+                            ui_kit::time::Instant::now(),
                             cx,
                         )
                     }
@@ -273,7 +273,7 @@ mod tests {
     #[gpui::test]
     fn gpui_panels_fit_after_window_shrink_and_restore(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
-            crate::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
         });
         let window = cx.add_window(|_, cx| {
             let document = cx.new(|_| Empty);
@@ -311,7 +311,7 @@ mod tests {
                             edge: PanelEdge::Right,
                         },
                         (1000.0, 700.0),
-                        crate::time::Instant::now(),
+                        ui_kit::time::Instant::now(),
                     )
                     .unwrap();
                 shell
@@ -325,7 +325,7 @@ mod tests {
                             edge: PanelEdge::Right,
                         },
                         (1000.0, 700.0),
-                        crate::time::Instant::now(),
+                        ui_kit::time::Instant::now(),
                     )
                     .unwrap();
             });
@@ -398,7 +398,7 @@ mod tests {
         }
 
         cx.update(|cx| {
-            crate::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
         });
         let (shell, visual) = cx.add_window_view(|_, cx| {
             let document = cx.new(|_| Empty);
@@ -442,7 +442,7 @@ mod tests {
         use gpui::{IntoElement, div, prelude::*};
 
         struct Content {
-            state: crate::components::ScrollState,
+            state: ui_kit::components::ScrollState,
         }
         impl Render for Content {
             fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -451,9 +451,9 @@ mod tests {
                     .debug_selector(|| "panel-content-probe".into())
                     .w(px(2000.0))
                     .h(px(10.0));
-                crate::components::panel_content(crate::components::scroll_viewport(
+                ui_kit::components::panel_content(ui_kit::components::scroll_viewport(
                     "panel-content-scroll",
-                    crate::components::ScrollAxis::Both,
+                    ui_kit::components::ScrollAxis::Both,
                     &self.state,
                     wide,
                     cx,
@@ -464,10 +464,10 @@ mod tests {
         }
 
         cx.update(|cx| {
-            crate::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
         });
         let (view, visual) = cx.add_window_view(|_, _| Content {
-            state: crate::components::ScrollState::new(),
+            state: ui_kit::components::ScrollState::new(),
         });
         visual.update(|window, cx| {
             window.refresh();
@@ -477,7 +477,7 @@ mod tests {
         let probe = visual.debug_bounds("panel-content-probe").unwrap();
         assert_eq!(probe.origin.x, padding, "probe={probe:?}");
         view.read_with(visual, |view, _| {
-            let max = crate::gpui_compat::max_offset(&view.state.handle());
+            let max = ui_kit::gpui_compat::max_offset(&view.state.handle());
             // 左右の余白を差し引いた表示幅を内容幅から引いた値が最大スクロール量になる。
             // 左余白だけでは右余白の有無を区別できないため、両方をこの値で検証する。
             let expected = px(2000.0) - (px(320.0) - padding * 2.0);
@@ -492,7 +492,7 @@ mod tests {
     #[gpui::test]
     fn preview_rectangle_matches_the_committed_gpui_panel(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
-            crate::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
         });
         let window = cx.add_window(|_, cx| {
             let document = cx.new(|_| Empty);
@@ -531,7 +531,7 @@ mod tests {
                 panel: source.clone(),
                 edge: PanelEdge::Right,
             };
-            let now = crate::time::Instant::now();
+            let now = ui_kit::time::Instant::now();
             let (preview, id) = shell
                 .shell
                 .layout

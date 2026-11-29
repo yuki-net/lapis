@@ -13,8 +13,8 @@ Terminal のセッション操作、公開 DTO、Client の画面モデルを配
 - `adapter/`（crate `local-terminal`）: `TerminalHost` port の PTY 実装と、Host 側の Terminal セッションサービス。Host の `BackendClient::terminals()` がこのサービスを使う。
 - `renderer/`（crate `terminal-renderer`）: Desktop のネイティブ描画器。VT/ANSI の画面状態と入力変換を担い、PTY を所有しない。
 - `portable-renderer/`（crate `terminal-portable-renderer`）: Web と Wasm でもビルドできる画面モデル。現在の Web は Host が生成した snapshot と差分を適用するため、PTY 出力の描画には使わない。
-- `ui/`（crate `terminal-ui`）: Terminal Feature の画面と表示状態。`desktop-ui` は `features::terminal` のパスを保つため `terminal_ui` を再エクスポートする。
-- `state/`（crate `terminal-state`）: Terminal の Client 状態（セッション、拡張 DTO、描画器）。`desktop-client` は `terminal_session` / `terminal_extension` の公開パスを保つため再エクスポートする。Web の投影は `desktop-client` の `web_host` と `BACKEND` / `SWITCHING` を共有するため、`workbench/state/src/web_host/extension_terminal.rs` に残す。
+- `ui/`（crate `terminal-ui`）: Terminal Feature の画面と表示状態。`desktop-ui` は内部で `features::terminal` として参照する。
+- `state/`（crate `terminal-state`）: Terminal の Client 状態（セッション、拡張 DTO、描画器）。利用側は `terminal_state` を直接参照する。Web の投影は `desktop-client` の `web_host` と `BACKEND` / `SWITCHING` を共有するため、`workbench/state/src/web_host/extension_terminal.rs` に残す。
 
 ## ディレクトリ規約の判断
 

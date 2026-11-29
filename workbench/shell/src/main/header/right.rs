@@ -1,5 +1,5 @@
 use super::*;
-use crate::components::{Popup, PopupPlacement, PopupScope, icon_button};
+use ui_kit::components::{Popup, PopupPlacement, PopupScope, icon_button};
 
 impl Shell {
     pub(super) fn render_header_right(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -11,7 +11,7 @@ impl Shell {
                     button.bg(theme::colors(cx).button_background_selected)
                 })
                 .on_click(cx.listener(|this, _, window, cx| {
-                    crate::gpui_compat::focus(window, &this.focus_handle, cx);
+                    ui_kit::gpui_compat::focus(window, &this.focus_handle, cx);
                     this.toggle_header_popup(super::HeaderPopup::Settings, cx);
                 })),
             PopupPlacement::BelowStart,
@@ -19,7 +19,7 @@ impl Shell {
         )
         .on_dismiss(cx.listener(|this, _: &(), window, cx| {
             this.close_settings_menu(cx);
-            crate::gpui_compat::focus(window, &this.focus_handle, cx);
+            ui_kit::gpui_compat::focus(window, &this.focus_handle, cx);
         }))
         .when(self.shell.settings_menu_open, |popup| {
             popup.content(self.render_settings_menu(cx))

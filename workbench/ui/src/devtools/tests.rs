@@ -35,7 +35,7 @@ impl Render for Target {
 
 fn setup(cx: &mut TestAppContext) -> WindowHandle<Target> {
     cx.update(|cx| {
-        crate::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+        ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
     });
     cx.update(super::init);
     cx.add_window(|_, _| Target {
@@ -632,7 +632,7 @@ fn inspector_islands_keep_toolbar_inside_details(cx: &mut TestAppContext) {
             let header = bounds("inspector-details-header");
             assert!(details.contains(&header.origin));
             assert!(details.contains(&header.bottom_right()));
-            let gap = crate::tokens::spacing::GAP;
+            let gap = ui_kit::tokens::spacing::GAP;
             assert_eq!(tree.origin.x, gap);
             // Tree is below the tab bar, not directly below the title
             assert!(tree.origin.y >= tab_bar.bottom());
@@ -679,7 +679,7 @@ impl Render for LargeTarget {
 #[gpui::test]
 fn large_tree_renders_only_viewport_rows_and_reveals_selection(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        crate::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+        ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
     });
     cx.update(super::init);
     let target = cx.add_window(|_, _| LargeTarget);
