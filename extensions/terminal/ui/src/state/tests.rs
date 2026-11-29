@@ -621,6 +621,154 @@ fn polls_and_actions_use_independent_response_gates() {
     assert!(requests.finish_poll(next_poll));
 }
 
+/// 変更通知が来ても Terminal が変化していなければ refresh は false を返す。
+/// delta / Owner / Exited が届いたときだけ true になる。
+#[test]
+fn refresh_reports_only_actual_terminal_changes() {
+    let (mut sessions, backend) = feature();
+    let id = sessions
+        .session
+        .start(Path::new("workspace"), 80, 24)
+        .unwrap();
+    let size = TerminalSize::new(80, 24);
+    assert!(!sessions.refresh().unwrap(), "イベントが無ければ変化なし");
+
+    backend.events.lock().unwrap().insert(
+        id.as_str().to_owned(),
+        vec![TerminalEvent::Delta(model_delta(1, size, "output"))],
+    );
+    assert!(sessions.refresh().unwrap(), "delta は変化");
+
+    assert!(!sessions.refresh().unwrap(), "取り出した後は変化なし");
+
+    backend.events.lock().unwrap().insert(
+        id.as_str().to_owned(),
+        vec![TerminalEvent::Owner {
+            owner: Some("session-a".to_owned()),
+        }],
+    );
+    assert!(sessions.refresh().unwrap(), "操作権の変化は変化");
+
+    assert!(!sessions.refresh().unwrap(), "変化の無い通知は false");
+
+    backend.events.lock().unwrap().insert(
+        id.as_str().to_owned(),
+        vec![TerminalEvent::Exited { code: Some(0) }],
+    );
+    assert!(sessions.refresh().unwrap(), "終了も変化");
+    assert!(!sessions.refresh().unwrap());
+}
+
+/// 変化のない poll は snapshot を複製せず、投影が不要であることを返す。
+#[test]
+fn unchanged_poll_returns_no_projection() {
+    let (mut sessions, backend) = feature();
+    let id = sessions
+        .session
+        .start(Path::new("workspace"), 80, 24)
+        .unwrap();
+    assert!(matches!(
+        sessions.poll_projection(),
+        PollProjection::Unchanged
+    ));
+
+    backend.events.lock().unwrap().insert(
+        id.as_str().to_owned(),
+        vec![TerminalEvent::Delta(model_delta(
+            1,
+            TerminalSize::new(80, 24),
+            "output",
+        ))],
+    );
+    match sessions.poll_projection() {
+        PollProjection::Changed {
+            terminals, error, ..
+        } => {
+            assert!(error.is_none());
+            assert_eq!(terminals.len(), 1);
+            assert!(
+                terminals[0].screen.rows[0]
+                    .plain_text()
+                    .starts_with("output")
+            );
+        }
+        PollProjection::Unchanged => panic!("delta は投影する"),
+    }
+    // 適用済みの delta を再度投影しない。
+    assert!(matches!(
+        sessions.poll_projection(),
+        PollProjection::Unchanged
+    ));
+
+    // 失敗は現在の投影に重ねて message を出すため、投影として返す。
+    *backend.fail_poll_for.lock().unwrap() = Some(id.as_str().to_owned());
+    match sessions.poll_projection() {
+        PollProjection::Changed {
+            error: Some(error), ..
+        } => assert_eq!(error, "poll failed"),
+        _ => panic!("失敗は message 用に投影する"),
+    }
+}
+
+/// 非表示タブは N 回に 1 回だけ poll し、表示中は毎回 poll する。
+#[test]
+fn hidden_tabs_poll_every_nth_notification() {
+    let mut throttle = HiddenPollThrottle::default();
+    assert!(throttle.admit(true), "表示中は毎回 poll する");
+    assert!(throttle.admit(true));
+
+    for _ in 0..(HIDDEN_POLL_INTERVAL - 1) {
+        assert!(!throttle.admit(false), "非表示タブは間引く");
+    }
+    assert!(throttle.admit(false), "N 回目で poll する");
+
+    // 表示に戻したら数え直す。
+    throttle.reset();
+    assert!(!throttle.admit(false));
+    assert!(throttle.admit(true), "表示中は数え直しの後も毎回 poll する");
+}
+
+/// 30 分相当の 100ms 通知を数え、アイドル時に payload を作らないことを確かめる。
+///
+/// 実時間は待たない。回数だけを数えるため、環境によらず同じ結果になる。
+#[test]
+fn idle_notifications_build_no_projection_payloads() {
+    // 30 分 / 100ms = 18000 回。
+    const IDLE_NOTIFICATIONS: usize = 18_000;
+    let (mut sessions, _) = feature();
+    sessions
+        .session
+        .start(Path::new("workspace"), 80, 24)
+        .unwrap();
+    let mut throttle = HiddenPollThrottle::default();
+    let mut polls = 0;
+    for _ in 0..IDLE_NOTIFICATIONS {
+        if !throttle.admit(false) {
+            continue;
+        }
+        polls += 1;
+        assert!(matches!(
+            sessions.poll_projection(),
+            PollProjection::Unchanged
+        ));
+    }
+    assert_eq!(sessions.payloads, 0, "アイドル時は snapshot を複製しない");
+    // 表示中のタブは毎回 poll するが、それでも payload は作らない。
+    for _ in 0..IDLE_NOTIFICATIONS {
+        assert!(throttle.admit(true));
+        assert!(matches!(
+            sessions.poll_projection(),
+            PollProjection::Unchanged
+        ));
+    }
+    assert_eq!(sessions.payloads, 0);
+    assert_eq!(
+        polls,
+        IDLE_NOTIFICATIONS / HIDDEN_POLL_INTERVAL as usize,
+        "非表示タブの poll は 1/N になる"
+    );
+}
+
 #[derive(Default)]
 struct Backend {
     next: AtomicUsize,
@@ -786,25 +934,182 @@ fn terminal_view_draws_rows_reuses_shaped_lines_and_coalesces_notifies(
         .unwrap();
 }
 
-fn drain_inputs(
+/// UI 側の状態が条件を満たすまで worker の応答を待つ。
+fn settle_ui(
     cx: &mut gpui::TestAppContext,
-    feature: &gpui::Entity<TerminalFeature>,
-    done: impl Fn(&TerminalFeature) -> bool,
+    mut done: impl FnMut(&mut gpui::TestAppContext) -> bool,
 ) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
     loop {
-        if cx.update(|cx| done(feature.read(cx))) {
+        if done(cx) {
             return;
         }
         assert!(
             std::time::Instant::now() < deadline,
-            "terminal input did not settle"
+            "terminal ui did not settle"
         );
         cx.executor()
             .advance_clock(std::time::Duration::from_millis(16));
         cx.run_until_parked();
         std::thread::yield_now();
     }
+}
+
+fn drain_inputs(
+    cx: &mut gpui::TestAppContext,
+    feature: &gpui::Entity<TerminalFeature>,
+    done: impl Fn(&TerminalFeature) -> bool,
+) {
+    settle_ui(cx, |cx| cx.update(|cx| done(feature.read(cx))));
+}
+
+/// 変化のない poll は投影を置き換えず、poll 由来の message だけを片付ける。
+#[gpui::test]
+fn unchanged_poll_does_not_replace_the_projection(cx: &mut gpui::TestAppContext) {
+    use gpui::AppContext;
+    let (entity, backend, id) = cx.update(|cx| {
+        let backend = Arc::new(Backend::default());
+        let mut session = TerminalSession::new(backend.clone());
+        let id = session.start(Path::new("workspace"), 80, 24).unwrap();
+        let entity = cx.new(|cx| {
+            TerminalFeature::test_new(
+                session,
+                Some("workspace".into()),
+                ConversationId::new("task-a"),
+                cx,
+            )
+        });
+        // 初期 poll は起こさず、変更通知だけで確認する。
+        entity.update(cx, |feature, _| {
+            feature.auto_start = AutoStart::Finished;
+            feature.tab_visible = true;
+        });
+        (entity, backend, id)
+    });
+    let before = cx.update(|cx| {
+        let feature = entity.read(cx);
+        (feature.terminals[0].revision, feature.projections)
+    });
+
+    // 完了を観測できるよう、poll 由来の message を先に置く。
+    cx.update(|cx| {
+        entity.update(cx, |feature, _| {
+            feature.message = "poll failed".into();
+            feature.message_from_poll = true;
+        });
+    });
+    cx.update(|cx| entity.update(cx, |feature, cx| feature.note_change(cx)));
+    settle_ui(cx, |cx| cx.update(|cx| entity.read(cx).message.is_empty()));
+    cx.update(|cx| {
+        let feature = entity.read(cx);
+        assert_eq!(
+            feature.projections, before.1,
+            "変化のない poll は投影を置き換えない"
+        );
+        assert_eq!(feature.terminals[0].revision, before.0);
+    });
+
+    // 変化があれば従来どおり投影する。
+    cx.update(|cx| {
+        backend.events.lock().unwrap().insert(
+            id.as_str().to_owned(),
+            vec![TerminalEvent::Delta(model_delta(
+                1,
+                TerminalSize::new(80, 24),
+                "new output",
+            ))],
+        );
+        entity.update(cx, |feature, cx| feature.note_change(cx));
+    });
+    settle_ui(cx, |cx| {
+        cx.update(|cx| entity.read(cx).projections == before.1 + 1)
+    });
+    cx.update(|cx| {
+        let feature = entity.read(cx);
+        assert!(
+            feature.terminals[0].screen.rows[0]
+                .plain_text()
+                .starts_with("new output")
+        );
+    });
+}
+
+/// 非表示タブは通知を間引き、表示に戻した直後に最新の画面へ追いつく。
+#[gpui::test]
+fn hidden_tab_polls_less_often_and_catches_up_when_shown(cx: &mut gpui::TestAppContext) {
+    use gpui::AppContext;
+    let (entity, backend, id) = cx.update(|cx| {
+        let backend = Arc::new(Backend::default());
+        let mut session = TerminalSession::new(backend.clone());
+        let id = session.start(Path::new("workspace"), 80, 24).unwrap();
+        let entity = cx.new(|cx| {
+            TerminalFeature::test_new(
+                session,
+                Some("workspace".into()),
+                ConversationId::new("task-a"),
+                cx,
+            )
+        });
+        entity.update(cx, |feature, _| feature.auto_start = AutoStart::Finished);
+        (entity, backend, id)
+    });
+
+    // 非表示タブでは、N 回目までの通知で poll しない。
+    for _ in 0..(HIDDEN_POLL_INTERVAL - 1) {
+        cx.update(|cx| entity.update(cx, |feature, cx| feature.note_change(cx)));
+    }
+    cx.run_until_parked();
+    cx.update(|cx| {
+        assert_eq!(
+            backend.polls.load(Ordering::Relaxed),
+            0,
+            "非表示タブは通知ごとに poll しない"
+        );
+        assert_eq!(entity.read(cx).projections, 0);
+    });
+
+    // 出力は次の poll（N 回目の通知）で届く。
+    backend.events.lock().unwrap().insert(
+        id.as_str().to_owned(),
+        vec![TerminalEvent::Delta(model_delta(
+            1,
+            TerminalSize::new(80, 24),
+            "hidden output",
+        ))],
+    );
+    cx.update(|cx| entity.update(cx, |feature, cx| feature.note_change(cx)));
+    settle_ui(cx, |cx| cx.update(|cx| entity.read(cx).projections == 1));
+    cx.update(|cx| {
+        let feature = entity.read(cx);
+        assert!(
+            feature.terminals[0].screen.rows[0]
+                .plain_text()
+                .starts_with("hidden output")
+        );
+    });
+
+    // 表示に戻したら、通知を待たずに最新の画面へ追いつく。
+    backend.events.lock().unwrap().insert(
+        id.as_str().to_owned(),
+        vec![TerminalEvent::Delta(model_delta(
+            2,
+            TerminalSize::new(80, 24),
+            "visible output",
+        ))],
+    );
+    cx.update(|cx| {
+        entity.update(cx, |feature, cx| feature.sync_tab_presence(true, cx));
+    });
+    settle_ui(cx, |cx| cx.update(|cx| entity.read(cx).projections == 2));
+    cx.update(|cx| {
+        let feature = entity.read(cx);
+        assert!(feature.tab_visible);
+        assert!(
+            feature.terminals[0].screen.rows[0]
+                .plain_text()
+                .starts_with("visible output")
+        );
+    });
 }
 
 #[gpui::test]

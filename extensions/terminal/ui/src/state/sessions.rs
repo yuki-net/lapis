@@ -11,6 +11,22 @@ use terminal::TerminalError;
 use terminal::TerminalStatus;
 use terminal_state::{RestoredTerminal, TerminalSession};
 
+/// 変更通知 1 回分の投影結果。
+///
+/// 変化がないときに snapshot を複製しないため、投影の要否を型で表す。
+pub(super) enum PollProjection {
+    /// 画面にも操作権にも変化がない。UI は投影も再描画もしない。
+    Unchanged,
+    /// 変化した、または取得に失敗した。現在の投影へ適用する。
+    Changed {
+        version: u64,
+        terminals: Vec<terminal::TerminalSnapshot>,
+        owners: HashMap<String, Option<String>>,
+        /// 取得中の失敗。現在の投影に重ねて message だけを更新する。
+        error: Option<String>,
+    },
+}
+
 pub(super) struct TerminalSessions {
     pub session: TerminalSession,
     active_context: (Option<PathBuf>, ConversationId),
@@ -18,6 +34,9 @@ pub(super) struct TerminalSessions {
     /// 画面の投影順を決める単調増加の版。worker 上で観測した順序を表す。
     version: u64,
     pub(super) live_sessions: Arc<AtomicBool>,
+    /// 投影 payload を作った回数。変化のない poll が複製しないことを検証する。
+    #[cfg(test)]
+    pub(super) payloads: usize,
 }
 
 impl TerminalSessions {
@@ -40,6 +59,8 @@ impl TerminalSessions {
             inactive_sessions: HashMap::new(),
             version: 0,
             live_sessions,
+            #[cfg(test)]
+            payloads: 0,
         }
     }
 
@@ -106,6 +127,31 @@ impl TerminalSessions {
             self.bump();
         }
         first_error.map_or(Ok(changed), Err)
+    }
+
+    /// 変更通知 1 回分の確認。
+    ///
+    /// 変化がなければ snapshot を複製しない。`refresh` が `Ok(true)` を返したか
+    /// 失敗したときだけ、投影用の一覧と操作権を作る。
+    pub fn poll_projection(&mut self) -> PollProjection {
+        match self.refresh() {
+            Ok(false) => PollProjection::Unchanged,
+            Ok(true) => self.projection(None),
+            Err(error) => self.projection(Some(error.to_string())),
+        }
+    }
+
+    fn projection(&mut self, error: Option<String>) -> PollProjection {
+        #[cfg(test)]
+        {
+            self.payloads += 1;
+        }
+        PollProjection::Changed {
+            version: self.version(),
+            terminals: self.session.terminals().to_vec(),
+            owners: self.owners().clone(),
+            error,
+        }
     }
 
     /// この実体が所有する全 Session を終了する。

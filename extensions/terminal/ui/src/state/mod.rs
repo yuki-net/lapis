@@ -18,7 +18,7 @@ use terminal_state::{RestoredTerminal, TerminalSession};
 
 use appearance::{terminal_caret, terminal_font_family, terminal_number, terminal_profile};
 use requests::{AutoStart, TerminalRequests};
-use sessions::TerminalSessions;
+use sessions::{PollProjection, TerminalSessions};
 
 /// Terminal Resourceの変化。Shellは受信してタブをResource参照へ更新する。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -27,6 +27,39 @@ pub enum TerminalFeatureEvent {
     Started(terminal::TerminalId),
     /// 新しいタブを開く操作。タブは Shell が1つ増やす。
     NewTabRequested,
+}
+
+/// 非表示タブで変更通知を何回に1回 poll するか。100ms 通知でおよそ 2Hz になる。
+const HIDDEN_POLL_INTERVAL: u32 = 5;
+
+/// 非表示タブの poll 間引き。
+///
+/// 時間ではなく通知回数だけを数える。Host は Terminal が動いている間 100ms ごとに
+/// 通知するため、回数で間引けば時計に依存せず決定的に検証できる。
+#[derive(Default)]
+pub(super) struct HiddenPollThrottle {
+    skipped: u32,
+}
+
+impl HiddenPollThrottle {
+    /// 通知 1 回を受け取り、poll すべきかを返す。表示中は常に poll する。
+    pub(super) fn admit(&mut self, visible: bool) -> bool {
+        if visible {
+            self.skipped = 0;
+            return true;
+        }
+        self.skipped = self.skipped.wrapping_add(1);
+        if self.skipped < HIDDEN_POLL_INTERVAL {
+            return false;
+        }
+        self.skipped = 0;
+        true
+    }
+
+    /// 表示に戻ったときに数え直す。次の通知は必ず poll する。
+    pub(super) fn reset(&mut self) {
+        self.skipped = 0;
+    }
 }
 
 pub struct TerminalFeature {
@@ -75,6 +108,11 @@ pub struct TerminalFeature {
     pending_auto_start: bool,
     /// ターミナルタブが画面に出ているか。表示の切り替えだけでは終了しない。
     tab_visible: bool,
+    /// 非表示タブの poll 間引き。通知回数だけを数える。
+    hidden_poll: HiddenPollThrottle,
+    /// 投影を適用した回数。変化のない poll が投影しないことを検証する。
+    #[cfg(test)]
+    pub(super) projections: usize,
     /// Host の profile 一覧を読み終えたか。読み終えるまで既定 profile は決めない。
     profiles_loaded: bool,
     /// 非同期 backend が一時的に一覧を返せなかった場合、次の変更通知で再取得する。
@@ -110,6 +148,10 @@ impl TerminalFeature {
     ) {
         if version < self.projected {
             return;
+        }
+        #[cfg(test)]
+        {
+            self.projections += 1;
         }
         self.projected = version;
         self.terminals = terminals;
@@ -334,6 +376,9 @@ impl TerminalFeature {
             auto_start: AutoStart::Idle,
             pending_auto_start: false,
             tab_visible: false,
+            hidden_poll: HiddenPollThrottle::default(),
+            #[cfg(test)]
+            projections: 0,
             profiles_loaded: false,
             profiles_retry: false,
             last_metrics: None,
@@ -517,12 +562,17 @@ impl TerminalFeature {
 
     /// Host の変更通知を受けたときに、この実体の表示を更新する。
     /// Shell が1本の通知を全タブへ配るため、複数タブでも購読は1回で済む。
+    ///
+    /// 通知は出力の発見経路なので 100ms 間隔のまま受け取る。非表示タブでは
+    /// poll だけを間引き、表示に戻ったとき `sync_tab_presence` が追いつく。
     pub(crate) fn note_change(&mut self, cx: &mut gpui::Context<Self>) {
         if self.profiles_retry {
             self.profiles_retry = false;
             self.load_profiles(cx);
         }
-        self.poll(cx);
+        if self.hidden_poll.admit(self.tab_visible) {
+            self.poll(cx);
+        }
     }
 
     /// ターミナルタブが見えているかを Feature へ伝える。見えたら既定 profile で1回だけ自動起動する。
@@ -531,11 +581,20 @@ impl TerminalFeature {
     /// セッションを終了しない（Workspace の detach と同じ扱い）。
     /// 終了はタブを閉じる操作 `close_session` だけが行う。
     pub(crate) fn sync_tab_presence(&mut self, visible: bool, cx: &mut gpui::Context<Self>) {
+        let became_visible = visible && !self.tab_visible;
         self.tab_visible = visible;
         self.pending_auto_start = visible;
         // 表示中は、コンテキスト切替などで未起動に戻ったときも1回だけ起動を試みる。
         if visible {
+            // 非表示中に間引いていた通知を数え直し、次の通知は必ず poll する。
+            self.hidden_poll.reset();
             self.ensure_auto_start(cx);
+            if became_visible {
+                // 非表示中の出力へ、表示に戻った時点で一度に追いつく。
+                // 通知は Terminal が動いている間しか来ないため、終了直後に
+                // 表示へ戻しても最後の画面を残さないよう、ここで確認する。
+                self.poll(cx);
+            }
         }
     }
 
@@ -1131,34 +1190,28 @@ impl TerminalFeature {
         };
         let admitted = self.worker.submit(
             cx,
-            |sessions| {
-                let outcome = sessions.refresh().map_err(|error| error.to_string());
-                let owners = sessions.owners().clone();
-                let state = (
-                    sessions.version(),
-                    sessions.session.terminals().to_vec(),
-                    owners,
-                );
-                Ok((outcome, state))
-            },
+            |sessions| Ok(sessions.poll_projection()),
             move |feature, result, cx| {
                 if !feature.requests.finish_poll(token) {
                     return;
                 }
                 match result {
-                    Ok((outcome, (version, terminals, owners))) => {
+                    // 変化がなければ投影も再描画もしない。snapshot は worker 上でも
+                    // 複製していないため、この経路は UI 側の状態に触らない。
+                    Ok(PollProjection::Unchanged) => feature.clear_poll_message(cx),
+                    Ok(PollProjection::Changed {
+                        version,
+                        terminals,
+                        owners,
+                        error,
+                    }) => {
                         feature.apply_projection(version, terminals, owners);
-                        match outcome {
-                            Ok(_) => {
-                                if feature.message_from_poll {
-                                    feature.message.clear();
-                                    feature.message_from_poll = false;
-                                }
-                            }
-                            Err(error) => {
+                        match error {
+                            Some(error) => {
                                 feature.message = error;
                                 feature.message_from_poll = true;
                             }
+                            None => feature.clear_poll_message(cx),
                         }
                         feature.request_output_render(cx);
                     }
@@ -1174,6 +1227,15 @@ impl TerminalFeature {
             self.requests.finish_poll(token);
             self.message = error;
             self.message_from_poll = true;
+            cx.notify();
+        }
+    }
+
+    /// poll が表示した message だけを消す。表示が実際に変わるときだけ再描画する。
+    fn clear_poll_message(&mut self, cx: &mut gpui::Context<Self>) {
+        if self.message_from_poll {
+            self.message.clear();
+            self.message_from_poll = false;
             cx.notify();
         }
     }
