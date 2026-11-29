@@ -37,6 +37,14 @@ scripts/check_architecture.py は crate 間の依存方向に加え、Desktop La
 | `host/transport/` | 認証・wire・接続と共通 Runtime への配送 | 独立した Workspace/Document 正本 |
 | `host/app/` | Runtime と具体実装の組み立て、開始・終了 | UI |
 
+### バンドル拡張と切り離し可能な拡張（#456）
+
+- バンドル拡張（現時点では Terminal）は Host と一緒にコンパイルされ、Host 内部に配置される。最終形では物理ディレクトリ `extensions/terminal/` は廃止される。
+- バンドル拡張は拡張ストア（目録）に表示されるが、取り外し（uninstall）はできない。更新は同梱 package の規則（`InstallPolicy::BundledUpgrade` による版の更新のみ）に限る。
+- バンドル拡張の UI 宣言（`extension.json` / `views.json` / `contributions.json`）は、他の拡張と同じ拡張スキーマ・同じ登録経路で扱う。スキーマは変えない。
+- 対して Git のような切り離し可能な拡張は Host 非依存であり、Host はその拡張なしでも成立する（#446）。
+- 理由: リモート接続において Terminal のセッション・PTY の寿命は Host の責務であるため、Terminal はコア機能として Host 内部に残す（#456）。
+
 ## 配置の判断
 
 状態とリソースの所有原則は [全体アーキテクチャ](../ARCHITECTURE.md) を参照する。追加実装の具体的な配置は次のとおり。

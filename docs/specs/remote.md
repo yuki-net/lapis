@@ -166,6 +166,8 @@ delta として受け取る。Desktop と Web の両方が購読する。
 
 ## Terminal の同期契約
 
+Terminal はオプションの拡張ではなく、Host に組み込まれたバンドル拡張（コア機能）である（#456）。リモート接続でもセッションと PTY の寿命は Host が所有し、Client からは取り外せない。
+
 Terminal のセッション操作は専用の `terminal` request（`TerminalRequest` / `TerminalResponse`）で Host へ送る。PTY と画面差分は Host の Terminal サービスが所有し、Client は snapshot と差分を受け取る。Desktop は in-process のサービス、Web は認証済み接続の wire を使う。
 
 接続断はセッションの終了を意味しない。再接続時は `terminal.list` と `terminal.attach` で復帰し、タブの明示的な終了では `terminal.terminate` を送る。詳細な操作と DTO は `extensions/terminal/contract` を参照する。

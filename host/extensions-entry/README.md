@@ -155,6 +155,18 @@ Client は宣言を設定画面と翻訳へ適用する。`lapis.core` を翻訳
 署名者が異なる、版が比較できない、または同じ版以下の場合は自動更新しない。互換性のない
 新版は現在の版を残す。
 
+## バンドル拡張と切り離し可能な拡張（#456）
+
+- バンドル拡張（現時点では Terminal）は Host と一緒にコンパイルされ Host 内部に配置される。
+  目録（ストア表示）には載るが取り外し（uninstall）はできず、更新は同梱 package の規則
+  （同じ信頼鍵による新 SemVer のみ、`InstallPolicy::BundledUpgrade`）だけで行う。
+  目録での表現（`bundled` flag か `BundledUpgrade` 登録元だけで区別するか）と
+  取り外し拒否の実装は後続 Issue で決める。
+- それ以外の拡張は切り離し可能であり、通常の package として導入・無効化・取り除きができる。
+  Git は #446 により Host 非依存へ切り離される。
+- バンドル拡張の `extension.json` / `views.json` / `contributions.json` は、他の拡張と
+  同じスキーマ・同じ登録経路で扱う。
+
 ## 中断時の回復
 
 目録（宣言）と `installed/<id>/`（実体）は別の file なので、2 つの書き込みの間で Host が
