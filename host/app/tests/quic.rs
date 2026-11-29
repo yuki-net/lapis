@@ -15,6 +15,7 @@ struct Fixture {
     workspace: WorkspaceId,
     auth: SharedRemoteAuth,
     cert: CertificateDer<'static>,
+    limits: RemoteLimits,
     server: QuicServer,
 }
 
@@ -36,9 +37,20 @@ impl Fixture {
         }
     }
     async fn new() -> Self {
-        Self::with_setup(|_| {}, false).await
+        Self::with_limits(RemoteLimits::default()).await
+    }
+    /// limits を明示した fixture。idle timeout の回帰テストで使う。
+    async fn with_limits(limits: RemoteLimits) -> Self {
+        Self::build(|_| {}, false, limits).await
     }
     async fn with_setup(setup: impl FnOnce(&std::path::Path), development: bool) -> Self {
+        Self::build(setup, development, RemoteLimits::default()).await
+    }
+    async fn build(
+        setup: impl FnOnce(&std::path::Path),
+        development: bool,
+        limits: RemoteLimits,
+    ) -> Self {
         let root = tempfile::tempdir().unwrap();
         let state = tempfile::tempdir().unwrap();
         setup(state.path());
@@ -78,7 +90,7 @@ impl Fixture {
             tls,
             auth.clone(),
             Arc::new(host::HostRemoteHandler::new(host.clone()).with_auth(auth.clone())),
-            RemoteLimits::default(),
+            limits,
         )
         .await
         .unwrap();
@@ -89,6 +101,7 @@ impl Fixture {
             workspace,
             auth,
             cert,
+            limits,
             server,
         }
     }
@@ -96,14 +109,9 @@ impl Fixture {
         self.server.listening_address().unwrap()
     }
     async fn connect(&self) -> QuicClient {
-        QuicClient::connect(
-            self.address(),
-            "localhost",
-            self.cert.clone(),
-            RemoteLimits::default(),
-        )
-        .await
-        .unwrap()
+        QuicClient::connect(self.address(), "localhost", self.cert.clone(), self.limits)
+            .await
+            .unwrap()
     }
     async fn pair(&self, id: &str) -> (QuicClient, PairedResponse) {
         let mut client = self.connect().await;
@@ -1982,4 +1990,36 @@ async fn request_document(client: &mut QuicClient, workspace: &WorkspaceId) -> R
         }),
     )
     .await
+}
+
+/// 購読中の QUIC 接続がアイドル中でも切断されないことを検証する。
+///
+/// 以前は Client の quinn 既定 idle timeout（30 秒）と Server のアプリ idle
+/// timeout が購読中の無通信接続を閉じていた。idle を最小値にしても、event 購読中の
+/// QUIC は transport に監視を任せるため、無通信 7 秒後の request が成功する。
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn subscribed_quic_connection_survives_the_idle_timeout() {
+    let limits = RemoteLimits::new(
+        MaxFrameSize::default(),
+        MaxMessageSize::default(),
+        AuthenticationTimeout::default(),
+        MaxConcurrentRequests::default(),
+        IdleTimeout::new(IdleTimeout::MIN).unwrap(),
+        RequestTimeout::default(),
+        AuthenticationRateLimit::default(),
+    )
+    .unwrap();
+    let fixture = Fixture::with_limits(limits).await;
+    let (mut client, _) = fixture.pair("idle-subscriber").await;
+    connect_workspace(&mut client, &fixture.workspace).await;
+    tokio::time::sleep(Duration::from_secs(7)).await;
+    assert!(matches!(
+        request(
+            &mut client,
+            2,
+            RequestBody::WorkspaceList(WorkspaceListRequest {}),
+        )
+        .await,
+        ResponseBody::WorkspaceList(_)
+    ));
 }

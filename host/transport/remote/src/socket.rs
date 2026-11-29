@@ -30,6 +30,12 @@ pub(crate) enum RemoteSocket {
 }
 
 impl RemoteSocket {
+    /// WebSocket は QUIC のような transport 層の idle timeout を持たないため、
+    /// アイドル監視をアプリ側で行う必要がある。
+    pub(crate) fn is_websocket(&self) -> bool {
+        matches!(self, Self::WebSocket(_))
+    }
+
     pub(crate) async fn recv(&mut self) -> Option<Result<Message, ()>> {
         match self {
             Self::WebSocket(socket) => socket.recv().await.map(|result| result.map_err(|_| ())),
