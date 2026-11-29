@@ -6,19 +6,17 @@ use client_api::git::{
 use client_api::{
     WorkspaceOperation as Operation, WorkspaceOperationResponse as Outcome, WorkspaceRelativePath,
 };
-use editor_core::{ExecutionId, TaskId, WorkspaceId};
+use editor_core::{TaskId, WorkspaceId};
 use std::{
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
     sync::{Arc, Mutex, mpsc},
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
-use task::{TaskControl, TaskSnapshot, TaskStart};
-use task_state::TaskBackend;
 
 pub(crate) struct WorkspaceOperations {
     git: Option<Arc<dyn GitBackend>>,
-    tasks: task_state::TaskOperations,
     processes: Option<Arc<dyn process::ProcessRegistry>>,
     workspace_id: WorkspaceId,
     repository_cache: HashMap<PathBuf, CachedRepository>,
@@ -37,18 +35,17 @@ struct CachedRepository {
 const REPOSITORY_RECHECK_INTERVAL: Duration = Duration::from_secs(60);
 const REPOSITORY_WATCH_RETRY_INTERVAL: Duration = Duration::from_secs(15);
 mod git;
-mod tasks;
+
+static NEXT_WORKTREE_RESOURCE: AtomicU64 = AtomicU64::new(1);
 
 impl WorkspaceOperations {
     pub fn new(
         git: Option<Arc<dyn GitBackend>>,
-        tasks: Option<Arc<dyn TaskBackend>>,
         processes: Option<Arc<dyn process::ProcessRegistry>>,
         workspace_id: &client_api::WorkspaceId,
     ) -> Self {
         Self {
             git,
-            tasks: task_state::TaskOperations::new(tasks, WorkspaceId::new(workspace_id.as_str())),
             processes,
             workspace_id: WorkspaceId::new(workspace_id.as_str()),
             repository_cache: HashMap::new(),
@@ -164,7 +161,7 @@ impl WorkspaceOperations {
             }
             Operation::CreateWorktree => {
                 self.require_repository(root)?;
-                let (id, _) = self.tasks.allocate_ids(&self.trees_for_tasks(root))?;
+                let id = allocate_worktree_id(&self.trees_for_tasks(root))?;
                 let tree = self.git()?.create_worktree(root, &id).map_err(problem)?;
                 if tree.task_id != id {
                     return Err(BackendStateError::WorkspaceDenied);
@@ -186,15 +183,6 @@ impl WorkspaceOperations {
                 let discarded = self.git()?.discard_worktree(&tree).map_err(problem)?;
                 self.repository_cache.remove(&tree.path);
                 Ok(Outcome::Worktree(self.tree_snapshot(discarded, root)?))
-            }
-            Operation::Tasks => Ok(Outcome::Tasks(self.records(root)?)),
-            Operation::StartTask { input } => self.start(input, root),
-            Operation::ControlTask {
-                execution_id,
-                control,
-            } => {
-                self.control(&execution_id, &control, root)?;
-                Ok(Outcome::Completed)
             }
             Operation::Processes => {
                 let processes = self
@@ -231,11 +219,6 @@ impl SafeOperationFailure for client_api::git::GitError {
         }
     }
 }
-impl SafeOperationFailure for task::TaskError {
-    fn message(&self) -> &'static str {
-        "Task execution or persistence failed"
-    }
-}
 fn problem(error: impl SafeOperationFailure) -> BackendStateError {
     BackendStateError::Operation(error.message().to_owned())
 }
@@ -269,6 +252,34 @@ fn require_safe_id(id: &str) -> Result<(), BackendStateError> {
         return Err(BackendStateError::WorkspaceDenied);
     }
     Ok(())
+}
+
+/// Worktree に割り当てる ID。既存 worktree と衝突しない `task-...` を返す。
+fn allocate_worktree_id(trees: &[TaskWorktree]) -> Result<TaskId, BackendStateError> {
+    loop {
+        let sequence = NEXT_WORKTREE_RESOURCE
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |value| {
+                value.checked_add(1)
+            })
+            .map_err(|_| BackendStateError::CounterOverflow)?;
+        let id = TaskId::new(format!(
+            "task-{}-{}-{sequence}",
+            unix_time_ms(),
+            std::process::id()
+        ));
+        if !trees.iter().any(|tree| tree.task_id == id) {
+            return Ok(id);
+        }
+    }
+}
+
+fn unix_time_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis()
+        .try_into()
+        .unwrap_or(u64::MAX)
 }
 fn path_matches(left: &Path, right: &Path) -> bool {
     left == right
@@ -305,11 +316,5 @@ mod tests {
             };
             assert_eq!(message, expected);
         }
-        let BackendStateError::Operation(message) =
-            problem(task::TaskError::new("/private/path secret"))
-        else {
-            panic!("Expected safe task failure");
-        };
-        assert_eq!(message, "Task execution or persistence failed");
     }
 }

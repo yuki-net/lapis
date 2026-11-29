@@ -10,7 +10,6 @@ git = { path = "../../types/git" }
 terminal = { package = "terminal-types", path = "../../types/terminal" }
 process = { path = "../../../protocol/types/process" }
 extension-ui-contract = { path = "../../../protocol/types/extension-ui" }
-task = { path = "../../../protocol/types/task" }
 editor-core = { path = "../../../protocol/types/editor-core" }
 document = { path = "../../../protocol/types/document" }
 workspace = { path = "../../../protocol/types/workspace" }

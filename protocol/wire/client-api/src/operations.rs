@@ -1,8 +1,7 @@
 use crate::git::{GitDiffSnapshot, GitSnapshot, WorktreeSnapshot};
 use crate::{WorkspaceId, WorkspaceRelativePath};
-use editor_core::{ExecutionId, TaskId};
+use editor_core::TaskId;
 use serde::{Deserialize, Serialize};
-use task::{TaskControl, TaskSnapshot, TaskStart};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 /// Workspace 操作の要求。
@@ -18,7 +17,7 @@ pub struct WorkspaceOperationRequest {
     rename_all = "snake_case",
     deny_unknown_fields
 )]
-/// Workspace に対する Git / Task 操作。
+/// Workspace に対する Git 操作。
 pub enum WorkspaceOperation {
     GitRepositories,
     RepositoryGitStatus {
@@ -48,14 +47,6 @@ pub enum WorkspaceOperation {
     DiscardWorktree {
         worktree_id: TaskId,
     },
-    Tasks,
-    StartTask {
-        input: TaskStart,
-    },
-    ControlTask {
-        execution_id: ExecutionId,
-        control: TaskControl,
-    },
     /// Host が所有するプロセスとその子孫。OS 全体の一覧は返さない。
     Processes,
     /// 所有する root とその子孫だけを終了する。
@@ -70,11 +61,7 @@ impl WorkspaceOperation {
             Self::GitAction { request, .. } | Self::RepositoryGitAction { request, .. } if request.action.is_mutation()
         ) || matches!(
             self,
-            Self::CreateWorktree
-                | Self::ImportFile { .. }
-                | Self::DiscardWorktree { .. }
-                | Self::StartTask { .. }
-                | Self::ControlTask { .. }
+            Self::CreateWorktree | Self::ImportFile { .. } | Self::DiscardWorktree { .. }
         )
     }
     pub const fn required_capability(&self) -> &'static str {
@@ -94,17 +81,8 @@ impl WorkspaceOperation {
             Self::CreateWorktree | Self::ImportFile { .. } | Self::DiscardWorktree { .. } => {
                 "workspace.git.write"
             }
-            Self::Tasks => "workspace.tasks.read",
-            Self::StartTask { .. } => "workspace.tasks.start",
-            Self::ControlTask { .. } => "workspace.tasks.control",
             Self::Processes => "workspace.process.read",
             Self::TerminateProcess { .. } => "workspace.process.control",
-        }
-    }
-    pub const fn additional_required_capability(&self) -> Option<&'static str> {
-        match self {
-            Self::StartTask { input } if input.isolated => Some("workspace.git.write"),
-            _ => None,
         }
     }
 }
@@ -123,8 +101,6 @@ pub enum WorkspaceOperationResponse {
     GitDiff(GitDiffSnapshot),
     Worktrees(Vec<WorktreeSnapshot>),
     Worktree(WorktreeSnapshot),
-    Tasks(Vec<TaskSnapshot>),
-    TaskStarted(Box<TaskSnapshot>),
     Processes(process::ProcessSnapshot),
     Completed,
 }
@@ -134,44 +110,9 @@ mod tests {
     use super::*;
     use crate::git::{ChangeKind, GitFileSnapshot, WorktreeState};
     use crate::{RequestBody, RequestEnvelope, RequestId, ResponseBody, ResponseEnvelope};
-    use editor_core::{ConversationId, WorkspaceId as CoreWorkspaceId};
-    use serde_json::{Value, json};
-    use task::{ExecutionSnapshot, ExecutionStatus, Task, TaskMode};
+    use editor_core::WorkspaceId as CoreWorkspaceId;
+    use serde_json::Value;
 
-    fn input() -> TaskStart {
-        TaskStart {
-            prompt: "日本語\n確認".into(),
-            mode: TaskMode::Plan,
-            isolated: false,
-            conversation_id: ConversationId::new("conversation-1"),
-            runner: None,
-        }
-    }
-    fn task(status: ExecutionStatus) -> TaskSnapshot {
-        TaskSnapshot {
-            task: Task {
-                id: TaskId::new("task-1"),
-                conversation_id: ConversationId::new("conversation-1"),
-                title: "確認".into(),
-                prompt: "日本語".into(),
-                created_at_ms: 42,
-            },
-            execution: ExecutionSnapshot {
-                id: ExecutionId::new("execution-1"),
-                task_id: TaskId::new("task-1"),
-                workspace_id: CoreWorkspaceId::new("workspace-1"),
-                worktree_id: Some(TaskId::new("task-1")),
-                runner: "codex-app-server".into(),
-                mode: TaskMode::Plan,
-                status,
-                started_at_ms: None,
-                completed_at_ms: None,
-                external_thread_id: None,
-                failure: None,
-            },
-            events: vec![],
-        }
-    }
     fn worktree() -> WorktreeSnapshot {
         WorktreeSnapshot {
             workspace_id: CoreWorkspaceId::new("workspace-1"),
@@ -203,7 +144,7 @@ mod tests {
     #[test]
     fn every_operation_round_trips_through_the_common_request_envelope() {
         let path = WorkspaceRelativePath::parse("note.txt").unwrap();
-        let mut cases = vec![
+        let cases = vec![
             WorkspaceOperation::GitRepositories,
             WorkspaceOperation::RepositoryGitStatus {
                 repository_id: "path:frontend".into(),
@@ -232,26 +173,11 @@ mod tests {
             WorkspaceOperation::DiscardWorktree {
                 worktree_id: TaskId::new("task-1"),
             },
-            WorkspaceOperation::Tasks,
-            WorkspaceOperation::StartTask { input: input() },
             WorkspaceOperation::Processes,
             WorkspaceOperation::TerminateProcess {
                 root_id: process::ProcessRootId::try_new("process-1").unwrap(),
             },
         ];
-        for control in [
-            TaskControl::Cancel,
-            TaskControl::Approve,
-            TaskControl::Decline,
-            TaskControl::Reply {
-                text: "回答".into(),
-            },
-        ] {
-            cases.push(WorkspaceOperation::ControlTask {
-                execution_id: ExecutionId::new("execution-1"),
-                control,
-            });
-        }
         for operation in cases {
             let request = RequestEnvelope {
                 request_id: RequestId::try_new("request-1").unwrap(),
@@ -294,8 +220,6 @@ mod tests {
             }),
             WorkspaceOperationResponse::Worktrees(vec![worktree()]),
             WorkspaceOperationResponse::Worktree(worktree()),
-            WorkspaceOperationResponse::Tasks(vec![task(ExecutionStatus::Queued)]),
-            WorkspaceOperationResponse::TaskStarted(Box::new(task(ExecutionStatus::Queued))),
             WorkspaceOperationResponse::Processes(process::ProcessSnapshot::default()),
             WorkspaceOperationResponse::Completed,
         ];
@@ -324,61 +248,5 @@ mod tests {
         );
         assert_eq!(terminate.required_capability(), "workspace.process.control");
         assert!(!terminate.is_mutation());
-    }
-
-    #[test]
-    fn task_start_rejects_client_records_ids_and_roots() {
-        for extra in [
-            "record",
-            "workspace_root",
-            "task_id",
-            "execution_id",
-            "status",
-        ] {
-            let mut encoded = serde_json::to_value(input()).unwrap();
-            encoded[extra] = json!("client-value");
-            assert!(serde_json::from_value::<TaskStart>(encoded).is_err());
-        }
-        assert!(
-            serde_json::from_value::<WorkspaceOperation>(
-                json!({"operation":"start_task", "arguments":{"record":{}}})
-            )
-            .is_err()
-        );
-    }
-    #[test]
-    fn canonical_statuses_and_isolated_capabilities_are_preserved() {
-        for (status, tag) in [
-            (ExecutionStatus::Queued, "queued"),
-            (ExecutionStatus::Running, "running"),
-            (ExecutionStatus::WaitingForInput, "waiting_for_input"),
-            (ExecutionStatus::WaitingForApproval, "waiting_for_approval"),
-            (ExecutionStatus::Succeeded, "succeeded"),
-            (ExecutionStatus::Failed, "failed"),
-            (ExecutionStatus::Cancelled, "cancelled"),
-        ] {
-            let snapshot = task(status);
-            let encoded = serde_json::to_value(&snapshot).unwrap();
-            assert_eq!(encoded["execution"]["status"], tag);
-            assert_eq!(
-                serde_json::from_value::<TaskSnapshot>(encoded).unwrap(),
-                snapshot
-            );
-        }
-        let mut start = input();
-        assert_eq!(
-            WorkspaceOperation::StartTask {
-                input: start.clone()
-            }
-            .additional_required_capability(),
-            None
-        );
-        start.isolated = true;
-        let operation = WorkspaceOperation::StartTask { input: start };
-        assert_eq!(operation.required_capability(), "workspace.tasks.start");
-        assert_eq!(
-            operation.additional_required_capability(),
-            Some("workspace.git.write")
-        );
     }
 }

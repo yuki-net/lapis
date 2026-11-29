@@ -11,13 +11,10 @@ editor-core = { path = "../../../protocol/types/editor-core" }
 git = { package = "git-contract", path = "../../../extensions/git/contract" }
 local-credentials = { path = "../credentials" }
 local-git = { path = "../../../extensions/git/adapter" }
-local-tasks = { path = "../tasks" }
 local-search = { path = "../search" }
 local-workbench = { path = "../workbench" }
 local-workspace = { path = "../workspace" }
 local-workspace-store = { path = "../workspace-store" }
-task-runner = { path = "../agent" }
-task-state = { path = "../../domains/tasks" }
 workspace = { path = "../../../protocol/types/workspace" }
 workbench = { path = "../../../protocol/types/workbench" }
 

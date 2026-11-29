@@ -37,8 +37,6 @@ time = { version = "0.3", default-features = false, features = ["std"] }
 git = { package = "git-contract", path = "../../../extensions/git/contract" }
 document = { path = "../../../protocol/types/document" }
 editor-core = { path = "../../../protocol/types/editor-core" }
-task = { path = "../../../protocol/types/task" }
-task-state = { path = "../../domains/tasks" }
 tempfile.workspace = true
 # tests/quic_live.rs が WebSocket 経路の client を張るため。
 tokio-tungstenite = { version = "0.29", features = ["rustls-tls-webpki-roots"] }

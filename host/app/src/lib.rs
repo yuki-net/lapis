@@ -40,9 +40,6 @@ pub fn supported_capabilities() -> client_api::CapabilitySet {
             DOCUMENTS_WRITE,
             "workspace.git.read",
             "workspace.git.write",
-            "workspace.tasks.read",
-            "workspace.tasks.start",
-            "workspace.tasks.control",
             "workspace.process.read",
             "workspace.process.control",
             "workspace.terminal",
@@ -59,7 +56,7 @@ use backend_state::{
     BackendService, BackendServiceError, BackendState, EmbeddedClient, WorkspaceRegistration,
 };
 use client_api::{SessionId, WorkspaceId};
-use platform::{LocalGitBackend, LocalTaskBackend, LocalWorkspaceRepository};
+use platform::{LocalGitBackend, LocalWorkspaceRepository};
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -413,10 +410,6 @@ impl BackendHost {
             Arc::new(LocalWorkspaceRepository::new(root.clone())),
         )
         .with_git(Arc::new(LocalGitBackend::user_default()))
-        .with_tasks(Arc::new(LocalTaskBackend::user_default().with_processes(
-            self.inner.processes.clone(),
-            editor_core::WorkspaceId::new(workspace_id.as_str()),
-        )))
         .with_processes(self.inner.processes.clone());
         if let Some(directory) = &self.inner.state_directory {
             let path = directory
@@ -489,6 +482,8 @@ impl BackendHost {
     pub fn git(&self) -> Arc<dyn git::GitConnection> {
         BackendClient::from(self.clone()).git()
     }
+    /// Task 機能は Host 側から削除済み (#443)。Client の Task UI が #444 で
+    /// 除かれるまで、未対応を返す stub を返す。
     pub fn tasks(&self) -> Arc<dyn task::TaskConnection> {
         BackendClient::from(self.clone()).tasks()
     }

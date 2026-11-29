@@ -80,8 +80,8 @@ Web のブラウザーは Host の QUIC endpoint へ WebTransport (HTTP/3) で�
 Client は定期ポーリングで状態を取りに行かず、Host のイベントを契機に更新する。
 
 - Workbench は `workbench.changed`、Document は `document.*` を購読する。Terminal は拡張操作で出力を取得する。
-- 外部ファイル変更は Host の Workspace 監視から `files.changed`、Task の変更は `task.changed` として publish する。どちらも変化の通知だけを運び、状態の正本は各 snapshot とする。
-- 購読は `DocumentConnection::subscribe` / `TaskConnection::subscribe` のように Adapter が通知 channel を返す。購読できない接続では初回取得だけを行う。
+- 外部ファイル変更は Host の Workspace 監視から `files.changed` として publish する。変化の通知だけを運び、状態の正本は snapshot とする。Task の `task.changed` と `workspace.execute` の Task 操作（`tasks` / `start_task` / `control_task`）・`workspace.tasks.*` capability は #443 part 2 で Host 側から削除済み（再設計待ち。Client 側の Task UI は #444 で削除予定）。
+- 購読は `DocumentConnection::subscribe` のように Adapter が通知 channel を返す。購読できない接続では初回取得だけを行う。
 - 通知の欠落・購読の切断時は Snapshot と revision で再同期し、購読を張り直す。再接続待ちの短い backoff はタイマーで持ってよいが、通常時の定期 refresh は行わない。
 - Workbench の表示変更はローカル保存の debounce を待たずに Host へ通知し、同じ Workspace の購読者へ反映する。ディスク保存は従来どおり debounce し、反映と永続化を分離する。
 - Web は `workbench.changed` を受けると Host から正本を取り直し、適用が確定した revision と view だけを UI の共有スロットへ公開してレイアウトへ反映する。適用した値は送信済みとして記録し、そのまま送り返さない。
