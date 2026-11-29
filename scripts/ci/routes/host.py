@@ -29,24 +29,24 @@ ROUTE = Route(
     checkout_depth=0,
     steps=(
         Step("Check architecture", py("scripts/check.py", "host", "architecture")),
-        Step("Test Host", py("scripts/check.py", "host", "test"), timeout_minutes=20),
+        # Test Host より先に依存クレートをまとめてビルドする。cold cache でも
+        # Test Host の 20 分枠が依存クレートのコンパイルで潰れないようにするため。
+        # `cargo test -p host --all-targets` が全ターゲットをビルドするため、旧
+        # "Build Host" のような独立した build step は不要。web 公開テストが必要と
+        # する lapis-web バイナリだけはここでビルドする。
         Step(
             "Build host and web bins",
             ["cargo", "build", "--locked", "-p", "host", "-p", "lapis-web", "--bins"],
+            timeout_minutes=25,
             paths=(
                 "host/", "protocol/", "extensions/", "apps/",
                 # 依存・feature の変更はどのクレートのビルドにも効くため絞らない。
                 "Cargo.toml", "Cargo.lock", ".cargo/",
             ),
         ),
-        Step(
-            "Build web page server",
-            ["cargo", "build", "--locked", "-p", "lapis-web"],
-            paths=(
-                "host/transport/web/", "host/app/src/web_publisher.rs", "apps/web/",
-                "Cargo.toml", "Cargo.lock", ".cargo/",
-            ),
-        ),
+        Step("Test Host", py("scripts/check.py", "host", "test"), timeout_minutes=20),
+        # paths は build step の部分集合なので、この step が走る変更では
+        # 必ず先に lapis-web バイナリがビルドされている。
         Step(
             "Test managed Web publication",
             ["cargo", "test", "--locked", "-p", "host", "--test", "managed_web_auth",
@@ -54,14 +54,6 @@ ROUTE = Route(
             env={"LAPIS_TEST_WEB_EXECUTABLE": "{root}/target/debug/lapis-web{exe}"},
             paths=(
                 "host/transport/web/", "host/app/src/web_publisher.rs", "apps/web/",
-                "Cargo.toml", "Cargo.lock", ".cargo/",
-            ),
-        ),
-        Step(
-            "Build Host",
-            py("scripts/check.py", "host", "build"),
-            paths=(
-                "host/", "protocol/", "extensions/", "apps/",
                 "Cargo.toml", "Cargo.lock", ".cargo/",
             ),
         ),

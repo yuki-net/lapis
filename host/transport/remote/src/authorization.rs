@@ -296,4 +296,53 @@ mod tests {
             Err(AuthorizationError::CapabilityDenied(_))
         ));
     }
+
+    /// host.* 管理操作と DocumentRelocate は host.manage を要求する。
+    /// Workspace 限定の pairing では host.* が除かれるため、常に拒否される。
+    #[test]
+    fn host_management_requests_require_host_manage() {
+        let workspace = WorkspaceId::try_new("workspace-1").unwrap();
+        let make_grant = |capabilities: &[&str]| {
+            SessionGrant::from_authenticated(
+                SessionId::try_new("session-1").unwrap(),
+                workspace.clone(),
+                CapabilitySet::try_new(
+                    capabilities
+                        .iter()
+                        .map(|value| CapabilityId::try_new(*value).unwrap()),
+                )
+                .unwrap(),
+            )
+        };
+        let reader = make_grant(&[capability::WORKSPACES, capability::FILES_READ]);
+        let requests = [
+            RequestBody::HostInvite(client_api::HostInviteRequest {}),
+            RequestBody::HostDeviceList(client_api::HostDeviceListRequest {}),
+            RequestBody::HostDeviceRevoke(client_api::HostDeviceRevokeRequest {
+                device_id: "device-1".into(),
+            }),
+            RequestBody::HostWebStatus(client_api::HostWebStatusRequest {}),
+            RequestBody::HostWorktree(editor_core::TaskId::new("task-1")),
+            RequestBody::DocumentRelocate(client_api::DocumentRelocateRequest {
+                document_id: client_api::DocumentId::try_new("doc-1").unwrap(),
+                destination_workspace: workspace.clone(),
+                base_revision: client_api::Revision::new(1),
+                path: client_api::WorkspaceRelativePath::parse("new.ts").unwrap(),
+            }),
+        ];
+        for request in &requests {
+            assert_eq!(
+                reader.require_request(request),
+                Err(AuthorizationError::CapabilityDenied(
+                    capability::HOST_MANAGE.into()
+                )),
+                "{} must require host.manage",
+                request.method()
+            );
+        }
+        let owner = make_grant(&[capability::HOST_MANAGE]);
+        for request in &requests {
+            assert_eq!(owner.require_request(request), Ok(()));
+        }
+    }
 }

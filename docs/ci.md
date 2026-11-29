@@ -64,9 +64,9 @@ route は選ばれても、その中の step が変更 path に関係しない�
 
 ```python
 Step(
-    "Build web page server",
-    ["cargo", "build", "--locked", "-p", "lapis-web"],
-    paths=("host/transport/web/", "host/app/src/web_publisher.rs", "apps/web/"),
+    "Build host and web bins",
+    ["cargo", "build", "--locked", "-p", "host", "-p", "lapis-web", "--bins"],
+    paths=("host/", "protocol/", "extensions/", "apps/", "Cargo.toml", "Cargo.lock", ".cargo/"),
 )
 ```
 

@@ -755,3 +755,68 @@ mod executable_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod remote_namespace_tests {
+    use super::*;
+    use client_api::{CURRENT_PROTOCOL, ClientId, ClientKind, HelloRequest, ProtocolRange};
+    use remote::{QuicAuth, QuicConnectionConfig};
+    use rustls::pki_types::CertificateDer;
+    use std::net::SocketAddr;
+    use zeroize::Zeroizing;
+
+    /// 接続を張らずに Remote 接続の client を組み立てる。
+    fn remote_client(root: PathBuf) -> BackendClient {
+        let config = QuicConnectionConfig {
+            address: SocketAddr::from(([127, 0, 0, 1], 1)),
+            server_name: "localhost".to_owned(),
+            certificate: CertificateDer::from(vec![0x30, 0x00]),
+            hello: HelloRequest {
+                protocol: ProtocolRange::exact(CURRENT_PROTOCOL),
+                client_id: ClientId::try_new("test-client").unwrap(),
+                client_name: "test".to_owned(),
+                client_kind: ClientKind::Desktop,
+                requested_capabilities: Default::default(),
+            },
+            workspace_id: Some(WorkspaceId::try_new("workspace-1").unwrap()),
+            host_id: None,
+            auth: QuicAuth::Oidc(Arc::new(Zeroizing::new("id-token".to_owned()))),
+        };
+        BackendClient {
+            source: Source::Quic {
+                root,
+                config: Arc::new(config),
+            },
+        }
+    }
+
+    /// Remote の仮想 root の外に出る path は Host へ送られず拒否される。
+    #[test]
+    fn remote_namespace_rejects_paths_outside_the_virtual_root() {
+        let root = std::env::temp_dir().join("lapis-remote-namespace-test");
+        let outside = tempfile::tempdir().unwrap();
+        let client = remote_client(root.clone());
+
+        assert_eq!(
+            client.normalize_path(&root.join("remote.ts")).unwrap(),
+            root.join("remote.ts")
+        );
+        assert!(
+            client
+                .normalize_path(&root.join("..").join("escape.ts"))
+                .is_err(),
+            "親ディレクトリへ逃げる path は拒否する"
+        );
+        assert!(
+            client
+                .normalize_path(&outside.path().join("file.ts"))
+                .is_err(),
+            "仮想 root の外の絶対 path は拒否する"
+        );
+        assert!(
+            client
+                .normalize_file(&root.join("..").join("x.ts"))
+                .is_err()
+        );
+    }
+}

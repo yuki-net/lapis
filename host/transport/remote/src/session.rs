@@ -422,6 +422,7 @@ fn error_response(request: &RequestEnvelope, code: &str) -> ResponseEnvelope {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::RemoteResponseFuture;
     use client_api::OidcClientConfig;
     use std::time::Duration;
 
@@ -968,5 +969,348 @@ mod tests {
             request_id: RequestId::try_new("request-1").unwrap(),
             body: RequestBody::WorkspaceList(WorkspaceListRequest::default()),
         }
+    }
+
+    fn runtime() -> tokio::runtime::Runtime {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+    }
+
+    /// WorkspaceConnect と FileTree にだけ応答する handler。切替の遷移を見るため。
+    struct EchoHandler;
+
+    impl RemoteRequestHandler for EchoHandler {
+        fn handle(
+            &self,
+            _session: SessionGrant,
+            request: RequestEnvelope,
+        ) -> RemoteResponseFuture<'_> {
+            Box::pin(async move {
+                let body = match request.body {
+                    RequestBody::WorkspaceConnect(connect) => {
+                        ResponseBody::WorkspaceConnect(client_api::WorkspaceConnectResponse {
+                            workspace: client_api::WorkspaceSummary {
+                                workspace_id: connect.workspace_id.clone(),
+                                name: "ws".to_owned(),
+                            },
+                            identity: client_api::WorkspaceIdentitySnapshot {
+                                workspace_id: connect.workspace_id,
+                                name: "ws".to_owned(),
+                                root_name: "ws".to_owned(),
+                            },
+                        })
+                    }
+                    RequestBody::FileTree(tree) => {
+                        ResponseBody::FileTree(client_api::FileTreeResponse {
+                            workspace_id: tree.workspace_id,
+                            path: tree.path,
+                            entries: Vec::new(),
+                        })
+                    }
+                    _ => ResponseBody::WorkspaceList(WorkspaceListResponse {
+                        workspaces: Vec::new(),
+                    }),
+                };
+                ResponseEnvelope {
+                    request_id: request.request_id,
+                    body,
+                }
+            })
+        }
+    }
+
+    fn request(id: &str, body: RequestBody) -> ClientMessage {
+        ClientMessage::Request(RequestEnvelope {
+            request_id: RequestId::try_new(id).unwrap(),
+            body,
+        })
+    }
+
+    /// ペアリング token は 1 回限り。使い切った token での再試行は Error + 切断。
+    #[test]
+    fn pairing_token_is_single_use() {
+        runtime().block_on(async {
+            let auth = auth();
+            let workspace = WorkspaceId::try_new("workspace-1").unwrap();
+            let token = auth.lock().unwrap().begin_pairing(workspace).unwrap();
+            let mut first = ConnectionSession::new();
+            let paired = first
+                .receive(
+                    ClientMessage::Pair(PairRequest::new(hello(), token.secret_bytes())),
+                    &auth,
+                    &ListHandler,
+                    Duration::from_secs(1),
+                )
+                .await;
+            assert!(matches!(paired.message, ServerMessage::Paired(_)));
+            assert!(!paired.close);
+
+            let mut second = ConnectionSession::new();
+            let reply = second
+                .receive(
+                    ClientMessage::Pair(PairRequest::new(hello(), token.secret_bytes())),
+                    &auth,
+                    &ListHandler,
+                    Duration::from_secs(1),
+                )
+                .await;
+            assert!(matches!(reply.message, ServerMessage::Error(_)));
+            assert!(reply.close);
+            assert!(!second.is_authenticated());
+        });
+    }
+
+    /// 失効済み credential は接続中の request も再認証も拒否する。
+    #[test]
+    fn revoked_credential_rejects_requests_and_reauthentication() {
+        runtime().block_on(async {
+            let auth = auth();
+            let workspace = WorkspaceId::try_new("workspace-1").unwrap();
+            let token = auth
+                .lock()
+                .unwrap()
+                .begin_pairing(workspace.clone())
+                .unwrap();
+            let mut session = ConnectionSession::new();
+            let paired = session
+                .receive(
+                    ClientMessage::Pair(PairRequest::new(hello(), token.secret_bytes())),
+                    &auth,
+                    &ListHandler,
+                    Duration::from_secs(1),
+                )
+                .await;
+            let ServerMessage::Paired(mut paired) = paired.message else {
+                panic!("expected paired response")
+            };
+            let credential_id = paired.credential_id().unwrap();
+            let secret = paired.take_secret().unwrap();
+            assert!(session.is_authenticated());
+
+            assert!(auth.lock().unwrap().revoke(&credential_id));
+            let reply = session
+                .receive(request("after-revoke", list_request_body()), &auth, &ListHandler, Duration::from_secs(1))
+                .await;
+            let ServerMessage::Response(envelope) = reply.message else {
+                panic!("expected error response")
+            };
+            assert!(
+                matches!(envelope.body, ResponseBody::Error(ref error) if error.code.as_str() == UNAUTHORIZED)
+            );
+            assert!(reply.close);
+
+            let mut reconnected = ConnectionSession::new();
+            let reply = reconnected
+                .receive(
+                    ClientMessage::Authenticate(AuthenticateRequest::new(
+                        hello(),
+                        workspace,
+                        &credential_id,
+                        &secret,
+                    )),
+                    &auth,
+                    &ListHandler,
+                    Duration::from_secs(1),
+                )
+                .await;
+            assert!(matches!(reply.message, ServerMessage::Error(_)));
+            assert!(reply.close);
+            assert!(!reconnected.is_authenticated());
+        });
+    }
+
+    fn list_request_body() -> RequestBody {
+        RequestBody::WorkspaceList(WorkspaceListRequest::default())
+    }
+
+    struct FixedResolver {
+        primary: WorkspaceId,
+        registered: Vec<WorkspaceId>,
+    }
+
+    impl crate::WorkspaceResolver for FixedResolver {
+        fn host_id(&self) -> Option<String> {
+            Some("host-1".to_owned())
+        }
+
+        fn primary_workspace(&self) -> Option<WorkspaceId> {
+            Some(self.primary.clone())
+        }
+
+        fn contains(&self, workspace_id: &WorkspaceId) -> bool {
+            self.registered.contains(workspace_id)
+        }
+    }
+
+    /// 切替が成功すると grant の接続先が張り替わり、旧 Workspace は以後拒否される。
+    #[test]
+    fn successful_workspace_switch_retargets_the_grant() {
+        runtime().block_on(async {
+            let switch = CapabilityId::try_new(capability::WORKSPACES_SWITCH).unwrap();
+            let connect = CapabilityId::try_new(capability::WORKSPACES_CONNECT).unwrap();
+            let files = CapabilityId::try_new(capability::FILES_READ).unwrap();
+            let capabilities = CapabilitySet::try_new([switch, connect, files]).unwrap();
+            let workspace = WorkspaceId::try_new("workspace-1").unwrap();
+            let other = WorkspaceId::try_new("workspace-2").unwrap();
+            let mut auth = RemoteAuth::system(
+                AuthConfig::new(
+                    PairingLifetime::new(Duration::from_secs(30).as_secs()).unwrap(),
+                    CredentialLifetime::new(Duration::from_secs(300).as_secs()).unwrap(),
+                ),
+                AuthPolicy::new(capabilities.clone()),
+            );
+            auth.set_workspace_resolver(Arc::new(FixedResolver {
+                primary: workspace.clone(),
+                registered: vec![workspace.clone(), other.clone()],
+            }));
+            auth.enable();
+            let auth = Arc::new(Mutex::new(auth));
+            let mut identity = hello();
+            identity.requested_capabilities = capabilities;
+            let token = auth
+                .lock()
+                .unwrap()
+                .begin_user_session_pairing(workspace.clone())
+                .unwrap();
+            let mut session = ConnectionSession::new();
+            let paired = session
+                .receive(
+                    ClientMessage::Pair(PairRequest::new(identity, token.secret_bytes())),
+                    &auth,
+                    &EchoHandler,
+                    Duration::from_secs(1),
+                )
+                .await;
+            assert!(matches!(paired.message, ServerMessage::Paired(_)));
+
+            let switched = session
+                .receive(
+                    request(
+                        "switch",
+                        RequestBody::WorkspaceConnect(client_api::WorkspaceConnectRequest {
+                            workspace_id: other.clone(),
+                        }),
+                    ),
+                    &auth,
+                    &EchoHandler,
+                    Duration::from_secs(1),
+                )
+                .await;
+            assert!(matches!(
+                switched.message,
+                ServerMessage::Response(ref envelope)
+                    if matches!(envelope.body, ResponseBody::WorkspaceConnect(_))
+            ));
+            assert!(!switched.close);
+
+            // 切替後は旧 Workspace への要求が拒否される。
+            let denied = session
+                .receive(
+                    request(
+                        "old",
+                        RequestBody::FileTree(client_api::FileTreeRequest {
+                            workspace_id: workspace,
+                            path: None,
+                        }),
+                    ),
+                    &auth,
+                    &EchoHandler,
+                    Duration::from_secs(1),
+                )
+                .await;
+            let ServerMessage::Response(envelope) = denied.message else {
+                panic!("expected error response")
+            };
+            assert!(
+                matches!(envelope.body, ResponseBody::Error(ref error) if error.code.as_str() == FORBIDDEN)
+            );
+
+            // 新しい Workspace への要求は通る。
+            let allowed = session
+                .receive(
+                    request(
+                        "new",
+                        RequestBody::FileTree(client_api::FileTreeRequest {
+                            workspace_id: other,
+                            path: None,
+                        }),
+                    ),
+                    &auth,
+                    &EchoHandler,
+                    Duration::from_secs(1),
+                )
+                .await;
+            assert!(matches!(
+                allowed.message,
+                ServerMessage::Response(ref envelope)
+                    if matches!(envelope.body, ResponseBody::FileTree(_))
+            ));
+        });
+    }
+
+    struct NotifyingHandler {
+        disconnected: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    }
+
+    impl RemoteRequestHandler for NotifyingHandler {
+        fn handle(
+            &self,
+            _session: SessionGrant,
+            request: RequestEnvelope,
+        ) -> RemoteResponseFuture<'_> {
+            Box::pin(async move {
+                ResponseEnvelope {
+                    request_id: request.request_id,
+                    body: ResponseBody::WorkspaceList(WorkspaceListResponse {
+                        workspaces: Vec::new(),
+                    }),
+                }
+            })
+        }
+
+        fn disconnect(&self, _grant: &SessionGrant) {
+            self.disconnected
+                .store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+
+    /// 接続終了時に session が auth から除去され handler へ通知される。
+    /// server shutdown が接続を閉じる前提の cleanup を socket 無しで検証する。
+    #[test]
+    fn disconnect_removes_the_session_and_notifies_the_handler() {
+        runtime().block_on(async {
+            let auth = auth();
+            let workspace = WorkspaceId::try_new("workspace-1").unwrap();
+            let token = auth.lock().unwrap().begin_pairing(workspace).unwrap();
+            let handler = NotifyingHandler {
+                disconnected: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            };
+            let mut session = ConnectionSession::new();
+            let paired = session
+                .receive(
+                    ClientMessage::Pair(PairRequest::new(hello(), token.secret_bytes())),
+                    &auth,
+                    &handler,
+                    Duration::from_secs(1),
+                )
+                .await;
+            let ServerMessage::Paired(paired) = paired.message else {
+                panic!("expected paired response")
+            };
+            let session_id = paired.hello.session_id.clone();
+
+            session.disconnect(&auth, &handler);
+            assert!(
+                handler
+                    .disconnected
+                    .load(std::sync::atomic::Ordering::SeqCst)
+            );
+            assert!(
+                !auth.lock().unwrap().disconnect(&session_id),
+                "disconnect must have removed the session already"
+            );
+        });
     }
 }
