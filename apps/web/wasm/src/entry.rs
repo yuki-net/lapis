@@ -73,6 +73,9 @@ pub async fn start(
     credential: Option<String>,
     id_token: Option<String>,
     client_id: String,
+    host: Option<String>,
+    server_name: Option<String>,
+    certificate_sha256: Option<String>,
 ) -> Result<Option<String>, JsValue> {
     console_error_panic_hook::set_once();
     install_bridge();
@@ -83,9 +86,8 @@ pub async fn start(
         return start_without_host(backend_preference);
     }
     CONNECTED_HOST_URL.with(|current| *current.borrow_mut() = Some(url.clone()));
-    // WebTransport の接続先と証明書ハッシュは同じ Origin の lapis-web から取得する。
-    let endpoint = desktop_client::web_host::fetch_endpoint()
-        .await
+    // 接続先と証明書ハッシュはページの invite fragment から渡される。
+    let endpoint = web_transport_endpoint(host, server_name, certificate_sha256)
         .map_err(|error| JsValue::from_str(&error))?;
     let credential = desktop_client::web_host::connect(desktop_client::web_host::HostConfig {
         url,
@@ -100,6 +102,42 @@ pub async fn start(
     .map_err(|error| JsValue::from_str(&error))?;
     launch_host(backend_preference).map_err(|error| JsValue::from_str(&error))?;
     Ok(credential)
+}
+
+fn web_transport_endpoint(
+    host: Option<String>,
+    server_name: Option<String>,
+    certificate_sha256: Option<String>,
+) -> Result<desktop_client::web_host::WebTransportEndpoint, String> {
+    let host = host
+        .filter(|host| !host.trim().is_empty())
+        .ok_or("接続先の host:port がありません")?;
+    if server_name.is_none_or(|name| name.trim().is_empty()) {
+        return Err("接続先の server name がありません".into());
+    }
+    let certificate_sha256 = certificate_sha256.ok_or("証明書ハッシュがありません")?;
+    let certificate_sha256 = decode_hex_32(&certificate_sha256)?;
+    desktop_client::web_host::WebTransportEndpoint::from_host(&host, &certificate_sha256)
+}
+
+fn decode_hex_32(value: &str) -> Result<[u8; 32], String> {
+    let value = value.trim();
+    if value.len() != 64 {
+        return Err("証明書ハッシュの長さが不正です".into());
+    }
+    let mut output = [0u8; 32];
+    for (index, pair) in value.as_bytes().chunks_exact(2).enumerate() {
+        let digit = |byte: u8| match byte {
+            b'0'..=b'9' => Some(byte - b'0'),
+            b'a'..=b'f' => Some(byte - b'a' + 10),
+            b'A'..=b'F' => Some(byte - b'A' + 10),
+            _ => None,
+        };
+        let high = digit(pair[0]).ok_or("証明書ハッシュが不正です")?;
+        let low = digit(pair[1]).ok_or("証明書ハッシュが不正です")?;
+        output[index] = (high << 4) | low;
+    }
+    Ok(output)
 }
 
 fn start_without_host(backend_preference: &str) -> Result<Option<String>, JsValue> {

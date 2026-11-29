@@ -1,4 +1,10 @@
 //! ClientとHostが共用する接続識別子。
+mod invite;
+
+pub use invite::{
+    CERTIFICATE_SHA256_LEN, INVITE_FRAGMENT_PREFIX, INVITE_TOKEN_HEX_LEN, InviteFragment,
+};
+
 pub const REMOTE_WEBSOCKET_PATH: &str = "/remote";
 
 /// Web ページ配信（`lapis-web`）の既定ポート。待受の既定値と一致させる。
@@ -46,6 +52,20 @@ impl WebTransportEndpoint {
             url: format!("https://{}/lapis", connection.address),
             certificate_sha256: sha256(&connection.certificate),
         }
+    }
+
+    /// invite v2 の `host:port` と証明書ハッシュから組み立てる。
+    pub fn from_host(host: &str, certificate_sha256: &[u8]) -> Result<Self, String> {
+        if !invite::valid_host_port(host) {
+            return Err("接続先の host:port が不正です".into());
+        }
+        if certificate_sha256.len() != CERTIFICATE_SHA256_LEN {
+            return Err("証明書ハッシュの長さが不正です".into());
+        }
+        Ok(Self {
+            url: format!("https://{host}/lapis"),
+            certificate_sha256: certificate_sha256.to_vec(),
+        })
     }
 }
 

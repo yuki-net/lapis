@@ -8,7 +8,7 @@ use std::path::Path;
 
 use desktop_client::{
     HostDevice, HostWebStatus, WebAccess, WebAccessControl, WebAddress, WebAddressKind,
-    address_kind_for,
+    address_kind_for, split_host_port,
 };
 
 /// この端末で利用できる Web 接続の候補を返す。
@@ -80,15 +80,29 @@ impl WebAccessControl for LocalWebAccess {
             .0
             .web_status(workspace.clone())
             .map_err(|error| error.to_string())?;
-        let url = status.url.ok_or("Web 公開を開始してください")?;
+        let page_url = status.url.as_deref().ok_or("Web 公開を開始してください")?;
+        // ブラウザーが見るホストはページ URL のホスト。QUIC の bind アドレスは使わない。
+        let (page_host, _) = split_host_port(page_url).ok_or("Web の URL が不正です")?;
+        let endpoint = status.address.ok_or("Host の QUIC 接続先がありません")?;
+        let server_name = status
+            .server_name
+            .ok_or("Host の server name がありません")?;
+        let certificate_sha256 = status
+            .certificate_sha256
+            .ok_or("Host の証明書ハッシュがありません")?;
         let token = self
             .0
             .issue_web_invitation(workspace)
             .map_err(|error| error.to_string())?;
+        let invite = wire::InviteFragment::new(
+            format!("{page_host}:{}", endpoint.port()),
+            server_name,
+            certificate_sha256,
+            token.as_str(),
+        )?;
         Ok(zeroize::Zeroizing::new(format!(
-            "{}#/invite?token={}",
-            url,
-            token.as_str()
+            "{page_url}{}",
+            invite.fragment()
         )))
     }
 

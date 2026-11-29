@@ -97,7 +97,7 @@ impl Shell {
                 self.session.workspace_id.as_deref(),
             );
             let identity = spec(
-                "workspace-connection-info".into(),
+                "workspace-connection-summary".into(),
                 label,
                 Some(IconName::Plug),
                 false,

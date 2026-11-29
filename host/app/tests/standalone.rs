@@ -290,13 +290,12 @@ fn independent_host_keeps_running_after_client_disconnect_and_rejects_certificat
 }
 
 #[test]
-fn host_connection_info_matches_the_running_host() {
+fn host_invitation_matches_the_running_host() {
     let directory = tempfile::tempdir().unwrap();
     let certificate = directory.path().join("host.der");
-    let connection = directory.path().join("dev").join("connection.json");
     let invitation = directory.path().join("dev").join("desktop.json");
 
-    // 指定しない起動では接続情報を作らない。
+    // 指定しない起動では招待を作らない。
     let mut command = Command::new(env!("CARGO_BIN_EXE_lapis-host"));
     command
         .arg("--workspace")
@@ -320,7 +319,7 @@ fn host_connection_info_matches_the_running_host() {
     output.read_line(&mut line).unwrap();
     line.clear();
     output.read_line(&mut line).unwrap();
-    assert!(!connection.exists());
+    assert!(!invitation.exists());
     writeln!(input, "quit").unwrap();
     input.flush().unwrap();
     wait_for_exit(&mut process.0);
@@ -334,8 +333,6 @@ fn host_connection_info_matches_the_running_host() {
         .arg("--replace-certificate")
         .arg("--listen")
         .arg("127.0.0.1:0")
-        .arg("--connection-info")
-        .arg(&connection)
         .arg("--invitation")
         .arg(&invitation)
         .stdin(Stdio::piped())
@@ -365,21 +362,6 @@ fn host_connection_info_matches_the_running_host() {
     let mut commands = String::new();
     output.read_line(&mut commands).unwrap();
     let deadline = Instant::now() + Duration::from_secs(5);
-    while !connection.is_file() {
-        assert!(Instant::now() < deadline, "接続情報が書かれません");
-        std::thread::sleep(Duration::from_millis(20));
-    }
-
-    let info = wire::read_connection(&connection).unwrap();
-    assert_eq!(info.version, wire::HOST_CONNECTION_VERSION);
-    assert_eq!(info.address, address);
-    assert_eq!(info.server_name, "lapis-host");
-    assert_eq!(info.workspace_id, workspace);
-    assert_eq!(info.certificate, std::fs::read(&certificate).unwrap());
-    let raw = String::from_utf8(std::fs::read(&connection).unwrap()).unwrap();
-    assert!(!raw.contains("token") && !raw.contains("secret"), "{raw}");
-
-    let deadline = Instant::now() + Duration::from_secs(5);
     while !invitation.is_file() {
         assert!(Instant::now() < deadline, "招待が書かれません");
         std::thread::sleep(Duration::from_millis(20));
@@ -391,7 +373,6 @@ fn host_connection_info_matches_the_running_host() {
     writeln!(input, "quit").unwrap();
     input.flush().unwrap();
     wait_for_exit(&mut process.0);
-    assert!(!connection.exists(), "正常終了で接続情報を消す");
     assert!(!invitation.exists(), "正常終了で招待を消す");
 
     // 再起動すると前回のtokenを置き換える。

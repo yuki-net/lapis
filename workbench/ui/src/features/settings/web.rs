@@ -5,6 +5,13 @@ use desktop_client::{HostDevice, HostWebStatus, WebAccessControl};
 use gpui::{Context, div, px};
 use std::sync::Arc;
 
+/// 値のコピー操作。`operation` があれば値を直接コピーせず、その操作へ委ねる。
+struct WebValueCopy {
+    label: &'static str,
+    copied_label: &'static str,
+    operation: Option<WebOperation>,
+}
+
 #[derive(Clone)]
 pub(super) enum WebOperation {
     Refresh,
@@ -25,6 +32,8 @@ pub(super) struct WebState {
     pub(super) status: Option<HostWebStatus>,
     pub(super) devices: Vec<HostDevice>,
     pub(super) address: String,
+    /// 直近に発行した invite v2 の接続 URL。ページ URL と別に保持する。
+    pub(super) connection_url: Option<String>,
     pub(super) busy: bool,
     pub(super) generation: u64,
     pub(super) message: String,
@@ -41,6 +50,10 @@ impl SettingsFeature {
         }
         web.busy = true;
         web.message.clear();
+        // 公開状態が変わったら、前の接続 URL を案内し続けない。
+        if matches!(&operation, WebOperation::Start(_) | WebOperation::Stop) {
+            web.connection_url = None;
+        }
         let generation = web.generation;
         let worker = web.worker.clone();
         let admitted = worker.submit(
@@ -91,6 +104,9 @@ impl SettingsFeature {
                                     web.address =
                                         status.addresses.first().cloned().unwrap_or_default();
                                 }
+                                if status.url.is_none() {
+                                    web.connection_url = None;
+                                }
                                 web.message = status.error.clone().unwrap_or_default();
                                 web.status = Some(status);
                             }
@@ -106,9 +122,9 @@ impl SettingsFeature {
                             }
                         }
                         if let Some(invitation) = result.invitation {
-                            cx.write_to_clipboard(gpui::ClipboardItem::new_string(
-                                invitation.to_string(),
-                            ));
+                            let value = invitation.to_string();
+                            web.connection_url = Some(value.clone());
+                            cx.write_to_clipboard(gpui::ClipboardItem::new_string(value));
                             web.message = copied;
                         }
                     }
@@ -167,9 +183,10 @@ impl SettingsFeature {
             .map(|status| status.addresses.as_slice())
             .unwrap_or(&[]);
         let status_text = match &web.status {
-            Some(status) => status
-                .url
+            Some(status) => web
+                .connection_url
                 .clone()
+                .or_else(|| status.url.clone())
                 .unwrap_or_else(|| self.t("settings.web.stopped")),
             // 未取得または取得失敗を「停止中」と混同しなぁE��E
             None => self.t("settings.web.unknown"),
@@ -460,8 +477,11 @@ impl SettingsFeature {
             "web-page-url",
             "settings.web.page-url",
             page_url.clone(),
-            "settings.web.copy-page-url",
-            "settings.web.copied",
+            WebValueCopy {
+                label: "settings.web.copy-page-url",
+                copied_label: "settings.web.copied",
+                operation: self.web.as_ref().map(|_| WebOperation::Invite),
+            },
             cx,
         ));
 
@@ -513,8 +533,11 @@ impl SettingsFeature {
                 "web-workspace-id",
                 "settings.web.workspace-id",
                 Some(workspace_id),
-                "settings.web.copy-bridge-url",
-                "settings.web.copied",
+                WebValueCopy {
+                    label: "settings.web.copy-bridge-url",
+                    copied_label: "settings.web.copied",
+                    operation: None,
+                },
                 cx,
             ));
         }
@@ -532,11 +555,11 @@ impl SettingsFeature {
         id: &'static str,
         label: &'static str,
         value: Option<String>,
-        copy_label: &'static str,
-        copied_label: &'static str,
+        copy: WebValueCopy,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
         let shown = value.clone().unwrap_or_else(|| "-".to_owned());
+        let copy_value = value.clone().unwrap_or_default();
         div()
             .p_4()
             .rounded(px(8.0))
@@ -584,15 +607,23 @@ impl SettingsFeature {
                             } else {
                                 theme::colors(cx).text_tertiary
                             })
-                            .child(self.t(copy_label))
-                            .when_some(value, |button, value| {
+                            .child(self.t(copy.label))
+                            .when_some(value, |button, _value| {
                                 button
                                     .cursor_pointer()
                                     .hover(|style| {
                                         style.bg(theme::colors(cx).button_background_hover)
                                     })
                                     .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.copy_web_url(value.clone(), copied_label, cx)
+                                        if let Some(operation) = copy.operation.clone() {
+                                            this.web_request(operation, cx);
+                                        } else {
+                                            this.copy_web_url(
+                                                copy_value.clone(),
+                                                copy.copied_label,
+                                                cx,
+                                            );
+                                        }
                                     }))
                             }),
                     ),

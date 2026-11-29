@@ -573,6 +573,9 @@ impl WebAccessControl for TestWeb {
             url: self.0.lock().unwrap().clone(),
             addresses: vec!["127.0.0.1".into()],
             error: None,
+            address: Some("127.0.0.1:4787".parse().unwrap()),
+            server_name: Some("lapis-host".into()),
+            certificate_sha256: Some(vec![0; 32]),
         })
     }
     fn start(&self, _: &std::path::Path, _: &str, _: u16) -> Result<HostWebStatus, String> {
