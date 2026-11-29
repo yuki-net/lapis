@@ -22,7 +22,6 @@ pub enum ViewRequest {
         instance: ViewInstanceId,
         resource: Option<String>,
     },
-    /// 同じ View のタブを1つ増やす。
     OpenTab,
 }
 
@@ -32,7 +31,6 @@ pub enum ViewRequest {
 /// 反映・Resource の接続と終了はこの契約の実装（feature 自身）が行う。
 /// Shell は View の種類で分岐せず、この契約だけを呼ぶ。
 pub trait ViewLifecycle {
-    /// 個体の実体を作る。作れない場合は `None`。
     fn create(&mut self, _instance: &ViewInstanceId, _cx: &mut App) -> Option<AnyView> {
         None
     }
@@ -369,7 +367,6 @@ impl FeatureRegistry {
             .collect()
     }
 
-    /// 提供元の宣言を現在の有効状態へ反映する。
     ///
     /// 既に登録済みの View は再利用し、描画器の登録を失わない。無効化された
     /// 提供元だけを除去し、同じ `content_type` を持つ別提供元は残す。
@@ -510,12 +507,10 @@ impl FeatureRegistry {
             .find(|contribution| contribution.view.as_ref() == Some(view))
     }
 
-    /// 個体を所有する機能が登録された View。
     pub fn lifecycle_views(&self) -> Vec<ViewId> {
         self.lifecycles.keys().cloned().collect()
     }
 
-    /// 個体を所有する機能を引く。
     pub fn lifecycle(&self, view: &ViewId) -> Option<&SharedLifecycle> {
         self.lifecycles.get(view)
     }
@@ -612,7 +607,6 @@ impl FeatureRegistry {
         let _ = cx;
     }
 
-    /// タブを閉じた。個体を所有する機能へ終了を伝える。
     pub fn deactivate_instance(&mut self, view: &ViewId, instance: &ViewInstanceId, cx: &mut App) {
         if let Some(lifecycle) = self.lifecycles.get_mut(view) {
             lifecycle.borrow_mut().deactivate(instance, cx);

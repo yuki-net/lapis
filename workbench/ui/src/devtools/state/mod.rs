@@ -7,7 +7,6 @@ pub(crate) mod store;
 
 use gpui::App;
 
-/// State 診断 store を初期化する。
 pub(crate) fn init(cx: &mut App) {
     store::init(cx);
 }

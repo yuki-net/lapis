@@ -15,7 +15,6 @@ pub struct SettingsSession {
 }
 
 impl SettingsSession {
-    /// Host 接続ごとに独立した宣言の受理先を作る。
     pub fn extension_contributions(&self) -> ExtensionContributionSession {
         ExtensionContributionSession::new(Arc::clone(&self.model))
     }
@@ -60,7 +59,6 @@ impl SettingsSession {
         &self.scope
     }
 
-    /// 指定スコープへ保存する。
     pub fn set_in(
         &self,
         scope: SettingsScope,
@@ -86,7 +84,6 @@ impl SettingsSession {
         self.model.clear(self.scope.clone(), key)
     }
 
-    /// 設定変更の購読を開始する。
     pub fn subscribe(&self) -> SettingsWatch {
         self.model.subscribe()
     }

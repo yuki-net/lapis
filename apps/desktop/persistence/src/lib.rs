@@ -33,7 +33,6 @@ pub struct LocalConversationRepository {
 
 #[derive(Clone)]
 pub struct LocalUserSettingsRepository {
-    /// 現在の保存先。
     path: PathBuf,
     /// 旧形式の保存先。存在すれば読み替えの入力にする。
     legacy_path: Option<PathBuf>,
@@ -47,7 +46,6 @@ impl LocalUserSettingsRepository {
         }
     }
 
-    /// 旧形式のファイルも読み替え対象にする。
     pub fn with_legacy(path: PathBuf, legacy_path: PathBuf) -> Self {
         Self {
             path,
@@ -184,7 +182,6 @@ fn decode_conversations(bytes: &[u8]) -> Result<StoredConversations, serde_json:
     serde_json::from_value(value)
 }
 
-// ????????Task?Document?Workbench?????????
 fn discard_invalid_layout(view: &mut serde_json::Map<String, serde_json::Value>) {
     if let Some(layout) = view.get("layout")
         && !layout.is_null()

@@ -65,7 +65,6 @@ impl DesktopRoot {
             .map(|initial| self.shell.read(cx).session.root.clone().unwrap_or(initial))
     }
 
-    /// 全体検索を閉じ、以前のフォーカスへ戻す。
     pub(super) fn close_universal_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.universal_search_open {
             self.universal_search_open = false;

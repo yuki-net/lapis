@@ -117,7 +117,6 @@ impl WebSession {
         self.credential.take()
     }
 
-    /// 現在の正本・未確定値・競合をJSONで返す。
     #[wasm_bindgen(js_name = stateJson)]
     pub fn state_json(&self) -> Result<String, JsValue> {
         let confirmed = self.replica.confirmed().cloned().unwrap_or_default();
@@ -150,7 +149,6 @@ impl WebSession {
         self.state_json()
     }
 
-    /// Hostの状態を採用し、未確定値と競合を捨てる。
     #[wasm_bindgen(js_name = acceptRemoteJson)]
     pub fn accept_remote_json(&mut self) -> Result<String, JsValue> {
         self.replica
@@ -159,7 +157,6 @@ impl WebSession {
         self.state_json()
     }
 
-    /// 競合を残したまま自分の未確定値を再送する。
     #[wasm_bindgen(js_name = retryLocalJson)]
     pub async fn retry_local_json(&mut self) -> Result<String, JsValue> {
         let pending = self

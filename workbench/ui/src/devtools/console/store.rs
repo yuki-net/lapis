@@ -10,13 +10,11 @@ use gpui::App;
 
 use super::entry::DiagnosticLogEntry;
 
-/// 診断ログ store の最大件数。
 const MAX_ENTRIES: usize = 10_000;
 
 /// tracing subscriber が書き込む store。GPUI Global と同じ実体を共有する。
 static SUBSCRIBER_STORE: OnceLock<Arc<DiagnosticLogStore>> = OnceLock::new();
 
-/// 診断ログ store。
 ///
 /// Mutex で保護された VecDeque で、tracing Layer から非同期に書き込み、
 /// Console UI から同期的に読み取る。
@@ -38,7 +36,6 @@ impl DiagnosticLogStore {
         }
     }
 
-    /// 現在の全エントリをシーケンス順で返す。
     ///
     /// UI 側で内容を複製しないよう、各エントリは Arc で共有する。
     pub(crate) fn entries(&self) -> Vec<Arc<DiagnosticLogEntry>> {
@@ -46,20 +43,17 @@ impl DiagnosticLogStore {
         entries.iter().cloned().collect()
     }
 
-    /// store をクリアする。
     pub(crate) fn clear(&self) {
         let mut entries = self.entries.lock().unwrap();
         entries.clear();
     }
 
-    /// 現在のエントリ数を返す。
     #[allow(dead_code)]
     pub(crate) fn len(&self) -> usize {
         let entries = self.entries.lock().unwrap();
         entries.len()
     }
 
-    /// 次のシーケンス番号を取得する。
     pub(crate) fn next_sequence(&self) -> u64 {
         let mut seq = self.sequence.lock().unwrap();
         *seq += 1;
@@ -81,7 +75,6 @@ pub(crate) fn install_subscriber_store(store: Arc<DiagnosticLogStore>) {
     let _ = SUBSCRIBER_STORE.set(store);
 }
 
-/// 診断ログ store にアクセスする（読み取り）。
 pub(crate) fn store(cx: &App) -> &DiagnosticLogStore {
     cx.global::<SharedStore>().0.as_ref()
 }

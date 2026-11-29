@@ -43,7 +43,6 @@ impl SessionViewWatch {
         Self::default()
     }
 
-    /// この Client 内で最後に載った順序。
     pub fn sequence(&self) -> u64 {
         self.sequence.load(Ordering::Acquire)
     }

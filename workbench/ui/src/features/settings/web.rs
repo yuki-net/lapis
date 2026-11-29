@@ -75,7 +75,7 @@ impl SettingsFeature {
                         None
                     }
                 };
-                // 操作自体が成功していれば、状態と端末一覧の取得失敗で招征E��を捨てなぁE��E
+                // 操作自体が成功していれば、状態と端末一覧の取得失敗で招待を捨てない。
                 Ok(WebResult {
                     status: access.status(&root),
                     devices: access.devices(&root),
@@ -110,7 +110,7 @@ impl SettingsFeature {
                                 web.message = status.error.clone().unwrap_or_default();
                                 web.status = Some(status);
                             }
-                            // 取得できなぁE��合は直前の状態を残し、停止中とはみなさなぁE��E
+                            // 取得できない場合は直前の状態を残し、停止中とはみなさない。
                             Err(error) => web.message = error,
                         }
                         match result.devices {
@@ -188,7 +188,7 @@ impl SettingsFeature {
                 .clone()
                 .or_else(|| status.url.clone())
                 .unwrap_or_else(|| self.t("settings.web.stopped")),
-            // 未取得または取得失敗を「停止中」と混同しなぁE��E
+            // 未取得または取得失敗を「停止中」と混同しない。
             None => self.t("settings.web.unknown"),
         };
         let mut content = div()

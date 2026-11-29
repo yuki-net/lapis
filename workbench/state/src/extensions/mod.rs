@@ -2,13 +2,11 @@
 
 pub use git_state as git;
 
-/// 組み込み拡張の識別子。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ExtensionId {
     Git,
 }
 
-/// Client が利用する拡張の宣言。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ExtensionDescriptor {
     pub id: ExtensionId,
@@ -29,7 +27,6 @@ impl ExtensionRegistry {
         Self::default()
     }
 
-    /// 組み込み拡張を登録した状態を作る。
     pub fn with_defaults() -> Self {
         let mut registry = Self::new();
         registry.register(git_extension());

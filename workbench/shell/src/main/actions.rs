@@ -154,7 +154,6 @@ impl Shell {
         cx.notify();
     }
 
-    /// 宣言がタブ単位の個体化を求める View か。
     fn tab_is_multiple(&self, view: &ViewId) -> bool {
         self.feature_registry
             .declaration(view)

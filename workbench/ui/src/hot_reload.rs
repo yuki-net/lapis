@@ -16,7 +16,6 @@ pub(crate) fn init(cx: &mut App) {
         let _ = sender.try_send(());
     }));
 
-    // patch 適用通知 → 既存 Window の再描画
     cx.spawn(async move |cx| {
         while receiver.recv().await.is_ok() {
             if cx

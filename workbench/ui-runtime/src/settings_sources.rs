@@ -16,7 +16,6 @@ use settings::{SettingKey, SettingValue, SettingsSourceProvider};
 /// 供給元の実体。1キーの所有者は1つに限る。
 type Provider = Rc<dyn SettingsSourceProvider>;
 
-/// 設定キーごとの供給元。
 #[derive(Clone, Default)]
 pub struct SettingsSources {
     providers: BTreeMap<SettingKey, Provider>,

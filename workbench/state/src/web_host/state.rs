@@ -91,7 +91,6 @@ pub(crate) struct DocumentState {
     pub(crate) host_revision: ApiRevision,
     pub(crate) loaded: bool,
     pub(crate) external_change: ExternalChange,
-    /// Host が通知した編集権の所有者。
     pub(crate) owner: Option<SessionId>,
 }
 

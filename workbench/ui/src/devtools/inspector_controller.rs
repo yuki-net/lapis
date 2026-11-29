@@ -28,7 +28,6 @@ struct InspectorSession {
     performance_scroll: ScrollState,
     state_tree_scroll: ScrollState,
     state_watch_scroll: ScrollState,
-    /// 現在選択中のDevToolタブ
     active_tab: DevToolTab,
 }
 
@@ -318,7 +317,6 @@ impl InspectorController {
         }
     }
 
-    /// 現在選択中のDevToolタブを取得する
     pub(super) fn active_tab(entity: EntityId, cx: &App) -> DevToolTab {
         cx.global::<Self>()
             .session(entity)
@@ -326,7 +324,6 @@ impl InspectorController {
             .unwrap_or_default()
     }
 
-    /// DevToolタブを切り替える
     pub(super) fn set_active_tab(tab: DevToolTab, entity: EntityId, cx: &mut App) {
         if let Some(session) = cx.global_mut::<Self>().session_mut(entity) {
             session.active_tab = tab;

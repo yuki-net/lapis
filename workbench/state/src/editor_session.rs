@@ -347,7 +347,6 @@ impl EditorSession {
         self.active_document()?.owner.as_ref()
     }
 
-    /// この接続が編集権を持つか。
     pub fn active_is_owner(&self) -> bool {
         self.active_document().is_some_and(|open| open.is_owner)
     }
@@ -369,7 +368,6 @@ impl EditorSession {
         Ok(())
     }
 
-    /// 編集権を手放す。
     pub fn release_active(&mut self) -> Result<(), DocumentError> {
         let id = self
             .active_document()

@@ -2,7 +2,6 @@ use gpui::{App, IntoElement, Pixels, RenderOnce, Styled, Transformation, Window,
 
 use super::{IconName, assets};
 
-/// 固定アイコンを描画する GPUI 要素。
 #[allow(dead_code)] // 既存画面の置換は行わず、段階的に利用する。
 #[derive(IntoElement)]
 pub struct Icon {

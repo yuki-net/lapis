@@ -2,7 +2,6 @@ use super::*;
 use crate::components::{ButtonSize, button};
 
 impl Shell {
-    /// フッター（ステータスバー）を描画する。
     pub(super) fn render_footer(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let (line, column) = self.session.cursor;
         let mut path = div()

@@ -62,7 +62,6 @@ impl Clone for TrustedKeys {
 }
 
 impl TrustedKeys {
-    /// repository の registry を返す。
     pub(crate) fn repository() -> Result<Self> {
         Self::parse(REPOSITORY_REGISTRY.as_bytes())
     }

@@ -1,4 +1,4 @@
-//! 接続中に拡張 Host の状態変化を取り込む。購読 API ができるまでの取得経路。
+//! 接続中に拡張 Host の状態変化を取り込む。
 use std::{sync::mpsc, time::Duration};
 
 use client_api::HostExtensionsListResponse;

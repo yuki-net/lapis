@@ -8,7 +8,6 @@ pub use registry::{
     active_appearance, active_colors, active_id, available, name, register, set_active,
 };
 
-/// アクティブテーマのカラートークンを取得する。
 pub fn colors(cx: &gpui::App) -> ThemeColors {
     active_colors(cx)
 }

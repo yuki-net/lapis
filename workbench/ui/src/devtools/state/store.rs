@@ -10,10 +10,8 @@ use gpui::{App, Global};
 
 use super::snapshot::{DesktopStateSnapshot, StateNode};
 
-/// Watch 変更履歴の上限。
 const WATCH_HISTORY_MAX: usize = 500;
 
-/// Watch で記録された変更イベント。
 #[derive(Clone, Debug)]
 #[allow(dead_code)]
 pub(crate) struct WatchEvent {
@@ -23,7 +21,6 @@ pub(crate) struct WatchEvent {
     pub(crate) new_value: String,
 }
 
-/// State 診断の store。
 #[derive(Default)]
 pub(crate) struct StateStore {
     inner: Mutex<StateStoreInner>,
@@ -31,11 +28,8 @@ pub(crate) struct StateStore {
 
 #[derive(Default)]
 struct StateStoreInner {
-    /// 最新の Snapshot
     current: Option<DesktopStateSnapshot>,
-    /// Watch が有効かどうか
     watch_enabled: bool,
-    /// Watch 変更履歴（bounded）
     watch_history: VecDeque<WatchEvent>,
 }
 
@@ -50,7 +44,6 @@ pub(crate) fn store(cx: &App) -> &StateStore {
 }
 
 impl StateStore {
-    /// 最新の Snapshot を取得する。
     pub(crate) fn current(&self) -> Option<DesktopStateSnapshot> {
         self.inner.lock().unwrap().current.clone()
     }
@@ -72,17 +65,14 @@ impl StateStore {
         inner.current = Some(snapshot);
     }
 
-    /// Watch を有効/無効にする。
     pub(crate) fn set_watch_enabled(&self, enabled: bool) {
         self.inner.lock().unwrap().watch_enabled = enabled;
     }
 
-    /// Watch が有効かどうか。
     pub(crate) fn is_watch_enabled(&self) -> bool {
         self.inner.lock().unwrap().watch_enabled
     }
 
-    /// Watch 変更履歴を取得する。
     pub(crate) fn watch_history(&self) -> Vec<WatchEvent> {
         self.inner
             .lock()
@@ -93,7 +83,6 @@ impl StateStore {
             .collect()
     }
 
-    /// Store をクリアする。
     pub(crate) fn clear(&self) {
         let mut inner = self.inner.lock().unwrap();
         inner.current = None;

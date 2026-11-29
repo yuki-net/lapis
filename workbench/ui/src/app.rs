@@ -90,7 +90,6 @@ impl UpdaterHandle {
         }
     }
 
-    /// 設定変更を更新処理へ知らせる入口を設定する。
     pub fn with_settings_changed(mut self, changed: impl Fn() + Send + Sync + 'static) -> Self {
         self.settings_changed = Some(std::sync::Arc::new(changed));
         self

@@ -9,7 +9,6 @@
 
 use std::path::{Component, Path, PathBuf};
 
-/// 検出した install layout。
 pub(crate) struct InstallLayout {
     root: PathBuf,
     version: Option<String>,

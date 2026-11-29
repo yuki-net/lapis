@@ -4,11 +4,9 @@
 
 use std::time::SystemTime;
 
-/// 診断 State の Source 区分。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum StateSource {
     Desktop,
-    /// 将来 Host 由来の診断状態を追加可能。
     #[allow(dead_code)]
     Host,
 }
@@ -23,7 +21,6 @@ impl StateSource {
     }
 }
 
-/// Snapshot 内の 1つのキー値ペア。
 #[derive(Clone, Debug)]
 #[allow(dead_code)]
 pub(crate) struct StateEntry {
@@ -49,7 +46,6 @@ impl Default for DesktopStateSnapshot {
     }
 }
 
-/// ツリー上の1つのノード。子ノードを持つことができる。
 #[derive(Clone, Debug)]
 pub(crate) struct StateNode {
     pub(crate) name: String,

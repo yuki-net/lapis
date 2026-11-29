@@ -8,7 +8,6 @@ pub(crate) mod store;
 
 use gpui::App;
 
-/// Network 診断ログ store を初期化する。
 pub(crate) fn init(cx: &mut App) {
     store::init(cx);
 }

@@ -74,8 +74,6 @@ impl Shell {
                 .size_full()
                 .child(panel_empty_state("", "Lapis", "タブはありません", cx));
         }
-        // TODO: Workspaceを開いている状態と、作業中の状態で開始画面を分ける。
-        // 現在はどちらも同じWorkspace一覧を表示する。
         let current_workspace = if self.session.workspace_root().is_some() {
             self.session.workspace_root().map(ToOwned::to_owned)
         } else {
