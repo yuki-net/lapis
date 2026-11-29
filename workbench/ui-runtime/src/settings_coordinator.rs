@@ -24,7 +24,6 @@ impl Change {
         }
     }
 
-    /// 保存値を消して既定値へ戻す。
     pub fn clear(key: SettingKey) -> Self {
         Self {
             values: vec![(key, None)],

@@ -34,7 +34,6 @@ pub struct WebAddress {
     pub page_scheme: PageScheme,
 }
 
-/// ページ URL の scheme。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PageScheme {
     Http,
@@ -142,7 +141,6 @@ fn split_authority(authority: &str) -> (String, Option<&str>) {
     }
 }
 
-/// 設定画面に出す接続情報一式。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WebAccess {
     pub page_port: u16,

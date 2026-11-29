@@ -18,7 +18,6 @@ pub(crate) struct UpdateFeature {
     watch: UpdateWatch,
     status: UpdateStatus,
     locale: Localizer,
-    /// 設定変更を更新処理へ知らせる入口。
     settings_changed: Option<std::sync::Arc<dyn Fn() + Send + Sync>>,
     /// 同意画面の focus。表示時に移し、キーボードだけで操作できるようにする。
     focus: FocusHandle,

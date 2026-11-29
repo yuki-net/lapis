@@ -79,7 +79,6 @@ impl Command {
     }
 }
 
-/// 切替中に受け付ける操作の種別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Operation {
     /// 表示や読み取りだけを行う。

@@ -69,7 +69,6 @@ impl ExtensionContributionSnapshot {
     pub fn has_active_view(&self, owner: &str, content_type: &str) -> bool {
         self.active_view(owner, content_type).is_some()
     }
-    /// 拡張が提供する Host 標準 UI の翻訳。
     pub fn core_locales(&self) -> &[LocalePack] {
         &self.0.core_locales
     }

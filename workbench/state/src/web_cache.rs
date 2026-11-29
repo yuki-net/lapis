@@ -11,7 +11,6 @@ use editor_core::WorkspaceId;
 
 use crate::web_replica::{DocumentState, Replica, document_from_snapshot, owner_of};
 
-/// 切替で離れた Workspace の複製。
 pub(crate) struct CachedWorkspace {
     pub(crate) replica: Replica,
 }
@@ -69,7 +68,6 @@ impl WorkspaceCache {
 /// `snapshot.resync` で生じた変更の種類。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct SnapshotDelta {
-    /// Editor が購読している文書状態に変更がある。
     pub(crate) documents: bool,
 }
 

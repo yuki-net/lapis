@@ -18,7 +18,6 @@ const MAX_ENTRIES: usize = 2_000;
 /// これは厳密なディスプレイリフレッシュレートではなく、初期閾値として使用する。
 pub(crate) const SLOW_FRAME_THRESHOLD_MS: f64 = 16.67;
 
-/// Performance 診断ログ store。
 #[derive(Default)]
 #[allow(dead_code)]
 pub(crate) struct PerformanceLogStore {
@@ -29,12 +28,10 @@ pub(crate) struct PerformanceLogStore {
 impl gpui::Global for PerformanceLogStore {}
 
 impl PerformanceLogStore {
-    /// Record 状態を設定する。
     pub(crate) fn set_recording(&self, recording: bool) {
         *self.recording.lock().unwrap() = recording;
     }
 
-    /// 現在 Record 中かどうか。
     pub(crate) fn is_recording(&self) -> bool {
         *self.recording.lock().unwrap()
     }
@@ -52,7 +49,6 @@ impl PerformanceLogStore {
         }
     }
 
-    /// フレームの計測を記録する。
     #[allow(dead_code)]
     pub(crate) fn record_frame(&self, frame_number: u64, duration: std::time::Duration) {
         let seq = self.next_sequence();
@@ -66,7 +62,6 @@ impl PerformanceLogStore {
         self.push(entry);
     }
 
-    /// 任意の計測を記録する。
     #[allow(dead_code)]
     pub(crate) fn record_span(
         &self,
@@ -85,19 +80,16 @@ impl PerformanceLogStore {
         self.push(entry);
     }
 
-    /// 現在の全エントリをシーケンス順で返す。
     pub(crate) fn entries(&self) -> Vec<PerformanceEntry> {
         let entries = self.entries.lock().unwrap();
         entries.iter().cloned().collect()
     }
 
-    /// store をクリアする。
     pub(crate) fn clear(&self) {
         let mut entries = self.entries.lock().unwrap();
         entries.clear();
     }
 
-    /// 次のシーケンス番号を取得する。
     fn next_sequence(&self) -> u64 {
         let mut seq = self.sequence.lock().unwrap();
         *seq += 1;

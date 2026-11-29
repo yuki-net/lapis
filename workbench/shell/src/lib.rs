@@ -44,8 +44,6 @@ pub use state::{
 };
 pub use tab_state::{DraggedPanelTab, PanelId, PanelTab, ViewInstanceId};
 
-// The shell renders with the shared UI kit. Re-export the paths that were previously
-// available through `desktop-ui` so moved shell code keeps its imports.
 pub use ui_kit as kit;
 pub use ui_kit::{components, gpui_compat, localization, notification, theme, time, timer, tokens};
 

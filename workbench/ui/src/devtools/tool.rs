@@ -1,5 +1,4 @@
 //! DevTool 内部のTool定義と最小登録境界。
-//! 固定5タブを定義し、後続PRで各Toolが独立して実装可能にする。
 
 /// DevToolの固定タブ。順序はUI上の表示順序と一致する。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -24,7 +23,6 @@ impl DevToolTab {
         ]
     }
 
-    /// タブの表示名
     pub(crate) fn title(self) -> &'static str {
         match self {
             DevToolTab::Elements => "Elements",

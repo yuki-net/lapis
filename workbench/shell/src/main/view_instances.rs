@@ -21,7 +21,6 @@ struct TabState {
 }
 
 impl Shell {
-    /// 宣言とクライアント描画器を接続する。
     ///
     /// 提供元 ID は宣言の識別と有効状態の更新にだけ使う。描画器は
     /// `content_type` で共有するため、別リポジトリの拡張が同じ種別を宣言しても
@@ -196,7 +195,6 @@ impl Shell {
         self.apply_view_requests(cx);
     }
 
-    /// 機能からの要求を Layout に適用する。
     fn apply_view_requests(&mut self, cx: &mut Context<Self>) {
         for (view, request) in self.feature_registry.take_view_requests() {
             match request {

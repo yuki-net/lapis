@@ -283,7 +283,6 @@ impl SettingsModel {
             .map(|owner| owner.document.clone())
     }
 
-    /// 現在のコンテキストに対する実効値。
     pub fn resolved(&self) -> ResolvedSettings {
         let inner = self.inner.lock().unwrap();
         let documents = inner
@@ -309,7 +308,6 @@ impl SettingsModel {
         self.apply(scope, key, Some(value))
     }
 
-    /// 保存値を削除し、既定値に戻す。
     pub fn clear(&self, scope: SettingsScope, key: SettingKey) -> Result<(), SettingsError> {
         self.apply(scope, key, None)
     }
@@ -357,7 +355,6 @@ impl SettingsModel {
         self.persist_updates(scope, &entries)
     }
 
-    /// 現在登録された拡張定義に従って値を保存する。
     pub fn update_extension(
         &self,
         scope: SettingsScope,
@@ -445,7 +442,6 @@ impl SettingsModel {
     }
 }
 
-/// 設定変更の購読ハンドル。
 pub struct SettingsWatch(Receiver<ResolvedSettings>);
 
 impl SettingsWatch {

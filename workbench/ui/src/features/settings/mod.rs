@@ -50,7 +50,6 @@ pub(crate) struct SettingsFeature {
     web_access: Option<crate::app::WebAccessSource>,
     /// 接続中の Workspace ID。Web の初回接続で入力する値として表示する。
     workspace_id: Option<String>,
-    /// 接続ページで選んでいる候補ホスト。
     selected_web_host: Option<String>,
     /// コピーやブラウザー起動の結果を一時的に示す。
     web_message: String,

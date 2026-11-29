@@ -1109,7 +1109,6 @@ pub fn connection_info() -> Option<ConnectionInfo> {
     })
 }
 
-/// 起動時に開くHost上のファイル。
 pub fn initial_path() -> Option<PathBuf> {
     BACKEND.with(|backend| {
         backend
@@ -1209,7 +1208,6 @@ pub fn begin_local_session_view(view: &workbench::WorkspaceView) {
     SESSION_VIEW.with(|session| session.borrow().begin_local(view));
 }
 
-/// Workspace を閉じたときに購読を解除する。
 pub fn close_session_view() {
     BACKEND.with(|backend| {
         if let Some(state) = backend.borrow().as_ref() {

@@ -154,7 +154,6 @@ pub(crate) struct DesktopRoot {
     /// 反映中に見送った view 通知があるか。完了時に再確認する。
     /// 見送った時だけ立て、変化が無いのに再投入しない。
     session_view_pending: bool,
-    /// 自分のタブ変更を共有へ送る debounce。
     session_view_task: Option<gpui::Task<()>>,
     /// 接続中の Workspace の共有状態が古い可能性があるか。表示に出す。
     session_view_stale: bool,

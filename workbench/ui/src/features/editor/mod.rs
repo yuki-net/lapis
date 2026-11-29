@@ -662,7 +662,6 @@ impl Editor {
         );
     }
 
-    /// 編集権を手放す。
     pub(crate) fn release_lease(&mut self, cx: &mut Context<Self>) {
         let Some(id) = self.document_id.clone() else {
             return;

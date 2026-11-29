@@ -10,11 +10,9 @@ use gpui::App;
 
 use super::entry::NetworkEntry;
 
-/// Network 診断ログ store の最大件数。
 #[allow(dead_code)]
 const MAX_ENTRIES: usize = 5_000;
 
-/// Network 診断ログ store。
 #[derive(Default)]
 #[allow(dead_code)]
 pub(crate) struct NetworkLogStore {
@@ -25,12 +23,10 @@ pub(crate) struct NetworkLogStore {
 impl gpui::Global for NetworkLogStore {}
 
 impl NetworkLogStore {
-    /// Record 状態を設定する。
     pub(crate) fn set_recording(&self, recording: bool) {
         *self.recording.lock().unwrap() = recording;
     }
 
-    /// 現在 Record 中かどうか。
     pub(crate) fn is_recording(&self) -> bool {
         *self.recording.lock().unwrap()
     }
@@ -48,7 +44,6 @@ impl NetworkLogStore {
         }
     }
 
-    /// Request の開始時刻を記録する。
     #[allow(dead_code)]
     pub(crate) fn record_request_start(&self, request_id: String, method: String) -> u64 {
         let seq = self.next_sequence();
@@ -75,7 +70,6 @@ impl NetworkLogStore {
         duration: std::time::Duration,
     ) {
         let mut entries = self.entries.lock().unwrap();
-        // 対応する Request エントリを探して更新
         for entry in entries.iter_mut().rev() {
             if entry.request_id.as_deref() == Some(request_id)
                 && entry.status == super::entry::NetworkStatus::Pending
@@ -87,7 +81,6 @@ impl NetworkLogStore {
         }
     }
 
-    /// Event を記録する。
     #[allow(dead_code)]
     pub(crate) fn record_event(&self, method: String) {
         let seq = self.next_sequence();
@@ -104,19 +97,16 @@ impl NetworkLogStore {
         self.push(entry);
     }
 
-    /// 現在の全エントリをシーケンス順で返す。
     pub(crate) fn entries(&self) -> Vec<NetworkEntry> {
         let entries = self.entries.lock().unwrap();
         entries.iter().cloned().collect()
     }
 
-    /// store をクリアする。
     pub(crate) fn clear(&self) {
         let mut entries = self.entries.lock().unwrap();
         entries.clear();
     }
 
-    /// 次のシーケンス番号を取得する。
     fn next_sequence(&self) -> u64 {
         let mut seq = self.sequence.lock().unwrap();
         *seq += 1;

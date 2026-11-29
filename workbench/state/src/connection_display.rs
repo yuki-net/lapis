@@ -54,7 +54,6 @@ pub fn connected_workspace_name(identity: &WorkspaceIdentity) -> &str {
     identity.display_name()
 }
 
-/// Web と Desktop で共通の接続情報表示。
 pub fn connection_label(
     host_name: Option<&str>,
     host_id: Option<&str>,

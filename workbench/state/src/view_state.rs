@@ -197,7 +197,6 @@ impl WorkspaceViewState {
     }
 }
 
-/// 正規化された root かを検証する。
 ///
 /// 絶対 path の判定は、wasm では OS の path 意味論が無く `is_absolute` が常に偽に
 /// なるため、Web の仮想 root（`/Lapis Host` など）は root を持つことで判定する。

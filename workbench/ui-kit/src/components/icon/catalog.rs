@@ -5,7 +5,6 @@ pub(super) struct IconAsset {
 
 macro_rules! define_icons {
     ($( $name:ident => ($path:literal, $bytes:expr) ),+ $(,)?) => {
-        /// アプリに同梱する固定アイコン。
         ///
         /// 拡張機能やテーマから提供される動的なアイコンは `crate::icons` が扱う。
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]

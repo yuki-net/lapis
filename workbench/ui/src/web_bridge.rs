@@ -26,7 +26,6 @@ pub fn install(bridge: WebBridge) {
     let _ = BRIDGE.set(bridge);
 }
 
-/// 登録済みの接続処理から Session 一式を作る。
 pub fn host_sessions() -> Result<(EditorSession, DesktopServices), String> {
     let bridge = BRIDGE
         .get()

@@ -6,7 +6,6 @@ use extension_ui_contract::ThemeId;
 
 use super::definition::{ThemeAppearance, ThemeColors, ThemeDefinition};
 
-/// テーマの登録・切り替えを管理するレジストリ。
 struct ThemeRegistry {
     fallback: ThemeId,
     active: ThemeId,
@@ -150,7 +149,6 @@ pub fn set_active(theme: &ThemeId, cx: &mut App) -> bool {
     true
 }
 
-/// アクティブテーマの ID を返す。
 pub fn active_colors(cx: &App) -> ThemeColors {
     cx.global::<ThemeState>()
         .registry
@@ -163,7 +161,6 @@ pub fn active_id(cx: &App) -> ThemeId {
     cx.global::<ThemeState>().registry.active.clone()
 }
 
-/// アクティブテーマの明暗を返す。
 pub fn active_appearance(cx: &App) -> ThemeAppearance {
     cx.global::<ThemeState>()
         .registry

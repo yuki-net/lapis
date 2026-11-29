@@ -3,7 +3,6 @@ use serde::Deserialize;
 
 use extension_ui_contract::ThemeId;
 
-/// 構文配色の明暗を決めるテーマ属性。
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum ThemeAppearance {
@@ -11,7 +10,6 @@ pub enum ThemeAppearance {
     Light,
 }
 
-/// テーマが提供するセマンティックカラートークン。
 #[derive(Clone, Debug, PartialEq)]
 pub struct ThemeColors {
     // Background & Surface (4段階の面構造)
@@ -68,7 +66,6 @@ pub struct ThemeColors {
     pub editor_current_line: Rgba,
 }
 
-/// テーマの定義。ID とカラートークンのセット。
 #[derive(Clone, Debug, PartialEq)]
 pub struct ThemeDefinition {
     pub id: ThemeId,
@@ -97,7 +94,6 @@ impl ThemeDefinition {
         }
     }
 
-    /// 登録するテーマの明暗を明示する。
     pub fn with_appearance(mut self, appearance: ThemeAppearance) -> Self {
         self.appearance = appearance;
         self

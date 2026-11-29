@@ -1,27 +1,23 @@
 //! Viewport 幅と入力方式から UI プロファイルと操作ポリシーを決める。
 
-/// Wide / Compact のレイアウト。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LayoutProfile {
     Wide,
     Compact,
 }
 
-/// 主な入力方式。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InputKind {
     Mouse,
     Touch,
 }
 
-/// コンテキストメニューを開く操作。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ContextMenuTrigger {
     RightClick,
     LongPress,
 }
 
-/// レイアウトと入力方式に対応する操作の許可。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct InteractionPolicy {
     pub panel_drag: bool,
