@@ -124,8 +124,9 @@ delta として受け取る。protocol 0.13 で追加した契約で、Desktop�
   Remote の配信境界（`host/transport/remote/src/backend_handler.rs` の event sink）で
   行い、Runtime は全 Session へ同じ event を配る。Client は自ら購読していない間と
   `view` が `null` の `workspace.view_changed` を適用しない。
-- パネル構成とレイアウト寸法、開いているタブ一覧は既存の Workbench 同期
-  (`ConversationViewState.layout`) がすでに共有しており、この契約はそれを置き換えない。
+- パネル構成と開いているタブ一覧は既存の Workbench 同期 (`ConversationViewState.layout`)
+  が共有しており、この契約はそれを置き換えない。共有するのは構造（タブ、Panel の開閉と
+  並び）だけで、Zone の比率や Panel の配列比率といった寸法は受信側が自分の値を保つ。
   `for_shared_workbench` がアクティブタブを共有から外す挙動も変えない。Client 統合では
   両者を合成して表示する。
 - Desktop は Workspace を開いた時点で購読し、snapshot を `WorkspaceViewState` に適用して
@@ -148,8 +149,9 @@ delta として受け取る。protocol 0.13 で追加した契約で、Desktop�
   で送受信する。文書の内容は `document.save` の後に Host の正本を取り直して追従する。
 - 共有 view の適用ではタブの並びと選択中の文書だけを変更し、既に開いている文書の内容は
   置き換えない。共有側で閉じられた未保存の文書は、データ損失を避けるためタブとして残す。
-- 共有するのはタブ構成と文書の更新状況だけで、レイアウト寸法やレスポンシブな状態は
-  各端末に委ねる（Issue #290 のコメント）。
+- 共有するのは構造（タブ構成、Panel の開閉と並び）と文書の更新状況だけで、レイアウト
+  寸法やレスポンシブな状態は各端末に委ねる（Issue #290 のコメント）。共有値が寸法を
+  含んでいても、適用側は自分の寸法を残して構造だけを取り込む。
 
 ## Terminal の同期契約
 

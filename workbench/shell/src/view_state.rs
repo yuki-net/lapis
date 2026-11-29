@@ -1,8 +1,7 @@
-use crate::{
-    DockLayout, PanelTab, ShellState, ViewInstanceId, extension_ui::FeatureRegistry,
-    kit::layout_profile::LayoutProfile,
+use crate::{DockLayout, PanelTab, ShellState, ViewInstanceId, extension_ui::FeatureRegistry};
+use desktop_client::{
+    ConversationViewState, DocumentTab, PanelLayoutViewState, TabRef, ZoneLayoutViewState,
 };
-use desktop_client::{ConversationViewState, DocumentTab, TabRef};
 use extension_ui_contract::{ViewId, ZonePosition};
 
 /// Host Terminal を参照する旧 Terminal タブの個体接頭辞。
@@ -13,8 +12,9 @@ const TERMINAL_INSTANCE_PREFIX: &str = "terminal:";
 
 pub fn capture_view_state(shell: &ShellState) -> ConversationViewState {
     ConversationViewState {
-        // Compact では幅に依存した Panel 配置を保存しない。
-        layout: (shell.layout_profile.get() == LayoutProfile::Wide).then(|| shell.layout.capture()),
+        // 構造（タブ・Panel 構成）は Window 幅に関係なく共有する。
+        // 寸法は端末ローカルで、受け手は適用時に自分の値を保つ。
+        layout: Some(shell.layout.capture()),
         show_panel_controls: shell.show_panel_controls,
         workbench: Default::default(),
         workspace: None,
@@ -54,6 +54,7 @@ pub fn apply_view_state(
             }
         }
         layout.retain_active_tabs_from(&local_layout);
+        preserve_local_dimensions(layout, &local_layout);
     }
     let restored = view.layout.as_ref().and_then(|layout| {
         DockLayout::restore(layout, |reference| {
@@ -89,6 +90,83 @@ pub fn apply_view_state(
         .collect();
     shell.show_panel_controls = view.show_panel_controls;
     shell.synchronize_documents(documents);
+}
+
+/// 共有された配置から構造だけを取り込み、寸法はこの端末の値を残す。
+///
+/// 構造は Host が共有する正本で、Zone の比率や Panel の配列比率は端末ごとに異なる。
+fn preserve_local_dimensions(incoming: &mut ZoneLayoutViewState, local: &ZoneLayoutViewState) {
+    for zone in &mut incoming.zones {
+        let Some(local_zone) = local
+            .zones
+            .iter()
+            .find(|candidate| candidate.position == zone.position)
+        else {
+            continue;
+        };
+        zone.extent_ratio = local_zone.extent_ratio;
+        if let (Some(incoming_layout), Some(local_layout)) = (&mut zone.layout, &local_zone.layout)
+        {
+            preserve_arrangement_weights(incoming_layout, local_layout);
+        }
+    }
+}
+
+/// Panel 構成が同じ配列だけ、この端末の比率を残す。
+/// 構成が変わった配列は新しい構造として共有値を使う。
+fn preserve_arrangement_weights(incoming: &mut PanelLayoutViewState, local: &PanelLayoutViewState) {
+    if !same_panel_structure(incoming, local) {
+        return;
+    }
+    let (
+        PanelLayoutViewState::Arrangement {
+            children: incoming_children,
+            weights: incoming_weights,
+            ..
+        },
+        PanelLayoutViewState::Arrangement {
+            children: local_children,
+            weights: local_weights,
+            ..
+        },
+    ) = (incoming, local)
+    else {
+        return;
+    };
+    if incoming_weights.len() != local_weights.len() {
+        return;
+    }
+    incoming_weights.clone_from(local_weights);
+    for (incoming_child, local_child) in incoming_children.iter_mut().zip(local_children) {
+        preserve_arrangement_weights(incoming_child, local_child);
+    }
+}
+
+/// Panel ID の並びと入れ子の軸が同じなら同じ構造とみなす。
+fn same_panel_structure(a: &PanelLayoutViewState, b: &PanelLayoutViewState) -> bool {
+    match (a, b) {
+        (PanelLayoutViewState::Panel { id: a }, PanelLayoutViewState::Panel { id: b }) => a == b,
+        (
+            PanelLayoutViewState::Arrangement {
+                direction: a_direction,
+                children: a_children,
+                ..
+            },
+            PanelLayoutViewState::Arrangement {
+                direction: b_direction,
+                children: b_children,
+                ..
+            },
+        ) => {
+            a_direction == b_direction
+                && a_children.len() == b_children.len()
+                && a_children
+                    .iter()
+                    .zip(b_children)
+                    .all(|(a, b)| same_panel_structure(a, b))
+        }
+        _ => false,
+    }
 }
 
 fn deserialize_panel_tab(value: &TabRef, registry: &FeatureRegistry) -> Option<PanelTab> {
@@ -145,7 +223,8 @@ fn deserialize_panel_tab(value: &TabRef, registry: &FeatureRegistry) -> Option<P
 mod tests {
     use super::*;
     use crate::PanelId;
-    use desktop_client::ZoneLayoutViewState;
+    use crate::kit::layout_profile::LayoutProfile;
+    use desktop_client::{ZonePanelViewState, ZoneViewState};
 
     #[test]
     fn arbitrary_instance_id_restores_with_its_declared_view() {
@@ -349,15 +428,82 @@ mod tests {
         assert!(shell.layout.valid());
     }
 
+    /// 寸法を除いた構造。端末ごとに異なる比率を比較から外す。
+    fn without_dimensions(layout: &ZoneLayoutViewState) -> ZoneLayoutViewState {
+        fn strip(layout: &mut PanelLayoutViewState) {
+            if let PanelLayoutViewState::Arrangement {
+                children, weights, ..
+            } = layout
+            {
+                weights.clear();
+                for child in children {
+                    strip(child);
+                }
+            }
+        }
+        let mut structure = layout.clone();
+        for zone in &mut structure.zones {
+            zone.extent_ratio = 0.0;
+            if let Some(layout) = &mut zone.layout {
+                strip(layout);
+            }
+        }
+        structure
+    }
+
+    fn shared_structure(shell: &ShellState) -> ZoneLayoutViewState {
+        let layout = capture_view_state(shell)
+            .for_shared_workbench()
+            .layout
+            .expect("構造を共有する");
+        without_dimensions(&layout)
+    }
+
+    fn zone<'a>(layout: &'a ZoneLayoutViewState, position: &str) -> &'a ZoneViewState {
+        layout
+            .zones
+            .iter()
+            .find(|zone| zone.position == position)
+            .expect("Zoneを保持する")
+    }
+
+    fn arrangement_weights(layout: &ZoneLayoutViewState, position: &str) -> Vec<f32> {
+        match zone(layout, position).layout.as_ref().unwrap() {
+            PanelLayoutViewState::Arrangement { weights, .. } => weights.clone(),
+            PanelLayoutViewState::Panel { .. } => panic!("配列を保持する"),
+        }
+    }
+
     #[test]
-    fn compact_layout_is_not_persisted() {
-        let shell = ShellState::default();
+    fn compact_captures_the_same_structure_as_wide() {
+        let tab = PanelTab::tool(crate::ids::VIEW_SEARCH);
+        let mut compact = ShellState::default();
+        compact.layout_profile.set(LayoutProfile::Compact);
+        compact
+            .layout
+            .open_tab(ZonePosition::Main, tab.clone())
+            .unwrap();
+        compact.layout.set_tab_pinned(&tab, true);
+        let mut wide = ShellState::default();
+        wide.layout_profile.set(LayoutProfile::Wide);
+        wide.layout
+            .open_tab(ZonePosition::Main, tab.clone())
+            .unwrap();
+        wide.layout.set_tab_pinned(&tab, true);
 
-        shell.layout_profile.set(LayoutProfile::Compact);
-        assert!(capture_view_state(&shell).layout.is_none());
-
-        shell.layout_profile.set(LayoutProfile::Wide);
-        assert!(capture_view_state(&shell).layout.is_some());
+        let compact_layout = capture_view_state(&compact)
+            .layout
+            .expect("Compactも構造を共有する");
+        let wide_layout = capture_view_state(&wide).layout.unwrap();
+        assert_eq!(
+            without_dimensions(&compact_layout),
+            without_dimensions(&wide_layout)
+        );
+        assert_eq!(
+            tab_order(&compact, &main_panel(&compact)),
+            tab_order(&wide, &main_panel(&wide))
+        );
+        assert_eq!(tab_order(&compact, &main_panel(&compact)), vec![tab]);
     }
 
     fn document(id: &str) -> DocumentTab {
@@ -421,10 +567,7 @@ mod tests {
         web.layout_profile.set(LayoutProfile::Wide);
         apply_view_state(shared, &mut web, &documents, &registry);
 
-        assert_eq!(
-            capture_view_state(&web).for_shared_workbench(),
-            capture_view_state(&desktop).for_shared_workbench()
-        );
+        assert_eq!(shared_structure(&web), shared_structure(&desktop));
         assert_eq!(
             tab_order(&web, &main_panel(&web)),
             vec![tab_a.clone(), tab_b.clone()]
@@ -452,13 +595,206 @@ mod tests {
             &registry,
         );
 
-        assert_eq!(
-            capture_view_state(&desktop).for_shared_workbench(),
-            capture_view_state(&web).for_shared_workbench()
-        );
+        assert_eq!(shared_structure(&desktop), shared_structure(&web));
         assert_eq!(tab_order(&desktop, &main_panel(&desktop)), vec![tab_a]);
         let right = desktop.layout.find_tab(&search).unwrap();
         assert_eq!(tab_order(&desktop, &right), vec![search, tab_b]);
+    }
+
+    fn document_ref(id: &str) -> TabRef {
+        TabRef::Document {
+            id: editor_core::DocumentId::new(id),
+        }
+    }
+
+    fn document_set(ids: &[&str]) -> Vec<DocumentTab> {
+        ids.iter().map(|id| document(id)).collect()
+    }
+
+    fn panel_view(id: &str, tabs: Vec<TabRef>, open: bool) -> ZonePanelViewState {
+        ZonePanelViewState {
+            id: id.into(),
+            tabs,
+            pinned_tabs: Vec::new(),
+            active_tab: None,
+            open,
+        }
+    }
+
+    /// Main 1 Panel、Left 1 Panel、Right は配列、Bottom は空の共有値。
+    fn shared_layout(
+        right_extent: f32,
+        right_weights: Vec<f32>,
+        main_tabs: Vec<TabRef>,
+        right_open: Vec<bool>,
+    ) -> ZoneLayoutViewState {
+        let single = |id: &str| Some(PanelLayoutViewState::Panel { id: id.into() });
+        ZoneLayoutViewState {
+            version: desktop_client::ZONE_LAYOUT_VERSION,
+            zones: vec![
+                ZoneViewState {
+                    position: "main".into(),
+                    open: true,
+                    extent_ratio: 1.0,
+                    layout: single("panel-1"),
+                    panels: vec![panel_view("panel-1", main_tabs, true)],
+                },
+                ZoneViewState {
+                    position: "left".into(),
+                    open: true,
+                    extent_ratio: 0.2,
+                    layout: single("panel-2"),
+                    panels: vec![panel_view("panel-2", vec![document_ref("doc-c")], true)],
+                },
+                ZoneViewState {
+                    position: "right".into(),
+                    open: true,
+                    extent_ratio: right_extent,
+                    layout: Some(PanelLayoutViewState::Arrangement {
+                        direction: "horizontal".into(),
+                        children: (0..right_weights.len())
+                            .map(|index| PanelLayoutViewState::Panel {
+                                id: format!("panel-{}", index + 3),
+                            })
+                            .collect(),
+                        weights: right_weights,
+                    }),
+                    panels: right_open
+                        .iter()
+                        .enumerate()
+                        .map(|(index, open)| {
+                            panel_view(
+                                &format!("panel-{}", index + 3),
+                                vec![document_ref(match index {
+                                    0 => "doc-d",
+                                    1 => "doc-e",
+                                    _ => "doc-f",
+                                })],
+                                *open,
+                            )
+                        })
+                        .collect(),
+                },
+                ZoneViewState {
+                    position: "bottom".into(),
+                    open: false,
+                    extent_ratio: 0.3,
+                    layout: None,
+                    panels: Vec::new(),
+                },
+            ],
+            bottom_span_left: false,
+            bottom_span_right: false,
+        }
+    }
+
+    #[test]
+    fn shared_dimensions_are_ignored_and_local_dimensions_are_kept() {
+        let registry = crate::test_support::registry();
+        let mut local = ShellState::default();
+        local.layout_profile.set(LayoutProfile::Wide);
+        // この端末の寸法は共有値と独立に決まる。
+        let maximum = f32::from(crate::tokens::size::DEFAULT_WINDOW_WIDTH);
+        assert!(
+            local
+                .layout
+                .resize_zone(ZonePosition::Right, 0.24 * maximum, maximum, false)
+        );
+        let local_extent = zone(&capture_view_state(&local).layout.unwrap(), "right").extent_ratio;
+
+        // 共有値の寸法は取り込まず、新しい配列の比率だけを採用する。
+        apply_view_state(
+            ConversationViewState {
+                layout: Some(shared_layout(
+                    0.5,
+                    vec![0.3, 0.7],
+                    vec![document_ref("doc-a")],
+                    vec![true, true],
+                )),
+                ..Default::default()
+            },
+            &mut local,
+            &document_set(&["doc-a", "doc-c", "doc-d", "doc-e"]),
+            &registry,
+        );
+        let first = capture_view_state(&local).layout.unwrap();
+        assert_eq!(zone(&first, "right").extent_ratio, local_extent);
+        assert_eq!(arrangement_weights(&first, "right"), vec![0.3, 0.7]);
+
+        // 別の端末が別の寸法と構成で共有しても、構造だけを取り込む。
+        apply_view_state(
+            ConversationViewState {
+                layout: Some(shared_layout(
+                    0.4,
+                    vec![0.9, 0.1],
+                    vec![document_ref("doc-b"), document_ref("doc-a")],
+                    vec![true, false],
+                )),
+                ..Default::default()
+            },
+            &mut local,
+            &document_set(&["doc-a", "doc-b", "doc-c", "doc-d", "doc-e"]),
+            &registry,
+        );
+        let applied = capture_view_state(&local).layout.unwrap();
+        assert_eq!(
+            zone(&applied, "main").panels[0].tabs,
+            vec![document_ref("doc-b"), document_ref("doc-a")]
+        );
+        assert!(!zone(&applied, "right").panels[1].open);
+        assert_eq!(zone(&applied, "right").extent_ratio, local_extent);
+        assert_eq!(arrangement_weights(&applied, "right"), vec![0.3, 0.7]);
+
+        // Panel 数が変わる新しい構造では、共有側の比率をそのまま使う。
+        apply_view_state(
+            ConversationViewState {
+                layout: Some(shared_layout(
+                    0.3,
+                    vec![0.2, 0.3, 0.5],
+                    vec![document_ref("doc-a")],
+                    vec![true, true, true],
+                )),
+                ..Default::default()
+            },
+            &mut local,
+            &document_set(&["doc-a", "doc-c", "doc-d", "doc-e", "doc-f"]),
+            &registry,
+        );
+        let restructured = capture_view_state(&local).layout.unwrap();
+        assert_eq!(zone(&restructured, "right").extent_ratio, local_extent);
+        assert_eq!(
+            arrangement_weights(&restructured, "right"),
+            vec![0.2, 0.3, 0.5]
+        );
+    }
+
+    #[test]
+    fn compact_view_restores_its_structure_on_a_wide_shell() {
+        let documents = vec![document("doc-a")];
+        let registry = crate::test_support::registry();
+        let mut compact = ShellState::default();
+        compact.layout_profile.set(LayoutProfile::Compact);
+        compact
+            .layout
+            .open_tab(
+                ZonePosition::Main,
+                PanelTab::Document(documents[0].id.clone()),
+            )
+            .unwrap();
+        let expected = shared_structure(&compact);
+        assert!(!zone(&expected, "left").panels.is_empty());
+
+        let shared = capture_view_state(&compact).for_shared_workbench();
+        let mut wide = ShellState::default();
+        wide.layout_profile.set(LayoutProfile::Wide);
+        apply_view_state(shared, &mut wide, &documents, &registry);
+
+        assert!(wide.layout.valid());
+        assert_eq!(shared_structure(&wide), expected);
+        assert_eq!(
+            tab_order(&compact, &main_panel(&compact)),
+            tab_order(&wide, &main_panel(&wide))
+        );
     }
 
     #[test]
