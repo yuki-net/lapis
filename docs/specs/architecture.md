@@ -12,16 +12,15 @@ scripts/check_architecture.py は crate 間の依存方向に加え、Desktop La
 | `workbench/shell/` | Window / Panel / Tab の状態、Dock 配置、Shell の描画 | Feature の実装、Host の正規状態 |
 | `workbench/ui-kit/` | 共通 Widget、Theme / Token、通知・ローカライズの表示基盤、同梱フォント（Cascadia Mono）の family と読み込み | Feature 固有の画面、Host の判断 |
 | `workbench/ui/src/devtools/` | 開発時のみ使う Inspector・診断 UI（debug・非 wasm の desktop-ui が crate 内 module として持つ。他領域のソースを `#[path]` で読み込まない） | 製品の画面構成、Host の正規状態 |
-| `tools/wasm-smoke/` | Web の端子・接続を検証する Wasm smoke クレート | 製品の画面構成、Host の正規状態 |
-| `apps/web/` | Web の Wasm entry（ページ起動、Host 接続、prototype backend）と配信ページ | Desktop と共通の UI 実装、Host の正規状態 |
+| `apps/web/` | Web の Wasm entry（ページ起動、Host 接続、prototype backend）、配信ページ、ブラウザー結合テスト（`apps/web/tests/`） | Desktop と共通の UI 実装、Host の正規状態 |
 | `apps/launcher/` | staging 済み package の適用と本体の起動、および検証・staging の共通実装 | 更新モードの設定、同意の判断、アプリの実行 |
 | `protocol/types/` | Transport 非依存の値・ドメイン規則・port | GPUI、通信、外部プロセスの具体実装 |
 | `protocol/types/extension-ui/` | 拡張が公開する UI 宣言の語彙（配置・表示名・アイコン・表示条件、`UiContribution` / `FeatureDescriptor`） | GPUI の View・Entity 生成、表示状態の解決、Feature の実装 |
 | `protocol/wire/client-api/` | request/response/event、revision、認可可能な操作契約 | OS 実装、Client の画面構成 |
 | `protocol/wire/dto/` | Transport 固有の wire DTO | domain の規則、Client の画面構成 |
-| `extensions/git/` | Git 拡張の `contract/` は wire 契約（`protocol/types/git` の DTO を再エクスポート）、`adapter/` は Host 実装（CLI 操作・監視）、`ui/` は crate `git-ui`（`desktop-ui` が `features::git` として再エクスポートする）、`state/` は crate `git-state`（`desktop-client` が公開パスを再エクスポートする） | 拡張の実装判断、Client の画面構成 |
+| `extensions/git/` | Git 拡張の `contract/` は wire 契約（`protocol/types/git` の DTO を再エクスポート）、`adapter/` は Host 実装（CLI 操作・監視）、`ui/` は crate `git-ui`（`desktop-ui` は内部で `features::git` として参照する）、`state/` は crate `git-state`（利用側が直接参照する） | 拡張の実装判断、Client の画面構成 |
 | `protocol/types/terminal/` | Terminal の値・wire DTO（状態・delta・入力・snapshot）の正本 | `TerminalBackend` port、PTY 実装、Client の Window・Panel・Tab の正規状態 |
-| `extensions/terminal/` | Terminal の `contract/` は `TerminalBackend` port を持ち `protocol/types/terminal` を再エクスポート、`host/` はセッション判断、`adapter/` は PTY と Host 側セッションサービス、`renderer/` と `portable-renderer/` はクライアント側の画面モデル、`ui/` は crate `terminal-ui`（`desktop-ui` が `features::terminal` として再エクスポートする）、`state/` は crate `terminal-state`（`desktop-client` が公開パスを再エクスポートする）、`extension.json` / `contributions.json` / `views.json` は設定・翻訳・表示の宣言 | Client の Window・Panel・Tab の正規状態 |
+| `extensions/terminal/` | Terminal の `contract/` は `TerminalBackend` port を持ち `protocol/types/terminal` を再エクスポート、`host/` はセッション判断、`adapter/` は PTY と Host 側セッションサービス、`renderer/` と `portable-renderer/` はクライアント側の画面モデル、`ui/` は crate `terminal-ui`（`desktop-ui` は内部で `features::terminal` として参照する）、`state/` は crate `terminal-state`（利用側が直接参照する）、`extension.json` / `contributions.json` / `views.json` は設定・翻訳・表示の宣言 | Client の Window・Panel・Tab の正規状態 |
 | `protocol/wire-client/` | Client共通の非同期要求・応答照合と接続世代 | UI、具体的な通信経路 |
 | `host/application/` | 操作と判断、port による外部連携 | GPUI、OS 固有 API |
 | `host/runtime/` | 正規状態、操作の直列化、購読・revision・実行資源の寿命 | Window、Panel、focus |
