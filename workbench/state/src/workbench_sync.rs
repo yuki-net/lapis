@@ -67,6 +67,25 @@ impl WorkbenchWatch {
     }
 }
 
+/// Host から取得した snapshot を複製へ取り込み、適用が確定した値だけを watch へ公開する。
+///
+/// 競合や同一 revision で適用できなかった場合は公開しない。Web の event pump は
+/// `workbench.changed` のたびにこれを呼び、確定値だけを UI へ渡す。
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+pub(crate) fn apply_remote_snapshot(
+    replica: &mut WorkbenchReplica,
+    watch: &WorkbenchWatch,
+    snapshot: VersionedViewState,
+) -> Result<Option<VersionedViewState>, String> {
+    let applied = replica.refresh(snapshot)?;
+    if let Some(state) = &applied
+        && let Some(view) = state.view.clone()
+    {
+        watch.publish(state.revision, view);
+    }
+    Ok(applied)
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum WorkbenchSyncResult {
     Updated(VersionedViewState),
@@ -311,6 +330,56 @@ mod tests {
             second.recv_timeout(Duration::from_secs(1)).unwrap(),
             5,
             "切断した購読者が残りの通知を妨げています"
+        );
+    }
+
+    /// `workbench.changed` の正本取得後に、適用できた値だけが watch へ届く。
+    #[test]
+    fn applied_remote_snapshot_notifies_the_watch_but_a_conflict_does_not() {
+        let snapshot = VersionedViewState {
+            revision: 2,
+            view: Some(tabs_view(&["doc-remote"])),
+        };
+        let watch = WorkbenchWatch::new();
+        let notified = watch.subscribe();
+        let mut replica = WorkbenchReplica::default();
+        replica
+            .open(VersionedViewState {
+                revision: 0,
+                view: None,
+            })
+            .unwrap();
+
+        let applied = apply_remote_snapshot(&mut replica, &watch, snapshot.clone())
+            .unwrap()
+            .expect("revision が進んだ値が適用されません");
+        assert_eq!(applied.revision, 2);
+        assert_eq!(
+            notified.recv_timeout(Duration::from_secs(1)).unwrap(),
+            2,
+            "適用した値が watch の購読者へ通知されません"
+        );
+        let (revision, view) = watch.take_if_changed(0).unwrap();
+        assert_eq!(revision, 2);
+        assert_eq!(tab_ids(&view), ["doc-remote"]);
+
+        // 未確定のローカル変更がある間は競合として保持し、watch へは公開しない。
+        replica
+            .stage(tabs_view(&["doc-local"]))
+            .expect("未確定値を保持できません");
+        let newer = VersionedViewState {
+            revision: 3,
+            view: Some(tabs_view(&["doc-other"])),
+        };
+        assert!(
+            apply_remote_snapshot(&mut replica, &watch, newer)
+                .unwrap()
+                .is_none(),
+            "競合中の値を適用してしまいました"
+        );
+        assert!(
+            watch.take_if_changed(2).is_none(),
+            "競合した値を watch へ公開しました"
         );
     }
 

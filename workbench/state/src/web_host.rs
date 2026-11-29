@@ -12,8 +12,8 @@ use std::{
 };
 
 use crate::{
-    ConversationRecord, Project, SessionViewReplica, SessionViewWatch, WorkspaceDialog,
-    WorkspaceStateRepository, WorkspaceViewState,
+    ConversationRecord, Project, SessionViewReplica, SessionViewWatch, WorkbenchWatch,
+    WorkspaceDialog, WorkspaceStateRepository, WorkspaceViewState,
 };
 use client_api::{
     ClientKind, DocumentInspectRequest, HostExtensionsListRequest, HostExtensionsListResponse,
@@ -69,6 +69,8 @@ thread_local! {
     /// Workspace の view state 共有。UI と同じ watch を共有する。
     static SESSION_VIEW: RefCell<SessionViewReplica> =
         RefCell::new(SessionViewReplica::new(SessionViewWatch::new()));
+    /// Host から適用が確定した Workbench を UI へ渡す共有スロット。
+    static WORKBENCH_WATCH: RefCell<Option<WorkbenchWatch>> = const { RefCell::new(None) };
 }
 
 struct PreviousWorkspace {
@@ -92,6 +94,8 @@ struct BackendState {
     document_changes: Rc<RefCell<Vec<mpsc::UnboundedSender<()>>>>,
     /// 共有 view state の変更通知。tabs の適用は他の通知と独立させる。
     session_view_changes: Rc<RefCell<Vec<mpsc::UnboundedSender<()>>>>,
+    /// Host から確定した Workbench の変更通知。レイアウトの適用は他の通知と独立させる。
+    workbench_changes: Rc<RefCell<Vec<mpsc::UnboundedSender<()>>>>,
     extensions: HostExtensionsListResponse,
     extension_session: Option<crate::ExtensionContributionSession>,
     extensions_connected: bool,
@@ -260,6 +264,7 @@ pub async fn connect(config: HostConfig) -> Result<Option<String>, String> {
     let (commands, receiver) = mpsc::unbounded();
     let document_changes = Rc::new(RefCell::new(Vec::new()));
     let session_view_changes = Rc::new(RefCell::new(Vec::new()));
+    let workbench_changes = Rc::new(RefCell::new(Vec::new()));
     BACKEND.with(|backend| {
         *backend.borrow_mut() = Some(BackendState {
             connection: connection.clone(),
@@ -273,6 +278,7 @@ pub async fn connect(config: HostConfig) -> Result<Option<String>, String> {
             commands: commands.clone(),
             document_changes: document_changes.clone(),
             session_view_changes: session_view_changes.clone(),
+            workbench_changes: workbench_changes.clone(),
             extensions,
             extension_session: None,
             extensions_connected: true,
@@ -295,6 +301,7 @@ pub async fn connect(config: HostConfig) -> Result<Option<String>, String> {
             replica.clone(),
             document_changes,
             session_view_changes,
+            workbench_changes,
         ));
     }
     preload(&connection, &replica).await?;
@@ -1139,6 +1146,27 @@ pub fn session_view_changes() -> Option<mpsc::UnboundedReceiver<()>> {
 /// 共有 view state の watch。UI はこれを通じて適用対象を読む。
 pub fn session_view_watch() -> SessionViewWatch {
     SESSION_VIEW.with(|session| session.borrow().watch().clone())
+}
+
+/// Host から適用が確定した Workbench の変更を UI が購読する。
+pub fn workbench_changes() -> Option<mpsc::UnboundedReceiver<()>> {
+    BACKEND.with(|backend| {
+        let backend = backend.borrow();
+        let state = backend.as_ref()?;
+        let (sender, receiver) = mpsc::unbounded();
+        state.workbench_changes.borrow_mut().push(sender);
+        Some(receiver)
+    })
+}
+
+/// Host から受けた Workbench を UI と共有する watch を設定する。
+pub fn bind_workbench_watch(watch: WorkbenchWatch) {
+    WORKBENCH_WATCH.with(|current| *current.borrow_mut() = Some(watch));
+}
+
+/// event pump が確定値を公開する先の watch。未設定なら `None`。
+pub(super) fn bound_workbench_watch() -> Option<WorkbenchWatch> {
+    WORKBENCH_WATCH.with(|watch| watch.borrow().clone())
 }
 
 /// 共有中の workspace に対する snapshot を取り込み直す（再接続・復帰時）。
