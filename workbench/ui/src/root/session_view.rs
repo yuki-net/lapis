@@ -128,7 +128,7 @@ impl DesktopRoot {
             && self
                 .session_view
                 .as_ref()
-                .is_some_and(|handle| session_view_watch_of(handle).is_stale());
+                .is_some_and(|handle| handle.watch().is_stale());
         if self.session_view_stale == stale {
             return;
         }

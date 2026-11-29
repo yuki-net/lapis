@@ -1,24 +1,12 @@
 use crate::session_view::SessionViewHandle;
 use desktop_client::{
     ConversationRecord, ConversationSession, ConversationViewState, DocumentTab, EditorSession,
-    SessionViewWatch,
 };
 use document::DocumentCache;
 use editor_core::{ConversationId, DocumentId, WorkspaceId};
 use gpui::Context;
 use std::path::PathBuf;
 use workspace::FileEntry;
-
-fn session_view_watch(handle: &SessionViewHandle) -> &SessionViewWatch {
-    #[cfg(not(target_family = "wasm"))]
-    {
-        handle.watch()
-    }
-    #[cfg(target_family = "wasm")]
-    {
-        handle
-    }
-}
 
 pub struct DocumentClient {
     pub editor: EditorSession,
@@ -44,12 +32,11 @@ pub struct DocumentClient {
 }
 
 impl DocumentClient {
-    #[cfg(not(target_family = "wasm"))]
     pub fn new(
         editor: EditorSession,
         conversation: ConversationSession,
         git: std::sync::Arc<dyn git::GitConnection>,
-        session_view: Option<std::sync::Arc<desktop_client::SessionViewSync>>,
+        session_view: Option<SessionViewHandle>,
     ) -> Self {
         Self {
             editor,
@@ -64,30 +51,8 @@ impl DocumentClient {
             session_view_open: None,
             session_view_reconciled: None,
             conversation_workspace: None,
+            #[cfg(not(target_family = "wasm"))]
             extension_loading: None,
-        }
-    }
-
-    #[cfg(target_family = "wasm")]
-    pub fn new(
-        editor: EditorSession,
-        conversation: ConversationSession,
-        git: std::sync::Arc<dyn git::GitConnection>,
-        session_view: Option<SessionViewWatch>,
-    ) -> Self {
-        Self {
-            editor,
-            conversation,
-            edit_chain: EditChain::default(),
-            git,
-            snapshot_sequence: 0,
-            document_owners: Default::default(),
-            session_view,
-            session_view_signature: None,
-            session_view_sequence: 0,
-            session_view_open: None,
-            session_view_reconciled: None,
-            conversation_workspace: None,
         }
     }
 }
@@ -170,15 +135,9 @@ impl DocumentClient {
         self.session_view_signature = None;
         self.session_view_open = None;
         self.session_view_reconciled = None;
-        let Some(handle) = &self.session_view else {
-            return;
-        };
-        #[cfg(not(target_family = "wasm"))]
-        handle.close();
-        #[cfg(target_family = "wasm")]
-        {
-            let _ = handle;
-            desktop_client::web_host::close_session_view();
+        if let Some(handle) = &self.session_view {
+            // platform の差は handle が吸収する。
+            handle.close();
         }
     }
 
@@ -201,16 +160,13 @@ impl DocumentClient {
         };
         // 開いた Workspace が変わったら購読を張り直す。
         if self.session_view_open.as_ref() != Some(&workspace) {
-            #[cfg(not(target_family = "wasm"))]
-            handle.open(&workspace)?;
             // Web は接続層に snapshot の取り直しを要求する。応答は watch を
             // 経由して届く。購読の完了前は送信しない（is_synced で判定）。
-            #[cfg(target_family = "wasm")]
-            desktop_client::web_host::resync_session_view();
+            handle.open(&workspace)?;
             self.session_view_reconciled = None;
         }
         self.session_view_open = Some(workspace.clone());
-        let watch = session_view_watch(handle);
+        let watch = handle.watch();
         let applied = watch.take_if_changed(&workspace, self.session_view_sequence);
         let Some((sequence, _, view)) = applied else {
             // 参加直後は、適用できる共有値が無くても一度だけ表示を揃える。
@@ -237,17 +193,9 @@ impl DocumentClient {
         let Some(handle) = &self.session_view else {
             return Ok(None);
         };
-        #[cfg(not(target_family = "wasm"))]
         if self.editor.workspace_id().is_some() {
+            // snapshot の反映は通知経路から届く。ここでは要求だけ出す。
             handle.resync()?;
-        }
-        #[cfg(target_family = "wasm")]
-        {
-            let _ = handle;
-            if self.editor.workspace_id().is_some() {
-                // snapshot の反映は event pump から通知される。ここでは要求だけ出す。
-                desktop_client::web_host::resync_session_view();
-            }
         }
         self.apply_session_view()
     }
@@ -264,34 +212,22 @@ impl DocumentClient {
         let Some(workspace) = self.editor.workspace_id().cloned() else {
             return Ok(());
         };
+        let watch = handle.watch();
         // 購読の完了前は送らない。参加前の送信は共有済みの状態を上書きしてしまう。
-        if !session_view_watch(handle).is_synced(&workspace) {
+        if !watch.is_synced(&workspace) {
             return Ok(());
         }
         let signature = self.editor.tab_signature();
         // 署名が同じでも、前回の送信が接続層で失敗していれば送り直す。
-        let retry = session_view_watch(handle).is_stale();
+        let retry = watch.is_stale();
         if !retry && self.session_view_signature.as_ref() == Some(&signature) {
             return Ok(());
         }
-        // Web も Desktop と同じくタブ構成とアクティブ文書だけを共有する。
+        // Web も Desktop と同じくタブ構成とアクティブ文書だけを共有する形に変換して
+        // 送る。変換は handle が platform ごとに選ぶ。
         let snapshot = self.editor.snapshot();
-        let view = if cfg!(target_family = "wasm") {
-            snapshot.to_shared_tabs()
-        } else {
-            snapshot.to_shared_view()
-        }
-        .map_err(|error| error.to_string())?;
-        #[cfg(not(target_family = "wasm"))]
-        handle.publish(view)?;
-        #[cfg(target_family = "wasm")]
-        {
-            let _ = handle;
-            // 送信に失敗したら署名を確定せず、次の機会に再送させる。
-            if !desktop_client::web_host::publish_session_view(view) {
-                return Err("Workspace view を共有できません".to_owned());
-            }
-        }
+        // 送信に失敗したら署名を確定せず、次の機会に再送させる。
+        handle.publish_snapshot(&snapshot)?;
         self.session_view_signature = Some(signature);
         Ok(())
     }

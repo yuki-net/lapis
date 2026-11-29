@@ -50,13 +50,7 @@ impl Fixture {
             editor.new_document();
         }
         let conversation = ConversationSession::new(port.clone(), editor.snapshot());
-        DocumentClient::new(
-            editor,
-            conversation,
-            port.clone(),
-            #[cfg(not(target_family = "wasm"))]
-            None,
-        )
+        DocumentClient::new(editor, conversation, port.clone(), None)
     }
     pub fn view() -> PersistedView {
         PersistedView {

@@ -7,8 +7,8 @@ scripts/check_architecture.py は crate 間の依存方向に加え、Desktop La
 | 領域 | 所有するもの | 所有しないもの |
 | --- | --- | --- |
 | `apps/desktop/` | Desktop の起動 entry・Composition Root・表示状態の保存 | 共通 UI の Window / Panel 実装、Host 上の実行資源 |
-| `workbench/state/`・`workbench/ui/` | Client の Feature 実装、Resource への配線、表示 cache | Host 上の実行資源、共通 Window / Panel の実装 |
-| `workbench/ui-runtime/` | Client の worker（`ClientWorker` / `ResponseGate`）、Host 共有 view の購読（`SessionViewHandle`）、設定の保存と購読（settings coordinator / sources）、拡張宣言の読み込み状態 | Feature の画面、Host の正規状態 |
+| `workbench/state/`・`workbench/ui/` | Client の Feature 実装、Resource への配線、表示 cache、同期通知の platform adapter（`SessionViewHandle` / `SyncNotifications`） | Host 上の実行資源、共通 Window / Panel の実装 |
+| `workbench/ui-runtime/` | Client の worker（`ClientWorker` / `ResponseGate`）、設定の保存と購読（settings coordinator / sources）、拡張宣言の読み込み状態 | Feature の画面、Host の正規状態、同期通知の受信経路（`workbench/state` の port を呼ぶだけ） |
 | `workbench/shell/` | Window / Panel / Tab の状態、Dock 配置、Shell の描画 | Feature の実装、Host の正規状態 |
 | `workbench/ui-kit/` | 共通 Widget、Theme / Token、通知・ローカライズの表示基盤、同梱フォント（Cascadia Mono）の family と読み込み | Feature 固有の画面、Host の判断 |
 | `workbench/ui/src/devtools/` | 開発時のみ使う Inspector・診断 UI（debug・非 wasm の desktop-ui が crate 内 module として持つ。他領域のソースを `#[path]` で読み込まない） | 製品の画面構成、Host の正規状態 |
@@ -174,7 +174,7 @@ WindowGroup の再起動復元は未実装。後続では group / window の永�
 
 - `workbench/ui` は単一 crate（`desktop-ui`）のまま、Dashboard の Layout と Window の所有を Shell が担う。target 固有の起動 entry は `apps/desktop/app`（Desktop）と `apps/web/wasm`（crate `web`、Web）が持つ。
 - Terminal の UI と Client 状態は crate `terminal-ui` / `terminal-state` として `extensions/terminal/{ui,state}` に置く。`workbench/ui` は `terminal_ui` を `features::terminal` として、`workbench/state` は `terminal_state` の公開型を再エクスポートし、モジュールパスを保つ。Git も同じ配置で crate `git-ui` / `git-state` とし、`workbench/ui` は `git_ui` を `features::git` として、`workbench/state` は `git_state` の公開型を再エクスポートする。`#[path]` で他 crate のソースを読み込まない。
-- `workbench/ui-runtime`（crate `ui-runtime`）は Client の worker、Host 共有 view の購読、設定の保存を所有する。`workbench/ui` は従来のモジュールパスを保つため再エクスポートするが、`extensions/terminal/ui` と `extensions/git/ui` は `ui_runtime::*` / `ui_kit::*` / `workbench_shell::*` を直接参照し、`desktop-ui` の内部パスへ依存しない。
+- `workbench/ui-runtime`（crate `ui-runtime`）は Client の worker、設定の保存を所有する。`workbench/ui` は従来のモジュールパスを保つため再エクスポートするが、`extensions/terminal/ui` と `extensions/git/ui` は `ui_runtime::*` / `ui_kit::*` / `workbench_shell::*` を直接参照し、`desktop-ui` の内部パスへ依存しない。Host 共有 view の購読・通知の platform 差は `workbench/state` の `SessionViewHandle` / `SyncNotifications` が吸収し、`ui-runtime` はそれを cfg 無しで呼ぶ。
 - `kit` は tokens / theme / components / `LayoutProfile` / `InteractionPolicy` を持ち、Desktop と Web の両方から使う。kit は Host や Client の状態を所有しない。Web の Terminal が使う同梱フォント（`bundled_font`）も kit が持つ。
 - `apps/desktop/app` はネイティブ window の起動（`run`）と Composition Root を持ち、`desktop_ui::desktop_application` / `initialize` / `open_desktop_window` / `on_last_window_closed` をイベントループから呼ぶ。
 - `workbench/ui/src/desktop` は window options と `window_host`（Window と Feature の所有、WindowGroup）を持つ。`window_host` は両 target の Shell / Root が共有するため、Desktop 専用の entry として切り出さない。

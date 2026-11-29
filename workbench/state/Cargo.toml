@@ -28,11 +28,11 @@ serde_json.workspace = true
 getrandom.workspace = true
 zeroize.workspace = true
 futures-channel = "0.3"
+futures-util.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = { workspace = true, features = ["wasm_js"] }
 client-core = { path = "../../protocol/wire-client" }
-futures-util = "0.3"
 gloo-timers = { version = "0.3", features = ["futures"] }
 wasm-bindgen = "=0.2.129"
 wasm-bindgen-futures = "=0.4.79"

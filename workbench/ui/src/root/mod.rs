@@ -76,20 +76,6 @@ fn contributed_zone(zone: extension_ui_contract::ContributedZone) -> ZonePositio
     }
 }
 
-/// 共有ハンドルから、適用判定を持つ watch を取り出す。
-fn session_view_watch_of(
-    handle: &crate::app::SessionViewHandle,
-) -> &desktop_client::SessionViewWatch {
-    #[cfg(not(target_family = "wasm"))]
-    {
-        handle.watch()
-    }
-    #[cfg(target_family = "wasm")]
-    {
-        handle
-    }
-}
-
 enum PathRequest {
     Open(std::path::PathBuf),
     Save(std::path::PathBuf, editor_core::DocumentId),
@@ -214,9 +200,10 @@ impl DesktopRoot {
         let pending_initial_task = services.initial_task.clone();
         let workbench_watch = services.workbench_watch.clone();
         let session_view = services.session_view.clone();
-        let session_view_watch = session_view
-            .as_ref()
-            .map(|handle| session_view_watch_of(handle).clone());
+        let session_view_watch = session_view.as_ref().map(|handle| handle.watch().clone());
+        // 共有 view・Workbench・文書の変更通知は platform 共通の port から受け取る。
+        let notifications =
+            desktop_client::SyncNotifications::new(session_view.as_ref(), workbench_watch.clone());
         let workbench_revision = workbench_watch
             .as_ref()
             .map(desktop_client::WorkbenchWatch::revision)
@@ -256,24 +243,6 @@ impl DesktopRoot {
         ));
         let editor =
             cx.new(|cx| Editor::new_with_subscription(worker.clone(), document_connection, cx));
-        // Web の DocumentConnection は同期購読を持たないため、Host からの
-        // 文書変更通知で Editor に再同期を要求する。
-        #[cfg(target_family = "wasm")]
-        if let Some(mut documents) = desktop_client::web_host::document_changes() {
-            let editor = editor.downgrade();
-            cx.spawn(async move |_, cx| {
-                use futures_util::StreamExt;
-                while documents.next().await.is_some() {
-                    if editor
-                        .update(cx, |editor, cx| editor.request_sync(cx))
-                        .is_err()
-                    {
-                        break;
-                    }
-                }
-            })
-            .detach();
-        }
         let files = cx.new(|_| FilesFeature::new());
         let git = cx.new(|cx| GitFeature::new(services.git, cx));
         let changes = cx.new(|cx| ChangesFeature::new(git.clone(), cx));
@@ -421,8 +390,8 @@ impl DesktopRoot {
             if initial.show_terminal {
                 shell.open_view_in_zone(ZonePosition::Bottom, id::VIEW_TERMINAL.into(), cx);
             }
-            #[cfg(target_family = "wasm")]
-            if let Some(view) = desktop_client::web_host::restore_view() {
+            // 接続時に取得した Host の Workbench で初期表示を復元する（Web のみ値を返す）。
+            if let Some(view) = crate::app::SessionViewHandle::restore_view() {
                 shell.restore_view(view, cx);
             }
         });
@@ -647,13 +616,7 @@ impl DesktopRoot {
             let view = root.persisted_view(cx);
             if let Some(handle) = &root.session_view {
                 // 終了時に購読を解除し、Host 側に残った参加者を残さない。
-                #[cfg(not(target_family = "wasm"))]
                 handle.close();
-                #[cfg(target_family = "wasm")]
-                {
-                    let _ = handle;
-                    desktop_client::web_host::close_session_view();
-                }
             }
             let worker = root.worker.clone();
             let receiver = worker.request(move |client| client.persist_view(view));
@@ -874,84 +837,24 @@ impl DesktopRoot {
             })
             .detach();
         }
-        #[cfg(not(target_family = "wasm"))]
-        if let Some(watch) = workbench_watch.clone() {
+        // 共有 view・Workbench・文書の変更通知を、platform 共通の port から受け取る。
+        // 1つの task で、届いた種類ごとの適用を順に処理する。
+        if let Some(mut notifications) = notifications {
             cx.spawn(async move |root, cx| {
-                loop {
-                    // 通知の取りこぼしを避けるため、確認より先に購読を登録する。
-                    let receiver = watch.subscribe();
-                    if root
-                        .update(cx, |root, cx| root.apply_remote_workbench(cx))
-                        .is_err()
-                    {
-                        return;
-                    }
-                    let notified = cx
-                        .background_executor()
-                        .spawn(async move { receiver.recv().is_ok() });
-                    if !notified.await {
-                        return;
-                    }
-                }
-            })
-            .detach();
-        }
-        // 他Clientが共有したタブ構成を、Workbenchの変更と同じくworker経由で適用する。
-        #[cfg(not(target_family = "wasm"))]
-        if let Some(watch) = session_view_watch.clone() {
-            cx.spawn(async move |root, cx| {
-                loop {
-                    // 通知の取りこぼしを避けるため、確認より先に購読を登録する。
-                    let receiver = watch.subscribe();
-                    if root
-                        .update(cx, |root, cx| root.apply_remote_session_view(cx))
-                        .is_err()
-                    {
-                        return;
-                    }
-                    let notified = cx
-                        .background_executor()
-                        .spawn(async move { receiver.recv().is_ok() });
-                    if !notified.await {
-                        return;
-                    }
-                }
-            })
-            .detach();
-        }
-        // Web は接続の event pump から通知を受ける。watch の blocking 受信は使わない。
-        #[cfg(target_family = "wasm")]
-        if session_view_watch.is_some()
-            && let Some(mut changes) = desktop_client::web_host::session_view_changes()
-        {
-            cx.spawn(async move |root, cx| {
-                use futures_util::StreamExt;
-                while changes.next().await.is_some() {
-                    if root
-                        .update(cx, |root, cx| {
+                while let Some(event) = notifications.next().await {
+                    let alive = root.update(cx, |root, cx| match event {
+                        desktop_client::SyncEvent::SessionView => {
                             root.apply_remote_session_view(cx);
                             root.sync_session_view_stale(cx);
-                        })
-                        .is_err()
-                    {
-                        return;
-                    }
-                }
-            })
-            .detach();
-        }
-        // Web の Workbench も接続の event pump から通知を受け、確定値だけを適用する。
-        #[cfg(target_family = "wasm")]
-        if workbench_watch.is_some()
-            && let Some(mut changes) = desktop_client::web_host::workbench_changes()
-        {
-            cx.spawn(async move |root, cx| {
-                use futures_util::StreamExt;
-                while changes.next().await.is_some() {
-                    if root
-                        .update(cx, |root, cx| root.apply_remote_workbench(cx))
-                        .is_err()
-                    {
+                        }
+                        desktop_client::SyncEvent::Workbench => root.apply_remote_workbench(cx),
+                        desktop_client::SyncEvent::Documents => {
+                            // Web の DocumentConnection は同期購読を持たないため、Host からの
+                            // 文書変更通知で Editor に再同期を要求する。
+                            root.editor.update(cx, |editor, cx| editor.request_sync(cx));
+                        }
+                    });
+                    if alive.is_err() {
                         return;
                     }
                 }
