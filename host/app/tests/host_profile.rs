@@ -1,7 +1,4 @@
 //! 招待ファイルと保護済み profile のファイル層の純粋ロジックを検証する。
-//!
-//! かつて `tests/quic.rs` の `invitation_import_is_one_time_and_protected_profile_restores_...`
-//! が実接続で検証していた部分のうち、接続を張らずに確かめられるもの。
 
 use std::net::SocketAddr;
 

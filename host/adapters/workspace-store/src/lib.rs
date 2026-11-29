@@ -9,7 +9,6 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 const VERSION: i64 = 1;
 
-/// 保存された Workspace の 1 件。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WorkspaceRecord {
     pub id: String,

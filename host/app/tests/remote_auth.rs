@@ -1,7 +1,6 @@
 //! HostRemoteHandler の認可・端末管理・招待を QUIC 無しで検証する。
 //!
-//! かつて `tests/quic.rs` に実接続で置いていたテストのロジック部分を、handler を直接
-//! 駆動して実現する。server も証明書も tokio の multi thread runtime も不要。
+//! handler を直接駆動する。server も証明書も tokio の multi thread runtime も不要。
 //! 拡張ゲートの検証は `tests/remote_extensions.rs` が持つ。
 
 mod common;

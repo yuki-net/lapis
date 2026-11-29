@@ -616,7 +616,6 @@ fn contributions_without_versioned_contract_or_over_the_limit_are_not_published(
 }
 
 /// 開発 mode の署名なし package でも、導入した translations は再起動後にそのまま読める。
-/// （かつて tests/quic.rs が実接続の HostExtensions 経由で検証していた内容）
 #[test]
 fn unsigned_development_package_translations_survive_a_restart() {
     use sha2::Digest as _;

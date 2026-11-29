@@ -5,7 +5,6 @@ use std::{error::Error, fmt, path::Path};
 use backend_state::{DeviceStatus, StoredCredential, StoredDevice};
 use rusqlite::{Connection, params};
 
-/// SQLite の credential store。
 pub struct CredentialStore {
     connection: Connection,
 }
@@ -19,7 +18,6 @@ impl CredentialStore {
         Self::from_connection(connection)
     }
 
-    /// テスト用のインメモリ SQLite を開く。
     pub fn open_in_memory() -> Result<Self, CredentialStoreError> {
         let connection = Connection::open_in_memory().map_err(CredentialStoreError::Sqlite)?;
         Self::from_connection(connection)

@@ -1,8 +1,6 @@
 //! Remote 接続の仮想 root 外に出る path が Host へ送られないことを検証する。
 //!
-//! かつて `tests/quic.rs` の `remote_desktop_ports_edit_and_save_without_accessing_client_filesystem`
-//! が実接続で検証していた namespace 保護の部分。path 検査は request を送る前に
-//! client 側で完結するため、接続を張らずに検証できる。
+//! path 検査は request を送る前に client 側で完結するため、接続を張らずに検証できる。
 
 use std::{net::SocketAddr, path::PathBuf, sync::Arc};
 

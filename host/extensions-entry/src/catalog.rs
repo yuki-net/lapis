@@ -242,7 +242,7 @@ impl ExtensionCatalog {
     ///
     /// package の展開は別段階なので `installed/<id>/` はここで作らない。空の
     /// directory を置くと「package が入っている」と誤認させるため、実体を置く
-    /// 段階（PR2）が作る。データの置き場所だけを先に用意する。
+    /// 段階が作る。データの置き場所だけを先に用意する。
     ///
     /// `create_dir_all` の成功だけでは実際に作られたと判断しない。Windows の予約
     /// デバイス名など、作成したように見せて何も作らない path があり、その状態で
@@ -499,7 +499,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let directory = root.path().join("extensions");
         fs::create_dir_all(&directory).unwrap();
-        // PR1 が書いた目録。`incompatible` が無いので false として読む。
+        // `incompatible` を持たない旧 schema の目録。省略分は false として読む。
         fs::write(
             directory.join(CATALOG_FILE),
             r#"{"schema":1,"extensions":[{"id":"dev.example.terminal","version":"0.1.0","installed":true,"enabled":true}]}"#,

@@ -2,8 +2,8 @@
 //!
 //! 認可・失効・セッション境界・拡張目録などの純粋ロジックは `remote` crate の
 //! 単体テスト（`session.rs` / `auth.rs` / `authorization.rs`）と Host 側の
-//! `tests/remote_auth.rs` に移し、実接続が必要な transport 検証は
-//! `host/transport/remote/tests/quic_live.rs` に置いている。1 test ごとに
+//! `tests/remote_auth.rs` が持ち、実接続が必要な transport 検証は
+//! `host/transport/remote/tests/quic_live.rs` が持つ。1 test ごとに
 //! QUIC server と証明書を作るコストを払わないため。
 
 use client_api::*;
@@ -228,9 +228,8 @@ async fn quic_connect_authenticate_and_one_request_round_trip() {
 
 /// 購読中の QUIC 接続がアイドル中でも切断されないことを検証する。
 ///
-/// 以前は Client の quinn 既定 idle timeout（30 秒）と Server のアプリ idle
-/// timeout が購読中の無通信接続を閉じていた。idle を最小値にしても、event 購読中の
-/// QUIC は transport に監視を任せるため、無通信 7 秒後の request が成功する。
+/// idle を最小値にしても、event 購読中の QUIC は transport に監視を任せるため、
+/// 無通信 7 秒後の request が成功する。
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn subscribed_quic_connection_survives_the_idle_timeout() {
     let limits = RemoteLimits::new(
