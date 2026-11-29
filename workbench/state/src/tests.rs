@@ -1,5 +1,4 @@
 use super::*;
-use crate::extensions::git::client::apply_git_status;
 use document::{
     Document, DocumentCache, DocumentConnection, DocumentError, DocumentErrorKind,
     DocumentRepository, FileData, FileFingerprint, Revision,
@@ -25,22 +24,6 @@ use workspace::{FileEntry, FileEntryKind, WorkspaceError, WorkspaceIdentity};
 
 include!("document_tests.rs");
 include!("git_tests.rs");
-
-#[test]
-fn stale_git_events_do_not_replace_newer_revision() {
-    let snapshot = |revision| git::GitSnapshot {
-        workspace_id: WorkspaceId::new("workspace"),
-        worktree_id: None,
-        revision,
-        branch: format!("branch-{revision}"),
-        head: String::new(),
-        files: vec![],
-    };
-    let mut current = None;
-    assert!(apply_git_status(&mut current, snapshot(15)));
-    assert!(!apply_git_status(&mut current, snapshot(14)));
-    assert_eq!(current.unwrap().branch, "branch-15");
-}
 
 #[test]
 fn old_conversation_view_defaults_workbench_state() {

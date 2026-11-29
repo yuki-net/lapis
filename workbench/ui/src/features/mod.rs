@@ -5,14 +5,13 @@ pub(crate) mod command_search;
 pub(crate) mod conversation;
 pub(crate) mod editor;
 pub(crate) mod files;
-#[path = "../../../../extensions/git/ui/mod.rs"]
-pub(crate) mod git;
 pub(crate) mod preview;
 pub(crate) mod resource_manager;
 pub(crate) mod search;
 pub(crate) mod settings;
 pub(crate) use ui_runtime::{settings_coordinator, settings_sources};
 pub(crate) mod tasks;
+pub(crate) use git_ui as git;
 pub(crate) use terminal_ui as terminal;
 pub(crate) mod update;
 

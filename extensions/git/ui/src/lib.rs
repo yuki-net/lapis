@@ -1,21 +1,28 @@
-use crate::features::id;
+//! Git Feature の画面と表示状態。
+//!
+//! `desktop-ui` は従来のモジュールパス `features::git` を保つため
+//! この crate を再エクスポートする。
+
+#[cfg(target_family = "wasm")]
+extern crate gpui_preview as gpui;
+
 use extension_ui_contract::{
     ActivationCondition, FeatureDescriptor, UiContribution, UiSlot, ViewId,
 };
+use git::ChangeKind;
+use ui_kit::theme;
+use workbench_shell::ids as id;
 
 mod branch_picker;
 mod changes;
 mod state;
 mod view;
 
-use crate::theme;
-use git::ChangeKind;
+pub use branch_picker::BranchPicker;
+pub use changes::ChangesFeature;
+pub use state::{GitEvent, GitFeature, GitInputRequest};
 
-pub(crate) use branch_picker::BranchPicker;
-pub(crate) use changes::ChangesFeature;
-pub(crate) use state::{GitEvent, GitFeature, GitInputRequest};
-
-pub(super) fn descriptor() -> FeatureDescriptor {
+pub fn descriptor() -> FeatureDescriptor {
     FeatureDescriptor::bundled(
         id::FEATURE_GIT,
         [

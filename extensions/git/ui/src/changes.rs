@@ -1,12 +1,12 @@
 use super::state::GitOperation;
 use super::{GitFeature, change_color, change_label};
-use crate::{
-    components::{action_button, panel_empty_state},
-    theme,
-};
 use git::GitAction;
 use gpui::{Context, Entity, Render, Subscription, Window, div, prelude::*, px};
 use std::collections::{BTreeMap, HashSet};
+use ui_kit::{
+    components::{action_button, panel_empty_state},
+    theme,
+};
 
 #[derive(Default)]
 struct FileTree {
@@ -55,7 +55,7 @@ fn file_rows(files: Vec<git::GitFileSnapshot>, tree: bool) -> Vec<FileRow> {
     rows
 }
 
-pub(crate) struct ChangesFeature {
+pub struct ChangesFeature {
     git: Entity<GitFeature>,
     collapsed: HashSet<String>,
     tree: bool,
@@ -63,7 +63,7 @@ pub(crate) struct ChangesFeature {
 }
 
 impl ChangesFeature {
-    pub(crate) fn new(git: Entity<GitFeature>, cx: &mut Context<Self>) -> Self {
+    pub fn new(git: Entity<GitFeature>, cx: &mut Context<Self>) -> Self {
         let subscription = cx.observe(&git, |_, _, cx| cx.notify());
         Self {
             git,

@@ -1,10 +1,10 @@
-use crate::client_adapter::{ClientWorker, ResponseGate};
-use crate::timer::Timer;
 use desktop_client::GitSession;
 use editor_core::{TaskId, WorkspaceId};
 use git::{GitAction, GitActionRequest, GitDiffSnapshot, GitSnapshot};
 use gpui::{Context, PromptButton, PromptLevel, Window};
 use std::time::Duration;
+use ui_kit::timer::Timer;
+use ui_runtime::client_adapter::{ClientWorker, ResponseGate};
 
 fn merge_repository_statuses(
     mut base: Vec<(git::GitRepositorySnapshot, GitSnapshot)>,
@@ -190,14 +190,14 @@ mod event_order_tests {
             );
         });
         release.send(()).unwrap();
-        let deadline = crate::time::Instant::now() + Duration::from_secs(3);
+        let deadline = ui_kit::time::Instant::now() + Duration::from_secs(3);
         loop {
             cx.executor().advance_clock(Duration::from_millis(20));
             cx.run_until_parked();
             if cx.update(|cx| feature.read(cx).pending == 0) {
                 break;
             }
-            assert!(crate::time::Instant::now() < deadline);
+            assert!(ui_kit::time::Instant::now() < deadline);
             std::thread::yield_now();
         }
         cx.update(|cx| {
@@ -292,7 +292,7 @@ impl GitInputKind {
     }
 }
 #[derive(Clone)]
-pub(crate) struct GitInputRequest {
+pub struct GitInputRequest {
     kind: GitInputKind,
     workspace: WorkspaceId,
     worktree: Option<TaskId>,
@@ -306,7 +306,7 @@ impl GitInputRequest {
     }
 }
 #[derive(Clone)]
-pub(crate) enum GitEvent {
+pub enum GitEvent {
     Input(GitInputRequest),
     DiscardWorktree {
         workspace: WorkspaceId,
@@ -317,7 +317,7 @@ pub(crate) enum GitEvent {
         worktree: Option<TaskId>,
     },
 }
-pub(crate) struct GitFeature {
+pub struct GitFeature {
     worker: ClientWorker<GitSession>,
     backend: std::sync::Arc<dyn git::GitConnection>,
     subscription_generation: u64,
@@ -405,7 +405,7 @@ impl GitFeature {
             });
         }
     }
-    pub(crate) fn new(session: GitSession, _cx: &mut Context<Self>) -> Self {
+    pub fn new(session: GitSession, _cx: &mut Context<Self>) -> Self {
         let backend = session.backend();
         Self {
             worker: ClientWorker::new(session),
@@ -423,7 +423,7 @@ impl GitFeature {
             context_label: String::new(),
         }
     }
-    pub(crate) fn set_workspace(&mut self, workspace: Option<WorkspaceId>, cx: &mut Context<Self>) {
+    pub fn set_workspace(&mut self, workspace: Option<WorkspaceId>, cx: &mut Context<Self>) {
         if self.workspace == workspace {
             return;
         }
@@ -749,7 +749,7 @@ impl GitFeature {
         true
     }
 
-    pub(crate) fn set_context_label(&mut self, label: String) {
+    pub fn set_context_label(&mut self, label: String) {
         self.context_label = label;
     }
     pub(super) fn selected_status(&self) -> Option<&GitSnapshot> {
@@ -779,7 +779,7 @@ impl GitFeature {
             }));
         }
     }
-    pub(crate) fn complete_input(
+    pub fn complete_input(
         &mut self,
         request: GitInputRequest,
         text: String,

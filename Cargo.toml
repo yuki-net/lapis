@@ -21,6 +21,8 @@ members = [
     "extensions/acp/*",
     "extensions/git/adapter",
     "extensions/git/contract",
+    "extensions/git/state",
+    "extensions/git/ui",
     "extensions/terminal/adapter",
     "extensions/terminal/api",
     "extensions/terminal/contract",
