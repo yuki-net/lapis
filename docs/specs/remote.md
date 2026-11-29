@@ -37,6 +37,16 @@ Desktopは招待ファイルから証明書と一回限りのtokenを取り込�
 
 管理Local Hostは、起動した子プロセスのPIDとの一致と、Host自身が終了まで保持する`local-v1.lease`の排他ロックで起動と寿命を確認します。OSのprocess開始情報は取得できる場合のみ記録します。OSがロックを解放していれば、古いPIDの再利用先へアクセスできなくても起動し直せます。ロックが保持されている間は通信失敗だけで置換しません。ロック情報のない旧Local記録はPIDと開始情報で確認し、同一性を証明できない場合は誤置換を避けて明示的な再起動を案内します。
 
+### WebTransport（ブラウザーからの直接接続）
+
+Web のブラウザーは Host の QUIC endpoint へ WebTransport (HTTP/3) で直接接続します。中継プロセスはありません。これは QUIC 接続のトランスポート違いであり、認証・request/response・event 連番の契約は変わりません。
+
+- 1 WebTransport セッション = 1 認証済み Session（Desktop の 1 QUIC 接続と同じ扱い）。ブラウザーが bidi stream を 1 本開き、各フレームは QUIC と同じ「4 byte big-endian 長 + UTF-8 JSON」とします。空フレーム・サイズ超過・不正 JSON は 1 つの `PROTOCOL_ERROR` → 接続 close です。サーバー起点の stream や datagram は使いません。
+- ブラウザーは `WebTransportOptions.serverCertificateHashes` で自己署名証明書を信用します。制約: 署名鍵は ECDSA (P-256)、証明書の有効期間は 14 日以内、ハッシュはリーフ証明書 DER 全体の SHA-256 です。`window.isSecureContext` でのみ使えるため、loopback (`http://127.0.0.1` / `localhost`) は成立しますが、`http://100.x…` のような非 secure context では成立しません。遠隔からの WebTransport には `https` でのページ配信が必要です（Tailscale の MagicDNS 名 + `tailscale serve` によるページ配信など）。
+- 証明書は Host の身元（`<state>/identity`）と一体とし、WebTransport 用に別系統を持ちません。残存が 24 時間未満になったら再起動時に ECDSA の短期証明書へ作り直し、`host_id` が一致する限り保存済み profile の証明書差し替えを許して再 pairing を不要とします（`HOST_MISMATCH` は `host_id` 不一致の場合だけ）。
+- NAT 越えは行いません。同一端末は loopback で直結し、遠隔は Tailscale 経由（secure context が得られる経路）で直結します。P2P UDP ホールパンチングとリレーフォールバックはスコープ外です。
+- ページ配信（`lapis-web`）は接続先を配信せず、invite v2 の fragment（上の招待 URL）が QUIC の接続先・server name・証明書 SHA-256・token を持ちます。OIDC の `/auth/oidc/*` はページサーバー（`lapis-web`）が提供します。
+
 ## Clientの回復
 
 - `sync_client.rs` は機能workerから呼び出し、再接続では保存済みの証明書・credentialを検証し、Workspace接続とsnapshot取得でattachmentを復元します。送信済み更新要求は自動再送しません。期限を過ぎた待機要求は実行しません。
@@ -89,8 +99,7 @@ Terminal は Host の `TerminalId`、その他の View は `ViewInstanceId` を�
 
 Workspace を開いている Client 間で、開いているタブと選択中の Document を自動共有する。
 真実は Host が Workspace 単位で保持し、Client は参加時の snapshot を取り、以後の変更を
-delta として受け取る。protocol 0.13 で追加した契約で、Desktop（PR #314）と Web の
-両方が購読する。
+delta として受け取る。Desktop と Web の両方が購読する。
 
 - `workspace.view.subscribe` は共有へ参加し、`WorkspaceViewSnapshot`（`revision` と
   `Option<WorkspaceView>`）を返す。まだ誰も共有していない Workspace は `view` が `null`。
@@ -152,7 +161,7 @@ delta として受け取る。protocol 0.13 で追加した契約で、Desktop�
 - 共有 view の適用ではタブの並びと選択中の文書だけを変更し、既に開いている文書の内容は
   置き換えない。共有側で閉じられた未保存の文書は、データ損失を避けるためタブとして残す。
 - 共有するのは構造（タブ構成、Panel の開閉と並び）と文書の更新状況だけで、レイアウト
-  寸法やレスポンシブな状態は各端末に委ねる（Issue #290 のコメント）。共有値が寸法を
+  寸法やレスポンシブな状態は各端末に委ねます。共有値が寸法を
   含んでいても、適用側は自分の寸法を残して構造だけを取り込む。
 
 ## Terminal の同期契約

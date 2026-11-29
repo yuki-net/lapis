@@ -56,7 +56,7 @@ Host が OIDC を設定している場合、Host の `invite-oidc` で作成し�
 Desktop と Web の Terminal は Host の `lapis.terminal` 拡張を使用する。Host に拡張を
 導入・有効化し、`process.pty` を承認する必要がある。拡張の有効・無効は次回 Host 起動時に反映する。
 
-`.run` の入口は `Run Host`（Host）・`Run Desktop`（Desktop）・`Run Web`（bridge とページ配信）の3つです。`Run Desktop (Hot Reload)` は `Run Desktop` の起動方法だけを変えたものです。Desktop と Web は同じ Host に同時に繋げます。`Run Desktop` は Host を起動しないため、「1つだけ起動して Local Host も自動」の経路は `cargo dev` です。`cargo dev` も `Run Desktop` も Desktop と Host の両方をビルドするため、2段階ビルドはありません。Lapis 内で作成した worktree の Terminal からも、その worktree ルートで同じコマンドを実行できます。単体の回帰テストは `cargo test -p <package> <filter>` で実行します。
+`.run` の入口は `Run Host`（Host）・`Run Desktop`（Desktop）・`Run Web`（ページ配信）の3つです。`Run Desktop (Hot Reload)` は `Run Desktop` の起動方法だけを変えたものです。Desktop と Web は同じ Host に同時に繋げます。`Run Desktop` は Host を起動しないため、「1つだけ起動して Local Host も自動」の経路は `cargo dev` です。`cargo dev` も `Run Desktop` も Desktop と Host の両方をビルドするため、2段階ビルドはありません。Lapis 内で作成した worktree の Terminal からも、その worktree ルートで同じコマンドを実行できます。単体の回帰テストは `cargo test -p <package> <filter>` で実行します。
 
 WindowsのRustRoverでは `Run Host` と `Run Desktop`、`Run Desktop (Hot Reload)` のRun Configurationを使用できます。Run用のビルド先は `target/dev-build/` に分け、実行中の通常開発用binaryと競合しないようにします。Runごとに `target/dev-sessions/` に状態とbinaryを分け、WindowsのJob ObjectでそのRunが起動したprocessを管理します。StopはそのRunが起動したprocessを終了し、既存Hostへの接続や別Runには影響しません。`Run Host` は自分で Host を止めるまで動き続けます。Desktop の設定は `--state-directory target/dev-desktop/state` を共有するため Run を跨いで残り、同じ state を同時に使うと設定とレイアウトは後勝ち、会話は保存時に競合を検出します。残ったsessionのLocal Hostは、Desktopを終了後、ログの `Desktop session:` に表示された名前を指定して `powershell -NoProfile -File scripts/stop_dev_host.ps1 -Session <session名>` で停止できます。`--local-host-directory <directory>` を指定してそのRunがHostを起動した場合は、同じdirectoryを `-Session <session名> -LocalHostDirectory <directory>` に指定します。Hostを停止するとDocument・Terminalの実行状態は失われます。
 
@@ -77,10 +77,8 @@ managed Host の Web 公開では、Host と同じディレクトリの `lapis-w
 起動方法・制約は [開発時の起動](../../docs/dev.md) を参照してください。ここでは実装側の前提だけを書きます。
 
 - GPUIの共通View dispatchにHot Reload境界を置き、各Entity / AnyViewの通常描画を対象とします。Theme / Syntaxの可変状態はApp Globalで所有します。
-- 旧TLS実装ではHot Patch後にアクセス違反を確認しました。App Globalへの移行後、ShellとSettingsの表示変更を同一PIDで確認しています。検証範囲は [evidence.txt](../../workbench/ui/experiments/hot-reload/evidence.txt) を参照してください。
-- Document / 未保存編集 / Tab / Panel / Task / Terminalの状態維持を意図していますが、Hot Reload中の一通りの確認は未実施です。
-- 接続先はDioxus CLIが設定する環境変数から取得し、接続は起動時の1回だけです。
-- 実装の詳細は [ui/experiments/hot-reload/README.md](../../workbench/ui/experiments/hot-reload/README.md) を参照してください。
+- Document / 未保存編集 / Tab / Panel / Task / Terminalの状態維持を意図しています。
+- 接続先はDioxus CLIが設定する環境変数から取得し、接続は起動時の1回だけです。実装は `workbench/ui/src/hot_reload.rs` を参照してください。
 
 ## Host接続
 
@@ -97,7 +95,7 @@ Terminalはターミナルタブを開くと、設定で選んだ既定プロフ
 既定セルの背景は透明で、テーマの背景が見えます。フォントとサイズは設定の「ターミナル」から変更できます。シェルは Windows では PowerShell / cmd、macOS / Linux では bash / zsh / fish から設定の「新しいターミナル」で既定プロファイルとして選べます。
 ## Window の所有と検証
 
-Root ごとに WindowGroup を作り、Detached は元の Client worker と Document を共有する。Shell の共通描画を使い、Focus・Active Tab・scroll は Window ごとに持つ。Tool の実行資源を複製して移動することはない。終了・移動・将来の配置復元の契約は [WindowGroup](../../docs/specs/architecture.md#desktop-の-windowgroup) を参照。
+Root ごとに WindowGroup を作り、Detached は元の Client worker と Document を共有する。Shell の共通描画を使い、Focus・Active Tab・scroll は Window ごとに持つ。Tool の実行資源を複製して移動することはない。終了・移動の契約は `workbench/shell` の WindowGroup 実装とテストを正本とする。
 
 Windows では `cargo build -p lapis` 後に `./scripts/test_window_host.ps1` で隔離した Native Window のスモーク検証を実行できる。Release は `-Binary <release/lapis.exe>` を指定する。テストは一時 Workspace のみを編集し、利用者の設定は使用しない。
 
@@ -159,8 +157,8 @@ Scrollback は Host の Model に含まれる履歴を画面の前に描画し�
 - Task選択、Mode変更、View所属変更は、それぞれ`UiCommand::SelectTask`、`UiCommand::SetWorkbenchMode`、`UiCommand::SetViewBinding`を入口とする。左のTask一覧・Command Searchなどの入口が異なっても同じAPIを使う。
 - Viewの所属はShared Workbench、Task、選択Task追従、Resource参照として表示上だけ管理する。所属変更でHost Resourceの所有権を移さず、Task選択で別TaskのTabを無条件に追加しない。
 - Workbench Mode・選択Task・View所属、IDE用Layoutと作業Task、AgentのTask別Layoutは`ConversationViewState.workbench`へ保存する。Layout退避値はWorkbenchを含めず、旧保存値はIDE・空のBindingへ移行する。初回起動では保存Layoutを復元し、その後のIDEのTask選択ではLayoutを置き換えない。Mode切替は旧Modeの表示を退避し、必要な作業Taskの切替成功後に確定する。Terminalの参照は接続先Taskへ保存し、再Attachや操作待ちの未確定表示で既存参照を消さない。Host ResourceやSessionの実体は保存しない。
-- ACPやAgent実行エンジンの再実装はこの共通基盤の対象外である。実際に開始できる既存のSession・Terminal操作だけを入口として扱う。
+- Agent実行エンジンの再実装はこの共通基盤の対象外である。実際に開始できる既存のSession・Terminal操作だけを入口として扱う。
 
 ## Layout の責務
 
-Shell の`DockLayout`はZone・Panel・Tabの配置と表示状態を所有します。`ZonePolicy`がMainの常設Panel、Sideの最大3 Panelと成長方向を定め、`PanelLayout`はZone内部の順序と比率を管理します。`DockGeometry`がWindow・Panelの描画と操作に使う矩形を計算します。Zoneの開閉入口は共通Commandを呼びます。詳細な契約は [Desktop の可変 Layout](../../docs/specs/architecture.md#desktop-の-可変-layout) を参照してください。
+Shell の`DockLayout`はZone・Panel・Tabの配置と表示状態を所有します。`ZonePolicy`がMainの常設Panel、Sideの最大3 Panelと成長方向を定め、`PanelLayout`はZone内部の順序と比率を管理します。`DockGeometry`がWindow・Panelの描画と操作に使う矩形を計算します。Zoneの開閉入口は共通Commandを呼びます。Layout 変更時は `workbench/shell/src/layout.rs` の共通 Layout API を先に確認し、詳細な契約は `workbench/shell` の実装とテストを正本とします。
