@@ -10,6 +10,16 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # 行数上限の検査で走査しないディレクトリ（生成物・外部コード）。
 FILE_LENGTH_SKIP = {"target", "vendor", "node_modules", ".git"}
+# 行数上限の検査で対象外にする path の接頭辞（mobile は当面のスコープ外）。
+FILE_LENGTH_PATH_SKIP = ("apps/mobile/",)
+# extensions/<機能>/<役割>/ の役割ディレクトリとその層。
+# 未登録のサブディレクトリは layer() がエラーにする（暗黙に models へ倒さない）。
+EXTENSION_ROLES = {
+    "contract": "models", "renderer": "models", "portable-renderer": "models", "api": "models",
+    "logic": "runtime", "host": "runtime",
+    "adapter": "infrastructure", "native": "infrastructure",
+    "ui": "ui", "state": "desktop_client",
+}
 OLD_DESKTOP_LAYOUT = {
     "TabGroup", "TabGroupId", "PanelPosition", "LayoutNode", "SplitDirection",
     "DropZone", "has_variable_splits", "group_for_tab", "leaf_group_ids",
@@ -125,12 +135,11 @@ def layer(manifest, root):
     # Host 状態サービスは runtime、OS に触れる実装は infrastructure として扱い、
     # 拡張の中にあっても層の意味を変えない。
     parts = relative.split("/")
-    if len(parts) >= 3 and parts[0] == "extensions":
-        roles = {"contract": "models", "renderer": "models", "logic": "runtime", "host": "runtime", "adapter": "infrastructure", "native": "infrastructure", "ui": "ui", "state": "desktop_client"}
-        if parts[2] in roles:
-            return roles[parts[2]]
+    if parts[0] == "extensions":
+        if len(parts) >= 3 and parts[2] in EXTENSION_ROLES:
+            return EXTENSION_ROLES[parts[2]]
+        raise ValueError(f"未登録の拡張サブディレクトリ: {relative}（EXTENSION_ROLES に登録するか crate を置かない）")
     for prefix, value in [
-        ("extensions/", "models"),
         ("protocol/extension-api/", "models"),
         ("protocol/types/", "models"), ("protocol/wire/dto/", "models"),
         ("protocol/wire/client-api/", "protocol"), ("protocol/wire-client/", "client_core"),
@@ -159,9 +168,13 @@ def layer(manifest, root):
 
 # 同名の公開型を許す既知の組。新しい重複は設計の重複として拒否する。
 DUPLICATE_TYPE_ALLOWLIST = {
+    # terminal-host の process_info::PtyFlavor は wire DTO の v1::PtyFlavor との
+    # 変換ペアとして既知の重複（相互変換は host 側で吸収している）。
+    "PtyFlavor": {"terminal-host", "terminal-session-api"},
 }
 
-PUBLIC_TYPE = re.compile(r"^pub (?:struct|enum|trait) ([A-Za-z_][A-Za-z0-9_]*)", re.M)
+# インデントされた mod 内の定義も検査する（行頭の pub だけでなく）。
+PUBLIC_TYPE = re.compile(r"^[ \t]*pub[ \t]+(?:struct|enum|trait)[ \t]+([A-Za-z_][A-Za-z0-9_]*)", re.M)
 
 
 def crate_name_of(path, root):
@@ -236,18 +249,6 @@ def check(metadata, exceptions, root=ROOT):
                     used.add(edge)
                 else:
                     errors.append(f"{edge}: {layers[name]} から {layers[target]} への禁止依存")
-    seen = set()
-    pending = ["host"] if "host" in packages else []
-    while pending:
-        name = pending.pop()
-        if name in seen:
-            continue
-        seen.add(name)
-        for dependency in packages[name]["dependencies"]:
-            target = dependency["name"]
-            if dependency.get("kind") == "dev" or target not in packages:
-                continue
-            pending.append(target)
     for edge in set(exceptions) - used:
         errors.append(f"不要または無効な例外: {edge}")
     return errors
@@ -262,8 +263,9 @@ def read_file_length_baseline(path=None):
     if not isinstance(limit, int) or limit <= 0:
         raise ValueError(f"{path}: limit は正の整数で指定する")
     if not isinstance(files, dict) or not all(
-        isinstance(name, str) and isinstance(lines, int) for name, lines in files.items()
+        isinstance(lines, int) for lines in files.values()
     ):
+        # JSON の object の key は常に文字列なので、key の isinstance は検査しない。
         raise ValueError(f"{path}: files は path -> 行数の object で指定する")
     return limit, files
 
@@ -302,7 +304,7 @@ def file_length_errors(sizes, baseline, limit):
 
 
 def rust_line_counts(root=ROOT):
-    """リポジトリ内の Rust ファイルの行数（生成物・vendor を除く）。"""
+    """リポジトリ内の Rust ファイルの行数（生成物・vendor・mobile を除く）。"""
     sizes = {}
     for directory, dirnames, filenames in os.walk(root):
         dirnames[:] = [name for name in dirnames if name not in FILE_LENGTH_SKIP]
@@ -310,8 +312,11 @@ def rust_line_counts(root=ROOT):
             if not name.endswith(".rs"):
                 continue
             path = Path(directory) / name
+            relative = path.relative_to(root).as_posix()
+            if any(relative.startswith(prefix) for prefix in FILE_LENGTH_PATH_SKIP):
+                continue
             text = path.read_text(encoding="utf-8")
-            sizes[path.relative_to(root).as_posix()] = len(text.splitlines())
+            sizes[relative] = len(text.splitlines())
     return sizes
 
 
@@ -323,6 +328,38 @@ def check_file_length(root=ROOT, baseline_path=None):
     return file_length_errors(rust_line_counts(root), baseline, limit)
 
 
+# `#[path = "..."]` の属性。値に `..` があれば crate の外への直接参照。
+DIRECT_PATH_MODULE = re.compile(r'#\s*\[\s*path\s*=\s*"([^"]*)"')
+
+
+def check_direct_path_modules(root=ROOT):
+    """crate 外のソースを `#[path]` で読み込む直接パス参照を検出する。
+
+    同一 crate 内の module 振り分け（`..` を含まない相対 path）は許す。
+    他 crate のソースを `#[path]` で読み込む参照は、crate として接続する。
+    """
+    errors = []
+    for base in (root / "apps", root / "clients", root / "host", root / "protocol",
+                 root / "extensions", root / "workbench", root / "tools"):
+        if not base.exists():
+            continue
+        for path in base.rglob("*.rs"):
+            posix = path.as_posix()
+            if "/target/" in posix or "/vendor/" in posix or "/node_modules/" in posix or "/apps/mobile/" in posix:
+                continue
+            for line in path.read_text(encoding="utf-8").splitlines():
+                match = DIRECT_PATH_MODULE.search(line)
+                if match is None:
+                    continue
+                value = match.group(1).replace("\\", "/")
+                if ".." in value.split("/"):
+                    errors.append(
+                        f"{path.relative_to(root)}: crate 外への #[path] 参照（{match.group(1)}）。"
+                        "他 crate のソースは #[path] で読まず、crate として接続する"
+                    )
+    return errors
+
+
 def main():
     metadata = json.loads(subprocess.check_output([
         "cargo", "metadata", "--locked", "--no-deps", "--format-version", "1",
@@ -332,6 +369,7 @@ def main():
         check(metadata, exceptions)
         + check_desktop_layout()
         + check_duplicate_type_names()
+        + check_direct_path_modules()
         + check_file_length()
     )
     if errors:

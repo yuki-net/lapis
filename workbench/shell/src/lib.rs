@@ -90,7 +90,7 @@ pub fn shortcut_label(cx: &gpui::App, command: &extension_ui_contract::CommandId
 }
 
 /// DevTool toggle supplied by the native client. The shell must not depend on
-/// `tools/devtools` directly because devtools inspects the desktop root.
+/// `devtools` (workbench/ui/src/devtools) directly because devtools inspects the desktop root.
 pub type DevtoolsToggleFn = fn(&mut gpui::Window, &mut gpui::App) -> Result<bool, String>;
 
 #[derive(Clone, Copy, Default)]

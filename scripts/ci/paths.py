@@ -36,9 +36,10 @@ PATH_RULES = [
     (["apps/desktop/"], {"desktop"}),
     (["clients/ui/"], {"desktop", "web"}),
     (["workbench/state/"], {"desktop", "rust_core", "web"}),
+    # devtools は debug の desktop-ui 内の module（wasm ではビルドしない）。
+    (["workbench/ui/src/devtools/"], {"desktop"}),
     (["workbench/ui/"], {"desktop", "web"}),
     (["workbench/"], {"rust_core", "desktop", "web"}),
-    (["tools/devtools/"], {"desktop"}),
     (["vendor/gpui/"], {"desktop"}),
     (["patches/gpui-"], {"desktop"}),
 

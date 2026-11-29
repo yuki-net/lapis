@@ -4,8 +4,9 @@ extern crate gpui_preview as gpui;
 pub(crate) use ui_runtime::client_adapter;
 pub(crate) use workbench_shell::commands;
 mod desktop;
+// 開発時のみ使う Inspector・診断 UI。crate 内の module として持ち、
+// 他領域のソースを #[path] で読み込まない。
 #[cfg(all(debug_assertions, not(target_family = "wasm")))]
-#[path = "../../../tools/devtools/mod.rs"]
 mod devtools;
 mod entry;
 #[cfg(not(target_family = "wasm"))]
