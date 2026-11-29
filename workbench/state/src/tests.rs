@@ -152,6 +152,34 @@ impl ConversationRepository for MemoryConversationState {
     }
 }
 
+/// set_workspace の委譲を記録する Repository。
+#[derive(Default)]
+struct WorkspaceRecordingConversationState {
+    state: Mutex<ConversationState>,
+    workspaces: Mutex<Vec<Option<WorkspaceId>>>,
+}
+
+impl ConversationRepository for WorkspaceRecordingConversationState {
+    fn load(&self) -> Result<ConversationState, WorkspaceError> {
+        Ok(self.state.lock().unwrap().clone())
+    }
+
+    fn save(
+        &self,
+        _expected: &ConversationState,
+        projects: &[Project],
+        records: &[ConversationRecord],
+        active: &ConversationId,
+    ) -> Result<(), WorkspaceError> {
+        *self.state.lock().unwrap() = (projects.to_vec(), records.to_vec(), Some(active.clone()));
+        Ok(())
+    }
+
+    fn set_workspace(&self, workspace: Option<&WorkspaceId>) {
+        self.workspaces.lock().unwrap().push(workspace.cloned());
+    }
+}
+
 #[derive(Default)]
 struct MemoryTaskBackend {
     records: Mutex<Vec<TaskSnapshot>>,
@@ -894,6 +922,24 @@ fn conversations_switch_independent_workspace_snapshots() {
     let persisted = store.load().unwrap();
     assert_eq!(persisted.1.len(), 2);
     assert_eq!(persisted.2, Some(second));
+}
+
+#[test]
+fn conversation_session_forwards_workspace_changes_to_the_repository() {
+    let repository = Arc::new(MemoryRepository::default());
+    let editor = session(repository, Arc::new(MemoryState::default()));
+    let store = Arc::new(WorkspaceRecordingConversationState::default());
+    let conversations = ConversationSession::new(store.clone(), editor.snapshot());
+
+    let workspace = WorkspaceId::new("workspace-1");
+    conversations.set_workspace(Some(&workspace));
+    conversations.set_workspace(None);
+
+    assert_eq!(
+        store.workspaces.lock().unwrap().as_slice(),
+        &[Some(workspace), None],
+        "Session は受けた Workspace をそのまま Repository へ委譲する"
+    );
 }
 
 #[test]

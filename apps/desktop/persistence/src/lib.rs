@@ -17,7 +17,10 @@ use settings::{
     DOCUMENT_VERSION, LEGACY_DOCUMENT_VERSION, LegacyGlobalSettings, SettingsDocument,
     SettingsError, SettingsRepository, SettingsScope,
 };
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicBool, Ordering},
+};
 use workbench::WorkbenchConnection;
 
 mod workspace;
@@ -261,72 +264,96 @@ impl ConversationRepository for LocalConversationRepository {
     }
 }
 
-/// ローカル保存に加えて、Desktop の Workbench を Host へ公開する。
+/// ローカル保存に加えて、現在開いている Workspace の Workbench を Host へ公開する。
+/// Workspace を持たない間は共有せず、後から開いた Workspace でも同期を開始する。
 pub struct HostConversationRepository {
     local: Arc<dyn ConversationRepository>,
-    sync: Arc<Mutex<WorkbenchSync>>,
+    connection: Arc<dyn WorkbenchConnection>,
+    watch: WorkbenchWatch,
+    active: Mutex<Option<ActiveSync>>,
+}
+
+/// 現在の Workspace に対する Workbench 同期と、その購読 thread の停止指示。
+struct ActiveSync {
     workspace: WorkspaceId,
+    sync: Arc<Mutex<WorkbenchSync>>,
+    stop: Arc<AtomicBool>,
 }
 
 impl HostConversationRepository {
     pub fn new(
         local: Arc<dyn ConversationRepository>,
         connection: Arc<dyn WorkbenchConnection>,
-        workspace: WorkspaceId,
         watch: WorkbenchWatch,
     ) -> Self {
-        let mut sync = WorkbenchSync::new(connection.clone());
-        let opened = match sync.open(workspace.clone()) {
-            Ok(_) => {
-                if let Some(state) = sync.confirmed()
-                    && let Some(view) = state.view.clone()
-                {
-                    watch.publish(state.revision, view);
-                }
-                true
-            }
-            Err(error) => {
-                eprintln!("HostのWorkbenchを開けません: {error}");
-                false
-            }
-        };
-        let sync = Arc::new(Mutex::new(sync));
-        if opened {
-            let subscription_watch = watch;
-            let subscription_workspace = workspace.clone();
-            let subscription_sync = sync.clone();
-            std::thread::spawn(move || {
-                let mut subscription = match connection.subscribe(&subscription_workspace) {
-                    Ok(subscription) => subscription,
-                    Err(error) => {
-                        eprintln!("Workbench購読を開始できません: {error}");
-                        return;
-                    }
-                };
-                // 購読開始前に取りこぼした変更を一度だけ取り込み、以降は通知だけで動く。
-                if !refresh_and_publish(&subscription_sync, &subscription_watch) {
-                    return;
-                }
-                loop {
-                    match subscription.recv_timeout(std::time::Duration::from_secs(30)) {
-                        Ok(Some(_)) => {}
-                        Ok(None) => continue,
-                        Err(error) => {
-                            eprintln!("Workbench購読が終了しました: {error}");
-                            return;
-                        }
-                    }
-                    if !refresh_and_publish(&subscription_sync, &subscription_watch) {
-                        return;
-                    }
-                }
-            });
-        }
         Self {
             local,
-            sync,
-            workspace,
+            connection,
+            watch,
+            active: Mutex::new(None),
         }
+    }
+
+    /// 現在の同期を取り出す。共有中の Workspace が無ければ None。
+    fn current_sync(&self) -> Option<Arc<Mutex<WorkbenchSync>>> {
+        self.active
+            .lock()
+            .ok()?
+            .as_ref()
+            .map(|active| active.sync.clone())
+    }
+
+    /// Workspace の購読 thread を起動する。stop が立つと thread は次の受信で終了し、
+    /// それ以降は watch へ公開しない。
+    fn spawn_subscription(
+        &self,
+        workspace: &WorkspaceId,
+        sync: Arc<Mutex<WorkbenchSync>>,
+        stop: Arc<AtomicBool>,
+    ) {
+        let connection = self.connection.clone();
+        let watch = self.watch.clone();
+        let workspace = workspace.clone();
+        std::thread::spawn(move || {
+            let mut subscription = match connection.subscribe(&workspace) {
+                Ok(subscription) => subscription,
+                Err(error) => {
+                    if !stop.load(Ordering::Acquire) {
+                        eprintln!("Workbench購読を開始できません: {error}");
+                    }
+                    return;
+                }
+            };
+            // 購読開始前に取りこぼした変更を一度だけ取り込み、以降は通知だけで動く。
+            if stop.load(Ordering::Acquire) {
+                return;
+            }
+            if !refresh_and_publish(&sync, &watch) {
+                return;
+            }
+            loop {
+                if stop.load(Ordering::Acquire) {
+                    return;
+                }
+                match subscription.recv_timeout(std::time::Duration::from_secs(30)) {
+                    Ok(Some(_)) => {}
+                    Ok(None) => continue,
+                    Err(error) => {
+                        if !stop.load(Ordering::Acquire) {
+                            eprintln!("Workbench購読が終了しました: {error}");
+                        }
+                        return;
+                    }
+                }
+                // 停止後に届いた通知ではもう公開しない。
+                if stop.load(Ordering::Acquire) {
+                    return;
+                }
+                if !refresh_and_publish(&sync, &watch) {
+                    return;
+                }
+            }
+        });
     }
 
     fn shared_view(
@@ -334,7 +361,9 @@ impl HostConversationRepository {
         view: &ConversationViewState,
         workspace: &WorkspaceViewState,
     ) -> Option<ConversationViewState> {
-        let shared = workspace.to_shared(self.workspace.clone()).ok()?;
+        let active = self.active.lock().ok()?;
+        let current = active.as_ref()?;
+        let shared = workspace.to_shared(current.workspace.clone()).ok()?;
         // Hostの共有状態にはClient固有のアクティブタブを残さない。
         // ローカル保存は元のviewを使うため、自Clientの復元用には残る。
         Some(ConversationViewState {
@@ -345,8 +374,11 @@ impl HostConversationRepository {
 
     /// 同じ内容の再送でrevisionを進めず、Hostの購読者を不要に起床させない。
     fn publish(&self, view: ConversationViewState) -> Result<(), WorkspaceError> {
-        let mut sync = self
-            .sync
+        let Some(sync) = self.current_sync() else {
+            // 共有中の Workspace が無い間はローカル保存だけ行う。
+            return Ok(());
+        };
+        let mut sync = sync
             .lock()
             .map_err(|_| WorkspaceError::new("Workbench同期のlockに失敗しました"))?;
         if sync.confirmed().and_then(|state| state.view.as_ref()) == Some(&view) {
@@ -417,8 +449,10 @@ impl ConversationRepository for HostConversationRepository {
     }
 
     fn accept_workbench_remote(&self) -> Result<Option<ConversationViewState>, WorkspaceError> {
-        let mut sync = self
-            .sync
+        let Some(sync) = self.current_sync() else {
+            return Ok(None);
+        };
+        let mut sync = sync
             .lock()
             .map_err(|_| WorkspaceError::new("Workbench同期のlockに失敗しました"))?;
         let state = sync.accept_remote().map_err(WorkspaceError::new)?;
@@ -429,12 +463,53 @@ impl ConversationRepository for HostConversationRepository {
     }
 
     fn retry_workbench_local(&self) -> Result<(), WorkspaceError> {
-        let mut sync = self
-            .sync
+        let Some(sync) = self.current_sync() else {
+            return Ok(());
+        };
+        let mut sync = sync
             .lock()
             .map_err(|_| WorkspaceError::new("Workbench同期のlockに失敗しました"))?;
         sync.retry_local().map_err(WorkspaceError::new)?;
         Ok(())
+    }
+
+    fn set_workspace(&self, workspace: Option<&WorkspaceId>) {
+        let Ok(mut active) = self.active.lock() else {
+            eprintln!("Workbench同期のlockに失敗しました");
+            return;
+        };
+        let current = active.as_ref().map(|current| current.workspace.clone());
+        // 同じ Workspace の再設定では同期も購読 thread も再開しない。
+        if current.as_ref() == workspace {
+            return;
+        }
+        if let Some(old) = active.take() {
+            // 購読 thread は次の受信(通知またはtimeout)で停止を検知して終了する。
+            old.stop.store(true, Ordering::Release);
+        }
+        let Some(workspace) = workspace.cloned() else {
+            return;
+        };
+        let mut sync = WorkbenchSync::new(self.connection.clone());
+        match sync.open(workspace.clone()) {
+            Ok(state) => {
+                if let Some(view) = state.view.clone() {
+                    self.watch.publish(state.revision, view);
+                }
+            }
+            Err(error) => {
+                eprintln!("HostのWorkbenchを開けません: {error}");
+                return;
+            }
+        }
+        let sync = Arc::new(Mutex::new(sync));
+        let stop = Arc::new(AtomicBool::new(false));
+        self.spawn_subscription(&workspace, sync.clone(), stop.clone());
+        *active = Some(ActiveSync {
+            workspace,
+            sync,
+            stop,
+        });
     }
 }
 
@@ -914,9 +989,9 @@ mod tests {
         let repository = HostConversationRepository::new(
             local.clone(),
             workbench.clone(),
-            workspace.clone(),
             WorkbenchWatch::new(),
         );
+        repository.set_workspace(Some(&workspace));
         let mut record = conversation_record(directory.path());
         record.view = view_with_active_tabs();
 
@@ -972,12 +1047,9 @@ mod tests {
         ));
         let workbench = Arc::new(SharedWorkbench::default());
         let workspace = WorkspaceId::new("workspace-1");
-        let repository = HostConversationRepository::new(
-            local,
-            workbench.clone(),
-            workspace.clone(),
-            WorkbenchWatch::new(),
-        );
+        let repository =
+            HostConversationRepository::new(local, workbench.clone(), WorkbenchWatch::new());
+        repository.set_workspace(Some(&workspace));
         let record = conversation_record(directory.path());
         repository
             .save(
@@ -1000,12 +1072,9 @@ mod tests {
         let local = Arc::new(LocalConversationRepository::new(local_path.clone()));
         let workbench = Arc::new(SharedWorkbench::default());
         let workspace = WorkspaceId::new("workspace-1");
-        let repository = HostConversationRepository::new(
-            local,
-            workbench.clone(),
-            workspace.clone(),
-            WorkbenchWatch::new(),
-        );
+        let repository =
+            HostConversationRepository::new(local, workbench.clone(), WorkbenchWatch::new());
+        repository.set_workspace(Some(&workspace));
         let record = conversation_record(directory.path());
         let mut view = record.view.clone();
         view.show_panel_controls = false;
@@ -1073,12 +1142,9 @@ mod tests {
             revision_during_save: Mutex::new(None),
         });
         let workspace = WorkspaceId::new("workspace-1");
-        let repository = HostConversationRepository::new(
-            local.clone(),
-            workbench,
-            workspace,
-            WorkbenchWatch::new(),
-        );
+        let repository =
+            HostConversationRepository::new(local.clone(), workbench, WorkbenchWatch::new());
+        repository.set_workspace(Some(&workspace));
         let record = conversation_record(directory.path());
 
         repository
@@ -1108,12 +1174,8 @@ mod tests {
         let watch = WorkbenchWatch::new();
         let (subscribed, subscription) = std::sync::mpsc::channel();
         *workbench.subscription_observer.lock().unwrap() = Some(subscribed);
-        let repository = HostConversationRepository::new(
-            local,
-            workbench.clone(),
-            workspace.clone(),
-            watch.clone(),
-        );
+        let repository = HostConversationRepository::new(local, workbench.clone(), watch.clone());
+        repository.set_workspace(Some(&workspace));
         subscription
             .recv_timeout(std::time::Duration::from_secs(2))
             .expect("Workbench購読が開始されませんでした");
@@ -1146,5 +1208,381 @@ mod tests {
             )
             .unwrap();
         assert_eq!(workbench.state.lock().unwrap().revision, 4);
+    }
+
+    /// Workspace ごとの呼び出しを記録する fake 接続。Workspace を持たない間の
+    /// no-op と、切替・閉鎖後の購読 thread の停止を確認する。
+    struct TrackedWorkbench {
+        state: Mutex<TrackedState>,
+        subscribe_signal: std::sync::mpsc::Sender<WorkspaceId>,
+        subscribe_receiver: Mutex<std::sync::mpsc::Receiver<WorkspaceId>>,
+    }
+
+    #[derive(Default)]
+    struct TrackedState {
+        views: std::collections::HashMap<WorkspaceId, VersionedViewState>,
+        calls: Vec<TrackedCall>,
+        subscribers: std::collections::HashMap<WorkspaceId, Vec<std::sync::mpsc::Sender<u64>>>,
+    }
+
+    #[derive(Clone, Debug, PartialEq)]
+    enum TrackedCall {
+        Get(WorkspaceId),
+        Update(WorkspaceId),
+        Subscribe(WorkspaceId),
+    }
+
+    impl TrackedWorkbench {
+        fn new() -> Self {
+            let (signal, receiver) = std::sync::mpsc::channel();
+            Self {
+                state: Mutex::new(TrackedState::default()),
+                subscribe_signal: signal,
+                subscribe_receiver: Mutex::new(receiver),
+            }
+        }
+
+        fn calls(&self) -> Vec<TrackedCall> {
+            self.state.lock().unwrap().calls.clone()
+        }
+
+        fn count(&self, predicate: impl Fn(&TrackedCall) -> bool) -> usize {
+            self.state
+                .lock()
+                .unwrap()
+                .calls
+                .iter()
+                .filter(|call| predicate(call))
+                .count()
+        }
+
+        /// 条件が満たされるまで待つ。購読 thread の初回取り込み完了の確認に使う。
+        fn wait_for(&self, predicate: impl Fn(&TrackedState) -> bool) -> bool {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+            loop {
+                if predicate(&self.state.lock().unwrap()) {
+                    return true;
+                }
+                if std::time::Instant::now() >= deadline {
+                    return false;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+        }
+
+        /// 指定した Workspace の購読が始まるまで待つ。
+        fn wait_subscribe(&self, workspace: &WorkspaceId) -> bool {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+            loop {
+                let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+                if remaining.is_zero() {
+                    return false;
+                }
+                match self
+                    .subscribe_receiver
+                    .lock()
+                    .unwrap()
+                    .recv_timeout(remaining)
+                {
+                    Ok(found) if &found == workspace => return true,
+                    Ok(_) => continue,
+                    Err(_) => return false,
+                }
+            }
+        }
+
+        /// 別 Client として Workspace を直接更新し、購読者へ通知する。
+        fn update_remote(&self, workspace: &WorkspaceId, view: ConversationViewState) {
+            let revision = {
+                let mut state = self.state.lock().unwrap();
+                let entry = state.views.entry(workspace.clone()).or_default();
+                let expected = entry.revision;
+                entry.update(expected, view).unwrap();
+                entry.revision
+            };
+            if let Some(subscribers) = self.state.lock().unwrap().subscribers.get_mut(workspace) {
+                subscribers.retain(|sender| sender.send(revision).is_ok());
+            }
+        }
+    }
+
+    impl workbench::WorkbenchConnection for TrackedWorkbench {
+        fn get(&self, workspace: &WorkspaceId) -> Result<VersionedViewState, String> {
+            let mut state = self.state.lock().unwrap();
+            state.calls.push(TrackedCall::Get(workspace.clone()));
+            Ok(state.views.get(workspace).cloned().unwrap_or_default())
+        }
+
+        fn update(
+            &self,
+            workspace: &WorkspaceId,
+            expected: u64,
+            view: ConversationViewState,
+        ) -> Result<workbench::WorkbenchUpdate, String> {
+            let mut state = self.state.lock().unwrap();
+            state.calls.push(TrackedCall::Update(workspace.clone()));
+            let (snapshot, updated) = {
+                let entry = state.views.entry(workspace.clone()).or_default();
+                match entry.update(expected, view) {
+                    Ok(_) => (entry.clone(), true),
+                    Err(workbench::ViewUpdateError::Conflict { .. }) => (entry.clone(), false),
+                    Err(_) => return Err("overflow".into()),
+                }
+            };
+            if updated && let Some(subscribers) = state.subscribers.get_mut(workspace) {
+                subscribers.retain(|sender| sender.send(snapshot.revision).is_ok());
+            }
+            Ok(if updated {
+                workbench::WorkbenchUpdate::Updated(snapshot)
+            } else {
+                workbench::WorkbenchUpdate::Conflict(snapshot)
+            })
+        }
+
+        fn subscribe(
+            &self,
+            workspace: &WorkspaceId,
+        ) -> Result<Box<dyn workbench::WorkbenchSubscription>, String> {
+            let (sender, receiver) = std::sync::mpsc::channel();
+            {
+                let mut state = self.state.lock().unwrap();
+                state.calls.push(TrackedCall::Subscribe(workspace.clone()));
+                state
+                    .subscribers
+                    .entry(workspace.clone())
+                    .or_default()
+                    .push(sender);
+            }
+            let _ = self.subscribe_signal.send(workspace.clone());
+            Ok(Box::new(SharedSubscription(receiver)))
+        }
+    }
+
+    fn tracked_repository(
+        directory: &Path,
+        workbench: &Arc<TrackedWorkbench>,
+        watch: &WorkbenchWatch,
+    ) -> (HostConversationRepository, Arc<LocalConversationRepository>) {
+        let local = Arc::new(LocalConversationRepository::new(
+            directory.join("conversations.json"),
+        ));
+        let repository =
+            HostConversationRepository::new(local.clone(), workbench.clone(), watch.clone());
+        (repository, local)
+    }
+
+    #[test]
+    fn without_workspace_save_stays_local_and_the_connection_is_untouched() {
+        let directory = tempfile::tempdir().unwrap();
+        let workbench = Arc::new(TrackedWorkbench::new());
+        let (repository, local) =
+            tracked_repository(directory.path(), &workbench, &WorkbenchWatch::new());
+        let record = conversation_record(directory.path());
+
+        repository
+            .save(
+                &Default::default(),
+                &[],
+                std::slice::from_ref(&record),
+                &record.id,
+            )
+            .unwrap();
+
+        assert_eq!(local.load().unwrap().1.len(), 1);
+        assert!(
+            workbench.calls().is_empty(),
+            "Workspace が無い間は open も購読も更新もしない: {:?}",
+            workbench.calls()
+        );
+    }
+
+    #[test]
+    fn setting_a_workspace_opens_and_subscribes_it_and_publishes_saves_there() {
+        let directory = tempfile::tempdir().unwrap();
+        let workbench = Arc::new(TrackedWorkbench::new());
+        let (repository, _local) =
+            tracked_repository(directory.path(), &workbench, &WorkbenchWatch::new());
+        let workspace = WorkspaceId::new("workspace-a");
+        repository.set_workspace(Some(&workspace));
+
+        assert!(
+            workbench.wait_subscribe(&workspace),
+            "Workbench購読が開始されませんでした"
+        );
+        assert!(
+            workbench
+                .calls()
+                .contains(&TrackedCall::Get(workspace.clone()))
+        );
+
+        let record = conversation_record(directory.path());
+        repository
+            .save(
+                &Default::default(),
+                &[],
+                std::slice::from_ref(&record),
+                &record.id,
+            )
+            .unwrap();
+
+        assert!(
+            workbench
+                .calls()
+                .contains(&TrackedCall::Update(workspace.clone())),
+            "save は現在の Workspace へ公開する: {:?}",
+            workbench.calls()
+        );
+        assert!(
+            !workbench
+                .calls()
+                .iter()
+                .any(|call| matches!(call, TrackedCall::Update(other) if *other != workspace)),
+            "他の Workspace へは公開しない: {:?}",
+            workbench.calls()
+        );
+    }
+
+    #[test]
+    fn switching_workspaces_stops_the_old_subscription_and_publishes_to_the_new_one() {
+        let directory = tempfile::tempdir().unwrap();
+        let workbench = Arc::new(TrackedWorkbench::new());
+        let watch = WorkbenchWatch::new();
+        let (repository, _local) = tracked_repository(directory.path(), &workbench, &watch);
+        let first = WorkspaceId::new("workspace-a");
+        let second = WorkspaceId::new("workspace-b");
+        repository.set_workspace(Some(&first));
+        assert!(workbench.wait_subscribe(&first));
+        // open の get と購読 thread の初回取り込みが済むまで待つ。
+        assert!(
+            workbench.wait_for(|state| state
+                .calls
+                .iter()
+                .filter(|call| matches!(call, TrackedCall::Get(id) if *id == first))
+                .count()
+                >= 2),
+            "購読 thread の初回取り込みが終わりませんでした"
+        );
+
+        repository.set_workspace(Some(&second));
+        assert!(
+            workbench.wait_subscribe(&second),
+            "新しい Workspace の購読が始まりませんでした"
+        );
+
+        // 古い Workspace の購読 thread は停止済み: 以降の変更を取り込まない。
+        let gets_of_first =
+            workbench.count(|call| matches!(call, TrackedCall::Get(id) if *id == first));
+        workbench.update_remote(&first, tabs_view(&["doc-remote"]));
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert_eq!(
+            workbench.count(|call| matches!(call, TrackedCall::Get(id) if *id == first)),
+            gets_of_first,
+            "停止した Workspace の購読 thread がまだ正本を取得しています"
+        );
+        assert_eq!(
+            watch.revision(),
+            u64::MAX,
+            "停止した Workspace の変更を watch へ公開しました"
+        );
+
+        // 新しい Workspace への保存はそちらへ公開される。
+        let record = conversation_record(directory.path());
+        repository
+            .save(
+                &Default::default(),
+                &[],
+                std::slice::from_ref(&record),
+                &record.id,
+            )
+            .unwrap();
+        assert!(
+            workbench
+                .calls()
+                .contains(&TrackedCall::Update(second.clone())),
+            "切替後の save は新しい Workspace へ公開する: {:?}",
+            workbench.calls()
+        );
+    }
+
+    #[test]
+    fn closing_the_workspace_stops_sharing_and_keeps_local_saves() {
+        let directory = tempfile::tempdir().unwrap();
+        let workbench = Arc::new(TrackedWorkbench::new());
+        let watch = WorkbenchWatch::new();
+        let (repository, local) = tracked_repository(directory.path(), &workbench, &watch);
+        let workspace = WorkspaceId::new("workspace-a");
+        repository.set_workspace(Some(&workspace));
+        assert!(workbench.wait_subscribe(&workspace));
+        assert!(workbench.wait_for(|state| {
+            state
+                .calls
+                .iter()
+                .filter(|call| matches!(call, TrackedCall::Get(id) if *id == workspace))
+                .count()
+                >= 2
+        }));
+
+        repository.set_workspace(None);
+        let record = conversation_record(directory.path());
+        repository
+            .save(
+                &Default::default(),
+                &[],
+                std::slice::from_ref(&record),
+                &record.id,
+            )
+            .unwrap();
+
+        assert_eq!(local.load().unwrap().1.len(), 1);
+        assert!(
+            !workbench
+                .calls()
+                .iter()
+                .any(|call| matches!(call, TrackedCall::Update(_))),
+            "Workspace を閉じた後は Host へ公開しない: {:?}",
+            workbench.calls()
+        );
+        workbench.update_remote(&workspace, tabs_view(&["doc-remote"]));
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        assert_eq!(
+            watch.revision(),
+            u64::MAX,
+            "閉じた Workspace の変更を watch へ公開しました"
+        );
+    }
+
+    #[test]
+    fn re_setting_the_same_workspace_does_not_restart_the_sync() {
+        let directory = tempfile::tempdir().unwrap();
+        let workbench = Arc::new(TrackedWorkbench::new());
+        let (repository, _local) =
+            tracked_repository(directory.path(), &workbench, &WorkbenchWatch::new());
+        let workspace = WorkspaceId::new("workspace-a");
+        repository.set_workspace(Some(&workspace));
+        assert!(workbench.wait_subscribe(&workspace));
+        assert!(workbench.wait_for(|state| {
+            state
+                .calls
+                .iter()
+                .filter(|call| matches!(call, TrackedCall::Get(id) if *id == workspace))
+                .count()
+                >= 2
+        }));
+
+        repository.set_workspace(Some(&workspace));
+        std::thread::sleep(std::time::Duration::from_millis(200));
+
+        assert_eq!(
+            workbench.count(|call| matches!(call, TrackedCall::Subscribe(id) if *id == workspace)),
+            1,
+            "同じ Workspace では購読を再開しない: {:?}",
+            workbench.calls()
+        );
+        assert_eq!(
+            workbench.count(|call| matches!(call, TrackedCall::Get(id) if *id == workspace)),
+            2,
+            "同じ Workspace では open もし直さない: {:?}",
+            workbench.calls()
+        );
     }
 }

@@ -111,6 +111,9 @@ pub trait ConversationRepository: Send + Sync {
     fn retry_workbench_local(&self) -> Result<(), WorkspaceError> {
         Ok(())
     }
+
+    /// 現在の Workspace を切り替える。共有を持たない実装は no-op。 */
+    fn set_workspace(&self, _workspace: Option<&WorkspaceId>) {}
 }
 
 #[derive(Clone)]
@@ -249,6 +252,11 @@ impl ConversationSession {
     }
     pub fn retry_workbench_local(&self) -> Result<(), WorkspaceError> {
         self.repository.retry_workbench_local()
+    }
+    /// 開いた Workspace を Repository へ伝える。起動後に Workspace を開いた場合も
+    /// Workbench 共有を開始する。 */
+    pub fn set_workspace(&self, workspace: Option<&WorkspaceId>) {
+        self.repository.set_workspace(workspace);
     }
     fn save(&mut self, editor: &mut EditorSession) -> Result<(), WorkspaceError> {
         let mut restore = None;

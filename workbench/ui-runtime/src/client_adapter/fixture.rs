@@ -23,6 +23,8 @@ pub struct State {
     pub fail_attach: bool,
     pub fail_attach_after_close: bool,
     pub fail_persist: bool,
+    /// ConversationRepository へ委譲された Workspace の記録。
+    pub workspace_calls: Vec<Option<WorkspaceId>>,
 }
 
 #[derive(Clone, Default)]
@@ -185,6 +187,13 @@ impl ConversationRepository for Fixture {
         } else {
             Ok(())
         }
+    }
+    fn set_workspace(&self, workspace: Option<&WorkspaceId>) {
+        self.0
+            .lock()
+            .unwrap()
+            .workspace_calls
+            .push(workspace.cloned());
     }
 }
 impl git::GitConnection for Fixture {

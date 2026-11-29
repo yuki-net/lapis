@@ -119,15 +119,14 @@ fn main() {
         host.session_view(),
         desktop_client::SessionViewWatch::new(),
     ));
-    let conversation_repository: Arc<dyn ConversationRepository> = match session.workspace_id() {
-        Some(workspace) => Arc::new(HostConversationRepository::new(
+    // Workbench 共有は起動時の Workspace に依存させない。Workspace を持たない Window でも
+    // 後から開いた Workspace で最初の snapshot が set_workspace を呼び、同期を開始する。
+    let conversation_repository: Arc<dyn ConversationRepository> =
+        Arc::new(HostConversationRepository::new(
             local_conversations,
             host.workbench(),
-            workspace.clone(),
             workbench_watch.clone(),
-        )),
-        None => local_conversations,
-    };
+        ));
     let mut conversation_session =
         ConversationSession::new(conversation_repository, session.snapshot());
     if let Some(root) = session.workspace_root().map(ToOwned::to_owned)
