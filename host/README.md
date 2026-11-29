@@ -45,7 +45,7 @@ Desktopの通常起動は `lapis-host.exe` の `--managed-host` modeを独立pro
 
 `lapis.exe`（Desktop Client）と `lapis-host.exe`（Host）は明確に分離されたbinaryです。Desktopは自身をHostとして起動せず、既定では同じ出力ディレクトリから `lapis-host.exe` を解決して起動します。`--local-host-executable <path>` を指定した場合はDesktopのComposition Rootがそのファイルを解決してLocal接続へ注入します。Hot Reload launcherはこの指定でdxの一時出力先とHostを分離します。
 
-実通信と別processの回帰検証は `cargo test -p host --test quic --test standalone --test managed_client` で実行します。Unixの開発・CI環境ではDPAPIの代わりにdirectory 0700・file 0600を使用します。
+実通信と別processの回帰検証は `cargo test -p host --test quic --test standalone --test managed_client` で実行します。QUIC/WebSocket の transport 検証（TLS検証・失効時のevent遮断・shutdown cleanup・再接続）は `cargo test -p remote --test quic_live` に置き、認可・失効・セッション境界の純粋ロジックは `remote` crate の単体テストと `host/app/tests/remote_auth.rs` が socket 無しで持ちます。Unixの開発・CI環境ではDPAPIの代わりにdirectory 0700・file 0600を使用します。
 
 ## OIDC
 

@@ -614,3 +614,50 @@ fn contributions_without_versioned_contract_or_over_the_limit_are_not_published(
             .contains_key("dev.example.oversized")
     );
 }
+
+/// 開発 mode の署名なし package でも、導入した translations は再起動後にそのまま読める。
+/// （かつて tests/quic.rs が実接続の HostExtensions 経由で検証していた内容）
+#[test]
+fn unsigned_development_package_translations_survive_a_restart() {
+    use sha2::Digest as _;
+    let state = tempfile::tempdir().unwrap();
+    let contents = r#"{"schema":1,"translations":[{"target":"dev.example.terminal","locale":"ja-JP","messages":{"title":"端末"}},{"target":"lapis.core","locale":"fr-FR","messages":{"command.save-document":"Enregistrer"}}]}"#
+        .as_bytes();
+    let manifest = serde_json::json!({
+        "schema": 1, "kind": "extension", "id": "dev.example.japanese", "version": "0.1.0",
+        "requires": [{"contract":"lapis.extension.contributions", "minimum":"1.0.0", "maximum":"1.0.0"}],
+        "files": [{"path":"contributions.json", "sha256":format!("{:x}", sha2::Sha256::digest(contents))}]
+    });
+    let package = write_package(state.path(), &[("contributions.json", contents)], &manifest);
+    let installer =
+        BackendHost::start_development_with_state_directory(state.path().to_owned()).unwrap();
+    assert!(
+        installer
+            .install_extension(&package, true)
+            .unwrap()
+            .is_installed()
+    );
+    drop(installer);
+
+    let restarted =
+        BackendHost::start_development_with_state_directory(state.path().to_owned()).unwrap();
+    let contributions = restarted.extensions().unwrap().contributions;
+    assert_eq!(contributions.len(), 1);
+    assert_eq!(contributions[0].extension_id, "dev.example.japanese");
+    assert_eq!(
+        contributions[0].declaration.translations[0].target,
+        "dev.example.terminal"
+    );
+    assert_eq!(
+        contributions[0].declaration.translations[0].messages["title"],
+        "端末"
+    );
+    assert_eq!(
+        contributions[0].declaration.translations[1].target,
+        "lapis.core"
+    );
+    assert_eq!(
+        contributions[0].declaration.translations[1].messages["command.save-document"],
+        "Enregistrer"
+    );
+}

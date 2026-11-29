@@ -1792,4 +1792,45 @@ mod tests {
             .unwrap();
         assert_eq!(device.status, DeviceStatus::Pending);
     }
+
+    /// Web 招待（user scope）は ClientKind::Web でも host.* を一切与えない。
+    /// 招待経由の web client が host.manage を要求しても User scope に制限される。
+    #[test]
+    fn web_invitation_never_grants_host_capabilities() {
+        let mut auth = setup();
+        let manage = CapabilityId::try_new(capability::HOST_MANAGE).unwrap();
+        let invite = CapabilityId::try_new("host.invite").unwrap();
+        let switch = CapabilityId::try_new(capability::WORKSPACES_SWITCH).unwrap();
+        let files = CapabilityId::try_new(capability::FILES_READ).unwrap();
+        let requested =
+            CapabilitySet::try_new([manage, invite, switch.clone(), files.clone()]).unwrap();
+        auth.policy = AuthPolicy::new(requested.clone());
+        auth.enable();
+        let (client, workspace) = ids();
+        let mut web_hello = hello("greedy-web");
+        web_hello.client_kind = ClientKind::Web;
+        web_hello.requested_capabilities = requested.clone();
+
+        // HostInvite が発行するのと同じ user scope の token で配る。
+        let token = auth.begin_user_session_pairing(workspace.clone()).unwrap();
+        let credential = auth.complete_pairing(&token, &client, &requested).unwrap();
+        let grant = auth.authenticate(&credential, &client, &workspace).unwrap();
+        assert!(
+            grant
+                .capabilities()
+                .iter()
+                .all(|capability| !capability.as_str().starts_with("host.")),
+            "web invitation must not grant host.* capabilities"
+        );
+        assert!(grant.capabilities().contains(&switch));
+        assert!(grant.capabilities().contains(&files));
+        // host.* を持たないので host.invite 要求は認可されない。
+        assert!(matches!(
+            auth.authorize_request(
+                &grant,
+                &RequestBody::HostInvite(client_api::HostInviteRequest {})
+            ),
+            Err(AccessError::Authorization(_))
+        ));
+    }
 }
