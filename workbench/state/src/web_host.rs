@@ -12,8 +12,8 @@ use std::{
 };
 
 use crate::{
-    ConversationRecord, Project, SessionViewReplica, SessionViewWatch, WorkspaceDialog,
-    WorkspaceStateRepository, WorkspaceViewState,
+    ConversationRecord, Project, SessionViewReplica, SessionViewWatch, WorkbenchWatch,
+    WorkspaceDialog, WorkspaceStateRepository, WorkspaceViewState,
 };
 use client_api::{
     ClientKind, DocumentInspectRequest, HostExtensionsListRequest, HostExtensionsListResponse,
@@ -69,6 +69,8 @@ thread_local! {
     /// Workspace の view state 共有。UI と同じ watch を共有する。
     static SESSION_VIEW: RefCell<SessionViewReplica> =
         RefCell::new(SessionViewReplica::new(SessionViewWatch::new()));
+    /// Host から適用が確定した Workbench を UI へ渡す共有スロット。
+    static WORKBENCH_WATCH: RefCell<Option<WorkbenchWatch>> = const { RefCell::new(None) };
 }
 
 struct PreviousWorkspace {
@@ -92,6 +94,8 @@ struct BackendState {
     document_changes: Rc<RefCell<Vec<mpsc::UnboundedSender<()>>>>,
     /// 共有 view state の変更通知。tabs の適用は他の通知と独立させる。
     session_view_changes: Rc<RefCell<Vec<mpsc::UnboundedSender<()>>>>,
+    /// Host から確定した Workbench の変更通知。レイアウトの適用は他の通知と独立させる。
+    workbench_changes: Rc<RefCell<Vec<mpsc::UnboundedSender<()>>>>,
     extensions: HostExtensionsListResponse,
     extension_session: Option<crate::ExtensionContributionSession>,
     extensions_connected: bool,
@@ -260,6 +264,7 @@ pub async fn connect(config: HostConfig) -> Result<Option<String>, String> {
     let (commands, receiver) = mpsc::unbounded();
     let document_changes = Rc::new(RefCell::new(Vec::new()));
     let session_view_changes = Rc::new(RefCell::new(Vec::new()));
+    let workbench_changes = Rc::new(RefCell::new(Vec::new()));
     BACKEND.with(|backend| {
         *backend.borrow_mut() = Some(BackendState {
             connection: connection.clone(),
@@ -273,6 +278,7 @@ pub async fn connect(config: HostConfig) -> Result<Option<String>, String> {
             commands: commands.clone(),
             document_changes: document_changes.clone(),
             session_view_changes: session_view_changes.clone(),
+            workbench_changes: workbench_changes.clone(),
             extensions,
             extension_session: None,
             extensions_connected: true,
@@ -295,6 +301,7 @@ pub async fn connect(config: HostConfig) -> Result<Option<String>, String> {
             replica.clone(),
             document_changes,
             session_view_changes,
+            workbench_changes,
         ));
     }
     preload(&connection, &replica).await?;
@@ -1141,6 +1148,27 @@ pub fn session_view_watch() -> SessionViewWatch {
     SESSION_VIEW.with(|session| session.borrow().watch().clone())
 }
 
+/// Host から適用が確定した Workbench の変更を UI が購読する。
+pub fn workbench_changes() -> Option<mpsc::UnboundedReceiver<()>> {
+    BACKEND.with(|backend| {
+        let backend = backend.borrow();
+        let state = backend.as_ref()?;
+        let (sender, receiver) = mpsc::unbounded();
+        state.workbench_changes.borrow_mut().push(sender);
+        Some(receiver)
+    })
+}
+
+/// Host から受けた Workbench を UI と共有する watch を設定する。
+pub fn bind_workbench_watch(watch: WorkbenchWatch) {
+    WORKBENCH_WATCH.with(|current| *current.borrow_mut() = Some(watch));
+}
+
+/// event pump が確定値を公開する先の watch。未設定なら `None`。
+pub(super) fn bound_workbench_watch() -> Option<WorkbenchWatch> {
+    WORKBENCH_WATCH.with(|watch| watch.borrow().clone())
+}
+
 /// 共有中の workspace に対する snapshot を取り込み直す（再接続・復帰時）。
 pub fn resync_session_view() {
     BACKEND.with(|backend| {
@@ -1791,24 +1819,57 @@ impl crate::ConversationRepository for WebBackend {
                 .or_else(|| records.first())
                 .ok_or_else(|| WorkspaceError::new("保存するConversationがありません"))?;
             let replica = state.replica.borrow();
-            if replica.workbench.confirmed().is_none() {
-                return Err(WorkspaceError::new("Workbenchが初期化されていません"));
-            }
+            // Host で確定していない状態から Workbench を作らない。
+            let Some(confirmed) = replica.workbench.confirmed() else {
+                return Ok(());
+            };
             if replica.workbench.conflict().is_some() {
                 return Err(WorkspaceError::new(
                     "Workbenchが競合しています。Hostの状態を採用するか、ローカルの変更を再送してください",
                 ));
             }
+            // 文書保存は Host の構造を保ち、共有する文書状態だけを現在値にする。
             let workspace = shared_workspace(&record.workspace, replica.workspace.clone())?;
-            let view = ConversationViewState {
-                layout: record.view.layout.clone(),
-                show_panel_controls: record.view.show_panel_controls,
-                workbench: record.view.workbench.clone(),
-                workspace: Some(workspace),
+            let Some(view) = crate::web_write::document_save_view(Some(confirmed), workspace) else {
+                return Ok(());
             };
+            if crate::web_write::is_confirmed(Some(confirmed), &view) {
+                return Ok(());
+            }
             let _ = state
                 .commands
                 .unbounded_send(Command::SaveWorkbench { view });
+            Ok(())
+        })
+        .map_err(WorkspaceError::new)?
+    }
+
+    fn publish_workbench(
+        &self,
+        view: &ConversationViewState,
+        workspace: &WorkspaceViewState,
+    ) -> Result<(), WorkspaceError> {
+        self.with(|state| {
+            web_switch::ensure_allowed(SWITCHING.with(Cell::get), Operation::Mutation)
+                .map_err(WorkspaceError::new)?;
+            let replica = state.replica.borrow();
+            let Some(confirmed) = replica.workbench.confirmed() else {
+                return Err(WorkspaceError::new("Workbenchが初期化されていません"));
+            };
+            if replica.workbench.conflict().is_some() {
+                return Err(WorkspaceError::new(
+                    "Workbenchが競合しています。Hostの状態を採用するか、ローカルの変更を再送してください",
+                ));
+            }
+            // 明示的な表示変更だけが新しい構造を送る。
+            let workspace = shared_workspace(workspace, replica.workspace.clone())?;
+            let shared = crate::web_write::explicit_view(view, workspace);
+            if crate::web_write::is_confirmed(Some(confirmed), &shared) {
+                return Ok(());
+            }
+            let _ = state
+                .commands
+                .unbounded_send(Command::SaveWorkbench { view: shared });
             Ok(())
         })
         .map_err(WorkspaceError::new)?

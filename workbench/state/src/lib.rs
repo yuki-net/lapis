@@ -52,6 +52,8 @@ pub mod web_host;
 mod web_replica;
 #[cfg(any(target_arch = "wasm32", test))]
 mod web_switch;
+#[cfg(any(target_arch = "wasm32", test))]
+mod web_write;
 
 mod editor_session;
 mod search_session;

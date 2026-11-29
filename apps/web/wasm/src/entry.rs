@@ -264,6 +264,8 @@ where
 /// ここで設定し、切替後も接続ページを表示できるようにする。
 pub(crate) fn host_sessions() -> Result<(EditorSession, DesktopServices), String> {
     let backend = Arc::new(desktop_client::web_host::WebBackend);
+    let workbench_watch = desktop_client::WorkbenchWatch::new();
+    desktop_client::web_host::bind_workbench_watch(workbench_watch.clone());
     let root = PathBuf::from(desktop_client::web_host::ROOT);
     let mut session = EditorSession::new_empty(
         backend.clone(),
@@ -296,7 +298,9 @@ pub(crate) fn host_sessions() -> Result<(EditorSession, DesktopServices), String
         conversation,
         settings,
     )
-    .with_extension_terminal(true);
+    .with_extension_terminal(true)
+    // Host から確定した Workbench を UI へ live 反映する。
+    .with_workbench_watch(workbench_watch);
     // 表示用の Workspace 名と切替候補は既存の ConnectionInfo をそのまま使う。
     if let Some(info) = desktop_client::web_host::connection_info() {
         services = services.with_connection_identity(desktop_ui::ConnectionIdentity {

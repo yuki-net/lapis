@@ -226,12 +226,20 @@ pub(super) fn notify_session_view(view: &RefCell<Vec<mpsc::UnboundedSender<()>>>
         .retain(|view| view.unbounded_send(()).is_ok());
 }
 
+/// `workbench.changed` で適用が確定したことを UI へ知らせる。
+pub(super) fn notify_workbench(changes: &RefCell<Vec<mpsc::UnboundedSender<()>>>) {
+    changes
+        .borrow_mut()
+        .retain(|change| change.unbounded_send(()).is_ok());
+}
+
 pub(super) async fn event_pump(
     connection: Rc<BrowserConnection>,
     mut events: mpsc::Receiver<EventEnvelope>,
     replica: Rc<RefCell<Replica>>,
     document_changes: Rc<RefCell<Vec<mpsc::UnboundedSender<()>>>>,
     session_view_changes: Rc<RefCell<Vec<mpsc::UnboundedSender<()>>>>,
+    workbench_changes: Rc<RefCell<Vec<mpsc::UnboundedSender<()>>>>,
 ) {
     while let Some(event) = events.next().await {
         match event.body {
@@ -289,7 +297,19 @@ pub(super) async fn event_pump(
                     && api_workspace(&replica.workspace) == workspace
                     && let Some(state) = versioned_workbench(snapshot)
                 {
-                    let _ = replica.workbench.refresh(state);
+                    // 適用が確定した値だけを watch へ公開する。競合中は適用しない。
+                    let applied = match super::bound_workbench_watch() {
+                        Some(watch) => crate::workbench_sync::apply_remote_snapshot(
+                            &mut replica.workbench,
+                            &watch,
+                            state,
+                        ),
+                        None => replica.workbench.refresh(state),
+                    };
+                    if matches!(applied, Ok(Some(_))) {
+                        drop(replica);
+                        notify_workbench(&workbench_changes);
+                    }
                 }
             }
             EventBody::WorkspaceViewChanged {

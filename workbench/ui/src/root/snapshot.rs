@@ -285,7 +285,6 @@ impl DesktopRoot {
     }
 
     /// HostのWorkbench変更を、未確定の入力を待ってからUIへ反映する。
-    #[cfg(not(target_family = "wasm"))]
     pub(super) fn apply_remote_workbench(&mut self, cx: &mut Context<Self>) {
         let Some(watch) = self.workbench_watch.clone() else {
             return;

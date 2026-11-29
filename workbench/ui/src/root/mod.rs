@@ -176,9 +176,7 @@ pub(crate) struct DesktopRoot {
     session_view_resync_pending: bool,
     #[cfg(not(target_family = "wasm"))]
     native_smoke_requested: bool,
-    #[cfg(not(target_family = "wasm"))]
     workbench_watch: Option<desktop_client::WorkbenchWatch>,
-    #[cfg(not(target_family = "wasm"))]
     workbench_revision: u64,
     workbench: WorkbenchState,
     task_context_gate: crate::client_adapter::ResponseGate,
@@ -214,13 +212,11 @@ impl DesktopRoot {
         let factory = crate::app::WindowFactory::new(&session, &services);
         let connection = services.connection.clone();
         let pending_initial_task = services.initial_task.clone();
-        #[cfg(not(target_family = "wasm"))]
         let workbench_watch = services.workbench_watch.clone();
         let session_view = services.session_view.clone();
         let session_view_watch = session_view
             .as_ref()
             .map(|handle| session_view_watch_of(handle).clone());
-        #[cfg(not(target_family = "wasm"))]
         let workbench_revision = workbench_watch
             .as_ref()
             .map(desktop_client::WorkbenchWatch::revision)
@@ -581,14 +577,12 @@ impl DesktopRoot {
                         root.native_smoke_requested = false;
                         crate::window_host::run_native_smoke(root, _window, cx);
                     }
-                    #[cfg(not(target_family = "wasm"))]
                     root.apply_remote_workbench(cx);
                 }
                 EditorEvent::Idle => {
                     // 入力中に保留した共有の active は、この中の `receive_snapshot` →
                     // `accept_snapshot` で反映される。
                     root.synchronize_group(cx);
-                    #[cfg(not(target_family = "wasm"))]
                     root.apply_remote_workbench(cx);
                     root.apply_remote_session_view(cx);
                     root.sync_session_view_stale(cx);
@@ -599,7 +593,6 @@ impl DesktopRoot {
                 }
                 EditorEvent::Status(message) => {
                     root.set_status(message.clone(), cx);
-                    #[cfg(not(target_family = "wasm"))]
                     root.apply_remote_workbench(cx);
                     root.apply_remote_session_view(cx);
                     root.sync_session_view_stale(cx);
@@ -947,6 +940,24 @@ impl DesktopRoot {
             })
             .detach();
         }
+        // Web の Workbench も接続の event pump から通知を受け、確定値だけを適用する。
+        #[cfg(target_family = "wasm")]
+        if workbench_watch.is_some()
+            && let Some(mut changes) = desktop_client::web_host::workbench_changes()
+        {
+            cx.spawn(async move |root, cx| {
+                use futures_util::StreamExt;
+                while changes.next().await.is_some() {
+                    if root
+                        .update(cx, |root, cx| root.apply_remote_workbench(cx))
+                        .is_err()
+                    {
+                        return;
+                    }
+                }
+            })
+            .detach();
+        }
         // 起動時に復元した Workspace は、最初の通知を待たずに購読を始める。
         if session_view_watch.is_some() {
             let weak = cx.entity().downgrade();
@@ -993,9 +1004,7 @@ impl DesktopRoot {
             session_view_resync_pending: false,
             #[cfg(not(target_family = "wasm"))]
             native_smoke_requested: initial.native_window_smoke,
-            #[cfg(not(target_family = "wasm"))]
             workbench_watch,
-            #[cfg(not(target_family = "wasm"))]
             workbench_revision,
             workbench: WorkbenchState::default(),
             task_context: None,
