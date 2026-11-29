@@ -46,7 +46,6 @@ pub use state::{
 };
 pub use tab_state::{DraggedPanelTab, PanelId, PanelTab, ViewInstanceId};
 
-
 /// Workspace selection candidate shown in the connection menu.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WorkspaceOption {

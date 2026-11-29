@@ -1,6 +1,5 @@
 //! Client 側の拡張機能レジストリ。
 
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ExtensionId {
     Git,
