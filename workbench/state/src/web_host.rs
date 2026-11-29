@@ -1819,24 +1819,57 @@ impl crate::ConversationRepository for WebBackend {
                 .or_else(|| records.first())
                 .ok_or_else(|| WorkspaceError::new("保存するConversationがありません"))?;
             let replica = state.replica.borrow();
-            if replica.workbench.confirmed().is_none() {
-                return Err(WorkspaceError::new("Workbenchが初期化されていません"));
-            }
+            // Host で確定していない状態から Workbench を作らない。
+            let Some(confirmed) = replica.workbench.confirmed() else {
+                return Ok(());
+            };
             if replica.workbench.conflict().is_some() {
                 return Err(WorkspaceError::new(
                     "Workbenchが競合しています。Hostの状態を採用するか、ローカルの変更を再送してください",
                 ));
             }
+            // 文書保存は Host の構造を保ち、共有する文書状態だけを現在値にする。
             let workspace = shared_workspace(&record.workspace, replica.workspace.clone())?;
-            let view = ConversationViewState {
-                layout: record.view.layout.clone(),
-                show_panel_controls: record.view.show_panel_controls,
-                workbench: record.view.workbench.clone(),
-                workspace: Some(workspace),
+            let Some(view) = crate::web_write::document_save_view(Some(confirmed), workspace) else {
+                return Ok(());
             };
+            if crate::web_write::is_confirmed(Some(confirmed), &view) {
+                return Ok(());
+            }
             let _ = state
                 .commands
                 .unbounded_send(Command::SaveWorkbench { view });
+            Ok(())
+        })
+        .map_err(WorkspaceError::new)?
+    }
+
+    fn publish_workbench(
+        &self,
+        view: &ConversationViewState,
+        workspace: &WorkspaceViewState,
+    ) -> Result<(), WorkspaceError> {
+        self.with(|state| {
+            web_switch::ensure_allowed(SWITCHING.with(Cell::get), Operation::Mutation)
+                .map_err(WorkspaceError::new)?;
+            let replica = state.replica.borrow();
+            let Some(confirmed) = replica.workbench.confirmed() else {
+                return Err(WorkspaceError::new("Workbenchが初期化されていません"));
+            };
+            if replica.workbench.conflict().is_some() {
+                return Err(WorkspaceError::new(
+                    "Workbenchが競合しています。Hostの状態を採用するか、ローカルの変更を再送してください",
+                ));
+            }
+            // 明示的な表示変更だけが新しい構造を送る。
+            let workspace = shared_workspace(workspace, replica.workspace.clone())?;
+            let shared = crate::web_write::explicit_view(view, workspace);
+            if crate::web_write::is_confirmed(Some(confirmed), &shared) {
+                return Ok(());
+            }
+            let _ = state
+                .commands
+                .unbounded_send(Command::SaveWorkbench { view: shared });
             Ok(())
         })
         .map_err(WorkspaceError::new)?

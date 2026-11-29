@@ -49,6 +49,7 @@ Workbench（タブ構成・パネルの開閉と配置）は Host を正本と�
 
 - `workbench.changed` を受けると Host から正本を取り直し、確定した revision と view を UI へ適用します。適用した値は送信済みとして記録し、そのまま送り返しません。
 - Web のパネル操作・タブ変更も Host へ通知し、Desktop を含む同じ Workspace の Client へ反映します。
+- 文書保存は Host で確定済みの Workbench 構造をそのまま使い、共有する文書状態だけを更新します。Web の古いレイアウトで Desktop の新しいレイアウトを巻き戻しません。Workbench がまだ確定していない場合は、文書保存から Workbench を作りません。
 
 ## 現状の制限
 
