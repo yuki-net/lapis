@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-#[ignore]
+#[ignore = "wezterm-term 既知制限（下のコメント参照）により現在は失敗する。wezterm の revision 更新時に再確認する"]
 fn engine_keeps_split_utf8_and_combining_cells_in_the_model() {
     // wezterm-termの既知制限:
     // base characterとcombining markが別advance_bytes chunkに分割された場合、
