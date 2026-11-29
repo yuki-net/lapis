@@ -68,21 +68,17 @@ pub type Result<T> = std::result::Result<T, Error>;
 const INSTALL_ROOT_FLAG: &str = "--install-root";
 const INSTALL_ROOT_ENV: &str = "LAPIS_INSTALL_ROOT";
 
-/// 検証済みで staging へ置いた配布物。
 pub struct Staged {
     pub version: String,
     /// 軸B（data 世代を上げる破壊的変更）かどうか。
     pub breaking: bool,
-    /// staging の directory。
     pub directory: PathBuf,
 }
 
-/// 適用した version。
 pub struct Applied {
     pub version: String,
 }
 
-/// staging へ置くときの条件。
 #[derive(Clone, Copy, Debug, Default)]
 pub struct StageOptions {
     /// `breaking: true` の配布物を置くことを許すか。同意済みのときだけ true。
@@ -105,7 +101,6 @@ pub struct Verifier {
 }
 
 impl Verifier {
-    /// repository の registry を使う。
     pub fn repository() -> Result<Self> {
         Ok(Self {
             keys: manifest::TrustedKeys::repository()?,
@@ -191,7 +186,6 @@ impl Verifier {
     }
 }
 
-/// 検証済み配布物の要約。
 pub struct Verified {
     pub version: String,
     pub breaking: bool,
@@ -327,7 +321,6 @@ fn absolute(path: &Path) -> Result<PathBuf> {
     Ok(std::env::current_dir()?.join(path))
 }
 
-/// 1 つの候補に適用してよいかを決める。
 ///
 /// `breaking: true` の候補は、アプリが同意を記録した version だけ許可する。同意記録の
 /// 無い breaking 候補は拒否し、記録を読めない場合も安全側に倒して拒否する。
@@ -379,7 +372,6 @@ impl Verifier {
     }
 }
 
-/// launcher の終了 code。
 pub fn exit_code(result: Result<u8>) -> ExitCode {
     match result {
         Ok(code) => ExitCode::from(code),
