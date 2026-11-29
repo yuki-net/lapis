@@ -10,13 +10,13 @@ use desktop_client::{
     ConversationRepository, ConversationSession, EditorSession, SettingsSession, TaskSession,
     WorkspaceDialog, WorkspaceRepository, WorkspaceSearchSession, WorkspaceStateRepository,
 };
-use git_state::GitSession;
-use terminal_state::TerminalSession;
 use document::DocumentConnection;
 use git::GitConnection;
+use git_state::GitSession;
 use settings::SettingsRepository;
 use task::TaskConnection;
 use terminal::TerminalBackend;
+use terminal_state::TerminalSession;
 use wasm_bindgen::prelude::*;
 use workspace::WorkspaceSearchBackend;
 
