@@ -94,7 +94,6 @@
     "workbench/state/src/web_host/transport.rs": 797,
     "workbench/state/src/workbench_sync.rs": 561,
     "workbench/ui-kit/src/notification.rs": 535,
-    "workbench/ui-runtime/src/settings_coordinator.rs": 501,
     "workbench/ui/src/desktop/window_host.rs": 804,
     "workbench/ui/src/desktop/window_host/close.rs": 510,
     "workbench/ui/src/desktop/window_host/native_smoke.rs": 1722,

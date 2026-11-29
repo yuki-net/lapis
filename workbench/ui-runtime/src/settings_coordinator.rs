@@ -220,7 +220,6 @@ impl SettingsCoordinator {
         }
     }
 
-    /// 複数の設定を1回の保存でまとめて更新する。`None` は既定値へ戻す。
     pub fn clear(&mut self, key: SettingKey, cx: &mut Context<Self>) {
         self.change(Change::clear(key), cx)
     }
