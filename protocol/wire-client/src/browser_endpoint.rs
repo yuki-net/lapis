@@ -1,41 +1,9 @@
-//! ブラウザーが WebTransport の接続先と証明書ハッシュを取得する。
+//! ブラウザーが WebTransport の接続先と証明書ハッシュを保持する。
 //!
-//! Host の証明書は短期で更新されるため、ハッシュを招待へ固定しない。
-//! ページは同じ Origin の `lapis-web` から都度取得し、再読み込みだけで追従する。
-//!
-//! 型の正本は `wire` に置き、ここではブラウザー向けの取得と検証だけを提供する。
-
-/// `lapis-web` が接続情報を返すパス。`host/transport/web` と一致させる。
-pub const ENDPOINT_PATH: &str = "/__webtransport";
+//! 接続先はページの invite fragment から組み立てる。ページサーバーへ問い合わせない。
+//! 型の正本は `wire` に置き、ここではブラウザー向けの検証だけを提供する。
 
 pub use wire::WebTransportEndpoint;
-
-/// ページと同じ Origin から接続情報を取得する。
-///
-/// 取得先は現在のページの Origin に固定し、応答の URL は https のみ受け付ける。
-pub async fn fetch() -> Result<WebTransportEndpoint, String> {
-    let window = web_sys::window().ok_or("ウィンドウを取得できません")?;
-    let origin = window
-        .location()
-        .origin()
-        .map_err(|_| "Originを取得できません")?;
-    let url = format!("{origin}{ENDPOINT_PATH}");
-    let response = gloo_net::http::Request::get(&url)
-        .send()
-        .await
-        .map_err(|_| "接続情報を取得できません".to_owned())?;
-    if !response.ok() {
-        return Err(format!("接続情報を取得できません ({})", response.status()));
-    }
-    let body = response
-        .text()
-        .await
-        .map_err(|_| "接続情報を読み取れません".to_owned())?;
-    let endpoint: WebTransportEndpoint =
-        serde_json::from_str(&body).map_err(|_| "接続情報の形式が不正です".to_owned())?;
-    validate(&endpoint)?;
-    Ok(endpoint)
-}
 
 /// URL とハッシュの形を検証する。認証はここでは行わない。
 pub fn validate(endpoint: &WebTransportEndpoint) -> Result<(), String> {

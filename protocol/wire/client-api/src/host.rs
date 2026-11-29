@@ -1,3 +1,5 @@
+use std::net::SocketAddr;
+
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroize;
 
@@ -60,6 +62,15 @@ pub struct HostWebStatus {
     pub addresses: Vec<String>,
     #[serde(default)]
     pub error: Option<String>,
+    /// Web が直接接続する QUIC endpoint。`url` はページ配信の URL。
+    #[serde(default)]
+    pub address: Option<SocketAddr>,
+    /// WebTransport の server name。
+    #[serde(default)]
+    pub server_name: Option<String>,
+    /// Host 証明書 DER の SHA-256。
+    #[serde(default)]
+    pub certificate_sha256: Option<Vec<u8>>,
 }
 
 impl std::fmt::Debug for HostInviteResponse {

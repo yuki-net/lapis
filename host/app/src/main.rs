@@ -6,7 +6,7 @@ use remote::{
 };
 use std::{
     io::{BufRead, Write},
-    net::SocketAddr,
+    net::{IpAddr, Ipv4Addr, SocketAddr},
     path::PathBuf,
     sync::{Arc, Mutex},
     time::Duration,
@@ -24,8 +24,9 @@ struct Options {
     workspace: PathBuf,
     certificate: PathBuf,
     listen: SocketAddr,
+    /// 外部へ案内する接続先。未指定なら待受アドレス、wildcard 待受なら NIC から選ぶ。
+    advertise: Option<SocketAddr>,
     state_directory: Option<PathBuf>,
-    connection_info: Option<PathBuf>,
     invitation: Option<PathBuf>,
     replace_certificate: bool,
     development_extensions: bool,
@@ -37,8 +38,8 @@ impl Options {
         let mut workspace = None;
         let mut certificate = None;
         let mut listen = "127.0.0.1:4787".parse()?;
+        let mut advertise = None;
         let mut state_directory = None;
-        let mut connection_info = None;
         let mut invitation = None;
         let mut replace_certificate = false;
         let mut development_extensions = false;
@@ -56,8 +57,10 @@ impl Options {
                 Some("--workspace") => workspace = Some(PathBuf::from(value)),
                 Some("--certificate") => certificate = Some(PathBuf::from(value)),
                 Some("--listen") => listen = value.to_str().ok_or("invalid address")?.parse()?,
+                Some("--advertise") => {
+                    advertise = Some(value.to_str().ok_or("invalid address")?.parse()?)
+                }
                 Some("--state-directory") => state_directory = Some(PathBuf::from(value)),
-                Some("--connection-info") => connection_info = Some(PathBuf::from(value)),
                 Some("--invitation") => invitation = Some(PathBuf::from(value)),
                 _ => return Err("unknown option".into()),
             }
@@ -66,12 +69,17 @@ impl Options {
             workspace: workspace.ok_or("--workspace is required")?,
             certificate: certificate.ok_or("--certificate is required")?,
             listen,
+            advertise,
             state_directory,
-            connection_info,
             invitation,
             replace_certificate,
             development_extensions,
         };
+        if let Some(advertise) = options.advertise
+            && (advertise.ip().is_unspecified() || advertise.port() == 0)
+        {
+            return Err("--advertise must be a concrete host:port".into());
+        }
         if options.development_extensions && !options.listen.ip().is_loopback() {
             return Err("development extensions require a loopback listen address".into());
         }
@@ -121,7 +129,7 @@ fn main() {
     if let Err(error) = run() {
         eprintln!("Host: {error}");
         eprintln!(
-            "Usage: lapis-host --workspace <directory> --certificate <public.der> [--replace-certificate] [--listen <ip:port>] [--state-directory <directory>] [--connection-info <file>] [--invitation <file>] [--development-extensions]"
+            "Usage: lapis-host --workspace <directory> --certificate <public.der> [--replace-certificate] [--listen <ip:port>] [--advertise <ip:port>] [--state-directory <directory>] [--invitation <file>] [--development-extensions]"
         );
         std::process::exit(1);
     }
@@ -213,17 +221,7 @@ fn run() -> Result<(), Error> {
             Arc::new(host::HostRemoteHandler::new(host.clone())), RemoteLimits::default()).await?;
         // listenに失敗した起動が稼働中Hostの証明書を置き換えない。
         write_public_certificate(&options.certificate, identity.certificate.as_ref(), options.replace_certificate)?;
-        let address = server.listening_address()?;
-        if let Some(path) = &options.connection_info {
-            let connection = wire::HostConnection {
-                version: wire::HOST_CONNECTION_VERSION,
-                address,
-                server_name: "lapis-host".to_owned(),
-                workspace_id: workspace.as_str().to_owned(),
-                certificate: identity.certificate.as_ref().to_vec(),
-            };
-            write_connection_info(path, &connection)?;
-        }
+        let address = resolve_advertise(server.listening_address()?, options.advertise)?;
         println!("address={address} server_name=lapis-host workspace={}", workspace.as_str());
         // Desktop用の招待は1回限りのtokenを含むため、起動のたびに作り直す。
         if let Some(path) = &options.invitation {
@@ -432,9 +430,6 @@ fn run() -> Result<(), Error> {
             &mut saved_credentials,
         )?;
         server.shutdown().await;
-        if let Some(path) = &options.connection_info {
-            remove_connection_info(path, address);
-        }
         // 期限切れのtokenを残すと次回の接続先と誤認するため、正常終了で消す。
         if let Some(path) = &options.invitation {
             let _ = std::fs::remove_file(path);
@@ -525,28 +520,61 @@ fn describe_outcome(outcome: &extensions_entry::InstallOutcome) -> String {
     }
 }
 
-fn write_connection_info(
-    path: &std::path::Path,
-    connection: &wire::HostConnection,
-) -> Result<(), Error> {
-    let parent = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .unwrap_or_else(|| std::path::Path::new("."));
-    std::fs::create_dir_all(parent)?;
-    wire::write_connection(path, connection)?;
-    Ok(())
+/// 案内する接続先を決める。
+///
+/// `--advertise` を優先し、無ければ待受アドレスを使う。`0.0.0.0` / `::` を
+/// そのまま案内するとブラウザーから到達できないため、NIC の非 loopback を選ぶ。
+fn resolve_advertise(
+    listening: SocketAddr,
+    advertise: Option<SocketAddr>,
+) -> Result<SocketAddr, Error> {
+    resolve_advertise_with(listening, advertise, non_loopback_ipv4())
 }
 
-/// 自分が書いた接続情報だけを消す。後から起動したHostの情報を残す。
-fn remove_connection_info(path: &std::path::Path, address: SocketAddr) {
-    let owned = wire::read_connection(path).is_ok_and(|connection| connection.address == address);
-    if !owned {
-        return;
+fn resolve_advertise_with(
+    listening: SocketAddr,
+    advertise: Option<SocketAddr>,
+    candidate: Option<Ipv4Addr>,
+) -> Result<SocketAddr, Error> {
+    if let Some(advertise) = advertise {
+        return Ok(advertise);
     }
-    if let Err(error) = std::fs::remove_file(path) {
-        eprintln!("接続情報を削除できません ({}): {error}", path.display());
+    if !listening.ip().is_unspecified() {
+        return Ok(listening);
     }
+    let ip =
+        candidate.ok_or("wildcard 待受の接続先を選べません。--advertise を指定してください")?;
+    Ok(SocketAddr::new(IpAddr::V4(ip), listening.port()))
+}
+
+/// 同じ PC の LAN / Tailscale アドレスから、案内に使える IPv4 を 1 つ選ぶ。
+fn non_loopback_ipv4() -> Option<Ipv4Addr> {
+    let networks = sysinfo::Networks::new_with_refreshed_list();
+    let mut candidates = networks
+        .list()
+        .iter()
+        .flat_map(|(name, network)| {
+            network
+                .ip_networks()
+                .iter()
+                .map(move |address| (name.as_str(), address.addr))
+        })
+        .filter_map(|(name, address)| {
+            let IpAddr::V4(ip) = address else {
+                return None;
+            };
+            (!ip.is_loopback() && !ip.is_link_local() && !ip.is_unspecified()).then_some((name, ip))
+        })
+        .collect::<Vec<_>>();
+    // Tailscale を優先し、次に名前順で安定させる。
+    candidates.sort_by_key(|(name, ip)| {
+        (
+            !name.to_ascii_lowercase().contains("tailscale"),
+            name.to_ascii_lowercase(),
+            *ip,
+        )
+    });
+    candidates.first().map(|(_, ip)| *ip)
 }
 
 fn write_public_certificate(
@@ -632,7 +660,7 @@ mod tests {
         assert!(options.listen.ip().is_loopback());
         assert_eq!(options.workspace, PathBuf::from("repo"));
         assert!(options.state_directory.is_none());
-        assert!(options.connection_info.is_none());
+        assert!(options.advertise.is_none());
         let options = Options::parse(
             [
                 "--workspace",
@@ -641,18 +669,26 @@ mod tests {
                 "host.der",
                 "--state-directory",
                 "state",
-                "--connection-info",
-                "dev/connection.json",
+                "--advertise",
+                "100.64.1.2:4787",
             ]
             .map(Into::into)
             .into_iter(),
         )
         .unwrap();
         assert_eq!(options.state_directory, Some(PathBuf::from("state")));
-        assert_eq!(
-            options.connection_info,
-            Some(PathBuf::from("dev/connection.json"))
-        );
+        assert_eq!(options.advertise, Some("100.64.1.2:4787".parse().unwrap()));
+        for advertise in ["0.0.0.0:4787", "127.0.0.1:0"] {
+            let args = [
+                "--workspace",
+                "repo",
+                "--certificate",
+                "host.der",
+                "--advertise",
+                advertise,
+            ];
+            assert!(Options::parse(args.map(Into::into).into_iter()).is_err());
+        }
         let dev_args = [
             "--workspace",
             "repo",
@@ -690,29 +726,22 @@ mod tests {
     }
 
     #[test]
-    fn connection_info_is_only_removed_by_its_owner() {
-        let directory = tempfile::tempdir().unwrap();
-        let path = directory.path().join("dev").join("connection.json");
-        let connection = wire::HostConnection {
-            version: wire::HOST_CONNECTION_VERSION,
-            address: "127.0.0.1:1".parse().unwrap(),
-            server_name: "lapis-host".to_owned(),
-            workspace_id: "workspace-1".to_owned(),
-            certificate: vec![1, 2, 3],
-        };
-        write_connection_info(&path, &connection).unwrap();
-        assert!(path.is_file());
+    fn advertise_defaults_to_the_concrete_bind_address() {
+        let listening: SocketAddr = "127.0.0.1:4787".parse().unwrap();
+        assert_eq!(resolve_advertise(listening, None).unwrap(), listening);
+        let advertised: SocketAddr = "100.64.1.2:5000".parse().unwrap();
+        assert_eq!(
+            resolve_advertise(listening, Some(advertised)).unwrap(),
+            advertised
+        );
+    }
 
-        // 後から起動したHostの接続情報は、先のHostの終了では消さない。
-        let other = wire::HostConnection {
-            address: "127.0.0.1:2".parse().unwrap(),
-            ..connection.clone()
-        };
-        write_connection_info(&path, &other).unwrap();
-        remove_connection_info(&path, connection.address);
-        assert!(path.is_file());
-
-        remove_connection_info(&path, other.address);
-        assert!(!path.exists());
+    #[test]
+    fn wildcard_bind_never_advertises_itself() {
+        let listening: SocketAddr = "0.0.0.0:4787".parse().unwrap();
+        assert!(resolve_advertise_with(listening, None, None).is_err());
+        let advertised =
+            resolve_advertise_with(listening, None, Some(Ipv4Addr::new(100, 64, 1, 2))).unwrap();
+        assert_eq!(advertised, "100.64.1.2:4787".parse().unwrap());
     }
 }

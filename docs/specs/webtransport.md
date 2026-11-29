@@ -68,20 +68,22 @@ Protocol を変えないため、`ClientMessage` / `ServerMessage` の JSON と�
 - **採用: `lapis-web`（`host/transport/web`）へ移す**。`host/transport/web-bridge/src/oidc.rs` は `OidcBroker` の責務が「IdP へのリダイレクト、code の交換、`postMessage` の準備」であり、どの待受でも同じ。`lapis-web` が `--dist` の配信を持つ既存の役割に合う。`OidcConfig` / `OidcError` の同名型の扱い（`check_architecture.py` の `DUPLICATE_PUBLIC_TYPES` に `web-bridge` が入っている）は、`web-bridge` 削除と同時にこの例外も削除する。
 - 代替案: 専用の `lapis-web-auth` を作る。ただし待受を 2 つ持つことになり、Origin と Cookie の境界も増えるので採らない。
 
-managed Host（`host/app/src/web_publisher.rs`）は `lapis-web` の子プロセスとして公開を継続する。`--listen` は今と同じで、`--managed` の ready 行と stdin 監視の挙動を `lapis-web` に移す（いまは web-bridge 側にある）。`HostWebStart` / `HostWebStatus` の wire と Desktop の設定 UI はそのまま。
+managed Host（`host/app/src/web_publisher.rs`）は `lapis-web` の子プロセスとして公開を継続する。`--listen` は今と同じで、`--managed` の ready 行と stdin 監視の挙動を `lapis-web` に移す（いまは web-bridge 側にある）。`lapis-web` はもはや Host の接続ファイルを受け取らず、`/__webtransport` も提供しない。OIDC の `/auth/oidc/*` は `lapis-web` に残す。`HostWebStart` / `HostWebStatus` の wire は接続先の項目を追加し、Desktop の設定 UI は 1 つの接続 URL を扱う。
 
-### 5. 接続情報（invite v2）とページへ渡す値
+### 5. 接続情報（invite v2）とページへ渡す値（実装済み）
 
-ブラウザーは Host の待受アドレス・server_name・証明書ハッシュを受け取る必要がある。現行 `#/invite?token=<hex>` を拡張し、**fragment だけを使う**（サーバー log・Referer に載せない）。
+ブラウザーは Host の QUIC 接続先・server_name・証明書ハッシュを受け取る必要がある。招待は **1 つの接続 URL** にまとめ、**fragment だけを使う**（サーバー log・Referer に載せない）。
 
 ```
-#/invite?token=<64 hex>&host=<ip:port>&name=<server_name>&sha256=<64 hex>
+http://<page-host>:<page-port>/#/connect?host=<quic-host:port>&name=<server_name>&sha256=<64 hex>&token=<64 hex>
 ```
 
-- `sha256` は cert DER の SHA-256。Desktop は保存 profile から同じ値を作れる。
-- `host` / `name` / `sha256` が揃っていない fragment は invalid として扱う。プレリリースなので、WebSocket 前提だった旧形式の招待は受け付けない。
-- 招待を発行するのは Desktop（`issue_web_invitation`）と Host console。いずれも `HostWebStatus` から `address` を取れるように `HostWebStatus` へ `address` / `server_name` / `certificate_sha256` を足す（wire 追加）。
-- ページ内で `serverCertificateHashes: [{ algorithm: "sha-256", value: <8 byte Uint8Array> }]` を `new WebTransport(url, options)` に渡す。
+- `host` はブラウザーから到達できる QUIC の `host:port`、`name` は server name、`sha256` は cert DER の SHA-256、`token` は 1 回限りの招待 token。Desktop はページ URL のホストと `HostWebStatus.address.port()` から `host` を作る（待受の bind アドレスをそのまま広告しない）。
+- `host` / `name` / `sha256` / `token` が揃っていない fragment は invalid として扱う。fragment 以外（query）や `#/invite?token=...` の旧形式は受け付けない。
+- `HostWebStatus` は既存の `url` / `addresses` / `error` に加えて `address`（QUIC endpoint）/ `server_name` / `certificate_sha256` を持つ。`serde(default)` により旧 Host との互換性を保つ。
+- ページは `https://<host>/lapis` と `certificate_sha256` から `WebTransportEndpoint` を組み立て、`serverCertificateHashes` に渡す。ページサーバーへ接続先を問い合わせる `/__webtransport` は持たない。
+- `0.0.0.0` / `::` で待ち受けた Host は、`--advertise <host:port>` または NIC から選んだ非 loopback アドレスを接続情報／招待に使う。
+- OIDC の `/auth/oidc/*` は従来どおり `lapis-web` が提供する。Web のページは OIDC のために `lapis-web` を開くが、Host への接続経路は invite の QUIC endpoint を直接使う。
 
 ### 6. Web クライアントの実装境界
 

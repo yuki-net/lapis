@@ -16,6 +16,30 @@ use workbench::{ConversationViewState, WorkbenchReplica, WorkbenchWritePlan};
 
 use crate::connection::BrowserConnection;
 
+/// invite v2 の fragment から WebTransport の接続先を作る。
+///
+/// 検証用 API は page URL を渡す場合と、現在のページの fragment を使う場合の
+/// どちらでも動くようにする。
+fn endpoint_from_fragment(
+    url: &str,
+) -> Result<client_core::browser_endpoint::WebTransportEndpoint, JsValue> {
+    let hash = url
+        .split_once('#')
+        .map(|(_, hash)| format!("#{hash}"))
+        .or_else(|| {
+            web_sys::window()
+                .and_then(|window| window.location().hash().ok())
+                .filter(|hash| !hash.is_empty())
+        })
+        .ok_or_else(|| JsValue::from_str("招待 fragment がありません"))?;
+    let invite = wire::InviteFragment::parse(&hash).map_err(|error| JsValue::from_str(&error))?;
+    client_core::browser_endpoint::WebTransportEndpoint::from_host(
+        invite.host(),
+        invite.certificate_sha256(),
+    )
+    .map_err(|error| JsValue::from_str(&error))
+}
+
 #[wasm_bindgen]
 pub struct WebSession {
     connection: Rc<BrowserConnection>,
@@ -38,10 +62,7 @@ impl WebSession {
     ) -> Result<WebSession, JsValue> {
         let workspace = WorkspaceId::try_new(workspace)
             .map_err(|_| JsValue::from_str("Workspace IDが不正です"))?;
-        let endpoint = client_core::browser_endpoint::fetch()
-            .await
-            .map_err(|error| JsValue::from_str(&error))?;
-        let _ = url;
+        let endpoint = endpoint_from_fragment(&url)?;
         let connected = client_core::browser::connect_web_client(
             client_core::browser::WebClientConnectOptions {
                 endpoint: &endpoint,

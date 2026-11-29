@@ -14,7 +14,7 @@ Desktop と同じ Rust/GPUI の UI を WebAssembly でブラウザーに表示�
 - `#/t/<task-id>` は選択する Task です。選択に合わせて `history.replaceState` で更新し、履歴は増やしません。
 - Workspace の切替はアプリ内の Workspace メニューから行います。同じ接続のまま `workspace.close` → `workspace.connect` を実行し、ページ遷移・再接続はしません。URL も `history.replaceState` で `/<host>/<workspace>` に追従し、`#/t/<task-id>` は保持します。`workspace.switch` がない接続では切替メニューを表示しません。
 - ページの生存中は Workspace ごとの表示状態を保持します。一度開いた Workspace に戻ると、保持した状態を復元してから `snapshot.resync` と Workbench の再取得で差分を反映します。保持は接続中の Workspace 一覧数を上限とし、超えた分は古いものから破棄して次回は snapshot から復帰します。`localStorage` へは保存しません。
-- 招待リンクは `#/invite?token=<token>` の形式です。Web は同じアドレスの `/remote` に接続し、Workspace は Host が決定します。token は fragment のみに置き、読み取り後にアドレスから消します。
+- 招待リンクは `#/connect?host=<host:port>&name=<server name>&sha256=<cert hash>&token=<token>` の形式です。ホストは `https://<host:port>/lapis` へ WebTransport で直接接続し、Workspace は Host が決定します。token は fragment のみに置き、読み取り後にアドレスから消します。接続先と証明書ハッシュは Host URL ごとに `localStorage` へ保存し、再読み込み後の再接続に使います。
 
 Host なしのデモ:
 
@@ -24,7 +24,7 @@ http://127.0.0.1:4747/?demo=1
 
 OIDC が設定された Host では「OIDC でログイン」から IdP のログインを開けます。取得した ID Token は `sessionStorage` に置き、再読み込み時の再接続に使います。
 
-旧形式の `?url=` / `?workspace=` / `?token=` や、接続先と Workspace を含む fragment は接続に使いません。Desktop から新しい招待を発行してください。
+旧形式の `?url=` / `?workspace=` / `?token=` や、`#/invite?token=...` の fragment は接続に使いません。Desktop から新しい招待を発行してください。
 
 起動手順・ポート・ログインの詳細は [開発時の起動](../../docs/dev.md) を参照してください。
 

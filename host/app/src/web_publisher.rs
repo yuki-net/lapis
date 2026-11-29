@@ -1,6 +1,6 @@
 //! managed Host が Web 公開プロセスを所有する。
 use std::{
-    io::{BufRead, BufReader, Write},
+    io::{BufRead, BufReader},
     net::{IpAddr, Ipv4Addr, SocketAddr},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
@@ -30,7 +30,10 @@ impl Drop for Running {
 }
 
 pub(crate) struct WebPublisher {
-    connection: tempfile::NamedTempFile,
+    /// Web が直接接続する QUIC endpoint。ページ配信の設定とは独立している。
+    address: SocketAddr,
+    server_name: String,
+    certificate_sha256: Vec<u8>,
     executable: PathBuf,
     dist: PathBuf,
     running: Mutex<Option<Running>>,
@@ -43,9 +46,6 @@ impl WebPublisher {
         directory: &Path,
         connection: &wire::HostConnection,
     ) -> std::io::Result<Self> {
-        let mut file = tempfile::NamedTempFile::new_in(directory)?;
-        serde_json::to_writer(&mut file, connection)?;
-        file.flush()?;
         let executable_dir = std::env::current_exe()?
             .parent()
             .ok_or_else(|| std::io::Error::other("実行ファイルの場所が不明です"))?
@@ -59,13 +59,23 @@ impl WebPublisher {
             .map(PathBuf::from)
             .unwrap_or_else(|| executable_dir.join("web"));
         Ok(Self {
-            connection: file,
+            address: connection.address,
+            server_name: connection.server_name.clone(),
+            certificate_sha256: wire::sha256(&connection.certificate),
             executable,
             dist,
             running: Mutex::new(None),
             config: directory.join("web-publication.json"),
             last_error: Mutex::new(None),
         })
+    }
+
+    fn endpoint_fields(&self) -> (Option<SocketAddr>, Option<String>, Option<Vec<u8>>) {
+        (
+            Some(self.address),
+            Some(self.server_name.clone()),
+            Some(self.certificate_sha256.clone()),
+        )
     }
 
     /// 最後に明示された公開状態を Host の再起動後に復元する。
@@ -133,6 +143,7 @@ impl WebPublisher {
                 .map_err(|_| "Web 公開状態を取得できません")? =
                 Some("Web 公開プロセスが終了しました".into());
         }
+        let (address, server_name, certificate_sha256) = self.endpoint_fields();
         Ok(HostWebStatus {
             url: running
                 .as_ref()
@@ -143,6 +154,9 @@ impl WebPublisher {
                 .lock()
                 .map_err(|_| "Web 公開状態を取得できません")?
                 .clone(),
+            address,
+            server_name,
+            certificate_sha256,
         })
     }
 
@@ -177,8 +191,6 @@ impl WebPublisher {
         let mut command = Command::new(&self.executable);
         command
             .arg("--managed")
-            .arg("--connection-info")
-            .arg(self.connection.path())
             .arg("--listen")
             .arg(address.to_string())
             .arg("--origin")
@@ -220,10 +232,14 @@ impl WebPublisher {
             let _ = child.wait();
             return Err("Web 公開の起動に失敗しました".into());
         };
+        let (address, server_name, certificate_sha256) = self.endpoint_fields();
         let status = HostWebStatus {
             url: Some(format!("http://{bound}/")),
             addresses: addresses(),
             error: None,
+            address,
+            server_name,
+            certificate_sha256,
         };
         let started = Running {
             child,
@@ -256,10 +272,14 @@ impl WebPublisher {
             .last_error
             .lock()
             .map_err(|_| "Web 公開状態を保存できません")? = None;
+        let (address, server_name, certificate_sha256) = self.endpoint_fields();
         Ok(HostWebStatus {
             url: None,
             addresses: addresses(),
             error: None,
+            address,
+            server_name,
+            certificate_sha256,
         })
     }
 }

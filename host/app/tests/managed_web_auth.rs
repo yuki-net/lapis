@@ -134,8 +134,10 @@ async fn managed_host_owns_web_publication_and_stops_it_on_exit() {
     let ResponseBody::HostWebStart(status) = response else {
         panic!("start web: {response:?}")
     };
-    let url = status.url.unwrap();
-    let address: SocketAddr = url
+    let page_url = status.url.clone().unwrap();
+    assert_eq!(status.server_name.as_deref(), Some("lapis-host"));
+    assert_eq!(status.certificate_sha256.as_ref().map(Vec::len), Some(32));
+    let address: SocketAddr = page_url
         .trim_start_matches("http://")
         .trim_end_matches('/')
         .parse()
@@ -420,6 +422,10 @@ async fn browser_invitation_connects_and_reloads_on_tailscale_http() {
     else {
         panic!("Web start failed")
     };
+    let page_url = status.url.clone().unwrap();
+    let quic = status.address.expect("QUIC address");
+    assert_eq!(status.server_name.as_deref(), Some("lapis-host"));
+    assert_eq!(status.certificate_sha256.as_ref().map(Vec::len), Some(32));
     let ResponseBody::HostInvite(invite) = request(
         &mut owner,
         "invite",
@@ -429,10 +435,27 @@ async fn browser_invitation_connects_and_reloads_on_tailscale_http() {
     else {
         panic!("invitation failed")
     };
+    let page_host = page_url
+        .strip_prefix("http://")
+        .unwrap()
+        .split('/')
+        .next()
+        .unwrap()
+        .rsplit_once(':')
+        .unwrap()
+        .0;
+    let invite_fragment = |token: &str| {
+        wire::InviteFragment::new(
+            format!("{page_host}:{}", quic.port()),
+            status.server_name.clone().unwrap(),
+            status.certificate_sha256.clone().unwrap(),
+            token,
+        )
+        .unwrap()
+    };
     let url = zeroize::Zeroizing::new(format!(
-        "{}#/invite?token={}",
-        status.url.unwrap(),
-        invite.token
+        "{page_url}{}",
+        invite_fragment(&invite.token).fragment()
     ));
 
     let mut command = Command::new(chrome);
@@ -655,9 +678,8 @@ async fn browser_invitation_connects_and_reloads_on_tailscale_http() {
         panic!("reinvite")
     };
     let replacement = zeroize::Zeroizing::new(format!(
-        "{}#/invite?token={}",
-        url.split('#').next().unwrap(),
-        invite.token
+        "{page_url}{}",
+        invite_fragment(&invite.token).fragment()
     ));
     call(
         &mut socket,

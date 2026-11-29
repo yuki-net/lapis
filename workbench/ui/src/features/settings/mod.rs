@@ -148,6 +148,7 @@ impl SettingsFeature {
             status: None,
             devices: Vec::new(),
             address: "127.0.0.1".into(),
+            connection_url: None,
             busy: false,
             generation: 0,
             message: String::new(),

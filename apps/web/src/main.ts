@@ -1,5 +1,5 @@
 import init, { connectionInfo, is_ready, start } from "./generated/wasm/lapis_ui.js";
-import { hostIdentity, parseInviteFragment, selectClientId } from "./invite.js";
+import { hostIdentity, parseInviteFragment, selectClientId, type InviteFragment } from "./invite.js";
 
 const root = document.querySelector<HTMLElement>("#app");
 if (root === null) {
@@ -15,6 +15,8 @@ const STORAGE = {
   clientId: "lapis.clientId",
   registry: "lapis.registry.v1",
   pendingFragment: "lapis.pendingFragment",
+  // Host URL ごとの QUIC 接続先。ページの再読み込みでも invite の値を使い続ける。
+  endpoint: "lapis.endpoint.",
 };
 const LEGACY_WARNING =
   "旧形式の URL に含まれる接続先・token は使用しません。接続先を選ぶか、保存済みの接続から開き直してください。";
@@ -65,9 +67,15 @@ type Candidate = {
   workspace: WorkspaceChoice;
 };
 
+type Endpoint = {
+  host: string;
+  name: string;
+  sha256: string;
+};
+
 type FragmentState = {
   taskId?: string;
-  invite?: { token: string; valid: boolean };
+  invite?: InviteFragment;
 };
 
 type ResolvedPath =
@@ -125,6 +133,41 @@ function writeSession(key: string, value: string) {
     sessionStorage.setItem(key, value);
   } catch {
     // 保存領域へアクセスできない場合は、その場の接続だけを続ける。
+  }
+}
+
+function saveEndpoint(hostUrl: string, invite: { host: string; name: string; sha256: string }) {
+  writeLocal(
+    `${STORAGE.endpoint}${hostUrl}`,
+    JSON.stringify({ host: invite.host, name: invite.name, sha256: invite.sha256 }),
+  );
+}
+
+function readEndpoint(hostUrl: string): Endpoint | null {
+  const raw = readLocal(`${STORAGE.endpoint}${hostUrl}`);
+  if (raw === null) {
+    return null;
+  }
+  try {
+    const value = JSON.parse(raw) as Partial<Endpoint>;
+    if (
+      typeof value.host !== "string" ||
+      typeof value.name !== "string" ||
+      typeof value.sha256 !== "string"
+    ) {
+      return null;
+    }
+    return { host: value.host, name: value.name, sha256: value.sha256 };
+  } catch {
+    return null;
+  }
+}
+
+function removeEndpoint(hostUrl: string) {
+  try {
+    localStorage.removeItem(`${STORAGE.endpoint}${hostUrl}`);
+  } catch {
+    // 保存領域へアクセスできない場合は何もしない。
   }
 }
 
@@ -597,13 +640,28 @@ async function launch(
   // 切り替え可能な credential は Workspace に固定されないため、Host 単位で保存する。
   const credentialKey = url ?? "";
   const credential = credentialKey === "" || token !== null ? null : localStorage.getItem(credentialKey);
+  const endpoint = url === null ? null : readEndpoint(url);
+  if (url !== null && endpoint === null) {
+    throw new Error("接続先が保存されていません。Desktop から新しい招待リンクを開いてください");
+  }
   if (url !== null) {
     localStorage.setItem(STORAGE.url, url);
     localStorage.setItem(STORAGE.workspace, workspace ?? "");
   }
 
   await init();
-  const fresh = await start(backend, url, workspace, token, credential, idToken, clientId);
+  const fresh = await start(
+    backend,
+    url,
+    workspace,
+    token,
+    credential,
+    idToken,
+    clientId,
+    endpoint?.host ?? null,
+    endpoint?.name ?? null,
+    endpoint?.sha256 ?? null,
+  );
   if (token !== null && (fresh === undefined || fresh === null || fresh === "")) {
     throw new Error("招待から credential を保存できませんでした");
   }
@@ -775,7 +833,7 @@ function showLogin(
       ${noticeHtml(notice)}
       <label>
         <span>招待リンク</span>
-        <input name="invite" type="url" required autocomplete="off" placeholder="http://.../#/invite?token=..." />
+        <input name="invite" type="url" required autocomplete="off" placeholder="http://.../#/connect?host=...&name=...&sha256=...&token=..." />
       </label>
       <button type="submit">接続</button>
       <button type="button" class="secondary" id="oidc-login">OIDC でログイン</button>
@@ -814,7 +872,7 @@ function showLogin(
       invitation.origin === location.origin &&
       invitation.pathname === location.pathname &&
       invitation.search === location.search &&
-      invitation.hash.startsWith("#/invite")
+      invitation.hash.startsWith("#/connect")
     ) {
       history.replaceState(null, "", `${location.pathname}${location.search}${invitation.hash}`);
       void handleInviteFragment(backend());
@@ -983,6 +1041,7 @@ function showWorkspaceList(
       if (url === undefined) return;
       try {
         localStorage.removeItem(url);
+        removeEndpoint(url);
         const oidcKey = oidcStorageKey(url);
         if (oidcKey !== null) sessionStorage.removeItem(oidcKey);
         if (localStorage.getItem(STORAGE.url) === url) {
@@ -1045,6 +1104,7 @@ async function handleInviteFragment(backend: string): Promise<void> {
     showLogin(url, "", "招待リンクの形式が正しくありません。Desktop から新しい招待を発行してください。", null);
     return;
   }
+  saveEndpoint(url, invite);
   try {
     await connect(url, "", invite.token, backend, null);
   } catch (error) {

@@ -80,28 +80,28 @@ Hot Reload は次を守ります。
 4. 同じ PC または Tailscale 内のブラウザーで招待リンクを開きます。リンクは5分間有効で一回限りです。
 5. 接続後は `/<host>/<workspace>` を使用し、同じブラウザーでは保存済み credential で再接続します。
 
-ページと WebSocket は同じ `4747` ポートを使います。Desktop を閉じても Host と公開は継続し、Host の終了時に公開も終了します。公開中の設定は Host の再起動時に復元し、アドレスが使用できない場合は設定画面にエラーを表示します。Tailscale ACL と OS ファイアウォールで到達可能な端末を制限してください。失効は Desktop の同じ設定ページから行います。
+ページ配信は `4747` ポートを使います。Desktop を閉じても Host と公開は継続し、Host の終了時に公開も終了します。公開中の設定は Host の再起動時に復元し、アドレスが使用できない場合は設定画面にエラーを表示します。Tailscale ACL と OS ファイアウォールで到達可能な端末を制限してください。失効は Desktop の同じ設定ページから行います。
 
 Tailscale の候補は、Tailscale と確認できるインターフェースまたは `tailscale ip -4` の IPv4 から選びます。候補が出ない環境では Tailscale の起動と CLI の利用可否を確認してください。
 
 公開アドレスは接続元ではなく Host の待受先です。Tailscale アドレスを選ぶと、同じ PC を含む複数の端末が同時に接続できます。招待リンクは一回限りなので、端末ごとに発行してください。`127.0.0.1` を選んだ場合は同じ PC からのみ接続できます。
 
-Tailscale アドレスの `http://` はブラウザー上では secure context ではなく、Clipboard API や WebGPU などが利用できない場合があります。WebGPU が使えない場合は `?backend=webgl` を指定してください（例: `http://<host>/?backend=webgl#/invite?token=<token>`）。`#` より後ろに足すと token が壊れるため、必ず `#` の前のクエリ部分へ追加します。通信は Tailscale の経路で保護されますが、Web サーバー自体は TLS を提供しません。localhost はブラウザー上の扱いが異なります。
+Tailscale アドレスの `http://` はブラウザー上では secure context ではなく、Clipboard API や WebGPU などが利用できない場合があります。WebGPU が使えない場合は `?backend=webgl` を指定してください（例: `http://<host>/?backend=webgl#/connect?...`）。`#` より後ろに足すと接続情報が壊れるため、必ず `#` の前のクエリ部分へ追加します。通信は Tailscale の経路で保護されますが、Web サーバー自体は TLS を提供しません。localhost はブラウザー上の扱いが異なります。
 
 1. `Run Host` を起動し、コンソールで `pair-user` を実行して token を控えます（1時間・1回限り）。
 2. `Run Web` を起動すると、`open http://127.0.0.1:4747/` が標準エラーへ出ます。その URL を開きます。接続先と token は URL に含まれません。
-3. ブラウザーの入力欄は招待リンクだけです。`http://127.0.0.1:4747/#/invite?token=<token>` の形で、手順1の token から招待リンクを作って貼り付けます。Host URL・Workspace ID・pairing token を個別に入力する欄はありません。接続先は同じ公開入口の `/__webtransport` から取得し、Workspace は Host が決めます。
+3. ブラウザーの入力欄は招待リンクだけです。`http://127.0.0.1:4747/#/connect?host=<host:port>&name=<server name>&sha256=<cert hash>&token=<token>` の形で、Host の接続情報と一回限りの token を 1 つの URL にまとめて貼り付けます。Host URL・Workspace ID・pairing token を個別に入力する欄はありません。Web は URL の接続先へ WebTransport で直接接続し、Workspace は Host が決めます。
 4. token は読み取り後に URL から消えます。接続すると `/<host>/<workspace>` のパスで Workspace が開き、credential がブラウザーの `localStorage` に保存されます。次回は一覧から選ぶか、同じ URL を開くだけで接続できます。
 
 `?demo=1` を付けると Host なしのサンプル Workspace で UI だけを確認できます。
 
-Desktop からは設定 → 接続 → Web 接続で、いま使える候補（この端末 / LAN / Tailscale）を選び、ページ URL をコピーできます。公開を開始すると「招待リンクをコピー」で `#/invite?token=<token>` 形式の URL を取得でき、これをブラウザーで開くか入力欄へ貼り付けます。接続先の解決はブラウザーが行うため、Host URL の入力は不要です。アドレスは保存されず表示のたびに集め直すため、Tailscale の IP が変わっても開き直せば現在の値になります。
+Desktop からは設定 → 接続 → Web 接続で、いま使える候補（この端末 / LAN / Tailscale）を選べます。公開を開始すると「招待リンクをコピー」で `#/connect?host=<host:port>&name=<server name>&sha256=<cert hash>&token=<token>` 形式の接続 URL を取得でき、これをブラウザーで開くか入力欄へ貼り付けます。ページを開くときは fragment を除いた URL を使います。接続先の解決はブラウザーが行うため、Host URL の入力は不要です。アドレスは保存されず表示のたびに集め直すため、Tailscale の IP が変わっても開き直せば現在の値になります。
 
 ### 通信の経路
 
 ブラウザーは Host の QUIC エンドポイントへ WebTransport (HTTP/3) で直接接続します。中継プロセスはありません。
 
-- ページ配信は `lapis-web`（TCP `4747`）が行い、接続先と証明書ハッシュを `/__webtransport` で返します。
+- ページ配信は `lapis-web`（TCP `4747`）が行います。接続先と証明書ハッシュはページへ配信せず、Desktop が発行する invite v2 の fragment が持ちます。
 - 接続は同じ Host の UDP ポートへ直接張ります。証明書は ECDSA・13 日で、`serverCertificateHashes` により配信されたハッシュだけを信頼します。
 - 遠隔接続は Tailscale の telnet 内に限定します。`http://100.x` は secure context ではないため、WebTransport を使う遠隔接続は `https` 配信が必要です。
 
