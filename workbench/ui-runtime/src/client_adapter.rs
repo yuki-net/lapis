@@ -37,6 +37,8 @@ pub struct DocumentClient {
     session_view_open: Option<WorkspaceId>,
     /// 参加直後に一度だけ snapshot を返した Workspace。shell の表示を揃える。
     session_view_reconciled: Option<WorkspaceId>,
+    /// 最後に ConversationRepository へ伝えた Workspace。open/switch/close を同期へ反映する。
+    conversation_workspace: Option<WorkspaceId>,
     #[cfg(not(target_family = "wasm"))]
     pub extension_loading: Option<crate::extension_loading::ExtensionLoading>,
 }
@@ -61,6 +63,7 @@ impl DocumentClient {
             session_view_sequence: 0,
             session_view_open: None,
             session_view_reconciled: None,
+            conversation_workspace: None,
             extension_loading: None,
         }
     }
@@ -84,6 +87,7 @@ impl DocumentClient {
             session_view_sequence: 0,
             session_view_open: None,
             session_view_reconciled: None,
+            conversation_workspace: None,
         }
     }
 }
@@ -330,6 +334,13 @@ impl DocumentClient {
         if let Some(loading) = &mut self.extension_loading {
             loading.set_workspace(self.editor.workspace_id().cloned());
         }
+        // 起動後に開いた Workspace も Workbench 共有へ接続する。open/switch/close の
+        // すべてがこの snapshot 経路を通る。
+        let workspace = self.editor.workspace_id().cloned();
+        if self.conversation_workspace != workspace {
+            self.conversation.set_workspace(workspace.as_ref());
+            self.conversation_workspace = workspace.clone();
+        }
         self.editor.poll_external_changes();
         let synchronization_error = self.editor.refresh_documents().err().map(|e| e.to_string());
         let tabs = self.editor.tabs();
@@ -344,7 +355,7 @@ impl DocumentClient {
             tabs,
             documents,
             active: self.editor.active_document_id().cloned(),
-            workspace: self.editor.workspace_id().cloned(),
+            workspace,
             root: self.editor.workspace_root().map(ToOwned::to_owned),
             workspace_name: self.editor.workspace_name().to_owned(),
             files: self.editor.file_tree().to_vec(),

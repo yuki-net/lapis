@@ -39,6 +39,38 @@ fn terminal_persistence_rejects_other_task_and_pending_context_without_erasing_r
     );
 }
 #[test]
+fn snapshot_workspace_changes_are_forwarded_to_the_conversation_repository() {
+    let fixture = Fixture::default();
+    let mut client = fixture.client();
+
+    // Workspace を持たない間は set_workspace を送らない。
+    let snapshot = client.reconcile_snapshot();
+    assert!(snapshot.workspace.is_none());
+    assert!(fixture.0.lock().unwrap().workspace_calls.is_empty());
+
+    // 起動後に開いた Workspace は次の snapshot で共有へ接続される。
+    client
+        .editor
+        .open_workspace(PathBuf::from("C:/work/one"))
+        .unwrap();
+    let snapshot = client.reconcile_snapshot();
+    assert_eq!(snapshot.workspace, Some(WorkspaceId::new("workspace")));
+    assert_eq!(
+        fixture.0.lock().unwrap().workspace_calls.as_slice(),
+        &[Some(WorkspaceId::new("workspace"))]
+    );
+
+    // 閉じると None が送られ、共有も止まる。
+    client.editor.close_workspace().unwrap();
+    let snapshot = client.reconcile_snapshot();
+    assert!(snapshot.workspace.is_none());
+    assert_eq!(
+        fixture.0.lock().unwrap().workspace_calls.as_slice(),
+        &[Some(WorkspaceId::new("workspace")), None]
+    );
+}
+
+#[test]
 fn restoring_a_remote_workbench_keeps_local_dirty_edits() {
     let fixture = Fixture::default();
     let mut client = fixture.client();
