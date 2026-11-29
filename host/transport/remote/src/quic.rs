@@ -198,6 +198,37 @@ async fn serve_webtransport(
     Ok(())
 }
 
+/// Client 側の QUIC transport に設定する idle 関連の値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct ClientIdleConfig {
+    idle: quinn::IdleTimeout,
+    keepalive: Duration,
+}
+
+/// limits から Client の idle timeout と keep-alive 間隔を決める。
+///
+/// keep-alive は idle の 1/3 を 1〜20 秒に収めた間隔とし、idle より確実に短くする。
+fn client_idle_config(limits: RemoteLimits) -> Result<ClientIdleConfig, Error> {
+    let idle = limits.idle_timeout().duration();
+    Ok(ClientIdleConfig {
+        idle: idle.try_into()?,
+        keepalive: (idle / 3).clamp(Duration::from_secs(1), Duration::from_secs(20)),
+    })
+}
+
+/// Client 側の QUIC transport を limits から構成する。
+///
+/// quinn の既定 `max_idle_timeout` は 30 秒で、QUIC の実効 idle timeout は両端の
+/// 最小値になる。Server の設定だけでは Client の既定が先に切れるため、Client にも
+/// 同じ limits を反映する。keep-alive は購読中の無通信でも接続を維持する。
+fn client_transport_config(limits: RemoteLimits) -> Result<quinn::TransportConfig, Error> {
+    let idle = client_idle_config(limits)?;
+    let mut transport = quinn::TransportConfig::default();
+    transport.max_idle_timeout(Some(idle.idle));
+    transport.keep_alive_interval(Some(idle.keepalive));
+    Ok(transport)
+}
+
 /// 証明書検証を省略しないQUIC接続。LocalもRemoteも同じ接続経路を使う。
 pub struct QuicClient {
     endpoint: quinn::Endpoint,
@@ -224,7 +255,8 @@ impl QuicClient {
         .with_no_client_auth();
         tls.alpn_protocols = vec![QUIC_PROTOCOL.to_vec()];
         tls.enable_early_data = false;
-        let config = quinn::ClientConfig::new(Arc::new(QuicClientConfig::try_from(tls)?));
+        let mut config = quinn::ClientConfig::new(Arc::new(QuicClientConfig::try_from(tls)?));
+        config.transport_config(Arc::new(client_transport_config(limits)?));
         let bind = if address.is_ipv4() {
             "0.0.0.0:0"
         } else {
@@ -287,8 +319,9 @@ impl Drop for QuicClient {
 mod tests {
     use super::*;
     use crate::{
-        AuthConfig, AuthPolicy, CredentialLifetime, PairingLifetime, RemoteAuth,
-        RemoteResponseFuture, SessionGrant,
+        AuthConfig, AuthPolicy, AuthenticationRateLimit, AuthenticationTimeout, CredentialLifetime,
+        IdleTimeout, MaxConcurrentRequests, MaxFrameSize, MaxMessageSize, PairingLifetime,
+        RemoteAuth, RemoteResponseFuture, RequestTimeout, SessionGrant,
     };
 
     struct NoRequests;
@@ -299,6 +332,41 @@ mod tests {
             _: client_api::RequestEnvelope,
         ) -> RemoteResponseFuture<'_> {
             Box::pin(async { panic!("invalid frames must not reach the runtime") })
+        }
+    }
+
+    /// Client の transport が Server と同じ idle timeout を使い、その内側で
+    /// keep-alive を送ることを検証する。quinn の既定 30 秒へ戻ると購読が切れる。
+    #[test]
+    fn client_transport_uses_limits_idle_timeout_and_keepalive() {
+        let cases = [
+            RemoteLimits::default(),
+            RemoteLimits::new(
+                MaxFrameSize::default(),
+                MaxMessageSize::default(),
+                AuthenticationTimeout::default(),
+                MaxConcurrentRequests::default(),
+                IdleTimeout::new(IdleTimeout::MIN).unwrap(),
+                RequestTimeout::default(),
+                AuthenticationRateLimit::default(),
+            )
+            .unwrap(),
+        ];
+        for limits in cases {
+            let idle = limits.idle_timeout().duration();
+            let config = client_idle_config(limits).unwrap();
+            assert_eq!(
+                config.idle,
+                idle.try_into().unwrap(),
+                "client idle timeout must match the limits"
+            );
+            assert!(!config.keepalive.is_zero(), "keep-alive must be non-zero");
+            assert!(
+                config.keepalive < idle,
+                "keep-alive ({:?}) must stay below the idle timeout ({idle:?})",
+                config.keepalive
+            );
+            assert!(client_transport_config(limits).is_ok());
         }
     }
 

@@ -22,7 +22,7 @@ use client_api::{
     ErrorCode, EventEnvelope, INTERNAL, PROTOCOL_ERROR, ProtocolError, ResponseBody,
     ResponseEnvelope, UNAUTHORIZED,
 };
-use tokio::time::{Instant as TokioInstant, timeout, timeout_at};
+use tokio::time::{Instant as TokioInstant, timeout};
 
 use crate::{
     RemoteEventReceiver, RemoteLimits, RemoteRequestHandler, Tls13ServerConfig,
@@ -274,29 +274,42 @@ pub(crate) async fn handle_socket(
     let mut events: Option<RemoteEventReceiver> = None;
 
     loop {
-        let deadline = if connection.session.is_authenticated() {
-            idle_deadline
+        // 購読中の QUIC/WebTransport は transport 層の idle timeout に任せる。
+        // WebSocket は transport 側の監視がないため、従来どおりアプリ側で切る。
+        let transport_managed_idle = events.is_some() && !socket.is_websocket();
+        let deadline = if !connection.session.is_authenticated() {
+            Some(authentication_deadline)
+        } else if transport_managed_idle {
+            None
         } else {
-            authentication_deadline
+            Some(idle_deadline)
+        };
+        let deadline_elapsed = async {
+            match deadline {
+                Some(deadline) => tokio::time::sleep_until(deadline).await,
+                None => std::future::pending().await,
+            }
         };
         let incoming = if let Some(events) = events.as_mut() {
             tokio::select! {
                 biased;
-                received = timeout_at(deadline, socket.recv()) => match received {
-                    Ok(Some(Ok(message))) => ConnectionInput::Message(message),
-                    Ok(Some(Err(_)) | None) => ConnectionInput::SocketClosed,
-                    Err(_) => ConnectionInput::Timeout,
+                received = socket.recv() => match received {
+                    Some(Ok(message)) => ConnectionInput::Message(message),
+                    Some(Err(_)) | None => ConnectionInput::SocketClosed,
                 },
                 event = events.recv() => match event {
                     Some(event) => ConnectionInput::Event(event),
                     None => ConnectionInput::EventsClosed,
                 },
+                _ = deadline_elapsed => ConnectionInput::Timeout,
             }
         } else {
-            match timeout_at(deadline, socket.recv()).await {
-                Ok(Some(Ok(message))) => ConnectionInput::Message(message),
-                Ok(Some(Err(_)) | None) => ConnectionInput::SocketClosed,
-                Err(_) => ConnectionInput::Timeout,
+            tokio::select! {
+                received = socket.recv() => match received {
+                    Some(Ok(message)) => ConnectionInput::Message(message),
+                    Some(Err(_)) | None => ConnectionInput::SocketClosed,
+                },
+                _ = deadline_elapsed => ConnectionInput::Timeout,
             }
         };
         let message = match incoming {
@@ -336,6 +349,8 @@ pub(crate) async fn handle_socket(
                 {
                     break;
                 }
+                // event 送信も活動とみなす。WebSocket 経路では idle を延ばす。
+                idle_deadline = TokioInstant::now() + state.limits.idle_timeout().duration();
                 continue;
             }
             ConnectionInput::SocketClosed => break,
