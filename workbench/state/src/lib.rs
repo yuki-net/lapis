@@ -34,8 +34,6 @@ pub use session_view::{SessionViewCursor, SessionViewReplica, SessionViewWatch};
 pub use session_view::{SessionViewSession, SessionViewSync};
 pub use settings_resolve::{ResolvedSetting, ResolvedSettings};
 pub use settings_store::{SettingsModel, SettingsWatch};
-pub use terminal_state::terminal_extension;
-pub use terminal_state::{RestoredTerminal, TerminalInputFailure, TerminalSession};
 pub use update::{UpdateController, UpdateStatus, UpdateWatch};
 pub use view_state::{DocumentViewState, WorkspaceStateRepository, WorkspaceViewState};
 pub use web_access::{
@@ -110,5 +108,3 @@ pub use conversation::{
     ConversationRecord, ConversationRepository, ConversationSession, ConversationState,
 };
 pub use project::{Project, SourceRole, TaskEnvironment};
-
-pub use extensions::git::{GitDiffSelection, GitSession};

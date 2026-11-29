@@ -3,7 +3,7 @@ use std::path::Path;
 use language::{LanguageId, LanguageRegistry};
 use workspace::FileEntryKind;
 
-use crate::components::FileIconId;
+use ui_kit::components::FileIconId;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileDisplayInfo {

@@ -1,6 +1,6 @@
-use desktop_client::GitSession;
 use editor_core::{TaskId, WorkspaceId};
 use git::{GitAction, GitActionRequest, GitDiffSnapshot, GitSnapshot};
+use git_state::GitSession;
 use gpui::{Context, PromptButton, PromptLevel, Window};
 use std::time::Duration;
 use ui_kit::timer::Timer;
@@ -245,7 +245,7 @@ pub(super) struct Snapshot {
     pub last_refresh_error: Option<String>,
     pub worktree_statuses: Vec<(TaskId, GitSnapshot)>,
     pub selected_diff: Option<GitDiffSnapshot>,
-    pub inspection: Option<desktop_client::GitDiffSelection>,
+    pub inspection: Option<git_state::GitDiffSelection>,
     pub output: String,
     pub stash_refs: Vec<(u32, String)>,
 }

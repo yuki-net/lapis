@@ -1,5 +1,6 @@
-use crate::{extension_ui::FeatureRegistry, localization::Localizer};
+use crate::extension_ui::FeatureRegistry;
 use extension_ui_contract::{CommandId, UiContribution, UiSlot};
+use localization::Localizer;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SearchItem {

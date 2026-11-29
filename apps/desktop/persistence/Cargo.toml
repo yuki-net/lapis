@@ -18,3 +18,4 @@ tempfile.workspace = true
 [dev-dependencies]
 localization = { path = "../../../protocol/types/localization" }
 terminal = { package = "terminal-contract", path = "../../../extensions/terminal/contract" }
+terminal-state = { path = "../../../extensions/terminal/state" }

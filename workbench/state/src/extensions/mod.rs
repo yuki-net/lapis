@@ -1,7 +1,5 @@
 //! Client 側の拡張機能レジストリ。
 
-pub use git_state as git;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ExtensionId {
     Git,

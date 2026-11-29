@@ -1,9 +1,7 @@
 use gpui::{Div, Inspector, InspectorElementId, Stateful, div, prelude::*, px};
 
-use crate::{
-    components::{ScrollAxis, panel_header, scroll_surface},
-    theme,
-};
+use crate::components::{ScrollAxis, panel_header, scroll_surface};
+use ui_kit::theme;
 
 use super::super::inspector_controller::InspectorController;
 use super::style_view::detail_row;

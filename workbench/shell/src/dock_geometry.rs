@@ -1,7 +1,7 @@
 //! 保存済みの比率とWindow寸法から、描画・操作で共有する矩形を計算する。
 
-use crate::time::Instant;
 use std::collections::BTreeMap;
+use ui_kit::time::Instant;
 
 use super::PanelDrop;
 use super::panel_layout::Axis;
@@ -94,7 +94,7 @@ impl DockGeometry {
             }
         }
         faces.sort();
-        nearest_edge(&edges, point, f32::from(crate::tokens::spacing::GAP) * 2.5)
+        nearest_edge(&edges, point, f32::from(ui_kit::tokens::spacing::GAP) * 2.5)
             .map(|candidate| PanelDrop::Edge {
                 panel: candidate.panel.clone(),
                 edge: candidate.edge,
@@ -134,21 +134,21 @@ impl DockGeometry {
             0.0
         };
         // ボタンはタイトルバーの中央。ボタン下のPopup間隔とアイランド上端を揃える。
-        let header = ((f32::from(crate::tokens::size::TITLE_BAR_HEIGHT)
-            + f32::from(crate::tokens::size::HEADER_BUTTON))
+        let header = ((f32::from(ui_kit::tokens::size::TITLE_BAR_HEIGHT)
+            + f32::from(ui_kit::tokens::size::HEADER_BUTTON))
             / 2.0
-            + f32::from(crate::tokens::spacing::XS))
+            + f32::from(ui_kit::tokens::spacing::XS))
         .min(height);
         let footer =
-            f32::from(crate::tokens::size::STATUS_BAR_HEIGHT).min((height - header).max(0.0));
+            f32::from(ui_kit::tokens::size::STATUS_BAR_HEIGHT).min((height - header).max(0.0));
         let frame = DockRect {
             x: 0.0,
             y: header,
             width,
             height: (height - header - footer).max(0.0),
         };
-        let padding = f32::from(crate::tokens::spacing::GAP).min(width / 2.0);
-        let gap = f32::from(crate::tokens::spacing::GAP);
+        let padding = f32::from(ui_kit::tokens::spacing::GAP).min(width / 2.0);
+        let gap = f32::from(ui_kit::tokens::spacing::GAP);
         let inner_x = padding;
         let inner_width = (width - padding * 2.0).max(0.0);
         let factor = |position| {
@@ -290,7 +290,7 @@ impl DockGeometry {
             layout,
             frame,
             BTreeMap::from([(position, frame)]),
-            f32::from(crate::tokens::spacing::GAP),
+            f32::from(ui_kit::tokens::spacing::GAP),
         )
     }
 

@@ -311,13 +311,11 @@ function saveRegistry(registry: Registry) {
   writeLocal(STORAGE.registry, JSON.stringify(registry));
 }
 
-// 改名時の alias をいつまで解決するか。期間の値は未決定のため、現状は無期限。
-const ALIAS_RETENTION_MS: number | null = null;
+// 改名時の alias をいつまで解決するか。古い名前から新しい接続先への橋渡しが
+// 目的なので、保持は 7 日に限定する（長期に残すと別物の接続先へ誤って解決しうるため）。
+const ALIAS_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
 function pruneAliases(registry: Registry) {
-  if (ALIAS_RETENTION_MS === null) {
-    return;
-  }
   const cutoff = Date.now() - ALIAS_RETENTION_MS;
   registry.aliases = registry.aliases.filter((alias) => alias.created_at >= cutoff);
 }

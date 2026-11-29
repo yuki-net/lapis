@@ -13,13 +13,13 @@ mod web;
 use super::settings_coordinator::SettingsCoordinator;
 use crate::client_adapter::ClientWorker;
 use crate::components::ScrollState;
-use crate::localization::Localizer;
-use crate::theme;
 use desktop_client::{ResolvedSettings, WebAccessControl};
 use gpui::{Context, Render, Window, div, px};
 use settings::{SettingKey, SettingValue, SettingsScope};
 use std::path::PathBuf;
 use std::sync::Arc;
+use ui_kit::localization::Localizer;
+use ui_kit::theme;
 
 /// 左ナビ3層（分類 → 中間層 → ページ）と、定義データから組み立てる設定ページ。
 pub(crate) struct SettingsFeature {

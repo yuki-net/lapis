@@ -1,8 +1,6 @@
 use super::*;
-use crate::{
-    components::{FileIcon, Icon, IconName, selectable_row},
-    tokens,
-};
+use crate::components::{FileIcon, Icon, IconName, selectable_row};
+use ui_kit::tokens;
 
 impl FilesFeature {
     pub(super) fn render_files_content(&self, cx: &mut Context<Self>) -> gpui::Div {

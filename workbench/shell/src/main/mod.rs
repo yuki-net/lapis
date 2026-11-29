@@ -1,7 +1,5 @@
 use super::ShellState;
 use crate::ViewInstanceId;
-use crate::timer::Timer;
-pub use crate::tokens;
 use crate::{
     DraggedPanelTab, PanelDrop, PanelEdge, PanelHost, PanelId, PanelSpanTransition, PanelTab,
     PickerTarget, ResizeMode, ResizeTarget,
@@ -9,14 +7,8 @@ use crate::{
 use crate::{
     actions::*,
     commands::{InvokeCommand, UiCommand},
-    components::{
-        Icon, IconName, ScrollAxis, ScrollState, SurfaceVariant, panel_content, panel_empty_state,
-        panel_empty_state_element, scroll_viewport,
-    },
     extension_ui::{ActivationEvent, FeatureRegistry},
     ids as id,
-    localization::Localizer,
-    theme,
 };
 use extension_ui_contract::{PanelScrollPolicy, UiSlot, ViewId, ZonePosition};
 use gpui::{
@@ -24,7 +16,17 @@ use gpui::{
     KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, Render, SharedString,
     Window, div, point, prelude::*, px, relative,
 };
+use localization::Localizer;
 use std::{cell::RefCell, collections::HashMap, time::Duration};
+use ui_kit::timer::Timer;
+pub use ui_kit::tokens;
+use ui_kit::{
+    components::{
+        Icon, IconName, ScrollAxis, ScrollState, SurfaceVariant, panel_content, panel_empty_state,
+        panel_empty_state_element, scroll_viewport,
+    },
+    theme,
+};
 use workspace::FileEntryKind;
 
 mod actions;
@@ -73,7 +75,7 @@ pub struct Shell {
             localization::MessageId,
         ),
     >,
-    notification_center: gpui::Entity<crate::notification::Center>,
+    notification_center: gpui::Entity<ui_kit::notification::Center>,
     locale: Localizer,
     languages: language::LanguageRegistry,
     scroll_states: ShellScrollStates,
@@ -222,9 +224,9 @@ impl Shell {
         let execute = std::rc::Rc::new(move |command, window: &mut Window, cx: &mut App| {
             let _ = shell.update(cx, |shell, cx| shell.execute_command(command, window, cx));
         });
-        let center = cx.new(|cx| crate::notification::Center::new(execute, cx));
+        let center = cx.new(|cx| ui_kit::notification::Center::new(execute, cx));
         feature_registry.register_shared_view(id::VIEW_NOTIFICATIONS.into(), center.clone().into());
-        let notifications = cx.observe_global::<crate::notification::Store>(|_, cx| cx.notify());
+        let notifications = cx.observe_global::<ui_kit::notification::Store>(|_, cx| cx.notify());
         for (view, entity) in views {
             feature_registry.register_shared_view(view, entity);
         }
@@ -304,7 +306,7 @@ impl Shell {
         &self,
         view: &ViewId,
         cx: &gpui::App,
-    ) -> Vec<desktop_client::RestoredTerminal> {
+    ) -> Vec<terminal_state::RestoredTerminal> {
         self.with_lifecycle(view, |lifecycle| lifecycle.persisted_resources(cx))
             .unwrap_or_default()
     }

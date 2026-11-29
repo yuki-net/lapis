@@ -37,8 +37,8 @@ impl Shell {
                     .flex()
                     .items_center()
                     .gap(tokens::spacing::XS)
-                    .child(crate::components::Icon::new(
-                        crate::components::IconName::Search,
+                    .child(ui_kit::components::Icon::new(
+                        ui_kit::components::IconName::Search,
                     ))
                     .child(div().text_size(tokens::typography::FONT_SM).child(
                         if self.shell.tool_picker_query.is_empty() {
@@ -87,14 +87,14 @@ impl Shell {
                 },
             ));
 
-        crate::components::floating_tree(
+        ui_kit::components::floating_tree(
             self.shell.tool_picker_anchor,
             point(px(0.0), tokens::spacing::GAP),
         )
         .child(
-            crate::components::floating_panel(
+            ui_kit::components::floating_panel(
                 "tool-picker",
-                crate::components::SurfaceVariant::Popover,
+                ui_kit::components::SurfaceVariant::Popover,
                 cx,
             )
             .w(px(250.0))

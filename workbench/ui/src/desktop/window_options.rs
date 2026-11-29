@@ -12,8 +12,8 @@ pub(crate) fn window_options_with_title(cx: &App, title: String) -> WindowOption
     let bounds = Bounds::centered(
         None,
         size(
-            crate::tokens::size::DEFAULT_WINDOW_WIDTH,
-            crate::tokens::size::DEFAULT_WINDOW_HEIGHT,
+            ui_kit::tokens::size::DEFAULT_WINDOW_WIDTH,
+            ui_kit::tokens::size::DEFAULT_WINDOW_HEIGHT,
         ),
         cx,
     );

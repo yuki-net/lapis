@@ -1,5 +1,5 @@
 use super::*;
-use crate::components::{Menu, MenuEntry, MenuItemSpec};
+use ui_kit::components::{Menu, MenuEntry, MenuItemSpec};
 
 #[derive(Clone, Copy)]
 enum TabAction {
@@ -111,7 +111,7 @@ impl Shell {
                 })
             })
             .collect();
-        crate::components::floating_tree(anchor, point(px(0.), px(0.))).child(
+        ui_kit::components::floating_tree(anchor, point(px(0.), px(0.))).child(
             div()
                 .on_mouse_down_out(cx.listener(|this, _, _, cx| {
                     this.tab_context = None;

@@ -203,7 +203,8 @@ fn unresolved_task_context_preserves_execution_until_the_view_is_confirmed() {
 
 #[test]
 fn missing_terminal_resource_owner_never_falls_back_to_current_task_record() {
-    use desktop_client::{ConversationRecord, RestoredTerminal};
+    use desktop_client::ConversationRecord;
+    use terminal_state::RestoredTerminal;
     let a = ConversationId::new("task-a");
     let b = ConversationId::new("task-b");
     let record = |task: ConversationId, resource: &str| ConversationRecord {

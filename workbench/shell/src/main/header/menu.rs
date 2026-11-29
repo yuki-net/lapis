@@ -1,8 +1,6 @@
-use crate::{
-    HeaderMenuSection as MenuId,
-    components::{Menu, MenuEntry, MenuItemSpec, Popup, PopupPlacement, PopupScope},
-};
+use crate::HeaderMenuSection as MenuId;
 use gpui::ElementId;
+use ui_kit::components::{Menu, MenuEntry, MenuItemSpec, Popup, PopupPlacement, PopupScope};
 
 use super::*;
 use menu_definition::{MenuItemDefinition, ROOT_MENUS, items};
@@ -110,7 +108,7 @@ impl Shell {
                             row.on_click(cx.listener(move |this, _, window, cx| {
                                 this.toggle_panel_visibility(panel_id.clone(), cx);
                                 this.close_header_menu(cx);
-                                crate::gpui_compat::focus(window, &this.focus_handle, cx);
+                                ui_kit::gpui_compat::focus(window, &this.focus_handle, cx);
                             }))
                             .into_any_element()
                         },

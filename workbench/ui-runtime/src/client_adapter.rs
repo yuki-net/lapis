@@ -311,7 +311,7 @@ pub struct PersistedView {
     pub document: Option<(DocumentId, std::ops::Range<usize>, usize, f32, f32)>,
     pub layout: ConversationViewState,
     pub execution: Option<editor_core::ExecutionId>,
-    pub terminals: Vec<desktop_client::RestoredTerminal>,
+    pub terminals: Vec<terminal_state::RestoredTerminal>,
     pub terminal_owner: Option<editor_core::ConversationId>,
     pub input: Option<String>,
 }

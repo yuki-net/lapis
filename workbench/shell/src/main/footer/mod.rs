@@ -1,5 +1,5 @@
 use super::*;
-use crate::components::{ButtonSize, button};
+use ui_kit::components::{ButtonSize, button};
 
 impl Shell {
     pub(super) fn render_footer(&self, cx: &mut Context<Self>) -> impl IntoElement {

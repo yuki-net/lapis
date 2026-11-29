@@ -1,9 +1,8 @@
-use desktop_client::{
-    ConversationSession, EditorSession, SourceRole, TerminalSession, WorkspaceDialog,
-};
+use desktop_client::{ConversationSession, EditorSession, SourceRole, WorkspaceDialog};
 use host::BackendHost;
 use persistence::{LocalConversationRepository, LocalWorkspaceStateRepository};
 use std::{path::PathBuf, sync::Arc};
+use terminal_state::TerminalSession;
 
 struct NoDialog;
 
@@ -93,7 +92,7 @@ fn resolving_selected_task_keeps_dirty_editor_and_running_terminal_context() {
         Some(&terminal)
     );
     let terminal_b = terminals.start(&other, 80, 24).unwrap();
-    let bound = desktop_client::RestoredTerminal {
+    let bound = terminal_state::RestoredTerminal {
         id: Some(terminal_b.clone()),
         cwd: other.clone(),
         status: terminal::TerminalStatus::Running,

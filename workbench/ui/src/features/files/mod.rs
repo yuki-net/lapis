@@ -16,9 +16,10 @@ pub(super) fn descriptor() -> FeatureDescriptor {
         ))
         .requires("workspace.files.read")
 }
-use crate::{client_adapter::ClientSnapshot, commands::UiCommand, theme};
+use crate::{client_adapter::ClientSnapshot, commands::UiCommand};
 use gpui::{Context, Render, Window, div, prelude::*, px};
 use std::{collections::HashSet, path::PathBuf};
+use ui_kit::theme;
 use workspace::{FileEntry, FileEntryKind};
 
 pub(crate) struct FilesFeature {

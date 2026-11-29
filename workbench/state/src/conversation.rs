@@ -7,6 +7,7 @@ use std::{
     sync::Arc,
 };
 use terminal::TerminalSnapshot;
+use terminal_state::RestoredTerminal;
 use workspace::WorkspaceError;
 
 fn new_conversation_id() -> Result<ConversationId, WorkspaceError> {

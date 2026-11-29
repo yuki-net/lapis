@@ -1,5 +1,5 @@
 use crate::HeaderMenuSection as MenuId;
-use crate::components::IconName;
+use ui_kit::components::IconName;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MenuAction {

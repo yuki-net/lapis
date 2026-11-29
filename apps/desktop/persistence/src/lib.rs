@@ -532,12 +532,11 @@ fn atomic_json_write(path: &Path, value: &impl Serialize) -> Result<(), Workspac
 
 #[cfg(test)]
 mod tests {
-    use desktop_client::{
-        ConversationViewState, DocumentViewState, RestoredTerminal, WorkspaceViewState,
-    };
+    use desktop_client::{ConversationViewState, DocumentViewState, WorkspaceViewState};
     use editor_core::DocumentId;
     use editor_core::ExecutionId;
     use terminal::TerminalStatus;
+    use terminal_state::RestoredTerminal;
     use workbench::VersionedViewState;
 
     use super::*;

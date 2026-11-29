@@ -1,5 +1,5 @@
-use crate::theme;
 use gpui::{Context, Render, Window, div, prelude::*, px};
+use ui_kit::theme;
 pub(crate) struct PreviewFeature {
     text: String,
 }

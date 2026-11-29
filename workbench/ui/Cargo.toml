@@ -23,6 +23,7 @@ document = { path = "../../protocol/types/document" }
 editor-core = { path = "../../protocol/types/editor-core" }
 extension-ui-contract = { path = "../../protocol/types/extension-ui" }
 git = { package = "git-contract", path = "../../extensions/git/contract" }
+git-state = { path = "../../extensions/git/state" }
 git-ui = { path = "../../extensions/git/ui" }
 language = { path = "../../protocol/types/language" }
 localization = { path = "../../protocol/types/localization" }
@@ -30,6 +31,7 @@ process = { path = "../../protocol/types/process" }
 settings = { path = "../../protocol/types/settings" }
 task = { path = "../../protocol/types/task" }
 terminal = { package = "terminal-contract", path = "../../extensions/terminal/contract" }
+terminal-state = { path = "../../extensions/terminal/state" }
 terminal-ui = { path = "../../extensions/terminal/ui" }
 workspace = { path = "../../protocol/types/workspace" }
 ui-runtime = { path = "../ui-runtime" }

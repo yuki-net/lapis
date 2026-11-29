@@ -1,8 +1,10 @@
 use desktop_client::{
-    ConversationSession, EditorSession, GitSession, ProcessSession, SettingsSession, TaskSession,
-    TerminalSession, WorkspaceSearchSession,
+    ConversationSession, EditorSession, ProcessSession, SettingsSession, TaskSession,
+    WorkspaceSearchSession,
 };
+use git_state::GitSession;
 use gpui::{App, AppContext, Application};
+use terminal_state::TerminalSession;
 
 use crate::root::DesktopRoot;
 
@@ -270,7 +272,7 @@ pub fn init_tracing() {
 #[cfg(not(target_family = "wasm"))]
 pub fn initialize(cx: &mut App, services: &DesktopServices) {
     let settings = services.settings.settings();
-    crate::theme::init(
+    ui_kit::theme::init(
         &extension_ui_contract::ThemeId::new(settings.theme().to_owned()),
         settings.syntax_theme(),
         cx,
@@ -431,9 +433,14 @@ pub fn open_desktop_window(
     );
     if let Err(error) = result {
         tracing::error!(target: "lapis::app", "Windowを開けませんでした: {error}");
-        let mut locale = crate::localization::Localizer::bundled();
+        let mut locale = ui_kit::localization::Localizer::bundled();
         locale.set_active(&locale_id);
         let title = locale.resolve(&localization::MessageId::new("notification.error.window"));
-        crate::notification::publish_error(cx, "window.creation_failed", &title, error.to_string());
+        ui_kit::notification::publish_error(
+            cx,
+            "window.creation_failed",
+            &title,
+            error.to_string(),
+        );
     }
 }

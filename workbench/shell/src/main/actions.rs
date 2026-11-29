@@ -117,7 +117,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         self.toggle_zone(position, cx);
-        crate::gpui_compat::focus(window, &self.focus_handle, cx);
+        ui_kit::gpui_compat::focus(window, &self.focus_handle, cx);
         self.shell.command_palette_open = false;
         self.refresh_feature_activation(cx);
         cx.notify();
@@ -149,7 +149,7 @@ impl Shell {
         let _ = self
             .shell
             .layout
-            .move_tab_to_zone(position, tab, crate::time::Instant::now());
+            .move_tab_to_zone(position, tab, ui_kit::time::Instant::now());
         self.refresh_feature_activation(cx);
         cx.notify();
     }
@@ -186,7 +186,7 @@ impl Shell {
         if let Ok(panel_id) = self.shell.layout.move_tab_to_zone(
             ZonePosition::Bottom,
             tab.clone(),
-            crate::time::Instant::now(),
+            ui_kit::time::Instant::now(),
         ) {
             self.focus_tab(&panel_id, &tab);
         }
@@ -221,7 +221,7 @@ impl Shell {
     ) {
         self.open_view_in_zone(position, view.clone(), cx);
         self.shell.focused_panel = self.shell.layout.find_tab(&PanelTab::tool(view));
-        crate::gpui_compat::focus(window, &self.focus_handle, cx);
+        ui_kit::gpui_compat::focus(window, &self.focus_handle, cx);
     }
 
     pub fn request_zone_open_with_duration(
@@ -258,7 +258,7 @@ impl Shell {
         self.shell.tool_picker = Some(PickerTarget::Panel(panel_id));
         self.shell.tool_picker_anchor = anchor;
         self.shell.set_tool_picker_query(String::new());
-        crate::gpui_compat::focus(window, &self.focus_handle, cx);
+        ui_kit::gpui_compat::focus(window, &self.focus_handle, cx);
         cx.notify();
     }
 
@@ -275,7 +275,7 @@ impl Shell {
         self.shell.tool_picker = Some(PickerTarget::Zone(position));
         self.shell.tool_picker_anchor = anchor;
         self.shell.set_tool_picker_query(String::new());
-        crate::gpui_compat::focus(window, &self.focus_handle, cx);
+        ui_kit::gpui_compat::focus(window, &self.focus_handle, cx);
         cx.notify();
     }
 
@@ -388,7 +388,7 @@ impl Shell {
         }
         self.shell
             .layout
-            .remove_tab(panel_id, tab, crate::time::Instant::now());
+            .remove_tab(panel_id, tab, ui_kit::time::Instant::now());
         self.schedule_empty_close(panel_id.clone(), cx);
         self.feature_registry
             .close_view_instance(&tab.instance_id());
@@ -420,7 +420,7 @@ impl Shell {
     pub fn close_tool_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.shell.tool_picker.take().is_some() {
             self.shell.set_tool_picker_query(String::new());
-            crate::gpui_compat::focus(window, &self.focus_handle, cx);
+            ui_kit::gpui_compat::focus(window, &self.focus_handle, cx);
             cx.notify();
         }
     }
@@ -467,7 +467,7 @@ impl Shell {
             PickerTarget::Zone(position) => self
                 .shell
                 .layout
-                .move_tab_to_zone(position, tab, crate::time::Instant::now())
+                .move_tab_to_zone(position, tab, ui_kit::time::Instant::now())
                 .map(|id| {
                     self.shell.focused_panel = Some(id);
                 })
@@ -479,7 +479,7 @@ impl Shell {
         self.synchronize_view_instances(cx);
         self.shell.tool_picker = None;
         self.shell.set_tool_picker_query(String::new());
-        crate::gpui_compat::focus(window, &self.focus_handle, cx);
+        ui_kit::gpui_compat::focus(window, &self.focus_handle, cx);
         self.refresh_feature_activation(cx);
         cx.notify();
     }
@@ -632,7 +632,7 @@ impl Shell {
         match self
             .shell
             .layout
-            .drop_tab(&source, &tab, &target, size, crate::time::Instant::now())
+            .drop_tab(&source, &tab, &target, size, ui_kit::time::Instant::now())
         {
             Ok(destination) => {
                 self.shell.focused_panel = Some(destination);
@@ -745,7 +745,7 @@ mod visibility_tests {
     #[gpui::test]
     fn notification_open_reuses_and_activates_the_right_zone_tab(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
-            crate::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
         });
         let window = cx.add_window(|_, cx| {
             let document = cx.new(|_| Empty);
@@ -814,7 +814,7 @@ mod visibility_tests {
     #[gpui::test]
     fn header_notification_button_opens_and_reuses_tab(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
-            crate::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
         });
         let (shell, visual) = cx.add_window_view(|_, cx| {
             let document = cx.new(|_| Empty);
@@ -860,7 +860,7 @@ mod visibility_tests {
     #[gpui::test]
     fn empty_side_zones_reopen_by_command_without_opening_picker(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
-            crate::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
         });
         let window = cx.add_window(|_, cx| {
             let document = cx.new(|_| Empty);
@@ -881,7 +881,7 @@ mod visibility_tests {
                     let tab = PanelTab::tool(format!("fixture-{position:?}"));
                     let id = shell.shell.layout.open_tab(position, tab.clone()).unwrap();
                     let tabs = shell.shell.layout.panel(&id).unwrap().tabs.clone();
-                    let now = crate::time::Instant::now();
+                    let now = ui_kit::time::Instant::now();
                     for tab in tabs {
                         assert!(shell.shell.layout.remove_tab(&id, &tab, now));
                     }
@@ -1027,7 +1027,7 @@ mod visibility_tests {
                             edge: PanelEdge::Right,
                         },
                         (600.0, 400.0),
-                        crate::time::Instant::now(),
+                        ui_kit::time::Instant::now(),
                     )
                     .unwrap();
                 let placements = shell.shell.layout.placements();

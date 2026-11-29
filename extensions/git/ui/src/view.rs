@@ -1321,10 +1321,10 @@ index 1111111..2222222 100644
 #[cfg(all(test, debug_assertions))]
 mod reachability_tests {
     use super::*;
-    use desktop_client::GitSession;
     use editor_core::{TaskId, WorkspaceId};
     use extension_ui_contract::ThemeId;
     use git::{GitDiffSnapshot, GitRepositorySnapshot, GitSnapshot, WorktreeSnapshot};
+    use git_state::GitSession;
 
     struct Backend;
 
@@ -1444,7 +1444,7 @@ mod reachability_tests {
                 files: Vec::new(),
             },
         )];
-        feature.snapshot.inspection = Some(desktop_client::GitDiffSelection {
+        feature.snapshot.inspection = Some(git_state::GitDiffSelection {
             worktree: Some(TaskId::new("wt-a")),
             repository_id: None,
             path: "src/staged.rs".into(),

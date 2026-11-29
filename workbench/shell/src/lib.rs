@@ -4,6 +4,9 @@
 //! implementations (views and their domain binding) live in `desktop-ui` and are
 //! supplied through the feature registry.
 
+// edition 2024 では `mod main;` の special_module_name 警告が crate 単位で出るため、
+// crate 全体で許可する（item への #[allow] では間に合わない）。`mod main;` を持てるのは
+// lib crate だけなので、この許可は lib crate にだけ適用される。
 #![allow(special_module_name)]
 
 #[cfg(target_family = "wasm")]
@@ -19,7 +22,6 @@ pub mod extension_ui;
 pub mod file_display;
 pub mod ids;
 mod layout;
-#[allow(special_module_name)]
 pub mod main;
 mod panel;
 mod panel_layout;
@@ -43,9 +45,6 @@ pub use state::{
     HeaderMenuSection, PanelSpanTransition, PickerTarget, ResizeMode, ResizeTarget, ShellState,
 };
 pub use tab_state::{DraggedPanelTab, PanelId, PanelTab, ViewInstanceId};
-
-pub use ui_kit as kit;
-pub use ui_kit::{components, gpui_compat, localization, notification, theme, time, timer, tokens};
 
 /// Workspace selection candidate shown in the connection menu.
 #[derive(Clone, Debug, PartialEq, Eq)]

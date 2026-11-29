@@ -13,10 +13,10 @@ use crate::{
     client_adapter::{ClientSnapshot, ClientWorker, DocumentClient},
     components::{ScrollAxis, ScrollState, scroll_viewport},
     features::id,
-    theme,
 };
 use document::{Document, DocumentConnection, DocumentError};
 use editor_core::DocumentId;
+use ui_kit::theme;
 mod actions;
 mod canvas;
 mod input;

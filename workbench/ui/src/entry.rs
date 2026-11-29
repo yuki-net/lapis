@@ -40,7 +40,7 @@ pub fn boot(
         .add_fonts(fonts)
         .expect("起動時にフォントを読み込めません");
     let settings = services.settings.settings();
-    crate::theme::init(
+    ui_kit::theme::init(
         &extension_ui_contract::ThemeId::new(settings.theme().to_owned()),
         settings.syntax_theme(),
         cx,

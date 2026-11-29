@@ -377,7 +377,7 @@ mod tests {
                         edge: direction,
                     },
                     (800.0, 600.0),
-                    crate::time::Instant::now(),
+                    ui_kit::time::Instant::now(),
                 )
                 .unwrap();
             let preview = PanelTab::tool(crate::ids::VIEW_PREVIEW);
@@ -392,7 +392,7 @@ mod tests {
                         edge: direction,
                     },
                     (800.0, 600.0),
-                    crate::time::Instant::now(),
+                    ui_kit::time::Instant::now(),
                 )
                 .unwrap();
             shell

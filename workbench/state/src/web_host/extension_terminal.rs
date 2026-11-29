@@ -17,10 +17,8 @@ use terminal::{
 };
 
 use super::{BACKEND, SWITCHING, TerminalOutputStream};
-use crate::{
-    terminal_extension::{v1, web_projection::Projection},
-    web_switch::{terminal_relative_cwd, validate_terminal_sessions},
-};
+use crate::web_switch::{terminal_relative_cwd, validate_terminal_sessions};
+use terminal_state::terminal_extension::{v1, web_projection::Projection};
 
 pub struct ExtensionTerminalUpdate {
     pub screen: TerminalScreen,

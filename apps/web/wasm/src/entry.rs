@@ -7,15 +7,16 @@ use std::{
 };
 
 use desktop_client::{
-    ConversationRepository, ConversationSession, EditorSession, GitSession, SettingsSession,
-    TaskSession, TerminalSession, WorkspaceDialog, WorkspaceRepository, WorkspaceSearchSession,
-    WorkspaceStateRepository,
+    ConversationRepository, ConversationSession, EditorSession, SettingsSession, TaskSession,
+    WorkspaceDialog, WorkspaceRepository, WorkspaceSearchSession, WorkspaceStateRepository,
 };
 use document::DocumentConnection;
 use git::GitConnection;
+use git_state::GitSession;
 use settings::SettingsRepository;
 use task::TaskConnection;
 use terminal::TerminalBackend;
+use terminal_state::TerminalSession;
 use wasm_bindgen::prelude::*;
 use workspace::WorkspaceSearchBackend;
 

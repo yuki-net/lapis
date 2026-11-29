@@ -11,15 +11,11 @@ mod devtools;
 mod entry;
 #[cfg(not(target_family = "wasm"))]
 pub(crate) use ui_runtime::extension_loading;
-pub use workbench_shell::extension_ui;
 mod features;
 pub(crate) use ui_kit::gpui_compat;
 #[cfg(all(feature = "hot-reload", debug_assertions))]
 mod hot_reload;
 pub mod keymap;
-pub use ui_kit as kit;
-pub use ui_kit::localization;
-pub use ui_kit::notification;
 mod root;
 pub(crate) use ui_kit::time;
 pub(crate) use ui_kit::timer;
@@ -29,7 +25,6 @@ pub(crate) use workbench_shell::workbench;
 
 pub(crate) use desktop::window_host;
 pub(crate) use ui_kit::components;
-pub use ui_kit::{theme, tokens};
 
 pub use app::{ConnectionIdentity, DesktopServices, InitialView, UpdaterHandle, WorkspaceOption};
 #[cfg(not(target_family = "wasm"))]

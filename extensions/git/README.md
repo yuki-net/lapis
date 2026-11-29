@@ -6,8 +6,8 @@ Git の wire 契約、Host 実装、Client の画面と状態を配置する領�
 
 - `contract/`（crate `git-contract`、参照名 `git`）: `protocol/types/git` の DTO を再エクスポートし、`GitConnection` port の正本となる。
 - `adapter/`（crate `local-git`）: `GitConnection` port の CLI 実装とリポジトリ監視。Host の Composition Root が組み立てる。
-- `ui/`（crate `git-ui`）: Git / Changes Feature の画面と表示状態。`desktop-ui` は `features::git` のパスを保つため `git_ui` を再エクスポートする。
-- `state/`（crate `git-state`）: Git の Client 状態（`GitSession` と差分選択）。`desktop-client` は `extensions::git` の公開パスを保つため `git_state` を再エクスポートする。
+- `ui/`（crate `git-ui`）: Git / Changes Feature の画面と表示状態。`desktop-ui` は内部で `features::git` として参照する。
+- `state/`（crate `git-state`）: Git の Client 状態（`GitSession` と差分選択）。利用側は `git_state` を直接参照する。
 
 ## ディレクトリ規約の判断
 

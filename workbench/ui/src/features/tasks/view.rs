@@ -1,11 +1,9 @@
 use super::labels::{event_text, mode_label, status_label};
 use super::state::{TasksFeature, task_status_color, truncate_chars};
-use crate::{
-    components::{ScrollAxis, action_button, panel_empty_state, scroll_viewport},
-    theme,
-};
+use crate::components::{ScrollAxis, action_button, panel_empty_state, scroll_viewport};
 use gpui::{Context, Render, Window, div, prelude::*, px};
 use task::{ExecutionStatus, TaskControl, TaskMode};
+use ui_kit::theme;
 
 impl TasksFeature {
     pub(super) fn render_assistant_content(&self, cx: &mut Context<Self>) -> gpui::Div {

@@ -1,5 +1,5 @@
 use super::*;
-use crate::components::{
+use ui_kit::components::{
     Menu, MenuEntry, MenuItemSpec, Popup, PopupPlacement, PopupScope, header_button,
 };
 
@@ -24,7 +24,7 @@ impl Shell {
         .on_click(cx.listener(|this, _, window, cx| {
             this.toggle_header_popup(super::HeaderPopup::Workspace, cx);
             if this.shell.workspace_menu_open {
-                crate::gpui_compat::focus(window, &this.focus_handle, cx);
+                ui_kit::gpui_compat::focus(window, &this.focus_handle, cx);
             }
         }));
         let popup = Popup::new(trigger, PopupPlacement::BelowStart, PopupScope::default())
