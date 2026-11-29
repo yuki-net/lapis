@@ -1,7 +1,11 @@
-//! Terminal の値・wire DTO の正本。
+//! Terminal の値・wire DTO・`TerminalBackend` port の正本。
 //!
-//! Host と Client が共有する Terminal の状態・delta・入力・snapshot を定義する。
-//! `TerminalBackend` port は `extensions/terminal/contract` が持ち、この crate を再エクスポートする。
+//! Host と Client が共有する Terminal の状態・delta・入力・snapshot と、
+//! backend への操作を定義する `TerminalBackend` port を持つ。
+
+mod backend;
+
+pub use backend::TerminalBackend;
 
 use std::{collections::BTreeMap, fmt, path::PathBuf};
 

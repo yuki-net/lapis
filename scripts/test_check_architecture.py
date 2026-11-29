@@ -26,12 +26,12 @@ class ArchitectureTests(unittest.TestCase):
     def test_host_reaches_terminal_host_and_adapter(self):
         """Host は Terminal の runtime と Host 実装へ依存できる。"""
         metadata = {
-            "workspace_members": ["host", "client-api", "terminal-contract", "terminal-host"],
+            "workspace_members": ["host", "client-api", "git-contract", "terminal-host"],
             "packages": [
                 package("host", "host/app", ["client-api"]),
-                package("client-api", "protocol/wire/client-api", ["terminal-contract"]),
-                package("terminal-contract", "extensions/terminal/contract"),
-                package("terminal-host", "extensions/terminal/host", ["terminal-contract"]),
+                package("client-api", "protocol/wire/client-api", ["git-contract"]),
+                package("git-contract", "extensions/git/contract"),
+                package("terminal-host", "extensions/terminal/host", ["git-contract"]),
             ],
         }
         self.assertEqual(check(metadata, {}), [])
@@ -41,7 +41,7 @@ class ArchitectureTests(unittest.TestCase):
             package(
                 "local-terminal",
                 "extensions/terminal/adapter",
-                ["terminal-contract", "terminal-host"],
+                ["git-contract", "terminal-host"],
             )
         )
         self.assertEqual(check(metadata, {}), [])
@@ -273,27 +273,27 @@ class ArchitectureTests(unittest.TestCase):
     def test_extension_role_directories_keep_their_layer(self):
         """自己完結した拡張でも `host` は runtime、`adapter` は infrastructure として検査する。"""
         self.metadata["workspace_members"].extend(
-            ["terminal-contract", "terminal-state", "local-terminal"]
+            ["git-contract", "terminal-state", "local-terminal"]
         )
         self.metadata["packages"].extend([
-            package("terminal-contract", "extensions/terminal/contract"),
-            package("terminal-state", "extensions/terminal/host", ["terminal-contract"]),
+            package("git-contract", "extensions/git/contract"),
+            package("terminal-state", "extensions/terminal/host", ["git-contract"]),
             package(
                 "local-terminal",
                 "extensions/terminal/adapter",
-                ["terminal-contract"],
+                ["git-contract"],
             ),
         ])
         self.assertEqual(check(self.metadata, {}), [])
 
     def test_extension_contract_cannot_depend_on_host_state(self):
-        self.metadata["workspace_members"].extend(["terminal-contract", "terminal-state"])
+        self.metadata["workspace_members"].extend(["git-contract", "terminal-state"])
         self.metadata["packages"].extend([
-            package("terminal-contract", "extensions/terminal/contract", ["terminal-state"]),
+            package("git-contract", "extensions/git/contract", ["terminal-state"]),
             package("terminal-state", "extensions/terminal/host"),
         ])
         self.assertIn(
-            "terminal-contract -> terminal-state",
+            "git-contract -> terminal-state",
             "\n".join(check(self.metadata, {})),
         )
 

@@ -65,7 +65,7 @@
     "host/transport/web/src/oidc.rs": 885,
     "protocol/types/document/src/lib.rs": 630,
     "protocol/types/settings/src/catalog.rs": 507,
-    "protocol/types/terminal/src/lib.rs": 637,
+    "protocol/types/terminal/src/lib.rs": 641,
     "protocol/types/workbench/src/lib.rs": 829,
     "protocol/wire-client/src/browser.rs": 602,
     "protocol/wire-client/src/lib.rs": 518,

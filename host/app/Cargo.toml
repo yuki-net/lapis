@@ -23,7 +23,7 @@ extensions-entry = { path = "../extensions-entry" }
 extension-ui-contract = { path = "../../protocol/types/extension-ui" }
 extension-runtime = { path = "../adapters/extension-runtime", default-features = false }
 local-terminal = { path = "../../extensions/terminal/adapter" }
-terminal = { package = "terminal-contract", path = "../../extensions/terminal/contract" }
+terminal = { package = "terminal-types", path = "../../protocol/types/terminal" }
 semver = "1"
 client-api = { path = "../../protocol/wire/client-api" }
 platform = { path = "../adapters/local" }

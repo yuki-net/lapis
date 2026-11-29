@@ -2194,8 +2194,8 @@ dependencies = [
  "settings",
  "task",
  "tempfile",
- "terminal-contract",
  "terminal-state",
+ "terminal-types",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
@@ -2238,8 +2238,8 @@ dependencies = [
  "subsecond",
  "syntect",
  "task",
- "terminal-contract",
  "terminal-state",
+ "terminal-types",
  "terminal-ui",
  "tracing",
  "tracing-subscriber",
@@ -4422,7 +4422,7 @@ dependencies = [
  "sysinfo",
  "task",
  "tempfile",
- "terminal-contract",
+ "terminal-types",
  "time",
  "tokio",
  "tokio-tungstenite",
@@ -5199,8 +5199,8 @@ dependencies = [
  "sysinfo",
  "task",
  "tempfile",
- "terminal-contract",
  "terminal-state",
+ "terminal-types",
  "winresource",
  "wire",
  "workbench",
@@ -5497,9 +5497,9 @@ dependencies = [
  "local-process",
  "portable-pty",
  "process",
- "terminal-contract",
  "terminal-host",
  "terminal-renderer",
+ "terminal-types",
 ]
 
 [[package]]
@@ -6746,8 +6746,8 @@ dependencies = [
  "serde_json",
  "settings",
  "tempfile",
- "terminal-contract",
  "terminal-state",
+ "terminal-types",
  "workbench",
  "workspace",
 ]
@@ -9273,14 +9273,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "terminal-contract"
-version = "0.1.0"
-dependencies = [
- "futures-channel",
- "terminal-types",
-]
-
-[[package]]
 name = "terminal-host"
 version = "0.1.0"
 dependencies = [
@@ -9294,7 +9286,7 @@ dependencies = [
 name = "terminal-portable-renderer"
 version = "0.1.0"
 dependencies = [
- "terminal-contract",
+ "terminal-types",
  "vt100",
 ]
 
@@ -9302,7 +9294,7 @@ dependencies = [
 name = "terminal-renderer"
 version = "0.1.0"
 dependencies = [
- "terminal-contract",
+ "terminal-types",
  "wezterm-surface",
  "wezterm-term",
 ]
@@ -9320,16 +9312,17 @@ name = "terminal-state"
 version = "0.1.0"
 dependencies = [
  "serde",
- "terminal-contract",
  "terminal-portable-renderer",
  "terminal-renderer",
  "terminal-session-api",
+ "terminal-types",
 ]
 
 [[package]]
 name = "terminal-types"
 version = "0.1.0"
 dependencies = [
+ "futures-channel",
  "serde",
  "serde_json",
 ]
@@ -9346,8 +9339,8 @@ dependencies = [
  "gpui-pre",
  "serde_json",
  "settings",
- "terminal-contract",
  "terminal-state",
+ "terminal-types",
  "ui-kit",
  "ui-runtime",
  "workbench-shell",
@@ -10009,8 +10002,8 @@ dependencies = [
  "gpui-pre",
  "serde_json",
  "settings",
- "terminal-contract",
  "terminal-state",
+ "terminal-types",
  "ui-kit",
  "workspace",
 ]
@@ -10929,8 +10922,8 @@ dependencies = [
  "serde_json",
  "settings",
  "task",
- "terminal-contract",
  "terminal-state",
+ "terminal-types",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",

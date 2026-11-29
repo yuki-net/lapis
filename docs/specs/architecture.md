@@ -19,8 +19,8 @@ scripts/check_architecture.py は crate 間の依存方向に加え、Desktop La
 | `protocol/wire/client-api/` | request/response/event、revision、認可可能な操作契約 | OS 実装、Client の画面構成 |
 | `protocol/wire/dto/` | Transport 固有の wire DTO | domain の規則、Client の画面構成 |
 | `extensions/git/` | Git 拡張の `contract/` は wire 契約（`protocol/types/git` の DTO を再エクスポート）、`adapter/` は Host 実装（CLI 操作・監視）、`ui/` は crate `git-ui`（`desktop-ui` は内部で `features::git` として参照する）、`state/` は crate `git-state`（利用側が直接参照する） | 拡張の実装判断、Client の画面構成 |
-| `protocol/types/terminal/` | Terminal の値・wire DTO（状態・delta・入力・snapshot）の正本 | `TerminalBackend` port、PTY 実装、Client の Window・Panel・Tab の正規状態 |
-| `extensions/terminal/` | Terminal の `contract/` は `TerminalBackend` port を持ち `protocol/types/terminal` を再エクスポート、`host/` はセッション判断、`adapter/` は PTY と Host 側セッションサービス、`renderer/` と `portable-renderer/` はクライアント側の画面モデル、`ui/` は crate `terminal-ui`（`desktop-ui` は内部で `features::terminal` として参照する）、`state/` は crate `terminal-state`（利用側が直接参照する）、`extension.json` / `contributions.json` / `views.json` は設定・翻訳・表示の宣言 | Client の Window・Panel・Tab の正規状態 |
+| `protocol/types/terminal/` | Terminal の値・wire DTO（状態・delta・入力・snapshot）と `TerminalBackend` port の正本 | PTY 実装、Client の Window・Panel・Tab の正規状態 |
+| `extensions/terminal/` | Terminal の `host/` はセッション判断、`adapter/` は PTY と Host 側セッションサービス、`renderer/` と `portable-renderer/` はクライアント側の画面モデル、`ui/` は crate `terminal-ui`（`desktop-ui` は内部で `features::terminal` として参照する）、`state/` は crate `terminal-state`（利用側が直接参照する）、`extension.json` / `contributions.json` / `views.json` は設定・翻訳・表示の宣言 | Client の Window・Panel・Tab の正規状態 |
 | `protocol/wire-client/` | Client共通の非同期要求・応答照合と接続世代 | UI、具体的な通信経路 |
 | `host/application/` | 操作と判断、port による外部連携 | GPUI、OS 固有 API |
 | `host/runtime/` | 正規状態、操作の直列化、購読・revision・実行資源の寿命 | Window、Panel、focus |
@@ -56,9 +56,9 @@ scripts/check_architecture.py は crate 間の依存方向に加え、Desktop La
 
 - ID は `protocol/types/editor-core` に集約する（`ProjectId` / `WorkspaceId` / `ConversationId` / `DocumentId` / `TaskId` / `ExecutionId`）。複数機能が同じ ID を参照するため、機能別 crate へ分散させない。
 - 状態・値・エラーは各機能の domain crate（`document` / `git` / `task` / `workspace` / `workbench` / `settings` など）が所有する。機能をまたぐ移動は、複数 crate が同じ型を必要とする場合だけ行う。
-- 拡張へ自己完結させる機能は、型・port を自分の contract crate が正本として持つ。Terminal は値・wire DTO を `protocol/types/terminal` が所有し、`extensions/terminal/contract` は `TerminalBackend` port を持ってそれらを再エクスポートする。正本が二重にならないよう、移動は正本の移送と同じ PR で完結させる。
+- 拡張へ自己完結させる機能は、型・port を自分の contract crate が正本として持つ。Terminal は値・wire DTO と `TerminalBackend` port を `protocol/types/terminal` が正本として持つ。正本が二重にならないよう、移動は正本の移送と同じ PR で完結させる。
 - 自己完結した拡張は `extensions/<機能>/` の下を役割ディレクトリで分ける。`contract/` は契約、`host/` は Host 側の正規状態、`adapter/` は OS に触れる具体実装、`assets/` は拡張が配布する固定データを置く。役割を追加するときは、その領域の README に「誰が何を判断するために置くか」を書いてから増やす。層の意味は拡張の中でも変えない（`host/` は runtime、`adapter/` は infrastructure として依存検査する）。役割ディレクトリに未登録のサブディレクトリへ crate を置くと依存検査がエラーになる。
-- port（`WorkspaceRepository` / `TerminalBackend` / `GitBackend` / `TaskBackend` / `WorkspaceSearchBackend` / `DocumentRepository` / `WorkbenchConnection` / `SettingsRepository`）は、実装ではなく利用側が正本を持つ crate に置く。`TerminalBackend` は `extensions/terminal/contract`、それ以外は各機能の domain crate が持つ。実装は `host/adapters/*`、および自己完結した拡張の `extensions/<機能>/host` / `extensions/<機能>/adapter` が持つ。
+- port（`WorkspaceRepository` / `TerminalBackend` / `GitBackend` / `TaskBackend` / `WorkspaceSearchBackend` / `DocumentRepository` / `WorkbenchConnection` / `SettingsRepository`）は、実装ではなく利用側が正本を持つ crate に置く。`TerminalBackend` は `protocol/types/terminal`、それ以外は各機能の domain crate が持つ。実装は `host/adapters/*`、および自己完結した拡張の `extensions/<機能>/host` / `extensions/<機能>/adapter` が持つ。
 - 追加の集約は行わない。現状の配置で「どの crate が正本か」が一意になっており、統合すると domain 間の依存が増えるだけで判断材料が増えない。
 
 ### `host/application` を独立させない

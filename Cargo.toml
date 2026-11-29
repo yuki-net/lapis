@@ -25,7 +25,6 @@ members = [
     "extensions/git/ui",
     "extensions/terminal/adapter",
     "extensions/terminal/api",
-    "extensions/terminal/contract",
     "extensions/terminal/host",
     "extensions/terminal/portable-renderer",
     "extensions/terminal/renderer",

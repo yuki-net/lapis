@@ -6,6 +6,7 @@ description.workspace = true
 license.workspace = true
 
 [dependencies]
+futures-channel = "0.3"
 serde.workspace = true
 
 [dev-dependencies]

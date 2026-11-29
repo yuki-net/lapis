@@ -84,7 +84,9 @@ PATH_RULES = [
     (["clients/transport/"], {"rust_core", "host", "desktop", "web"}),
 
     # Extensions。
-    # 拡張の contract は Client からも参照するため両 surface を検証する。
+    # Terminal の契約は protocol/types/terminal へ移したため、新 path は
+    # protocol/types/ の規則（同じ面）に当たる。ここは移設前の path の
+    # 削除差分を同じ面へ割り当てるために残す。
     # Terminal 拡張は役割ごとに影響する surface が異なるため、契約と実装を
     # 分ける（実装は PTY を含み wasm でビルドしない）。
     (["extensions/terminal/contract/"], {"rust_core", "host", "desktop", "web"}),

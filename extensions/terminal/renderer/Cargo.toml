@@ -6,6 +6,6 @@ description.workspace = true
 license.workspace = true
 
 [dependencies]
-terminal = { package = "terminal-contract", path = "../contract" }
+terminal = { package = "terminal-types", path = "../../../protocol/types/terminal" }
 wezterm-term.workspace = true
 wezterm-surface.workspace = true
