@@ -2,7 +2,7 @@
 
 機能を追加・移行する開発者が、状態の所有者と配置先を判断するための正本。
 
-scripts/check_architecture.py は crate 間の依存方向に加え、Desktop Layout の旧識別子、Feature からの viewport / user-agent / file_dialog 参照、Feature のスクロール直書き、crate をまたぐ同名の公開型を検査する。同名型を新たに増やす場合は重複として拒否される。
+scripts/check_architecture.py は crate 間の依存方向に加え、Desktop Layout の旧識別子、Feature からの viewport / user-agent / file_dialog 参照、Feature のスクロール直書き、crate をまたぐ同名の公開型、crate 外への `#[path]` 直接参照、未登録の拡張サブディレクトリを検査する。同名型を新たに増やす場合は重複として拒否される。
 
 | 領域 | 所有するもの | 所有しないもの |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ scripts/check_architecture.py は crate 間の依存方向に加え、Desktop La
 | `workbench/ui-runtime/` | Client の worker（`ClientWorker` / `ResponseGate`）、Host 共有 view の購読（`SessionViewHandle`）、設定の保存と購読（settings coordinator / sources）、拡張宣言の読み込み状態 | Feature の画面、Host の正規状態 |
 | `workbench/shell/` | Window / Panel / Tab の状態、Dock 配置、Shell の描画 | Feature の実装、Host の正規状態 |
 | `workbench/ui-kit/` | 共通 Widget、Theme / Token、通知・ローカライズの表示基盤、同梱フォント（Cascadia Mono）の family と読み込み | Feature 固有の画面、Host の判断 |
-| `tools/devtools/` | 開発時のみ使う Inspector・診断 UI（desktop-ui から `#[path]` で読み込む） | 製品の画面構成、Host の正規状態 |
+| `workbench/ui/src/devtools/` | 開発時のみ使う Inspector・診断 UI（debug・非 wasm の desktop-ui が crate 内 module として持つ。他領域のソースを `#[path]` で読み込まない） | 製品の画面構成、Host の正規状態 |
 | `tools/wasm-smoke/` | Web の端子・接続を検証する Wasm smoke クレート | 製品の画面構成、Host の正規状態 |
 | `apps/web/` | Web の Wasm entry（ページ起動、Host 接続、prototype backend）と配信ページ | Desktop と共通の UI 実装、Host の正規状態 |
 | `apps/launcher/` | staging 済み package の適用と本体の起動、および検証・staging の共通実装 | 更新モードの設定、同意の判断、アプリの実行 |
@@ -51,7 +51,7 @@ scripts/check_architecture.py は crate 間の依存方向に加え、Desktop La
 - ID は `protocol/types/editor-core` に集約する（`ProjectId` / `WorkspaceId` / `ConversationId` / `DocumentId` / `TaskId` / `ExecutionId`）。複数機能が同じ ID を参照するため、機能別 crate へ分散させない。
 - 状態・値・エラーは各機能の domain crate（`document` / `git` / `task` / `workspace` / `workbench` / `settings` など）が所有する。機能をまたぐ移動は、複数 crate が同じ型を必要とする場合だけ行う。
 - 拡張へ自己完結させる機能は、型・port を自分の contract crate が正本として持つ。Terminal は値・wire DTO を `protocol/types/terminal` が所有し、`extensions/terminal/contract` は `TerminalBackend` port を持ってそれらを再エクスポートする。正本が二重にならないよう、移動は正本の移送と同じ PR で完結させる。
-- 自己完結した拡張は `extensions/<機能>/` の下を役割ディレクトリで分ける。`contract/` は契約、`host/` は Host 側の正規状態、`adapter/` は OS に触れる具体実装、`assets/` は拡張が配布する固定データを置く。役割を追加するときは、その領域の README に「誰が何を判断するために置くか」を書いてから増やす。層の意味は拡張の中でも変えない（`host/` は runtime、`adapter/` は infrastructure として依存検査する）。
+- 自己完結した拡張は `extensions/<機能>/` の下を役割ディレクトリで分ける。`contract/` は契約、`host/` は Host 側の正規状態、`adapter/` は OS に触れる具体実装、`assets/` は拡張が配布する固定データを置く。役割を追加するときは、その領域の README に「誰が何を判断するために置くか」を書いてから増やす。層の意味は拡張の中でも変えない（`host/` は runtime、`adapter/` は infrastructure として依存検査する）。役割ディレクトリに未登録のサブディレクトリへ crate を置くと依存検査がエラーになる。
 - port（`WorkspaceRepository` / `TerminalBackend` / `GitBackend` / `TaskBackend` / `WorkspaceSearchBackend` / `DocumentRepository` / `WorkbenchConnection` / `SettingsRepository`）は、実装ではなく利用側が正本を持つ crate に置く。`TerminalBackend` は `extensions/terminal/contract`、それ以外は各機能の domain crate が持つ。実装は `host/adapters/*`、および自己完結した拡張の `extensions/<機能>/host` / `extensions/<機能>/adapter` が持つ。
 - 追加の集約は行わない。現状の配置で「どの crate が正本か」が一意になっており、統合すると domain 間の依存が増えるだけで判断材料が増えない。
 

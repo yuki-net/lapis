@@ -1,10 +1,18 @@
 import copy
-import re
 import tempfile
 from pathlib import Path
 import unittest
 
-from check_architecture import check, check_desktop_layout, check_duplicate_type_names
+from check_architecture import (
+    check,
+    check_desktop_layout,
+    check_direct_path_modules,
+    check_duplicate_type_names,
+    check_file_length,
+    file_length_errors,
+    read_file_length_baseline,
+    rust_line_counts,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -289,6 +297,77 @@ class ArchitectureTests(unittest.TestCase):
             "\n".join(check(self.metadata, {})),
         )
 
+    def test_registered_extension_role_directories_are_classified(self):
+        """EXTENSION_ROLES に登録された役割ディレクトリは暗黙のフォールバックなしで層を持つ。"""
+        for role in ("contract", "renderer", "portable-renderer", "api", "logic",
+                     "host", "adapter", "native", "ui", "state"):
+            with self.subTest(role=role):
+                metadata = {
+                    "workspace_members": ["ext"],
+                    "packages": [package("ext", f"extensions/terminal/{role}")],
+                }
+                self.assertEqual(check(metadata, {}), [])
+
+    def test_unregistered_extension_subdirectory_fails(self):
+        """未登録の拡張サブディレクトリは models へ暗黙に倒さずエラーにする。"""
+        metadata = {
+            "workspace_members": ["mystery"],
+            "packages": [package("mystery", "extensions/terminal/mystery")],
+        }
+        errors = check(metadata, {})
+        self.assertEqual(len(errors), 1)
+        self.assertIn("未登録の拡張サブディレクトリ", errors[0])
+        self.assertIn("extensions/terminal/mystery", errors[0])
+
+    def test_duplicate_type_names_cover_indented_modules(self):
+        """インデントされた mod 内の公開型も重複検出の対象にする。"""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first = root / "protocol/types/example/src/lib.rs"
+            second = root / "host/runtime/src/lib.rs"
+            for path, name in ((first, "example"), (second, "runtime")):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                (path.parents[1] / "Cargo.toml").write_text(
+                    f"[package]\nname = \"{name}\"\n", encoding="utf-8"
+                )
+            first.write_text("pub mod v1 {\n    pub struct Shared;\n}\n", encoding="utf-8")
+            self.assertEqual(check_duplicate_type_names(root), [])
+
+            second.write_text("mod inner {\n    pub enum Shared {}\n}\n", encoding="utf-8")
+            self.assertTrue(
+                any("Shared" in error for error in check_duplicate_type_names(root))
+            )
+
+            # pub(crate) は crate 公開ではないので対象外のまま。
+            second.write_text("mod inner {\n    pub(crate) struct Shared;\n}\n", encoding="utf-8")
+            self.assertEqual(check_duplicate_type_names(root), [])
+
+    def test_duplicate_type_allowlist_covers_only_the_registered_pair(self):
+        """DUPLICATE_TYPE_ALLOWLIST は既知の組だけを許し、3 crate 目は拒否する。"""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            paths = {
+                "terminal-host": root / "extensions/terminal/host/src/lib.rs",
+                "terminal-session-api": root / "extensions/terminal/api/src/lib.rs",
+                "other": root / "host/runtime/src/lib.rs",
+            }
+            for name, path in paths.items():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                (path.parents[1] / "Cargo.toml").write_text(
+                    f'[package]\nname = "{name}"\n', encoding="utf-8"
+                )
+            for name in ("terminal-host", "terminal-session-api"):
+                paths[name].write_text(
+                    "mod inner {\n    pub struct PtyFlavor;\n}\n", encoding="utf-8"
+                )
+            self.assertEqual(check_duplicate_type_names(root), [])
+            paths["other"].write_text(
+                "mod inner {\n    pub struct PtyFlavor;\n}\n", encoding="utf-8"
+            )
+            self.assertTrue(
+                any("PtyFlavor" in error for error in check_duplicate_type_names(root))
+            )
+
     def test_desktop_ui_cannot_depend_on_infrastructure(self):
         self.metadata["workspace_members"].append("infra")
         self.metadata["packages"].append(package("infra", "host/adapters/local"))
@@ -402,18 +481,26 @@ class ArchitectureTests(unittest.TestCase):
             source.write_text('/* fn close_panel(zone: ZonePosition) {} */', encoding="utf-8")
             self.assertEqual(check_desktop_layout(root), [])
 
-    def test_desktop_modules_do_not_import_other_features_by_path(self):
-        # devtools was moved to tools/ but is still read by desktop-ui via #[path]
-        # while it inspects DesktopRoot. 機能拡張は crate として接続し、
-        # 他 crate のソースを #[path] で読み込まない。
-        allowed = ("tools/devtools/mod.rs",)
-        violations = [
-            path.relative_to(ROOT).as_posix()
-            for path in (ROOT / "workbench/ui/src").rglob("*.rs")
-            for line in path.read_text(encoding="utf-8").splitlines()
-            if re.search(r"#\s*\[\s*path\s*=", line) and not any(name in line for name in allowed)
-        ]
-        self.assertEqual(violations, [], "通常の module 境界で Feature を接続してください")
+    def test_crate_external_path_module_reference_is_rejected(self):
+        """`..` を含む `#[path]` で crate 外のソースを読む参照は、path ごとの免除なしでエラーにする。"""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "workbench/ui/src/lib.rs"
+            source.parent.mkdir(parents=True)
+            source.write_text(
+                '#[path = "../../../tools/devtools/mod.rs"]\nmod devtools;\n',
+                encoding="utf-8",
+            )
+            errors = check_direct_path_modules(root)
+            self.assertEqual(len(errors), 1)
+            self.assertIn("#[path]", errors[0])
+            # 同一 crate 内の module 振り分け（`..` を含まない path）は許す。
+            source.write_text('#[path = "web_host/state.rs"]\nmod web_host;\n', encoding="utf-8")
+            self.assertEqual(check_direct_path_modules(root), [])
+
+    def test_real_tree_has_no_crate_external_path_modules(self):
+        """リポジトリ全体に crate 外への `#[path]` 参照がない（devtools は ui crate 内に移した）。"""
+        self.assertEqual(check_direct_path_modules(ROOT), [])
 
     def test_backend_host_cannot_depend_on_gpui_or_rfd(self):
         for dependency in ("gpui", "rfd"):
@@ -427,6 +514,53 @@ class ArchitectureTests(unittest.TestCase):
                     f"host -> {dependency}: Client 固有依存",
                     check(metadata, {}),
                 )
+
+
+class FileLengthTests(unittest.TestCase):
+    """ファイル行数 lint（上限は lints/baseline.json の limit）のテスト。"""
+
+    def test_limit_is_read_from_baseline(self):
+        limit, files = read_file_length_baseline()
+        self.assertEqual(limit, 500)
+        self.assertTrue(files)
+        self.assertTrue(all(lines > 500 for lines in files.values()))
+
+    def test_read_file_length_baseline_rejects_invalid_limit_and_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "baseline.json"
+            for content in ('{"limit": 0, "files": {}}', '{"limit": "500", "files": {}}',
+                            '{"limit": 500, "files": {"a.rs": "600"}}', '{"limit": 500}'):
+                with self.subTest(content=content):
+                    path.write_text(content, encoding="utf-8")
+                    with self.assertRaises(ValueError):
+                        read_file_length_baseline(path)
+
+    def test_ratchet_behavior_at_500_lines(self):
+        sizes = {"new.rs": 501, "grown.rs": 600, "shrank.rs": 550, "ok.rs": 500}
+        baseline = {"grown.rs": 550, "shrank.rs": 600, "gone.rs": 900}
+        errors = file_length_errors(sizes, baseline, 500)
+        joined = "\n".join(errors)
+        self.assertIn("new.rs: 501 行は上限 500 行を超える", joined)
+        self.assertIn("grown.rs: 550 行 -> 600 行に増えた（上限 500 行）", joined)
+        self.assertIn("shrank.rs: 600 行 -> 550 行に減った", joined)
+        self.assertIn("gone.rs: lints/baseline.json にあるがファイルが無い", joined)
+        self.assertNotIn("ok.rs", joined)
+
+    def test_baseline_file_dropping_below_limit_must_be_removed(self):
+        errors = file_length_errors({"a.rs": 499}, {"a.rs": 600}, 500)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("削除する", errors[0])
+
+    def test_limit_501_flags_exactly_the_files_over_500_lines(self):
+        """上限 501 なら 500 行超のファイルだけがエラーになることの確認。"""
+        sizes = rust_line_counts(ROOT)
+        expected = {name for name, lines in sizes.items() if lines > 500}
+        errors = file_length_errors(sizes, {}, 501)
+        self.assertEqual({error.split(":")[0] for error in errors}, expected)
+        self.assertTrue(expected)
+
+    def test_current_tree_passes_with_the_committed_baseline(self):
+        self.assertEqual(check_file_length(), [])
 
 
 if __name__ == "__main__":
