@@ -9,7 +9,6 @@ Terminal のセッション操作、公開 DTO、Client の画面モデルを配
 - `extension.json` / `contributions.json` / `views.json`: 同梱 package の宣言。設定・翻訳・表示だけを宣言する。
 - `host/`（crate `terminal-host`）: 拡張セッション操作の判断。Host 能力を port として受け取り、実行環境の内部実装を参照しない。
 - `api/`: セッション操作の v1 DTO。操作名も `terminal.v1.*` で版を持つ。Host 内部型には依存しない。Client は専用 `terminal` wire の契約を使う。
-- `contract/`（crate `terminal-contract`、参照名 `terminal`）: Terminal の型・wire DTO・`TerminalBackend` port の正本。
 - `adapter/`（crate `local-terminal`）: `TerminalHost` port の PTY 実装と、Host 側の Terminal セッションサービス。Host の `BackendClient::terminals()` がこのサービスを使う。
 - `renderer/`（crate `terminal-renderer`）: Desktop のネイティブ描画器。VT/ANSI の画面状態と入力変換を担い、PTY を所有しない。
 - `portable-renderer/`（crate `terminal-portable-renderer`）: Web と Wasm でもビルドできる画面モデル。現在の Web は Host が生成した snapshot と差分を適用するため、PTY 出力の描画には使わない。
@@ -20,7 +19,7 @@ Terminal のセッション操作、公開 DTO、Client の画面モデルを配
 
 役割ディレクトリで分けます。機能ごとの `src/` を平坦に並べると、契約と OS 依存実装と Host 状態のどれが正本か読み取れなくなるためです。
 
-- `contract/` は `protocol/types/` と同じ「models」層として依存検査します。現在は Client 側の描画・入力モデルと旧 adapter が参照します。
+- Terminal の契約（型・wire DTO・`TerminalBackend` port）の正本は `protocol/types/terminal`（crate `terminal-types`、参照名 `terminal`）が持ちます。`protocol/types/` と同じ「models」層として依存検査し、Client 側の描画・入力モデルと adapter が参照します。
 - `host/` もセッション状態と操作判断を持つため「runtime」層として扱います。Host の能力は port 経由で利用します。
 - `adapter/` は `host/adapters/*` と同じ「infrastructure」層として扱います。OS API と外部プロセスに触れるためです。
 - `renderer/` は PTY や Host を参照しない画面モデルとして扱います。
@@ -57,6 +56,6 @@ Terminal の Client UI は、共通 Layout の宣言と内部レジストリを�
 
 ## 検証
 
-- `cargo test -p terminal-contract -p terminal-host -p terminal-renderer -p local-terminal -p terminal-state -p terminal-ui`
+- `cargo test -p terminal-types -p terminal-host -p terminal-renderer -p local-terminal -p terminal-state -p terminal-ui`
 - `python scripts/check_architecture.py`
 - `python -m unittest scripts.ci.test_paths`

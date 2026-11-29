@@ -1,10 +1,11 @@
-//! Terminal 拡張の契約。
+//! Terminal 拡張の `TerminalBackend` port。
 //!
-//! `TerminalBackend` port を定義し、型は `protocol/types/terminal` を再エクスポートする。
-//!
-//! 参照側は crate 名 `terminal`（package `terminal-contract`）で依存する。
+//! 参照側は crate 名 `terminal`（package `terminal-types`）で依存する。
 
-pub use terminal_types::*;
+use crate::{
+    TerminalDelta, TerminalError, TerminalEvent, TerminalId, TerminalInput, TerminalProfileId,
+    TerminalProfiles, TerminalSnapshot,
+};
 
 pub trait TerminalBackend: Send + Sync {
     fn start(

@@ -15,7 +15,7 @@ desktop-client = { path = "../../../workbench/state" }
 editor-core = { path = "../../../protocol/types/editor-core" }
 extension-ui-contract = { path = "../../../protocol/types/extension-ui" }
 settings = { path = "../../../protocol/types/settings" }
-terminal = { package = "terminal-contract", path = "../contract" }
+terminal = { package = "terminal-types", path = "../../../protocol/types/terminal" }
 terminal-state = { path = "../state" }
 ui-kit = { path = "../../../workbench/ui-kit" }
 ui-runtime = { path = "../../../workbench/ui-runtime" }

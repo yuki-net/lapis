@@ -109,9 +109,10 @@ class TestPathRouting(unittest.TestCase):
 
     def test_terminal_extension_runs_only_the_surfaces_it_affects(self):
         """Terminal 拡張は契約と実装で影響する surface が分かれる。"""
-        # 契約は Client からも参照するため wasm を含む Web も検証する。
+        # 契約は protocol/types/terminal へ移したが、Client からも参照するため
+        # wasm を含む Web も検証する。
         self.assertEqual(
-            jobs_for_paths(["extensions/terminal/contract/src/lib.rs"]),
+            jobs_for_paths(["protocol/types/terminal/src/lib.rs"]),
             {"rust_core", "host", "desktop", "web"},
         )
         # 独立ロジックは native と component の両経路で使う。
@@ -220,6 +221,7 @@ class TestPathRouting(unittest.TestCase):
             "contracts/transport/wire/src/lib.rs",
             "contracts/domain/document/src/lib.rs",
             "clients/transport/src/lib.rs",
+            "extensions/terminal/contract/src/lib.rs",
         ):
             self.assertEqual(jobs_for_paths([path]), expected, path)
         self.assertEqual(

@@ -15,7 +15,7 @@ zeroize.workspace = true
 desktop-client = { path = "../../../workbench/state" }
 desktop-ui = { path = "../../../workbench/ui" }
 git-state = { path = "../../../extensions/git/state" }
-terminal = { package = "terminal-contract", path = "../../../extensions/terminal/contract" }
+terminal = { package = "terminal-types", path = "../../../protocol/types/terminal" }
 terminal-state = { path = "../../../extensions/terminal/state" }
 futures-channel = "0.3"
 lapis-launcher = { path = "../../launcher" }

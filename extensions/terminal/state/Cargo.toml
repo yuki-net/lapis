@@ -11,7 +11,7 @@ testing = []
 
 [dependencies]
 serde.workspace = true
-terminal = { package = "terminal-contract", path = "../contract" }
+terminal = { package = "terminal-types", path = "../../../protocol/types/terminal" }
 terminal-session-api = { path = "../api" }
 terminal-portable-renderer = { path = "../portable-renderer" }
 
