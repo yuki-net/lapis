@@ -1,0 +1,15 @@
+[package]
+name = "local-terminal"
+version.workspace = true
+edition.workspace = true
+description.workspace = true
+license.workspace = true
+
+[dependencies]
+futures-channel = "0.3"
+local-process = { path = "../../process" }
+process = { path = "../../../../protocol/types/process" }
+terminal = { package = "terminal-types", path = "../../../../protocol/types/terminal" }
+terminal-host = { path = "../host" }
+terminal-renderer = { path = "../../../../extensions/terminal/renderer" }
+portable-pty.workspace = true

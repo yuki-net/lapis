@@ -9,6 +9,9 @@ members = [
     "host/domains/*",
     "host/app",
     "host/adapters/*",
+    # host/adapters/terminal/ は crate を持たず、2 つの subcrate を明示する。
+    "host/adapters/terminal/host",
+    "host/adapters/terminal/service",
     "host/extensions-entry",
     "host/transport/*",
     "protocol/types/*",
@@ -22,15 +25,15 @@ members = [
     "extensions/git/contract",
     "extensions/git/state",
     "extensions/git/ui",
-    "extensions/terminal/adapter",
     "extensions/terminal/api",
-    "extensions/terminal/host",
     "extensions/terminal/portable-renderer",
     "extensions/terminal/renderer",
     "extensions/terminal/state",
     "extensions/terminal/ui",
 ]
-exclude = ["vendor/gpui", "vendor/portable-pty"]
+# host/adapters/terminal/ は crate を持たず subcrate を明示メンバーにするため、
+# host/adapters/* の glob 展開からは外す。
+exclude = ["vendor/gpui", "vendor/portable-pty", "host/adapters/terminal"]
 resolver = "3"
 
 [workspace.package]

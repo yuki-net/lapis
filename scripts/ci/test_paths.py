@@ -124,9 +124,12 @@ class TestPathRouting(unittest.TestCase):
             jobs_for_paths(["protocol/extension-api/native/src/lib.rs"]),
             {"rust_core", "host", "desktop", "extensions"},
         )
+        # Terminal の host/adapter は host/adapters/terminal/ へ移した（#460）。
         for path in (
-            "extensions/terminal/adapter/src/lib.rs",
-            "extensions/terminal/adapter/Cargo.toml",
+            "host/adapters/terminal/service/src/lib.rs",
+            "host/adapters/terminal/service/Cargo.toml",
+            "host/adapters/terminal/host/src/lib.rs",
+            "host/adapters/terminal/host/Cargo.toml",
         ):
             self.assertEqual(
                 jobs_for_paths([path]), {"rust_core", "host", "desktop"}, path
