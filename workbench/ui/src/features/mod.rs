@@ -9,10 +9,9 @@ pub(crate) mod preview;
 pub(crate) mod resource_manager;
 pub(crate) mod search;
 pub(crate) mod settings;
-pub(crate) use ui_runtime::{settings_coordinator, settings_sources};
-pub(crate) mod tasks;
 pub(crate) use git_ui as git;
 pub(crate) use terminal_ui as terminal;
+pub(crate) use ui_runtime::{settings_coordinator, settings_sources};
 pub(crate) mod update;
 
 pub mod id {
@@ -49,40 +48,22 @@ pub fn bundled_registry() -> FeatureRegistry {
                 40,
             ))
             .contributes(extension_ui_contract::UiContribution::command(
-                id::COMMAND_WORKBENCH_IDE,
-                "command.workbench-ide",
-                "panel",
-                41,
-            ))
-            .contributes(extension_ui_contract::UiContribution::command(
-                id::COMMAND_WORKBENCH_AGENT,
-                "command.workbench-agent",
-                "panel",
-                42,
-            ))
-            .contributes(extension_ui_contract::UiContribution::command(
                 id::COMMAND_BIND_VIEW_SHARED,
                 "command.bind-view-shared",
                 "panel",
-                43,
-            ))
-            .contributes(extension_ui_contract::UiContribution::command(
-                id::COMMAND_BIND_VIEW_TASK,
-                "command.bind-view-task",
-                "panel",
-                44,
+                41,
             ))
             .contributes(extension_ui_contract::UiContribution::command(
                 id::COMMAND_ACCEPT_REMOTE_WORKBENCH,
                 "command.accept-remote-workbench",
                 "panel",
-                45,
+                42,
             ))
             .contributes(extension_ui_contract::UiContribution::command(
                 id::COMMAND_RETRY_LOCAL_WORKBENCH,
                 "command.retry-local-workbench",
                 "panel",
-                46,
+                43,
             ))
             .contributes(extension_ui_contract::UiContribution::command(
                 id::COMMAND_TOGGLE_BOTTOM_ZONE,
@@ -118,7 +99,6 @@ pub fn bundled_registry() -> FeatureRegistry {
         search::descriptor(),
         git::descriptor(),
         preview::descriptor(),
-        tasks::descriptor(),
         terminal::descriptor(),
         resource_manager::descriptor(),
         editor::rust_descriptor(),
@@ -215,7 +195,6 @@ mod tests {
             id::VIEW_FILES,
             id::VIEW_GIT,
             id::VIEW_CHANGES,
-            id::VIEW_ASSISTANT,
             id::VIEW_RESOURCES,
             id::VIEW_SEARCH,
             id::VIEW_PROJECT_TASKS,
@@ -232,11 +211,7 @@ mod tests {
 
     #[test]
     fn process_features_declare_workspace_process_capability() {
-        for feature in [
-            id::FEATURE_TERMINAL,
-            id::FEATURE_ASSISTANT,
-            id::FEATURE_RUST,
-        ] {
+        for feature in [id::FEATURE_TERMINAL, id::FEATURE_RUST] {
             let descriptor = bundled_registry()
                 .descriptor(feature)
                 .expect("built-in descriptor exists")
@@ -274,7 +249,6 @@ mod tests {
 
         for view in [
             id::VIEW_COMMAND_SEARCH,
-            id::VIEW_ASSISTANT,
             id::VIEW_TERMINAL,
             id::VIEW_SETTINGS,
         ] {
@@ -337,10 +311,7 @@ mod tests {
             .collect::<Vec<_>>();
 
         for command in [
-            id::COMMAND_WORKBENCH_IDE,
-            id::COMMAND_WORKBENCH_AGENT,
             id::COMMAND_BIND_VIEW_SHARED,
-            id::COMMAND_BIND_VIEW_TASK,
             id::COMMAND_ACCEPT_REMOTE_WORKBENCH,
             id::COMMAND_RETRY_LOCAL_WORKBENCH,
         ] {

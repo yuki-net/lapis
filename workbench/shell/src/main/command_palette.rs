@@ -1,6 +1,6 @@
 use super::*;
 
-use crate::workbench::{ViewInstanceKey, ViewScope, WorkbenchMode};
+use crate::workbench::{ViewInstanceKey, ViewScope};
 
 impl Shell {
     pub fn render_command_palette(&self, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
@@ -116,35 +116,9 @@ impl Shell {
             id::COMMAND_TOGGLE_RIGHT_ZONE => {
                 self.execute_toggle_zone(ZonePosition::Right, window, cx)
             }
-            id::COMMAND_TOGGLE_ASSISTANT => {
-                self.toggle_assistant(&ToggleAssistant, window, cx);
-            }
             id::COMMAND_TOGGLE_PANEL_CONTROLS => self.toggle_panel_controls(cx),
-            id::COMMAND_WORKBENCH_IDE => {
-                self.shell.command_palette_open = false;
-                cx.emit(UiCommand::SetWorkbenchMode(WorkbenchMode::Ide));
-            }
-            id::COMMAND_WORKBENCH_AGENT => {
-                self.shell.command_palette_open = false;
-                cx.emit(UiCommand::SetWorkbenchMode(WorkbenchMode::Agent));
-            }
             id::COMMAND_BIND_VIEW_SHARED => {
                 self.emit_view_binding(ViewScope::SharedWorkbench, cx);
-            }
-            id::COMMAND_BIND_VIEW_TASK => {
-                let Some(panel) = self
-                    .shell
-                    .focused_panel
-                    .as_ref()
-                    .and_then(|id| self.shell.layout.panel(id))
-                else {
-                    return;
-                };
-                if let Some(tab) = self.shell.visible_active(panel)
-                    && let Some(view) = ViewInstanceKey::new(tab.stable_view_key())
-                {
-                    cx.emit(UiCommand::BindViewToSelectedTask(view));
-                }
             }
             id::COMMAND_ACCEPT_REMOTE_WORKBENCH => {
                 self.shell.command_palette_open = false;

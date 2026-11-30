@@ -68,8 +68,8 @@ impl ConversationFeature {
                 .records
                 .iter()
                 .find(|record| record.id == active)
-                .and_then(|record| record.environment.as_ref())
-                .map(|environment| environment.project().clone())
+                .and_then(|record| project_of(&self.projects, record))
+                .map(|project| project.id().clone())
                 .or_else(|| self.projects.first().map(|project| project.id().clone()));
             if let Some(selected) = selected
                 && self.selected_project.as_ref() != Some(&selected)
@@ -80,6 +80,20 @@ impl ConversationFeature {
         self.active = Some(active);
         cx.notify();
     }
+}
+
+/// 会話が所属するProject。現在のrootまたは退避中のrootがProjectのソースに含まれる。
+fn project_of<'a>(projects: &'a [Project], record: &ConversationRecord) -> Option<&'a Project> {
+    let current = record.workspace.root.as_deref();
+    let parked = record
+        .other_workspace
+        .as_ref()
+        .and_then(|workspace| workspace.root.as_deref());
+    projects.iter().find(|project| {
+        project
+            .sources()
+            .any(|source| Some(source.as_path()) == current || Some(source.as_path()) == parked)
+    })
 }
 impl Render for ConversationFeature {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -121,12 +135,12 @@ impl Render for ConversationFeature {
             );
         }
         view = view
-            .child("新しいTaskの環境を選択")
+            .child("新しい会話のソースを選択")
             .children(sources.iter().enumerate().map(|(index, source)| {
                 let primary = source.clone();
                 let sub = source.clone();
                 div()
-                    .id(("task-source", index))
+                    .id(("conversation-source", index))
                     .flex()
                     .flex_col()
                     .gap_1()
@@ -170,7 +184,7 @@ impl Render for ConversationFeature {
             (self.selected_project.clone(), self.primary.clone())
         {
             let sub = self.sub.clone();
-            view = view.child(action_button("Taskを作成", true, cx).on_click(cx.listener(
+            view = view.child(action_button("会話を作成", true, cx).on_click(cx.listener(
                 move |_, _, _, cx| {
                     cx.emit(ConversationEvent::Create {
                         project: project.clone(),
@@ -184,16 +198,15 @@ impl Render for ConversationFeature {
             self.records
                 .iter()
                 .filter(|record| {
-                    record.environment.as_ref().is_some_and(|environment| {
-                        Some(environment.project()) == self.selected_project.as_ref()
-                    })
+                    project_of(&self.projects, record)
+                        .is_some_and(|project| Some(project.id()) == self.selected_project.as_ref())
                 })
                 .enumerate()
                 .map(|(index, record)| {
                     let id = record.id.clone();
                     let active = self.active.as_ref() == Some(&id);
                     div()
-                        .id(("project-task", index))
+                        .id(("project-conversation", index))
                         .p_2()
                         .bg(if active {
                             theme::colors(cx).button_background_selected
@@ -210,7 +223,8 @@ impl Render for ConversationFeature {
             self.records
                 .iter()
                 .filter(|record| {
-                    record.environment.is_none() && !record.workspace.open_documents.is_empty()
+                    project_of(&self.projects, record).is_none()
+                        && !record.workspace.open_documents.is_empty()
                 })
                 .enumerate()
                 .map(|(index, record)| {
@@ -218,7 +232,7 @@ impl Render for ConversationFeature {
                     div()
                         .id(("scratch-draft", index))
                         .p_2()
-                        .child("未所属の下書き（Task外）")
+                        .child("未所属の下書き（Project外）")
                         .on_click(cx.listener(move |_, _, _, cx| {
                             cx.emit(ConversationEvent::Switch(id.clone()))
                         }))
@@ -228,8 +242,16 @@ impl Render for ConversationFeature {
             .records
             .iter()
             .find(|record| Some(&record.id) == self.context.as_ref())
-            && let Some(environment) = &record.environment
         {
+            let primary = if record.source_role == SourceRole::Primary {
+                record.workspace.root.clone()
+            } else {
+                record
+                    .other_workspace
+                    .as_ref()
+                    .and_then(|workspace| workspace.root.clone())
+            };
+            let sub = record.sub_root.clone();
             view = view
                 .child(format!(
                     "操作対象（Editor / Terminal / Git）: {}",
@@ -239,7 +261,10 @@ impl Render for ConversationFeature {
                     action_button(
                         format!(
                             "Primary: {}",
-                            environment.root(SourceRole::Primary).unwrap().display()
+                            primary
+                                .as_ref()
+                                .map(|root| root.display().to_string())
+                                .unwrap_or_default()
                         ),
                         record.source_role == SourceRole::Primary,
                         cx,
@@ -248,7 +273,7 @@ impl Render for ConversationFeature {
                         cx.emit(ConversationEvent::Source(SourceRole::Primary))
                     })),
                 );
-            if let Some(sub) = environment.root(SourceRole::Sub) {
+            if let Some(sub) = sub {
                 view = view.child(
                     action_button(
                         format!("Sub: {}", sub.display()),

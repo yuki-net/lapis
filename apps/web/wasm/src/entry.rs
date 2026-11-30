@@ -7,14 +7,13 @@ use std::{
 };
 
 use desktop_client::{
-    ConversationRepository, ConversationSession, EditorSession, SettingsSession, TaskSession,
-    WorkspaceDialog, WorkspaceRepository, WorkspaceSearchSession, WorkspaceStateRepository,
+    ConversationRepository, ConversationSession, EditorSession, SettingsSession, WorkspaceDialog,
+    WorkspaceRepository, WorkspaceSearchSession, WorkspaceStateRepository,
 };
 use document::DocumentConnection;
 use git::GitConnection;
 use git_state::GitSession;
 use settings::SettingsRepository;
-use task::TaskConnection;
 use terminal::TerminalBackend;
 use terminal_state::TerminalSession;
 use wasm_bindgen::prelude::*;
@@ -47,7 +46,6 @@ thread_local! {
 fn install_bridge() {
     desktop_ui::web_bridge::install(desktop_ui::web_bridge::WebBridge {
         host_sessions,
-        task_selected: notify_task_selected,
         workspace_switched: notify_workspace_switched,
     });
 }
@@ -162,13 +160,6 @@ fn demo_requested() -> bool {
         })
 }
 
-/// URL の `#/t/<task-id>` で指定された Task。Web の初期選択にだけ使う。
-fn requested_task() -> Option<editor_core::ConversationId> {
-    let hash = web_sys::window()?.location().hash().ok()?;
-    let id = hash.strip_prefix("#/t/")?;
-    (!id.is_empty()).then(|| editor_core::ConversationId::new(id))
-}
-
 /// 切替後の接続情報をページへ渡し、URL と保存済みの選択を更新させる。
 fn notify_workspace_switched() {
     let Some(info) = desktop_client::web_host::connection_info() else {
@@ -184,19 +175,6 @@ fn notify_workspace_switched() {
     init.set_detail(&JsValue::from_str(&detail));
     if let Ok(event) =
         web_sys::CustomEvent::new_with_event_init_dict("lapis:workspace-switched", &init)
-    {
-        let _ = window.dispatch_event(&event);
-    }
-}
-
-/// 選択中の Task を URL fragment へ反映するようページへ通知する。
-pub(crate) fn notify_task_selected(task: &str) {
-    let Some(window) = web_sys::window() else {
-        return;
-    };
-    let init = web_sys::CustomEventInit::new();
-    init.set_detail(&JsValue::from_str(task));
-    if let Ok(event) = web_sys::CustomEvent::new_with_event_init_dict("lapis:task-selected", &init)
     {
         let _ = window.dispatch_event(&event);
     }
@@ -224,7 +202,6 @@ where
         + WorkspaceStateRepository
         + DocumentConnection
         + GitConnection
-        + TaskConnection
         + TerminalBackend
         + WorkspaceSearchBackend
         + ConversationRepository
@@ -248,7 +225,6 @@ where
     }
     let settings = SettingsSession::load(backend.clone()).map_err(|error| error.to_string())?;
     let services = DesktopServices::new(
-        TaskSession::new(backend.clone()),
         GitSession::new(backend.clone()),
         TerminalSession::new(backend.clone()),
         WorkspaceSearchSession::new(backend.clone()),
@@ -292,7 +268,6 @@ pub(crate) fn host_sessions() -> Result<(EditorSession, DesktopServices), String
     let terminal: Arc<dyn TerminalBackend> =
         Arc::new(desktop_client::web_host::ExtensionTerminalBackend);
     let mut services = DesktopServices::new(
-        TaskSession::new(backend.clone()),
         GitSession::new(backend.clone()),
         TerminalSession::new(terminal),
         WorkspaceSearchSession::new(backend.clone()),
@@ -324,9 +299,6 @@ pub(crate) fn host_sessions() -> Result<(EditorSession, DesktopServices), String
     services = services.with_session_view(desktop_client::SessionViewHandle::new(
         desktop_client::web_host::session_view_watch(),
     ));
-    if let Some(task) = requested_task() {
-        services = services.with_initial_task(task);
-    }
     // 設定の接続ページは、このページ自身と接続した Host URL から作る。
     // Workspace 切替で Root を作り直す経路も同じ入口を通るため、ここで設定する。
     let services = services.with_web_access(web_access);

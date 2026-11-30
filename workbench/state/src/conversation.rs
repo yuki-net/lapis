@@ -1,5 +1,5 @@
 use super::*;
-use editor_core::{ConversationId, ExecutionId, ProjectId, TaskId, WorkspaceId};
+use editor_core::{ConversationId, ProjectId, TaskId, WorkspaceId};
 use git::GitConnection;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -12,7 +12,8 @@ use workspace::WorkspaceError;
 
 fn new_conversation_id() -> Result<ConversationId, WorkspaceError> {
     let mut bytes = [0_u8; 16];
-    getrandom::fill(&mut bytes).map_err(|_| WorkspaceError::new("Task IDを生成できません"))?;
+    getrandom::fill(&mut bytes)
+        .map_err(|_| WorkspaceError::new("Conversation IDを生成できません"))?;
     let mut value = String::with_capacity(45);
     value.push_str("conversation-");
     for byte in bytes {
@@ -22,40 +23,19 @@ fn new_conversation_id() -> Result<ConversationId, WorkspaceError> {
     Ok(ConversationId::new(value))
 }
 
-fn remap_own_view_references(
-    view: &mut ConversationViewState,
-    old: &ConversationId,
-    new: &ConversationId,
-) {
-    let workbench = &mut view.workbench;
-    for id in [&mut workbench.selected_task, &mut workbench.ide_context] {
-        if id.as_ref() == Some(old) {
-            *id = Some(new.clone());
-        }
-    }
-    for binding in &mut workbench.bindings {
-        if let ViewScopeState::Task(id) = &mut binding.scope
-            && id == old
-        {
-            *id = new.clone();
-        }
-    }
-    // Workbenchは他TaskのLayoutも保持するため、元Taskの値も残す。
-    if let Some(layout) = workbench.task_layouts.get(old).cloned() {
-        workbench.task_layouts.insert(new.clone(), layout);
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ConversationRecord {
     pub id: ConversationId,
     pub title: String,
     pub workspace: WorkspaceViewState,
     pub view: ConversationViewState,
-    pub selected_execution: Option<ExecutionId>,
     pub terminals: Vec<RestoredTerminal>,
+    /// Subとして選んだ別ソースのroot。Primaryは`workspace.root`が現在の作業環境を表す。
     #[serde(default)]
-    pub environment: Option<TaskEnvironment>,
+    pub sub_root: Option<PathBuf>,
+    /// 現在開いているGit Worktree。未設定ならソースrootで作業中。
+    #[serde(default)]
+    pub active_worktree: Option<WorktreeSelection>,
     #[serde(default)]
     pub source_role: SourceRole,
     #[serde(default)]
@@ -63,16 +43,53 @@ pub struct ConversationRecord {
     #[serde(default)]
     pub other_terminals: Vec<RestoredTerminal>,
     #[serde(default)]
-    pub other_execution: Option<ExecutionId>,
-    #[serde(default)]
-    pub parked_sources: Vec<TaskSourceState>,
+    pub parked_sources: Vec<ParkedSource>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct TaskSourceState {
+pub struct ParkedSource {
     pub workspace: WorkspaceViewState,
     pub terminals: Vec<RestoredTerminal>,
-    pub selected_execution: Option<ExecutionId>,
+}
+
+/// 現在の作業環境が指すGit Worktreeと、それを選んだソースのrole。
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorktreeSelection {
+    pub role: SourceRole,
+    pub id: TaskId,
+}
+
+impl ConversationRecord {
+    /// 現在の作業環境のroot。Worktreeへ切り替え中ならそのrootを返す。
+    fn active_root(&self) -> Option<&Path> {
+        self.workspace.root.as_deref()
+    }
+
+    /// 指定したroleのソースroot。未切替ならsub_root、切替済みなら退避中のother_workspaceを使う。
+    fn role_root(&self, role: SourceRole) -> Option<&Path> {
+        if self.source_role == role {
+            self.active_root()
+        } else {
+            self.other_workspace
+                .as_ref()
+                .and_then(|workspace| workspace.root.as_deref())
+                .or(self.sub_root.as_deref())
+        }
+    }
+
+    /// この記録が所属するProject。現在のrootまたは退避中のrootがProjectのソースに含まれる。
+    fn project<'a>(&self, projects: &'a [Project]) -> Option<&'a Project> {
+        projects.iter().find(|project| {
+            let current = self.active_root();
+            let parked = self
+                .other_workspace
+                .as_ref()
+                .and_then(|workspace| workspace.root.as_deref());
+            project
+                .sources()
+                .any(|source| Some(source.as_path()) == current || Some(source.as_path()) == parked)
+        })
+    }
 }
 
 pub type ConversationState = (
@@ -141,16 +158,15 @@ impl ConversationSession {
             });
             records.push(ConversationRecord {
                 id,
-                title: "Task 1".to_owned(),
+                title: "Conversation 1".to_owned(),
                 workspace: initial,
                 view: ConversationViewState::default(),
-                selected_execution: None,
                 terminals: Vec::new(),
-                environment: None,
+                sub_root: None,
+                active_worktree: None,
                 source_role: SourceRole::Primary,
                 other_workspace: None,
                 other_terminals: Vec::new(),
-                other_execution: None,
                 parked_sources: Vec::new(),
             });
         }
@@ -159,29 +175,20 @@ impl ConversationSession {
             .unwrap_or_else(|| records[0].id.clone());
         // 既存の会話をrootごとのProjectへ移行し、draftとTerminalの参照を保持する。
         for record in &mut records {
-            if record.environment.is_none()
-                && let Some(root) = record.workspace.root.clone()
+            if let Some(root) = record.workspace.root.clone()
+                && !projects.iter().any(|project| project.root() == root)
             {
-                let index = projects
+                let mut number = projects.len() + 1;
+                while projects
                     .iter()
-                    .position(|project| project.root() == root)
-                    .unwrap_or_else(|| {
-                        let mut number = projects.len() + 1;
-                        while projects
-                            .iter()
-                            .any(|project| project.id().as_str() == format!("project-{number}"))
-                        {
-                            number += 1;
-                        }
-                        projects.push(Project::new(
-                            ProjectId::new(format!("project-{number}")),
-                            root.clone(),
-                        ));
-                        projects.len() - 1
-                    });
-                record.environment = Some(
-                    TaskEnvironment::new(&projects[index], root, None).expect("registered root"),
-                );
+                    .any(|project| project.id().as_str() == format!("project-{number}"))
+                {
+                    number += 1;
+                }
+                projects.push(Project::new(
+                    ProjectId::new(format!("project-{number}")),
+                    root,
+                ));
             }
         }
         let invalid = projects.iter().enumerate().any(|(index, project)| {
@@ -206,20 +213,11 @@ impl ConversationSession {
                                 .iter()
                                 .any(|other| other.workspace.root == source.workspace.root)
                     })
-                || record.environment.as_ref().is_some_and(|environment| {
-                    !projects.iter().any(|project| environment.validate(project))
-                        || environment.root(record.source_role) != record.workspace.root.as_deref()
-                        || record.other_workspace.as_ref().is_some_and(|other| {
-                            let other_role = match record.source_role {
-                                SourceRole::Primary => SourceRole::Sub,
-                                SourceRole::Sub => SourceRole::Primary,
-                            };
-                            other.root.as_deref() != environment.root(other_role)
-                        })
-                })
         });
         let load_error = load_error.or_else(|| {
-            invalid.then(|| "Project/Taskの保存状態が不正です。元の保存ファイルを保持します".into())
+            invalid.then(|| {
+                "Project/Conversationの保存状態が不正です。元の保存ファイルを保持します".into()
+            })
         });
         let mut next_id = records.len() as u64 + 1;
         while records
@@ -273,7 +271,6 @@ impl ConversationSession {
                 return Err(error);
             }
             let mut desired_active = self.active.clone();
-            let mut projects = Vec::new();
             for project in &self.projects {
                 let index = if let Some(index) = latest
                     .projects
@@ -299,7 +296,6 @@ impl ConversationSession {
                 for source in project.sources() {
                     latest.projects[index].register_source(source.clone());
                 }
-                projects.push((project.id().clone(), latest.projects[index].clone()));
             }
             for record in &self.records {
                 let base = self.persisted.1.iter().find(|item| item.id == record.id);
@@ -307,29 +303,16 @@ impl ConversationSession {
                     continue;
                 }
                 let mut local = record.clone();
-                if let Some(environment) = &mut local.environment {
-                    let project = projects
-                        .iter()
-                        .find(|(id, _)| id == environment.project())
-                        .ok_or_else(|| WorkspaceError::new("復旧するTaskのProjectがありません"))?;
-                    environment
-                        .reassign_project(&project.1)
-                        .map_err(WorkspaceError::new)?;
-                }
                 let index = latest.records.iter().position(|item| item.id == record.id);
                 if index.is_some_and(|index| latest.records[index] == local) {
                     continue;
                 }
                 if index.is_some_and(|index| Some(&latest.records[index]) != base) {
-                    // 同じTaskを両Windowが変更した場合は、どちらの下書きも上書きしない。
+                    // 同じ会話を両Windowが変更した場合は、どちらの下書きも上書きしない。
                     local.id = new_conversation_id()?;
                     if latest.records.iter().any(|item| item.id == local.id) {
-                        return Err(WorkspaceError::new("Task IDが重複しました"));
+                        return Err(WorkspaceError::new("Conversation IDが重複しました"));
                     }
-                    if local.view.workbench.task_layouts.contains_key(&local.id) {
-                        return Err(WorkspaceError::new("Task IDが表示状態と重複しました"));
-                    }
-                    remap_own_view_references(&mut local.view, &record.id, &local.id);
                     local.title.push_str("（競合から復旧）");
                     if record.id == self.active {
                         desired_active = local.id.clone();
@@ -341,8 +324,8 @@ impl ConversationSession {
                     latest.records.push(local);
                 }
             }
-            // 他のClientが選択中のTaskを削除した場合、存在しないIDを保存しない。
-            // ローカルで変更したTaskが復旧された場合は、そのIDを優先する。
+            // 他のClientが選択中の会話を削除した場合、存在しないIDを保存しない。
+            // ローカルで変更した会話が復旧された場合は、そのIDを優先する。
             if latest
                 .records
                 .iter()
@@ -385,30 +368,6 @@ impl ConversationSession {
         &self.active
     }
 
-    /// Task表示が参照するWorkspaceを解決する。Editorの作業環境は切り替えない。
-    /// Document接続を呼ぶためClient workerから実行する。
-    pub fn task_workspace_id(
-        &self,
-        id: &ConversationId,
-        editor: &EditorSession,
-    ) -> Result<Option<WorkspaceId>, WorkspaceError> {
-        let record = self
-            .records
-            .iter()
-            .find(|record| &record.id == id)
-            .ok_or_else(|| WorkspaceError::new("Taskが見つかりません"))?;
-        record
-            .workspace
-            .root
-            .as_ref()
-            .map(|root| {
-                editor
-                    .document_connection
-                    .workspace(root)
-                    .map_err(|error| WorkspaceError::new(error.to_string()))
-            })
-            .transpose()
-    }
     pub fn active_record(&self) -> Option<&ConversationRecord> {
         self.records.iter().find(|record| record.id == self.active)
     }
@@ -430,11 +389,10 @@ impl ConversationSession {
     ) -> Result<(), WorkspaceError> {
         let workspace = editor.snapshot();
         if let Some(record) = self.active_record()
-            && let Some(environment) = &record.environment
-            && environment.root(record.source_role) != workspace.root.as_deref()
+            && record.active_root() != workspace.root.as_deref()
         {
             return Err(WorkspaceError::new(
-                "Taskの操作対象が変わっています。ProjectのTaskを選び直してください",
+                "会話の操作対象が変わっています。Projectの会話を選び直してください",
             ));
         }
         self.repository.publish_workbench(&view, &workspace)
@@ -476,10 +434,9 @@ impl ConversationSession {
         &mut self,
         editor: &mut EditorSession,
         view: ConversationViewState,
-        selected_execution: Option<ExecutionId>,
         terminals: &[TerminalSnapshot],
     ) -> Result<(), WorkspaceError> {
-        self.capture_with_terminals(editor, view, selected_execution, Some(terminals))
+        self.capture_with_terminals(editor, view, Some(terminals))
     }
 
     /// 未確定のTerminal表示は空の確定状態として保存せず、既存Resource参照を維持します。
@@ -487,7 +444,6 @@ impl ConversationSession {
         &mut self,
         editor: &mut EditorSession,
         view: ConversationViewState,
-        selected_execution: Option<ExecutionId>,
         terminals: Option<&[TerminalSnapshot]>,
     ) -> Result<(), WorkspaceError> {
         // 旧来の snapshot 入力は境界で軽量な保存用の値へ落とす。
@@ -504,21 +460,14 @@ impl ConversationSession {
                 .collect::<Vec<_>>()
         });
         let owner = self.active.clone();
-        self.capture_bound(
-            editor,
-            view,
-            selected_execution,
-            Some(&owner),
-            terminals.as_deref(),
-        )
+        self.capture_bound(editor, view, Some(&owner), terminals.as_deref())
     }
 
-    /// 表示中Terminalの参照はEditorのTaskへ移さず、実際の所有Taskに保存します。
+    /// 表示中Terminalの参照はEditorの会話へ移さず、実際の所有会話に保存します。
     pub fn capture_bound(
         &mut self,
         editor: &mut EditorSession,
         view: ConversationViewState,
-        selected_execution: Option<ExecutionId>,
         terminal_owner: Option<&ConversationId>,
         terminals: Option<&[RestoredTerminal]>,
     ) -> Result<(), WorkspaceError> {
@@ -528,16 +477,13 @@ impl ConversationSession {
             .find(|record| record.id == self.active)
         {
             let workspace = editor.snapshot();
-            if let Some(environment) = &record.environment
-                && environment.root(record.source_role) != workspace.root.as_deref()
-            {
+            if record.active_root() != workspace.root.as_deref() {
                 return Err(WorkspaceError::new(
-                    "Taskの操作対象が変わっています。ProjectのTaskを選び直してください",
+                    "会話の操作対象が変わっています。Projectの会話を選び直してください",
                 ));
             }
             record.workspace = workspace;
             record.view = view;
-            record.selected_execution = selected_execution;
         }
         if let Some(terminals) = terminals
             && let Some(record) = self
@@ -556,21 +502,10 @@ impl ConversationSession {
         editor: &mut EditorSession,
         view: ConversationViewState,
     ) -> Result<ConversationId, WorkspaceError> {
-        let environment = editor
-            .workspace_root()
-            .map(|root| {
-                let project = self
-                    .projects
-                    .iter()
-                    .find(|project| project.sources().any(|source| source == root))
-                    .ok_or_else(|| WorkspaceError::new("Projectに既存環境を登録してください"))?;
-                TaskEnvironment::new(project, root.to_owned(), None).map_err(WorkspaceError::new)
-            })
-            .transpose()?;
         let previous = self.clone();
         let id = new_conversation_id()?;
         if self.records.iter().any(|record| record.id == id) {
-            return Err(WorkspaceError::new("Task IDが重複しました"));
+            return Err(WorkspaceError::new("Conversation IDが重複しました"));
         }
         self.next_id += 1;
         self.records.push(ConversationRecord {
@@ -578,13 +513,12 @@ impl ConversationSession {
             title: format!("Conversation {}", self.records.len() + 1),
             workspace: editor.snapshot(),
             view,
-            selected_execution: None,
             terminals: Vec::new(),
-            environment,
+            sub_root: None,
+            active_worktree: None,
             source_role: SourceRole::Primary,
             other_workspace: None,
             other_terminals: Vec::new(),
-            other_execution: None,
             parked_sources: Vec::new(),
         });
         self.active = id.clone();
@@ -667,7 +601,7 @@ impl ConversationSession {
             .clone())
     }
 
-    /// 既存Taskを再利用する。複数候補のときは明示的なTask選択を求める。
+    /// 既存の会話を再利用する。複数候補のときは明示的な会話選択を求める。
     pub fn open_project(
         &mut self,
         editor: &mut EditorSession,
@@ -679,22 +613,21 @@ impl ConversationSession {
             .iter()
             .filter(|record| {
                 record
-                    .environment
-                    .as_ref()
-                    .is_some_and(|environment| environment.project() == &project)
+                    .project(&self.projects)
+                    .is_some_and(|owned| owned.id() == &project)
             })
             .map(|record| record.id.clone())
             .collect();
         match candidates.as_slice() {
             [] => {
-                self.create_task(editor, &project, root, None)?;
+                self.create_conversation(editor, &project, root, None)?;
             }
             [id] => {
                 self.switch(id, editor)?;
             }
             _ => {
                 return Err(WorkspaceError::new(
-                    "このProjectには複数のTaskがあります。左側のProject / Taskから選択してください",
+                    "このProjectには複数の会話があります。左側のProject / Conversationから選択してください",
                 ));
             }
         }
@@ -748,7 +681,7 @@ impl ConversationSession {
         result
     }
 
-    pub fn create_task(
+    pub fn create_conversation(
         &mut self,
         editor: &mut EditorSession,
         project: &ProjectId,
@@ -760,8 +693,15 @@ impl ConversationSession {
             .iter()
             .find(|candidate| candidate.id() == project)
             .ok_or_else(|| WorkspaceError::new("Projectが見つかりません"))?;
-        let environment = TaskEnvironment::new(project, primary.clone(), sub.clone())
-            .map_err(WorkspaceError::new)?;
+        if !project.sources().any(|source| source == &primary)
+            || sub.as_ref().is_some_and(|sub| {
+                sub == &primary || !project.sources().any(|source| source == sub)
+            })
+        {
+            return Err(WorkspaceError::new(
+                "Primary/SubはProjectに登録した異なる既存ソースから選択してください",
+            ));
+        }
         let primary_id = Self::validate_source(editor, &primary)?;
         if let Some(sub) = &sub
             && Self::validate_source(editor, sub)? == primary_id
@@ -774,21 +714,20 @@ impl ConversationSession {
             editor.open_workspace(primary)?;
             let id = new_conversation_id()?;
             if session.records.iter().any(|record| record.id == id) {
-                return Err(WorkspaceError::new("Task IDが重複しました"));
+                return Err(WorkspaceError::new("Conversation IDが重複しました"));
             }
             session.next_id += 1;
             session.records.push(ConversationRecord {
                 id: id.clone(),
-                title: format!("Task {}", session.next_id - 1),
+                title: format!("Conversation {}", session.next_id - 1),
                 workspace: editor.snapshot(),
                 view: ConversationViewState::default(),
-                selected_execution: None,
                 terminals: Vec::new(),
-                environment: Some(environment),
+                sub_root: sub,
+                active_worktree: None,
                 source_role: SourceRole::Primary,
                 other_workspace: None,
                 other_terminals: Vec::new(),
-                other_execution: None,
                 parked_sources: Vec::new(),
             });
             session.active = id.clone();
@@ -810,7 +749,7 @@ impl ConversationSession {
         let root = git
             .open_worktree(&workspace, id)
             .map_err(|error| WorkspaceError::new(error.to_string()))?;
-        // 別Windowが保存したTaskと、まだ保存していない手元の状態の両方を保護する。
+        // 別Windowが保存した会話と、まだ保存していない手元の状態の両方を保護する。
         let (_, saved_records, _) = self.repository.load()?;
         let in_use = |record: &ConversationRecord| {
             std::iter::once(&record.workspace)
@@ -840,20 +779,11 @@ impl ConversationSession {
                                 )
                             }))
                 })
-                || record.environment.as_ref().is_some_and(|environment| {
-                    [SourceRole::Primary, SourceRole::Sub]
-                        .into_iter()
-                        .any(|role| {
-                            environment
-                                .root(role)
-                                .is_some_and(|path| path.starts_with(&root))
-                        })
-                })
         };
         for record in self.records.iter().chain(&saved_records) {
             if in_use(record) {
                 return Err(WorkspaceError::new(format!(
-                    "Task「{}」が作業状態を保持しています。Worktreeは削除できません",
+                    "会話「{}」が作業状態を保持しています。Worktreeは削除できません",
                     record.title
                 )));
             }
@@ -885,7 +815,7 @@ impl ConversationSession {
             })
         {
             return Err(WorkspaceError::new(
-                "Taskの保存状態が更新されました。Worktree削除をやり直してください",
+                "会話の保存状態が更新されました。Worktree削除をやり直してください",
             ));
         }
         if let Err(error) = git.discard_worktree(&workspace, id) {
@@ -902,6 +832,7 @@ impl ConversationSession {
         Ok(())
     }
 
+    /// 現在の会話の作業環境をGit Worktreeへ切り替える。`None` は退避中のソースへ戻す。
     pub fn set_worktree(
         &mut self,
         editor: &mut EditorSession,
@@ -910,46 +841,52 @@ impl ConversationSession {
     ) -> Result<(), WorkspaceError> {
         let record = self
             .active_record()
-            .ok_or_else(|| WorkspaceError::new("Taskが見つかりません"))?;
-        let environment = record
-            .environment
-            .as_ref()
-            .ok_or_else(|| WorkspaceError::new("作業Taskを選択してください"))?;
-        let role = record.source_role;
-        if environment.root(role) != editor.workspace_root() {
-            return Err(WorkspaceError::new("Taskの操作対象が変わっています"));
+            .ok_or_else(|| WorkspaceError::new("会話が見つかりません"))?;
+        if record.active_root() != editor.workspace_root() {
+            return Err(WorkspaceError::new("会話の操作対象が変わっています"));
         }
-        if worktree.is_some() && environment.worktree(role).map(|binding| &binding.id) == worktree {
+        if let Some(id) = worktree
+            && record
+                .active_worktree
+                .as_ref()
+                .is_some_and(|selected| selected.id == *id && selected.role == record.source_role)
+        {
             return Ok(());
         }
-        let source = environment
-            .source_root(role)
-            .ok_or_else(|| WorkspaceError::new("Taskの作業環境がありません"))?
-            .to_owned();
-        let binding = worktree
-            .map(|id| {
-                let source_id = Self::validate_source(editor, &source)?;
-                let workspace = Self::validate_source(editor, editor.workspace_root().unwrap())?;
-                let root = git
-                    .open_worktree(&workspace, id)
-                    .map_err(|error| WorkspaceError::new(error.to_string()))?;
-                if Self::validate_source(editor, &root)? == source_id {
-                    return Ok(None);
+        let workspace = editor
+            .workspace_id()
+            .cloned()
+            .ok_or_else(|| WorkspaceError::new("Workspaceがありません"))?;
+        let root = match worktree {
+            Some(id) => git
+                .open_worktree(&workspace, id)
+                .map_err(|error| WorkspaceError::new(error.to_string()))?,
+            None => {
+                // Worktreeからソースへ戻る場合は、退避している直前の状態を使う。
+                match record.parked_sources.last() {
+                    Some(source) => source
+                        .workspace
+                        .root
+                        .clone()
+                        .ok_or_else(|| WorkspaceError::new("会話の作業環境がありません"))?,
+                    None => return Ok(()),
                 }
-                Ok::<_, WorkspaceError>(Some(project::WorktreeBinding {
-                    id: id.clone(),
-                    root,
-                }))
-            })
-            .transpose()?
-            .flatten();
-        let mut environment = environment.clone();
-        environment
-            .set_worktree(role, binding)
-            .map_err(WorkspaceError::new)?;
-        let root = environment.root(role).unwrap().to_owned();
+            }
+        };
         if editor.workspace_root() == Some(root.as_path()) {
             return Ok(());
+        }
+        if worktree.is_some() {
+            // 他方のソースが同じ環境を指している場合は切り替えない。
+            let other = match record.source_role {
+                SourceRole::Primary => SourceRole::Sub,
+                SourceRole::Sub => SourceRole::Primary,
+            };
+            if record.role_root(other) == Some(root.as_path()) {
+                return Err(WorkspaceError::new(
+                    "PrimaryとSubは同じ環境を選択できません",
+                ));
+            }
         }
         self.transaction(editor, move |session, editor| {
             let record = session
@@ -962,24 +899,24 @@ impl ConversationSession {
                 .iter()
                 .position(|source| source.workspace.root.as_deref() == Some(root.as_path()))
                 .map(|index| record.parked_sources.remove(index))
-                .unwrap_or_else(|| TaskSourceState {
+                .unwrap_or_else(|| ParkedSource {
                     workspace: WorkspaceViewState {
                         root: Some(root),
                         ..Default::default()
                     },
                     terminals: Vec::new(),
-                    selected_execution: None,
                 });
-            let previous = TaskSourceState {
+            let previous = ParkedSource {
                 workspace: editor.snapshot(),
                 terminals: record.terminals.clone(),
-                selected_execution: record.selected_execution.clone(),
             };
             editor.restore_snapshot(next.workspace)?;
             record.workspace = editor.snapshot();
             record.terminals = next.terminals;
-            record.selected_execution = next.selected_execution;
-            record.environment = Some(environment);
+            record.active_worktree = worktree.map(|id| WorktreeSelection {
+                role: record.source_role,
+                id: id.clone(),
+            });
             record.parked_sources.push(previous);
             session.save(editor)
         })
@@ -995,15 +932,13 @@ impl ConversationSession {
                 .records
                 .iter_mut()
                 .find(|record| record.id == session.active)
-                .ok_or_else(|| WorkspaceError::new("Taskが見つかりません"))?;
+                .ok_or_else(|| WorkspaceError::new("会話が見つかりません"))?;
             if record.source_role == role {
                 return Ok(());
             }
             let root = record
-                .environment
-                .as_ref()
-                .and_then(|environment| environment.root(role))
-                .ok_or_else(|| WorkspaceError::new("このTaskにSubはありません"))?
+                .role_root(role)
+                .ok_or_else(|| WorkspaceError::new("この会話にはそのソースがありません"))?
                 .to_owned();
             let next = record
                 .other_workspace
@@ -1013,14 +948,13 @@ impl ConversationSession {
                     ..Default::default()
                 });
             if next.root.as_deref() != Some(&root) {
-                return Err(WorkspaceError::new("Taskの復元先が一致しません"));
+                return Err(WorkspaceError::new("会話の復元先が一致しません"));
             }
             record.other_workspace = Some(editor.snapshot());
             editor.restore_snapshot(next)?;
             record.workspace = editor.snapshot();
             record.source_role = role;
             std::mem::swap(&mut record.terminals, &mut record.other_terminals);
-            std::mem::swap(&mut record.selected_execution, &mut record.other_execution);
             session.save(editor)
         })
     }

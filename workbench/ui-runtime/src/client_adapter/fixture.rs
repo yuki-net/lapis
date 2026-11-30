@@ -56,7 +56,6 @@ impl Fixture {
         PersistedView {
             document: None,
             layout: Default::default(),
-            execution: None,
             terminals: vec![],
             terminal_owner: None,
             input: None,

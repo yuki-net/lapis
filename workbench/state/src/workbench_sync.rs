@@ -242,7 +242,7 @@ mod tests {
     /// Issue #290 の「パネル状態（寸法を含む）」は、この既存経路が担う。
     #[test]
     fn panel_dimensions_survive_the_shared_workbench_round_trip() {
-        use workbench::{PanelLayoutViewState, WorkbenchLayoutState};
+        use workbench::PanelLayoutViewState;
 
         let store = Arc::new(Store::default());
         let workspace = WorkspaceId::new("workspace");
@@ -284,11 +284,10 @@ mod tests {
         assert_eq!(weights, &vec![0.7, 0.3]);
 
         // 受信側が保存する形でも寸法は保持される。
-        let record = WorkbenchLayoutState {
-            layout: received.layout.clone(),
-            show_panel_controls: true,
-        };
-        assert_eq!(record.layout.as_ref().unwrap().zones[0].extent_ratio, 0.25);
+        assert_eq!(
+            received.layout.as_ref().unwrap().zones[0].extent_ratio,
+            0.25
+        );
     }
 
     #[test]

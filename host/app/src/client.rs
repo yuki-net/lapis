@@ -229,9 +229,6 @@ impl BackendClient {
     pub fn git(&self) -> Arc<dyn git::GitConnection> {
         Arc::new(crate::features::HostGit::new(self.clone()))
     }
-    pub fn tasks(&self) -> Arc<dyn task::TaskConnection> {
-        Arc::new(crate::features::UnsupportedTasks)
-    }
     pub fn processes(&self) -> Arc<dyn process::ProcessConnection> {
         Arc::new(crate::features::HostProcesses::new(self.clone()))
     }

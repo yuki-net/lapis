@@ -1,8 +1,8 @@
 use super::*;
 use crate::features::id;
-use crate::workbench::{ViewInstanceKey, ViewScope, WorkbenchMode, WorkbenchState};
+use crate::workbench::{ViewInstanceKey, ViewScope, WorkbenchState};
 use desktop_client::ConversationViewState;
-use editor_core::{ConversationId, ExecutionId};
+use editor_core::ConversationId;
 use extension_ui_contract::ZonePosition;
 
 #[test]
@@ -103,7 +103,7 @@ fn workbench_publication_excludes_client_active_tabs() {
     let tab = desktop_client::TabRef::Document {
         id: editor_core::DocumentId::new("doc"),
     };
-    let mut view = ConversationViewState {
+    let view = ConversationViewState {
         layout: Some(desktop_client::ZoneLayoutViewState {
             version: desktop_client::ZONE_LAYOUT_VERSION,
             zones: vec![desktop_client::ZoneViewState {
@@ -124,95 +124,25 @@ fn workbench_publication_excludes_client_active_tabs() {
         }),
         ..Default::default()
     };
-    view.workbench.ide_layout = Some(desktop_client::WorkbenchLayoutState {
-        layout: view.layout.clone(),
-        show_panel_controls: true,
-    });
-    view.workbench.task_layouts.insert(
-        ConversationId::new("task-a"),
-        desktop_client::WorkbenchLayoutState {
-            layout: view.layout.clone(),
-            show_panel_controls: true,
-        },
-    );
 
     let published = workbench_publish_view(&view);
     assert_eq!(
         published.layout.unwrap().zones[0].panels[0].active_tab,
         None
     );
-    assert_eq!(
-        published
-            .workbench
-            .ide_layout
-            .unwrap()
-            .layout
-            .unwrap()
-            .zones[0]
-            .panels[0]
-            .active_tab,
-        None
-    );
-    assert_eq!(
-        published.workbench.task_layouts[&ConversationId::new("task-a")]
-            .layout
-            .as_ref()
-            .unwrap()
-            .zones[0]
-            .panels[0]
-            .active_tab,
-        None
-    );
 }
 
 #[test]
-fn unresolved_task_context_preserves_execution_until_the_view_is_confirmed() {
-    let task = ConversationId::new("task-b");
-    let saved = ExecutionId::new("saved-selection");
-    let latest = ExecutionId::new("restored-selection");
-    for resolution in [
-        TaskContextResolution::Pending,
-        TaskContextResolution::Unavailable,
-    ] {
-        // 解決待ちのNoneと、解決失敗後のNoneは選択解除として扱わない。
-        assert_eq!(
-            execution_for_context(
-                resolution.confirmed_task(Some(&task)),
-                Some(&task),
-                None,
-                Some(saved.clone())
-            ),
-            Some(saved.clone())
-        );
-    }
-    let confirmed = TaskContextResolution::Ready.confirmed_task(Some(&task));
-    assert_eq!(
-        execution_for_context(
-            confirmed,
-            Some(&task),
-            Some(latest.clone()),
-            Some(saved.clone())
-        ),
-        Some(latest)
-    );
-    assert_eq!(
-        execution_for_context(confirmed, Some(&task), None, Some(saved)),
-        None
-    );
-}
-
-#[test]
-fn missing_terminal_resource_owner_never_falls_back_to_current_task_record() {
+fn missing_terminal_resource_owner_never_falls_back_to_current_conversation_record() {
     use desktop_client::ConversationRecord;
     use terminal_state::RestoredTerminal;
-    let a = ConversationId::new("task-a");
-    let b = ConversationId::new("task-b");
-    let record = |task: ConversationId, resource: &str| ConversationRecord {
-        title: task.as_str().into(),
-        id: task,
+    let a = ConversationId::new("conversation-a");
+    let b = ConversationId::new("conversation-b");
+    let record = |conversation: ConversationId, resource: &str| ConversationRecord {
+        title: conversation.as_str().into(),
+        id: conversation,
         workspace: desktop_client::WorkspaceViewState::default(),
         view: Default::default(),
-        selected_execution: None,
         terminals: vec![RestoredTerminal {
             id: Some(terminal::TerminalId::new(resource)),
             cwd: "workspace".into(),
@@ -220,11 +150,11 @@ fn missing_terminal_resource_owner_never_falls_back_to_current_task_record() {
             columns: 80,
             rows: 24,
         }],
-        environment: None,
+        sub_root: None,
+        active_worktree: None,
         source_role: Default::default(),
         other_workspace: None,
         other_terminals: Vec::new(),
-        other_execution: None,
         parked_sources: Vec::new(),
     };
     let mut records = vec![
@@ -233,28 +163,22 @@ fn missing_terminal_resource_owner_never_falls_back_to_current_task_record() {
     ];
     let fixed = ViewScope::Resource("terminal-a".into());
     assert_eq!(
-        terminal_context_target(Some(&fixed), &b, &b, &records).map(|target| target.task),
+        terminal_context_target(Some(&fixed), &b, &records).map(|target| target.conversation),
         Some(a.clone())
     );
     records[0].terminals.clear();
     records[0].workspace.root = Some("changed-source".into());
-    assert!(terminal_context_target(Some(&fixed), &b, &a, &records).is_none());
-    assert_eq!(
-        terminal_context_target(Some(&ViewScope::Task(a.clone())), &b, &b, &records)
-            .map(|target| target.task),
-        Some(a.clone())
-    );
+    assert!(terminal_context_target(Some(&fixed), &a, &records).is_none());
     records.remove(0);
-    assert!(terminal_context_target(Some(&fixed), &b, &a, &records).is_none());
-    let target =
-        terminal_context_target(Some(&ViewScope::Task(a.clone())), &b, &b, &records).unwrap();
-    assert_eq!(target.task, a);
-    assert!(target.record.is_none());
-    assert!(terminal_context_target(Some(&ViewScope::Task(a.clone())), &b, &a, &records).is_none());
-    assert!(terminal_context_target(Some(&ViewScope::SharedWorkbench), &b, &a, &records).is_none());
+    assert!(terminal_context_target(Some(&fixed), &a, &records).is_none());
+    // Resource 固定でないタブは現在の会話を使う。
     assert_eq!(
-        terminal_context_target(Some(&ViewScope::FollowSelectedTask), &b, &a, &records)
-            .map(|target| target.task),
+        terminal_context_target(Some(&ViewScope::SharedWorkbench), &b, &records)
+            .map(|target| target.conversation),
+        Some(b.clone())
+    );
+    assert_eq!(
+        terminal_context_target(None, &b, &records).map(|target| target.conversation),
         Some(b)
     );
 }
@@ -277,71 +201,18 @@ fn resource_tabs_track_their_own_resource_without_rebinding_others() {
 }
 
 #[test]
-fn fixed_assistant_selection_does_not_overwrite_another_tasks_saved_execution() {
-    let a = ConversationId::new("task-a");
-    let b = ConversationId::new("task-b");
-    let execution_a = ExecutionId::new("execution-a");
-    let execution_b = ExecutionId::new("execution-b");
+fn workbench_state_round_trips_resource_bindings() {
     let key =
-        ViewInstanceKey::new(crate::shell::PanelTab::tool(id::VIEW_ASSISTANT).stable_view_key())
+        ViewInstanceKey::new(crate::shell::PanelTab::tool(id::VIEW_TERMINAL).stable_view_key())
             .unwrap();
     let mut state = WorkbenchState::default();
-    let view = ConversationViewState::default();
-    state.apply_task_snapshot(a.clone(), view.clone(), true);
-    state.bind_view(key.clone(), ViewScope::Task(a.clone()));
-    state.select_task(b.clone(), view.clone());
-    state.set_mode(WorkbenchMode::Agent, Some(&a), &view);
-    state.apply_task_snapshot(b.clone(), view.clone(), true);
-    assert_eq!(state.selected_task(), state.context_task());
-    assert_eq!(state.task_reference(&key), Some(&a));
-    for selection in [Some(execution_a.clone()), None] {
-        assert_eq!(
-            execution_for_context(
-                state.task_reference(&key),
-                state.context_task(),
-                selection,
-                Some(execution_b.clone())
-            ),
-            Some(execution_b.clone())
-        );
-    }
-    // ViewをBへ追従させた場合は、その選択と明示的な選択解除を保存できる。
-    state.bind_view(key.clone(), ViewScope::FollowSelectedTask);
+    state.bind_view(key.clone(), ViewScope::Resource("terminal-a".to_owned()));
+    let mut view = ConversationViewState::default();
+    state.persisted_view(&mut view);
+    let mut restored = WorkbenchState::default();
+    restored.restore_persisted(&view.workbench);
     assert_eq!(
-        execution_for_context(
-            state.task_reference(&key),
-            state.context_task(),
-            Some(execution_b.clone()),
-            Some(execution_a.clone())
-        ),
-        Some(execution_b.clone())
-    );
-    assert_eq!(
-        execution_for_context(
-            state.task_reference(&key),
-            state.context_task(),
-            None,
-            Some(execution_b.clone())
-        ),
-        None
-    );
-
-    // IDEで選択TaskがBのままでも、固定Viewと作業環境がAならAへ保存する。
-    state.set_mode(WorkbenchMode::Ide, Some(&b), &view);
-    state.apply_task_snapshot(a.clone(), view, true);
-    state.bind_view(key.clone(), ViewScope::Task(a.clone()));
-    assert_ne!(state.selected_task(), state.context_task());
-    assert_eq!(
-        execution_for_context(
-            state.task_reference(&key),
-            state.context_task(),
-            Some(execution_a.clone()),
-            Some(execution_b.clone())
-        ),
-        Some(execution_a)
-    );
-    assert_eq!(
-        execution_for_context(None, state.context_task(), None, Some(execution_b.clone())),
-        Some(execution_b)
+        restored.view_scope(&key),
+        Some(&ViewScope::Resource("terminal-a".to_owned()))
     );
 }

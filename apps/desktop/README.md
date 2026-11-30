@@ -29,9 +29,9 @@ UIの共通の意図は [Design](../../docs/DESIGN.md)、手動検証の扱い�
 - `persistence/` は Desktop の Conversation・Window 表示状態・設定を保存します。Backend の実行資源を復元・再起動する責務は持ちません。
 - Local Host は Web 等の端末 credential と失効状態を Host の状態ディレクトリに保存します。Desktop bootstrap 用の credential は起動ごとに生成し、端末用の保存対象から除きます。
 - `../../workbench/shell/` は Window・Panel・Tab・Layout、`../../workbench/ui/src/features/` は個別機能の表示・入力・描画を担当します。
-- 左のProject / Taskで既存フォルダをProjectへ登録し、登録先からPrimaryを一つ、Subを任意で一つ選んで作業Taskを作成します。Git管理されていない既存ソースフォルダも選べます。
-- 作業Taskの選択・Primary/Sub・文書とPanelの復元参照はDesktopの保存状態です。既存のConversation IDを復元キーに再利用し、HostのAgent実行Task/Executionとは区別します。切替ではHostの文書・PTY・CLIを終了しません。Worktreeの作成・カスタマイズはGit操作として扱います。
-- Project / Taskの保存状態が壊れている場合はエラーを表示して書き戻しを拒否します。従来の会話はrootごとのProjectへ移行し、Project未所属の下書きはTask外の復元項目として残します。
+- 左のProject / Conversationで既存フォルダをProjectへ登録し、登録先からPrimaryを一つ、Subを任意で一つ選んで会話を作成します。Git管理されていない既存ソースフォルダも選べます。
+- 会話の選択・Primary/Sub・文書とPanelの復元参照はDesktopの保存状態です。既存のConversation IDを復元キーに再利用します。切替ではHostの文書・PTY・CLIを終了しません。Worktreeの作成・カスタマイズはGit操作として扱います。
+- Project / Conversationの保存状態が壊れている場合はエラーを表示して書き戻しを拒否します。従来の会話はrootごとのProjectへ移行し、Project未所属の下書きはProject外の復元項目として残します。
 - UI に Backend の正規状態や実行ロジックを移さず、機能横断的な `#[path]` 取り込みは禁止します。
 - 依存方向の詳細は [責務と依存方向](../../docs/specs/architecture.md) を参照してください。
 
@@ -77,7 +77,7 @@ managed Host の Web 公開では、Host と同じディレクトリの `lapis-w
 起動方法・制約は [開発時の起動](../../docs/dev.md) を参照してください。ここでは実装側の前提だけを書きます。
 
 - GPUIの共通View dispatchにHot Reload境界を置き、各Entity / AnyViewの通常描画を対象とします。Theme / Syntaxの可変状態はApp Globalで所有します。
-- Document / 未保存編集 / Tab / Panel / Task / Terminalの状態維持を意図しています。
+- Document / 未保存編集 / Tab / Panel / Terminalの状態維持を意図しています。
 - 接続先はDioxus CLIが設定する環境変数から取得し、接続は起動時の1回だけです。実装は `workbench/ui/src/hot_reload.rs` を参照してください。
 
 ## Host接続
@@ -90,7 +90,7 @@ Remoteのファイル操作はHostのWorkspaceを使用し、Client上に同じs
 
 Remoteの「Open」「Save As」と未保存文書の保存は、Workspaceからの相対pathを入力します。保存先が競合すると変更を保持したまま拒否します。ファイルの通常保存はCtrl+S、名前を付けて保存はCtrl+Shift+Sです。
 
-Terminalはターミナルタブを開くと、設定で選んだ既定プロファイルでセッションが自動で始まります。プロファイルの選択は右クリックメニューの例外操作で、標準の流れには出しません。パネル内にセッションのタブ列は持たず、通常は1セッションだけを表示します。複数セッションがあるときはヘッダーの「N セッション」から一覧を開いて切り替えます。右クリックメニューからは、シェルを開く、貼り付け、画面のコピー、Host上の既存端末への接続、終了も行えます。入力・Ctrl+C・矢印は端末に直接送れます。列数と行数はパネルの大きさとフォントから自動で決まり、固定サイズの指定はありません。サイズは共有端末全体へ反映され、終了は確認後に全Clientへ反映されます。ターミナルタブを閉じるか、右クリックメニューの「終了」を選ぶと、そのセッションは終了し、PTYも停止します。Task切替・画面終了、パネルやZoneを閉じる操作はWorkspaceのdetachとして扱い、processを終了しません。前回保存したTerminal IDはworkerから再アタッチし、shellを再実行しません。
+Terminalはターミナルタブを開くと、設定で選んだ既定プロファイルでセッションが自動で始まります。プロファイルの選択は右クリックメニューの例外操作で、標準の流れには出しません。パネル内にセッションのタブ列は持たず、通常は1セッションだけを表示します。複数セッションがあるときはヘッダーの「N セッション」から一覧を開いて切り替えます。右クリックメニューからは、シェルを開く、貼り付け、画面のコピー、Host上の既存端末への接続、終了も行えます。入力・Ctrl+C・矢印は端末に直接送れます。列数と行数はパネルの大きさとフォントから自動で決まり、固定サイズの指定はありません。サイズは共有端末全体へ反映され、終了は確認後に全Clientへ反映されます。ターミナルタブを閉じるか、右クリックメニューの「終了」を選ぶと、そのセッションは終了し、PTYも停止します。会話切替・画面終了、パネルやZoneを閉じる操作はWorkspaceのdetachとして扱い、processを終了しません。前回保存したTerminal IDはworkerから再アタッチし、shellを再実行しません。
 
 既定セルの背景は透明で、テーマの背景が見えます。フォントとサイズは設定の「ターミナル」から変更できます。シェルは Windows では PowerShell / cmd、macOS / Linux では bash / zsh / fish から設定の「新しいターミナル」で既定プロファイルとして選べます。
 ## Window の所有と検証
@@ -148,16 +148,13 @@ Scrollback は Host の Model に含まれる履歴を画面の前に描画し�
 - 自分のタブ開閉とアクティブ文書の変更は 150ms の debounce で Host へ送ります。適用した値と同じタブ構成は送り返しません。
 - ウィンドウが再びアクティブになったとき（スリープやバックグラウンドから復帰）は snapshot を取り直して再同期します。
 - 共有するのはタブ構成と文書の更新状況だけで、パネル寸法・カーソル位置・スクロールは送らず、適用もしません。未保存の文書は共有側で閉じられていてもタブとして残します。
-- 既存の Workbench 同期と Task 共有の挙動は変わりません。
+- 既存の Workbench 同期の挙動は変わりません。
 
-## Task とWorkbench Mode
+## 会話とWorkbench
 
-- TaskはProject配下の作業単位であり、作成しただけではAgent SessionやTerminalを生成しない。Agent Sessionが0件のTaskも有効な選択対象である。
-- `WorkbenchMode::Ide`では選択Taskと作業環境のTaskを分離し、選択だけでは`ConversationSession::switch`を呼ばず、Editor・Terminal・Git・Panelを維持する。Agent表示の参照先だけは選択TaskのWorkspace IDをClient workerで解決する。`WorkbenchMode::Agent`ではTaskごとに保存した表示状態と作業環境を切り替え、Terminal・Document・実行中Sessionは再生成しない。Task一覧の「操作対象」は選択TaskではなくEditor・Terminal・Gitが使用中のTaskを示す。
-- Task選択、Mode変更、View所属変更は、それぞれ`UiCommand::SelectTask`、`UiCommand::SetWorkbenchMode`、`UiCommand::SetViewBinding`を入口とする。左のTask一覧・Command Searchなどの入口が異なっても同じAPIを使う。
-- Viewの所属はShared Workbench、Task、選択Task追従、Resource参照として表示上だけ管理する。所属変更でHost Resourceの所有権を移さず、Task選択で別TaskのTabを無条件に追加しない。
-- Workbench Mode・選択Task・View所属、IDE用Layoutと作業Task、AgentのTask別Layoutは`ConversationViewState.workbench`へ保存する。Layout退避値はWorkbenchを含めず、旧保存値はIDE・空のBindingへ移行する。初回起動では保存Layoutを復元し、その後のIDEのTask選択ではLayoutを置き換えない。Mode切替は旧Modeの表示を退避し、必要な作業Taskの切替成功後に確定する。Terminalの参照は接続先Taskへ保存し、再Attachや操作待ちの未確定表示で既存参照を消さない。Host ResourceやSessionの実体は保存しない。
-- Agent実行エンジンの再実装はこの共通基盤の対象外である。実際に開始できる既存のSession・Terminal操作だけを入口として扱う。
+- 会話はProject配下の作業単位です。左のProject / Conversation一覧から`UiCommand::SelectConversation`を入口に選択し、Command Searchなどの入口が異なっても同じAPIを使います。
+- Viewの所属はShared WorkbenchとResource参照として表示上だけ管理し、`ConversationViewState.workbench.bindings`へ保存します。所属変更でHost Resourceの所有権を移動しません。Terminalの参照は接続先の会話へ保存し、再Attachや操作待ちの未確定表示で既存参照を消さない。Host ResourceやSessionの実体は保存しません。
+- Agent実行エンジンの再実装はこの共通基盤の対象外である（Task 機能は #443/#444 で削除済み）。
 
 ## Layout の責務
 

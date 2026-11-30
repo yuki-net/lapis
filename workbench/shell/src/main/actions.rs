@@ -62,18 +62,6 @@ impl Shell {
         self.execute_command(id::COMMAND_TOGGLE_RIGHT_ZONE.into(), window, cx);
     }
 
-    pub fn toggle_assistant(
-        &mut self,
-        _: &ToggleAssistant,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.open_view_in_zone(ZonePosition::Right, ViewId::new(id::VIEW_ASSISTANT), cx);
-        self.shell.command_palette_open = false;
-        self.refresh_feature_activation(cx);
-        cx.notify();
-    }
-
     pub fn toggle_zone(&mut self, position: ZonePosition, cx: &mut Context<Self>) {
         if position == ZonePosition::Main {
             return;

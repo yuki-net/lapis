@@ -2,7 +2,7 @@ use editor_core::DocumentId;
 use extension_ui_contract::ViewId;
 use std::path::PathBuf;
 
-use crate::workbench::{ViewInstanceKey, ViewScope, WorkbenchMode};
+use crate::workbench::{ViewInstanceKey, ViewScope};
 
 #[derive(Clone, Debug, PartialEq, gpui::Action)]
 #[action(namespace = lapis, no_json)]
@@ -11,10 +11,7 @@ pub struct InvokeCommand(pub String);
 pub const EXTRA_COMMANDS: &[&str] = &[
     crate::ids::COMMAND_OPEN_WORKSPACE,
     crate::ids::COMMAND_TOGGLE_PANEL_CONTROLS,
-    crate::ids::COMMAND_WORKBENCH_IDE,
-    crate::ids::COMMAND_WORKBENCH_AGENT,
     crate::ids::COMMAND_BIND_VIEW_SHARED,
-    crate::ids::COMMAND_BIND_VIEW_TASK,
     #[cfg(debug_assertions)]
     crate::ids::COMMAND_TOGGLE_DEVTOOL,
 ];
@@ -55,9 +52,7 @@ pub enum UiCommand {
     },
     CloseDocument(DocumentId),
     CloseTabs(Vec<crate::PanelTab>),
-    SelectTask(editor_core::ConversationId),
-    SetWorkbenchMode(WorkbenchMode),
-    BindViewToSelectedTask(crate::workbench::ViewInstanceKey),
+    SelectConversation(editor_core::ConversationId),
     SetViewBinding {
         view: ViewInstanceKey,
         scope: ViewScope,

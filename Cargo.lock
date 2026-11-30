@@ -2084,7 +2084,6 @@ dependencies = [
  "serde",
  "serde_json",
  "settings",
- "task",
  "tempfile",
  "terminal-state",
  "terminal-types",
@@ -2129,7 +2128,6 @@ dependencies = [
  "settings",
  "subsecond",
  "syntect",
- "task",
  "terminal-state",
  "terminal-types",
  "terminal-ui",
@@ -4287,7 +4285,6 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "sysinfo",
- "task",
  "tempfile",
  "terminal-types",
  "time",
@@ -4995,7 +4992,6 @@ dependencies = [
  "rfd",
  "settings",
  "sysinfo",
- "task",
  "tempfile",
  "terminal-state",
  "terminal-types",
@@ -8916,15 +8912,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c447be3a2abfa84b2d91680c56600bd6b2873866de27b36ec911be705e291da"
 
 [[package]]
-name = "task"
-version = "0.1.0"
-dependencies = [
- "editor-core",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "tauri-winrt-notification"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10617,7 +10604,6 @@ dependencies = [
  "serde",
  "serde_json",
  "settings",
- "task",
  "terminal-state",
  "terminal-types",
  "wasm-bindgen",

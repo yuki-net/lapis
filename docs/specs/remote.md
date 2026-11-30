@@ -80,7 +80,7 @@ Web のブラウザーは Host の QUIC endpoint へ WebTransport (HTTP/3) で�
 Client は定期ポーリングで状態を取りに行かず、Host のイベントを契機に更新する。
 
 - Workbench は `workbench.changed`、Document は `document.*` を購読する。Terminal は拡張操作で出力を取得する。
-- 外部ファイル変更は Host の Workspace 監視から `files.changed` として publish する。変化の通知だけを運び、状態の正本は snapshot とする。Task の `task.changed` と `workspace.execute` の Task 操作（`tasks` / `start_task` / `control_task`）・`workspace.tasks.*` capability は #443 part 2 で Host 側から削除済み（再設計待ち。Client 側の Task UI は #444 で削除予定）。
+- 外部ファイル変更は Host の Workspace 監視から `files.changed` として publish する。変化の通知だけを運び、状態の正本は snapshot とする。Task の `task.changed` と `workspace.execute` の Task 操作（`tasks` / `start_task` / `control_task`）・`workspace.tasks.*` capability は #443 part 2 と #444 で Host / Client の両側から削除済み（再設計待ち）。
 - 購読は `DocumentConnection::subscribe` のように Adapter が通知 channel を返す。購読できない接続では初回取得だけを行う。
 - 通知の欠落・購読の切断時は Snapshot と revision で再同期し、購読を張り直す。再接続待ちの短い backoff はタイマーで持ってよいが、通常時の定期 refresh は行わない。
 - Workbench の表示変更はローカル保存の debounce を待たずに Host へ通知し、同じ Workspace の購読者へ反映する。ディスク保存は従来どおり debounce し、反映と永続化を分離する。

@@ -1,9 +1,8 @@
 use super::*;
 use crate::client_adapter::ClientSnapshot;
-use crate::features::id;
 use crate::features::terminal::TerminalContext;
 use crate::shell::main::ShellPresentation;
-use crate::workbench::{ViewInstanceKey, WorkbenchMode};
+use crate::workbench::ViewInstanceKey;
 use gpui::Context;
 
 impl DesktopRoot {
@@ -32,33 +31,17 @@ impl DesktopRoot {
     /// Updates root feature contexts and shell presentation from a snapshot filtered for this host.
     /// Restores the saved shell layout when the active conversation changes.
     pub(crate) fn apply_snapshot(&mut self, snapshot: &ClientSnapshot, cx: &mut Context<Self>) {
-        let switched = self.workbench.context_task() != Some(&snapshot.conversation);
-        let workbench_view = self.workbench.apply_task_snapshot(
-            snapshot.conversation.clone(),
-            snapshot.view.clone(),
-            switched,
-        );
+        let previous_conversation = self.conversation.read(cx).context.clone();
+        if previous_conversation.as_ref() != Some(&snapshot.conversation) {
+            self.workbench.restore_persisted(&snapshot.view.workbench);
+            self.shell.update(cx, |shell, cx| {
+                shell.restore_view(snapshot.view.clone(), cx)
+            });
+        }
         let record = snapshot
             .conversations
             .iter()
             .find(|record| record.id == snapshot.conversation);
-        // URL の fragment から渡された Task は、初回 snapshot で存在を確認してから選ぶ。
-        if let Some(task) = self.pending_initial_task.take()
-            && let Some(record) = snapshot
-                .conversations
-                .iter()
-                .find(|record| record.id == task)
-        {
-            if self.workbench.mode() == WorkbenchMode::Ide {
-                self.workbench
-                    .select_task(task.clone(), record.view.clone());
-            } else {
-                let root = cx.entity().downgrade();
-                cx.defer(move |cx| {
-                    let _ = root.update(cx, |root, cx| root.select_task(task.clone(), cx));
-                });
-            }
-        }
         self.files
             .update(cx, |files, cx| files.update(snapshot, cx));
         self.resources.update(cx, |resources, cx| {
@@ -79,31 +62,6 @@ impl DesktopRoot {
                     .unwrap_or_default()
             ));
         });
-        let selected = self
-            .workbench
-            .selected_task()
-            .cloned()
-            .filter(|id| snapshot.conversations.iter().any(|record| &record.id == id))
-            .unwrap_or_else(|| snapshot.conversation.clone());
-        if self.workbench.selected_task() != Some(&selected) {
-            self.workbench
-                .select_task(selected.clone(), snapshot.view.clone());
-        }
-        if self.task_url_initialized && self.last_task_for_url.as_ref() != Some(&selected) {
-            self.notify_task_url(&selected);
-        }
-        self.last_task_for_url = Some(selected.clone());
-        self.task_url_initialized = true;
-        let tasks_key = ViewInstanceKey::new(
-            crate::shell::PanelTab::tool(id::VIEW_ASSISTANT).stable_view_key(),
-        )
-        .unwrap();
-        let task_reference = self
-            .workbench
-            .task_reference(&tasks_key)
-            .cloned()
-            .unwrap_or_else(|| selected.clone());
-        self.sync_task_context(snapshot, &task_reference, cx);
         self.search.update(cx, |search, cx| {
             search.set_workspace(snapshot.root.clone(), cx)
         });
@@ -129,7 +87,6 @@ impl DesktopRoot {
             .and_then(|key| self.workbench.view_scope(key));
         let terminal_target = terminal_context_target(
             terminal_scope,
-            &selected,
             &snapshot.conversation,
             &snapshot.conversations,
         );
@@ -141,7 +98,7 @@ impl DesktopRoot {
                 .record
                 .map(|record| record.terminals.clone())
                 .unwrap_or_default();
-            let conversation = target.task;
+            let conversation = target.conversation;
             self.terminal.borrow_mut().set_context(TerminalContext {
                 root: root.clone(),
                 conversation: conversation.clone(),
@@ -160,7 +117,7 @@ impl DesktopRoot {
                 snapshot.conversations.clone(),
                 snapshot.projects.clone(),
                 snapshot.project_error.clone(),
-                selected,
+                snapshot.conversation.clone(),
                 cx,
             )
         });
@@ -204,84 +161,11 @@ impl DesktopRoot {
                 .filter_map(|record| record.workspace.root.clone())
                 .collect(),
         };
-        let retained = self.workbench.retained_views();
-        let hidden = self.workbench.hidden_views();
-        self.shell.update(cx, |shell, cx| {
-            shell.update_presentation(presentation, cx);
-            if let Some(view) = workbench_view {
-                shell.restore_workbench_view(view, &retained, cx);
-            }
-            shell.apply_scope_visibility(hidden, cx);
-        });
+        self.shell
+            .update(cx, |shell, cx| shell.update_presentation(presentation, cx));
         self.sync_resource_tabs(cx);
         self.sync_resource_manager_visibility(cx);
         self.sync_preview(cx);
-    }
-
-    fn sync_task_context(
-        &mut self,
-        snapshot: &ClientSnapshot,
-        selected: &editor_core::ConversationId,
-        cx: &mut Context<Self>,
-    ) {
-        let record = snapshot
-            .conversations
-            .iter()
-            .find(|record| &record.id == selected);
-        let key = (
-            selected.clone(),
-            record.and_then(|record| record.workspace.root.clone()),
-        );
-        if self.task_context.as_ref() == Some(&key) {
-            return;
-        }
-        self.task_context = Some(key.clone());
-        self.task_context_resolution = TaskContextResolution::Pending;
-        self.task_context_gate.invalidate();
-        let token = self.task_context_gate.issue();
-        self.tasks.update(cx, |tasks, cx| {
-            tasks.set_conversation(selected.clone());
-            tasks.set_workspace(None, cx);
-        });
-        let selected_execution = record.and_then(|record| record.selected_execution.clone());
-        let task = selected.clone();
-        let admitted = self.worker.submit(
-            cx,
-            move |client| {
-                client
-                    .conversation
-                    .task_workspace_id(&task, &client.editor)
-                    .map_err(|error| error.to_string())
-            },
-            move |root, result, cx| {
-                // A→B→Aや作業ソース変更後の古い解決結果を適用しない。
-                if !root.task_context_gate.accept(token) || root.task_context.as_ref() != Some(&key)
-                {
-                    return;
-                }
-                match result {
-                    Ok(workspace) => {
-                        root.tasks.update(cx, |tasks, cx| {
-                            tasks.set_workspace(workspace, cx);
-                            tasks.selected_execution = selected_execution;
-                        });
-                        root.task_context_resolution = TaskContextResolution::Ready;
-                    }
-                    Err(error) => {
-                        root.task_context_resolution = TaskContextResolution::Unavailable;
-                        root.set_status(error, cx);
-                    }
-                }
-                root.persist_signature = None;
-                root.schedule_persist(cx);
-            },
-        );
-        if let Err(error) = admitted {
-            self.task_context_resolution = TaskContextResolution::Unavailable;
-            self.set_status(error, cx);
-            self.persist_signature = None;
-            self.schedule_persist(cx);
-        }
     }
 
     /// HostのWorkbench変更を、未確定の入力を待ってからUIへ反映する。

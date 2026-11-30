@@ -15,7 +15,6 @@ workbench = { path = "../../protocol/types/workbench" }
 document = { path = "../../protocol/types/document" }
 git = { package = "git-contract", path = "../../extensions/git/contract" }
 futures-channel = "0.3"
-task = { path = "../../protocol/types/task" }
 process = { path = "../../protocol/types/process" }
 editor-core = { path = "../../protocol/types/editor-core" }
 backend-state = { path = "../runtime" }

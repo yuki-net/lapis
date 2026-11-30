@@ -14,7 +14,6 @@ const STORAGE = {
   workspace: "lapis.workspace",
   clientId: "lapis.clientId",
   registry: "lapis.registry.v1",
-  pendingFragment: "lapis.pendingFragment",
   // Host URL ごとの QUIC 接続先。ページの再読み込みでも invite の値を使い続ける。
   endpoint: "lapis.endpoint.",
 };
@@ -74,7 +73,6 @@ type Endpoint = {
 };
 
 type FragmentState = {
-  taskId?: string;
   invite?: InviteFragment;
 };
 
@@ -125,14 +123,6 @@ function readSession(key: string): string | null {
     return sessionStorage.getItem(key);
   } catch {
     return null;
-  }
-}
-
-function writeSession(key: string, value: string) {
-  try {
-    sessionStorage.setItem(key, value);
-  } catch {
-    // 保存領域へアクセスできない場合は、その場の接続だけを続ける。
   }
 }
 
@@ -496,64 +486,9 @@ function windowTitle(info: ConnectionInfo): string {
 }
 
 function readFragment(): FragmentState | null {
-  const hash = location.hash;
-  if (hash.startsWith("#/t/")) {
-    const id = hash.slice(4);
-    if (id === "") {
-      return null;
-    }
-    try {
-      return { taskId: decodeURIComponent(id) };
-    } catch {
-      return { taskId: id };
-    }
-  }
-  const invite = parseInviteFragment(hash);
+  const invite = parseInviteFragment(location.hash);
   if (invite !== null) return { invite };
   return null;
-}
-
-function currentTaskFragment(): string | null {
-  const fragment = readFragment();
-  return fragment?.taskId ?? null;
-}
-
-function setTaskFragment(taskId: string | null) {
-  const base = location.pathname + location.search;
-  history.replaceState(
-    null,
-    "",
-    taskId === null ? base : `${base}#/t/${encodeURIComponent(taskId)}`,
-  );
-}
-
-function stashTaskFragment(taskId: string | null) {
-  if (taskId !== null) {
-    writeSession(
-      STORAGE.pendingFragment,
-      JSON.stringify({ path: normalizePathKey(location.pathname), taskId }),
-    );
-  }
-}
-
-function takeStashedTaskFragment(): string | null {
-  const value = readSession(STORAGE.pendingFragment);
-  if (value === null) {
-    return null;
-  }
-  removeSession(STORAGE.pendingFragment);
-  try {
-    const saved = JSON.parse(value) as { path?: unknown; taskId?: unknown };
-    return saved.path === normalizePathKey(location.pathname) && typeof saved.taskId === "string"
-      ? saved.taskId
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-function clearStashedTaskFragment() {
-  removeSession(STORAGE.pendingFragment);
 }
 
 function clearFragment() {
@@ -631,7 +566,6 @@ async function launch(
   workspace: string | null,
   token: string | null,
   idToken: string | null,
-  taskId: string | null,
 ) {
   // 新しい招待は端末の再登録でも使う。失敗時に既存 credential の ID を壊さない。
   const clientId = selectClientId(token, localStorage.getItem(STORAGE.clientId), createClientId);
@@ -688,20 +622,15 @@ async function launch(
   connectedUrl = url;
   const info = readConnectionInfo();
   if (info !== null) {
-    applyConnectedInfo(url, info, taskId);
+    applyConnectedInfo(url, info);
   }
 }
 
-function applyConnectedInfo(url: string, info: ConnectionInfo, taskId: string | null) {
+function applyConnectedInfo(url: string, info: ConnectionInfo) {
   const { path, registry } = saveConnection(info, url);
   rememberSelection(registry, path, url, info.workspace_id);
   saveRegistry(registry);
-  clearStashedTaskFragment();
-  history.replaceState(
-    null,
-    "",
-    `${path}${location.search}${taskId === null ? "" : `#/t/${encodeURIComponent(taskId)}`}`,
-  );
+  history.replaceState(null, "", `${path}${location.search}`);
   document.title = windowTitle(info);
 }
 
@@ -713,7 +642,6 @@ function applySwitchedInfo(info: ConnectionInfo) {
   const { path, registry } = saveConnection(info, connectedUrl);
   rememberSelection(registry, path, connectedUrl, info.workspace_id);
   saveRegistry(registry);
-  // Task の fragment は切り替え後もそのまま残す。
   history.replaceState(null, "", `${path}${location.search}${location.hash}`);
   document.title = windowTitle(info);
 }
@@ -723,15 +651,13 @@ async function connect(
   workspace: string,
   token: string,
   backend: string,
-  taskId: string | null,
 ) {
   if (url !== hostIdentity(location.href)) {
     throw new Error("以前の接続先は使用できません。新しい招待リンクを開いてください");
   }
-  stashTaskFragment(taskId);
   const idToken = token === "" ? readOidcToken(url) : null;
   try {
-    await launch(backend, url, workspace, token === "" ? null : token, idToken, taskId);
+    await launch(backend, url, workspace, token === "" ? null : token, idToken);
   } catch (error) {
     if (idToken === null) {
       throw error;
@@ -740,12 +666,12 @@ async function connect(
     if (token === "" && !hasCredential(url)) {
       throw error;
     }
-    await launch(backend, url, workspace, token === "" ? null : token, null, taskId);
+    await launch(backend, url, workspace, token === "" ? null : token, null);
   }
 }
 
 async function launchDemo(backend: string) {
-  await launch(backend, null, null, null, null, null);
+  await launch(backend, null, null, null, null);
 }
 
 function bridgeOrigin(hostUrl: string): string | null {
@@ -818,10 +744,8 @@ function showLogin(
   _defaultUrl: string,
   defaultWorkspace: string,
   notice: string | null,
-  taskId: string | null,
   error?: unknown,
 ) {
-  stashTaskFragment(taskId);
   root!.classList.remove("error");
   root!.hidden = false;
   root!.innerHTML = `
@@ -932,7 +856,7 @@ function showLogin(
         }
         return;
       }
-      void connect(url, workspace, token, backend(), taskId).catch((connectError) => {
+      void connect(url, workspace, token, backend()).catch((connectError) => {
         setLoginBusy(false);
         showLoginError(connectError);
       });
@@ -966,10 +890,7 @@ function candidateMarkup(candidate: Candidate, index: number): string {
   `;
 }
 
-function attachCandidateLinks(
-  taskId: string | null,
-  notice: string | null,
-) {
+function attachCandidateLinks(notice: string | null) {
   const backend = new URLSearchParams(location.search).get("backend") ?? "auto";
   for (const link of root!.querySelectorAll<HTMLAnchorElement>(".workspace-link")) {
     link.addEventListener("click", (event) => {
@@ -989,22 +910,17 @@ function attachCandidateLinks(
         return;
       }
       event.preventDefault();
-      void connect(url, workspace, "", backend, taskId).catch((error) => {
-        showLogin(url, workspace, notice, taskId, error);
+      void connect(url, workspace, "", backend).catch((error) => {
+        showLogin(url, workspace, notice, error);
       });
     });
   }
 }
 
-function showWorkspaceList(
-  registry: Registry,
-  notice: string | null,
-  taskId: string | null,
-) {
-  clearStashedTaskFragment();
+function showWorkspaceList(registry: Registry, notice: string | null) {
   const candidates = allCandidates(registry);
   if (candidates.length === 0) {
-    showLogin(defaultLoginUrl(registry), defaultLoginWorkspace(registry), notice, taskId);
+    showLogin(defaultLoginUrl(registry), defaultLoginWorkspace(registry), notice);
     return;
   }
   root!.classList.remove("error");
@@ -1032,7 +948,7 @@ function showWorkspaceList(
       <button type="button" class="secondary" id="show-login">別の Host に接続…</button>
     </section>
   `;
-  attachCandidateLinks(taskId, notice);
+  attachCandidateLinks(notice);
   for (const button of root!.querySelectorAll<HTMLButtonElement>(".forget-host")) {
     button.addEventListener("click", () => {
       const url = button.dataset.url;
@@ -1052,14 +968,14 @@ function showWorkspaceList(
           selections: registry.selections.filter((selection) => selection.host_url !== url),
         };
         localStorage.setItem(STORAGE.registry, JSON.stringify(updated));
-        showWorkspaceList(updated, "このブラウザーの接続情報を削除しました。Host の端末失効は Desktop で行えます。", null);
+        showWorkspaceList(updated, "このブラウザーの接続情報を削除しました。Host の端末失効は Desktop で行えます。");
       } catch {
-        showWorkspaceList(loadRegistry(), "接続情報を削除できません。ブラウザーの保存領域を確認してください。", null);
+        showWorkspaceList(loadRegistry(), "接続情報を削除できません。ブラウザーの保存領域を確認してください。");
       }
     });
   }
   root!.querySelector<HTMLButtonElement>("#show-login")?.addEventListener("click", () => {
-    showLogin(defaultLoginUrl(registry), defaultLoginWorkspace(registry), notice, taskId);
+    showLogin(defaultLoginUrl(registry), defaultLoginWorkspace(registry), notice);
   });
 }
 
@@ -1068,7 +984,6 @@ function showPicker(
   workspaceLabel: string,
   candidates: Candidate[],
   notice: string | null,
-  taskId: string | null,
 ) {
   const reason =
     notice ??
@@ -1087,7 +1002,7 @@ function showPicker(
       <a class="login-demo" href="/">Workspace 一覧に戻る</a>
     </section>
   `;
-  attachCandidateLinks(taskId, reason);
+  attachCandidateLinks(reason);
 }
 
 /// fragment の招待を処理する。同じ文書からの再実行でも冪等に動く。
@@ -1099,14 +1014,14 @@ async function handleInviteFragment(backend: string): Promise<void> {
   clearFragment();
   const url = hostIdentity(location.href);
   if (!invite.valid) {
-    showLogin(url, "", "招待リンクの形式が正しくありません。Desktop から新しい招待を発行してください。", null);
+    showLogin(url, "", "招待リンクの形式が正しくありません。Desktop から新しい招待を発行してください。");
     return;
   }
   saveEndpoint(url, invite);
   try {
-    await connect(url, "", invite.token, backend, null);
+    await connect(url, "", invite.token, backend);
   } catch (error) {
-    showLogin(url, "", "招待リンクで接続できませんでした。token は URL から削除済みです。", null, error);
+    showLogin(url, "", "招待リンクで接続できませんでした。token は URL から削除済みです。", error);
   }
 }
 
@@ -1122,28 +1037,19 @@ async function boot() {
       return;
     }
 
-    let taskId = fragment?.taskId ?? null;
-    if (taskId === null && segments.length === 2) {
-      taskId = takeStashedTaskFragment();
-      if (taskId !== null) {
-        setTaskFragment(taskId);
-      }
-    }
-
     if (params.get("demo") === "1") {
       await launchDemo(backend);
       return;
     }
     const registry = loadRegistry();
     if (segments.length === 0) {
-      showWorkspaceList(registry, legacy ? LEGACY_WARNING : null, taskId);
+      showWorkspaceList(registry, legacy ? LEGACY_WARNING : null);
       return;
     }
     if (segments.length !== 2) {
       showWorkspaceList(
         registry,
         legacy ? LEGACY_WARNING : "URL の形式を解釈できません。Workspace を選び直してください。",
-        taskId,
       );
       return;
     }
@@ -1151,13 +1057,13 @@ async function boot() {
     if (resolved.kind === "resolved") {
       const { host, workspace } = resolved.candidate;
       if (!hasCredential(host.url) && readOidcToken(host.url) === null) {
-        showLogin(host.url, workspace.id, legacy ? LEGACY_WARNING : null, taskId);
+        showLogin(host.url, workspace.id, legacy ? LEGACY_WARNING : null);
         return;
       }
       try {
-        await connect(host.url, workspace.id, "", backend, taskId);
+        await connect(host.url, workspace.id, "", backend);
       } catch (error) {
-        showLogin(host.url, workspace.id, legacy ? LEGACY_WARNING : null, taskId, error);
+        showLogin(host.url, workspace.id, legacy ? LEGACY_WARNING : null, error);
       }
       return;
     }
@@ -1167,7 +1073,6 @@ async function boot() {
         segments[1] ?? "",
         resolved.candidates,
         legacy ? LEGACY_WARNING : null,
-        taskId,
       );
       return;
     }
@@ -1176,7 +1081,6 @@ async function boot() {
         defaultLoginUrl(registry),
         defaultLoginWorkspace(registry),
         legacy ? LEGACY_WARNING : "この URL の Workspace は保存されていません。Host に接続してください。",
-        taskId,
       );
       return;
     }
@@ -1185,19 +1089,11 @@ async function boot() {
       segments[1] ?? "",
       resolved.candidates,
       legacy ? LEGACY_WARNING : "この URL の Workspace は見つかりません。候補から選んでください。",
-      taskId,
     );
   } catch (error) {
     fail(error);
   }
 }
-
-window.addEventListener("lapis:task-selected", (event) => {
-  const detail = (event as CustomEvent<unknown>).detail;
-  if (typeof detail === "string" && detail !== "") {
-    setTaskFragment(detail);
-  }
-});
 
 window.addEventListener("lapis:workspace-switched", (event) => {
   const detail = (event as CustomEvent<unknown>).detail;
@@ -1209,10 +1105,6 @@ window.addEventListener("lapis:workspace-switched", (event) => {
   } catch {
     // 不正な通知では URL と保存済み選択を変更しない。
   }
-});
-
-window.addEventListener("pagehide", () => {
-  stashTaskFragment(currentTaskFragment());
 });
 
 window.addEventListener("error", (event) => fail(event.message));

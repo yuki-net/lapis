@@ -59,16 +59,12 @@ mod web_write;
 mod editor_session;
 mod search_session;
 mod settings_session;
-mod task_session;
 
 pub use editor_session::{
     DocumentCloseFailure, DocumentCloseProgress, DocumentCloseStage, DocumentTab, EditorSession,
 };
 pub use search_session::WorkspaceSearchSession;
 pub use settings_session::SettingsSession;
-#[cfg(test)]
-pub(crate) use task_session::ACP_RUNNER_ID;
-pub use task_session::TaskSession;
 
 #[cfg(test)]
 mod tests;
@@ -102,12 +98,12 @@ pub enum DocumentCloseDisposition {
 
 pub use workbench::{
     ConversationViewState, PanelLayoutViewState, SharedDocumentView, SharedWorkspaceView, TabRef,
-    ViewBindingState, ViewScopeState, WorkbenchLayoutState, WorkbenchModeState, WorkbenchViewState,
-    WorkspaceView, ZONE_LAYOUT_VERSION, ZoneLayoutViewState, ZonePanelViewState, ZoneViewState,
+    ViewBindingState, ViewScopeState, WorkbenchViewState, WorkspaceView, ZONE_LAYOUT_VERSION,
+    ZoneLayoutViewState, ZonePanelViewState, ZoneViewState,
 };
 
 mod conversation;
 pub use conversation::{
     ConversationRecord, ConversationRepository, ConversationSession, ConversationState,
 };
-pub use project::{Project, SourceRole, TaskEnvironment};
+pub use project::{Project, SourceRole};

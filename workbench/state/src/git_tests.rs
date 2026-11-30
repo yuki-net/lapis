@@ -1,3 +1,5 @@
+use editor_core::TaskId;
+
 #[derive(Default)]
 struct GitFixture {
     discoveries: Mutex<usize>,

@@ -31,7 +31,6 @@ actions!(
         ToggleBottomZone,
         ToggleLeftZone,
         ToggleRightZone,
-        ToggleAssistant,
         Quit,
     ]
 );

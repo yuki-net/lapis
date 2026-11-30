@@ -13,8 +13,6 @@ use crate::DesktopServices;
 pub struct WebBridge {
     /// Workspace 切替後に UI を組み直すための Session 一式を作る。
     pub host_sessions: fn() -> Result<(EditorSession, DesktopServices), String>,
-    /// URL fragment の Task 選択をページへ通知する。
-    pub task_selected: fn(&str),
     /// Workspace 切替後の接続情報をページへ通知する。
     pub workspace_switched: fn(),
 }
@@ -31,12 +29,6 @@ pub fn host_sessions() -> Result<(EditorSession, DesktopServices), String> {
         .get()
         .ok_or_else(|| "Web の起動情報が登録されていません".to_owned())?;
     (bridge.host_sessions)()
-}
-
-pub fn notify_task_selected(task: &str) {
-    if let Some(bridge) = BRIDGE.get() {
-        (bridge.task_selected)(task);
-    }
 }
 
 pub fn notify_workspace_switched() {

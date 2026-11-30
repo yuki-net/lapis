@@ -604,8 +604,7 @@ mod tests {
             .layout
             .open_tab(ZonePosition::Bottom, terminal.clone())
             .unwrap();
-        let other =
-            PanelTab::tool_instance(ViewId::new(id::VIEW_ASSISTANT), "assistant:visible-test");
+        let other = PanelTab::tool_instance(ViewId::new(id::VIEW_PREVIEW), "preview:visible-test");
         assert!(
             state
                 .layout
