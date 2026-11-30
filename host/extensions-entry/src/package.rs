@@ -39,6 +39,9 @@ pub const CAPABILITY_PACKAGE_SCHEMA: i64 = 2;
 /// package 内で manifest を置く名前。manifest が宣言する file には使えない。
 pub const MANIFEST_NAME: &str = "manifest.json";
 
+/// `PackageError::Bundled` の機械可読な error code。同梱拡張の取り外し拒否を識別する。
+pub const BUNDLED_EXTENSION: &str = "BUNDLED_EXTENSION";
+
 /// package 1 つと、その展開後の合計の上限。読み込み時に確保する memory を決める。
 const MAX_PACKAGE_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_FILE_BYTES: u64 = 32 * 1024 * 1024;
@@ -202,6 +205,8 @@ pub enum PackageError {
     Signature(SignatureError),
     /// 拡張以外の package。読まずに拒否する。
     NotAnExtension(PackageKind),
+    /// 目録で `bundled` の拡張の取り外し拒否（#463）。目録も実体も承認も変えていない。
+    Bundled(ExtensionPackageId),
     /// 目録の読み書きに失敗した。
     Catalog(ExtensionCatalogError),
     /// 中断した導入・除去の回復に失敗した。目録と実体が食い違ったままである。
@@ -218,6 +223,14 @@ impl PackageError {
     pub fn leaves_inconsistent_state(&self) -> bool {
         matches!(self, Self::Unrecovered { .. })
     }
+
+    /// 安定した機械可読の error code。拒否理由を識別できるものだけが code を持つ。
+    pub fn code(&self) -> Option<&'static str> {
+        match self {
+            Self::Bundled(_) => Some(BUNDLED_EXTENSION),
+            _ => None,
+        }
+    }
 }
 
 impl std::fmt::Display for PackageError {
@@ -231,6 +244,10 @@ impl std::fmt::Display for PackageError {
             Self::NotAnExtension(kind) => {
                 write!(formatter, "拡張 package ではありません: {kind:?}")
             }
+            Self::Bundled(id) => write!(
+                formatter,
+                "同梱の拡張は取り除けません: {id} ({BUNDLED_EXTENSION})"
+            ),
             Self::Catalog(error) => write!(formatter, "{error}"),
             Self::Unrecovered { cause, recovery } => write!(
                 formatter,
@@ -246,7 +263,10 @@ impl std::error::Error for PackageError {
             Self::Io(error) => Some(error),
             Self::Signature(error) => Some(error),
             Self::Catalog(error) => Some(error),
-            Self::Malformed(_) | Self::NotAnExtension(_) | Self::Unrecovered { .. } => None,
+            Self::Malformed(_)
+            | Self::NotAnExtension(_)
+            | Self::Bundled(_)
+            | Self::Unrecovered { .. } => None,
         }
     }
 }
@@ -653,6 +673,11 @@ impl ExtensionLoader {
     ///
     /// 実体は先に退避し、目録の更新が成功してから消す。目録を書けなかったときに
     /// 実体だけを失わないため。
+    ///
+    /// 目録で `bundled` の拡張は [`PackageError::Bundled`]（code: [`BUNDLED_EXTENSION`]）で
+    /// 拒否する（#463）。承認の取り消し・実体の退避・journal の記録のどれも行わず、
+    /// 目録を変えないまま拒否する。有効化・無効化（[`ExtensionLoader::set_enabled`]）は
+    /// 同梱拡張にも許す（取り外しではなく状態の切り替えのため）。
     pub fn remove(
         &self,
         catalog: &mut ExtensionCatalog,
@@ -668,6 +693,10 @@ impl ExtensionLoader {
             .get(id)
             .cloned()
             .ok_or_else(|| PackageError::Malformed(format!("目録に {id} がない")))?;
+        // 同梱拡張は取り外せない（#463）。以降のどの変更も行わないよう、最初に拒否する。
+        if entry.bundled {
+            return Err(PackageError::Bundled(id.clone()));
+        }
         // 除去が途中で失敗しても承認は取り消したままにする（安全側に倒す）。
         crate::CapabilityApprovals::new(catalog.root().to_owned())
             .revoke_extension(id)

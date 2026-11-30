@@ -223,6 +223,66 @@ fn bundled_extensions_are_listed_with_a_badge_instead_of_the_toggle(cx: &mut gpu
     session.disconnect();
 }
 
+/// 実画面で、同梱拡張の行にはバッジだけが出て操作（トグル）が出ないことを確認する。
+/// 削除ボタンはこの画面に存在せず、取り外しは Host 側が `BUNDLED_EXTENSION` で拒否する (#463)。
+#[cfg(debug_assertions)]
+#[gpui::test]
+fn the_extensions_page_renders_a_badge_and_no_toggle_for_bundled_entries(
+    cx: &mut gpui::TestAppContext,
+) {
+    let session = cx.update(|cx| {
+        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        let settings = desktop_client::SettingsSession::load(Arc::new(MemorySettings)).unwrap();
+        let session = settings.extension_contributions();
+        let generation = session.begin_reload();
+        session
+            .apply(
+                generation,
+                serde_json::from_value(serde_json::json!({"extensions":[
+                    {"id":"lapis.terminal","version":"0.2.0","installed":true,"enabled":true,"active":true,"bundled":true},
+                    {"id":"dev.example.plain","version":"1.0.0","installed":true,"enabled":true}
+                ], "contributions":[]}))
+                .unwrap(),
+            )
+            .unwrap();
+        SettingsCoordinator::init(settings, cx);
+        session
+    });
+    let (feature, visual) = cx.add_window_view(|_, cx| SettingsFeature::new(cx));
+    visual.update(|_, cx| {
+        feature.update(cx, |feature, cx| {
+            feature.set_extension_contributions(Some(session.clone()), cx);
+            feature.set_extension_manager(Some(Arc::new(|_, _, _| Err("unused".into()))));
+            feature.select_page("extensions.settings", cx);
+        })
+    });
+    visual.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear();
+    });
+    // 同梱拡張にはバッジが出て、有効化トグルは出ない。
+    assert!(
+        visual
+            .debug_bounds("extension-bundled-lapis.terminal")
+            .is_some(),
+        "同梱拡張にはバッジを出す"
+    );
+    assert!(
+        visual
+            .debug_bounds("extension-toggle-lapis.terminal")
+            .is_none(),
+        "同梱拡張には操作を出さない"
+    );
+    // 同梱でない拡張にはこれまでどおりトグルが出る。
+    assert!(
+        visual
+            .debug_bounds("extension-toggle-dev.example.plain")
+            .is_some(),
+        "同梱でない拡張にはトグルを出す"
+    );
+    session.disconnect();
+}
+
 #[gpui::test]
 fn contributed_settings_are_searchable_and_saved(cx: &mut gpui::TestAppContext) {
     let (feature, session) = cx.update(|cx| {

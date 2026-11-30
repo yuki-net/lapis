@@ -829,6 +829,9 @@ impl HostExtensions {
     }
 
     /// 導入済み package を取り除く。拡張データは残す。
+    ///
+    /// 同梱拡張（`bundled`）は入口（extensions-entry）側で `BUNDLED_EXTENSION` として
+    /// 拒否され、この error 文字列にもその code が含まれる（#463）。
     pub(crate) fn remove(&self, id: &str) -> Result<(), String> {
         let id = ExtensionPackageId::try_new(id).map_err(|error| error.to_string())?;
         let loader = self.loader()?;

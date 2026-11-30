@@ -315,12 +315,92 @@ fn a_bundled_manifest_marks_bundled_policy_installs_only() {
     );
     assert!(!other.get(&id).unwrap().bundled);
 
-    // 有効化の変更と除去でも印は変わらない。
+    // 有効化の変更では印は変わらない。
     let mut catalog = reopened;
     loader.set_enabled(&mut catalog, &id, false).unwrap();
     assert!(catalog.get(&id).unwrap().bundled);
-    loader.remove(&mut catalog, &id).unwrap();
-    assert!(catalog.get(&id).unwrap().bundled);
+    // 同梱拡張の取り外しは拒否され、印も導入状態も実体も変わらない (#463)。
+    let error = loader
+        .remove(&mut catalog, &id)
+        .expect_err("同梱拡張は取り除けない");
+    assert!(matches!(&error, PackageError::Bundled(entry) if *entry == id));
+    assert_eq!(error.code(), Some(extensions_entry::BUNDLED_EXTENSION));
+    let entry = catalog.get(&id).unwrap();
+    assert!(entry.bundled && entry.state.is_installed());
+    assert!(
+        catalog
+            .installed_directory(&id)
+            .unwrap()
+            .join("extension.wasm")
+            .is_file()
+    );
+    assert!(
+        !root.path().join("extensions").join("journal.json").exists(),
+        "拒否では journal を残さない"
+    );
+}
+
+#[test]
+fn removing_a_bundled_extension_is_refused_while_a_normal_extension_still_removes() {
+    let root = tempfile::tempdir().unwrap();
+    let mut catalog = ExtensionCatalog::open(root.path().join("extensions")).unwrap();
+    let files: &[(&str, &[u8])] = &[("extension.wasm", b"\0asm")];
+    let version = host_version();
+    let requires = &[(EXTENSION_CONTRACT, version.as_str(), version.as_str())];
+    let bundled_manifest =
+        signed_manifest("extension", "dev.example.bundled", requires, files, |m| {
+            m["bundled"] = json!(true);
+        });
+    let bundled_package = write_package(root.path(), "bundled.lapis", &bundled_manifest, files);
+    let plain_manifest = signed_manifest("extension", "dev.example.plain", requires, files, |_| {});
+    let plain_package = write_package(root.path(), "plain.lapis", &plain_manifest, files);
+    let loader = loader();
+    assert!(
+        loader
+            .install_or_upgrade_bundled(&mut catalog, &bundled_package, true)
+            .unwrap()
+            .is_some()
+    );
+    assert!(
+        loader
+            .install(&mut catalog, &plain_package, true)
+            .unwrap()
+            .is_installed()
+    );
+    let bundled_id = id("dev.example.bundled");
+    let plain_id = id("dev.example.plain");
+    assert!(catalog.get(&bundled_id).unwrap().bundled);
+    assert!(!catalog.get(&plain_id).unwrap().bundled);
+
+    // 同梱拡張の取り外しは BUNDLED_EXTENSION で拒否され、目録も実体も変わらない。
+    let error = loader
+        .remove(&mut catalog, &bundled_id)
+        .expect_err("同梱拡張は取り除けない");
+    assert!(matches!(&error, PackageError::Bundled(entry) if *entry == bundled_id));
+    assert_eq!(error.code(), Some(extensions_entry::BUNDLED_EXTENSION));
+    assert!(
+        error
+            .to_string()
+            .contains(extensions_entry::BUNDLED_EXTENSION)
+    );
+    let entry = catalog.get(&bundled_id).unwrap();
+    assert!(entry.bundled && entry.state.is_installed());
+    assert!(
+        catalog
+            .installed_directory(&bundled_id)
+            .unwrap()
+            .join("extension.wasm")
+            .is_file(),
+        "拒否で実体を失わない"
+    );
+    assert!(!root.path().join("extensions").join("journal.json").exists());
+
+    // 同梱でない拡張の取り外しはこれまでどおり動く。
+    loader.remove(&mut catalog, &plain_id).unwrap();
+    let entry = catalog.get(&plain_id).unwrap();
+    assert!(!entry.state.is_installed());
+    assert!(!entry.bundled);
+    assert!(!catalog.installed_directory(&plain_id).unwrap().exists());
 }
 
 #[test]

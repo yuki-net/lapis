@@ -660,3 +660,66 @@ fn unsigned_development_package_translations_survive_a_restart() {
         "Enregistrer"
     );
 }
+
+/// バンドル拡張は `host.extensions.list` に `bundled: true` で載るが、取り外しは
+/// `BUNDLED_EXTENSION` で拒否される (#463)。同梱でない拡張はこれまでどおり取り除ける。
+#[test]
+fn a_bundled_extension_is_listed_but_cannot_be_removed() {
+    let state = tempfile::tempdir().unwrap();
+    let mut catalog = ExtensionCatalog::open(state.path().join("extensions")).unwrap();
+    catalog
+        .register(ExtensionEntry::bundled(
+            ExtensionPackageId::try_new("lapis.terminal").unwrap(),
+            ExtensionVersion::parse("0.2.0").unwrap(),
+            ExtensionState::installed(true),
+        ))
+        .unwrap();
+    catalog.register(entry("dev.example.plain", true)).unwrap();
+    drop(catalog);
+
+    let host = BackendHost::start_with_state_directory(state.path().to_owned()).unwrap();
+    let listed = host.extensions().unwrap().extensions;
+    let bundled = listed
+        .iter()
+        .find(|extension| extension.id == "lapis.terminal")
+        .unwrap();
+    assert!(bundled.installed && bundled.enabled && bundled.bundled);
+
+    // 取り外しは code 付きで拒否され、宣言は導入済みのまま変わらない。
+    let error = host
+        .remove_extension("lapis.terminal")
+        .expect_err("同梱拡張は取り除けない");
+    assert!(error.contains("BUNDLED_EXTENSION"), "{error}");
+    let after = host.extensions().unwrap().extensions;
+    let bundled = after
+        .iter()
+        .find(|extension| extension.id == "lapis.terminal")
+        .unwrap();
+    assert!(bundled.installed && bundled.bundled);
+
+    // 同梱でない拡張の取り外しはこれまでどおり動く。
+    host.remove_extension("dev.example.plain").unwrap();
+    let after = host.extensions().unwrap().extensions;
+    let plain = after
+        .iter()
+        .find(|extension| extension.id == "dev.example.plain")
+        .unwrap();
+    assert!(!plain.installed && !plain.bundled);
+
+    // 有効化・無効化は同梱拡張にも許す（トグルであり取り外しではない）。
+    assert!(
+        host.set_extension_enabled("lapis.terminal", false)
+            .unwrap()
+            .is_some()
+    );
+    assert!(
+        !host
+            .extensions()
+            .unwrap()
+            .extensions
+            .iter()
+            .find(|extension| extension.id == "lapis.terminal")
+            .unwrap()
+            .enabled
+    );
+}
