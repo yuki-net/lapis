@@ -82,8 +82,8 @@ class TestPathRouting(unittest.TestCase):
             "extensions/new-plugin/manifest.json",
             "extensions/new-plugin/host/src/lib.rs",
             "extensions/new-plugin/assets/messages/ja.json",
-            "extensions/terminal/manifest.json",
-            "extensions/terminal/assets/messages/ja.json",
+            "extensions/language-ja/extension.json",
+            "extensions/language-ja/contributions.json",
         ):
             self.assertEqual(jobs_for_paths([path]), expected, path)
 
@@ -114,9 +114,14 @@ class TestPathRouting(unittest.TestCase):
             jobs_for_paths(["protocol/types/terminal/src/lib.rs"]),
             {"rust_core", "host", "desktop", "web"},
         )
-        # 独立ロジックは native と component の両経路で使う。
+        # バンドル拡張の同梱 package 宣言は host/bundled/ へ集約した（#462）。
+        # stage/package と Client の宣言 test の両方が参照するため全 surface を検証する。
         self.assertEqual(
-            jobs_for_paths(["extensions/terminal/logic/src/lib.rs"]),
+            jobs_for_paths(["host/bundled/terminal/extension.json"]),
+            {"repository", "rust_core", "host", "desktop", "web", "extensions"},
+        )
+        self.assertEqual(
+            jobs_for_paths(["host/bundled/terminal/views.json"]),
             {"repository", "rust_core", "host", "desktop", "web", "extensions"},
         )
         self.assertEqual(
@@ -135,7 +140,7 @@ class TestPathRouting(unittest.TestCase):
             )
         # Terminal の client 側 crate は workbench/terminal/ へ移した（#461）。
         # renderer は Host 側からも参照するため host 面も、wasm でビルドされるため
-        # web 面も検証する。移設前の path も削除差分として同じ面へ割り当てる。
+        # web 面も検証する。
         expected_client = {"rust_core", "host", "desktop", "web"}
         for path in (
             "workbench/terminal/state/src/lib.rs",
@@ -144,17 +149,14 @@ class TestPathRouting(unittest.TestCase):
             "workbench/terminal/ui/Cargo.toml",
             "workbench/terminal/renderer/src/lib.rs",
             "workbench/terminal/portable-renderer/src/lib.rs",
-            "extensions/terminal/state/src/lib.rs",
-            "extensions/terminal/ui/src/lib.rs",
-            "extensions/terminal/renderer/src/lib.rs",
-            "extensions/terminal/portable-renderer/src/lib.rs",
         ):
             self.assertEqual(jobs_for_paths([path]), expected_client, path)
 
-    def test_terminal_extension_non_contract_paths_stay_off_web(self):
-        """契約以外の拡張ファイルは wasm ビルドの対象外として扱う。"""
+    def test_bundled_declaration_paths_run_all_extension_surfaces(self):
+        """host/bundled/ の宣言は stage と Client の test の両方に影響する。"""
         self.assertEqual(
-            jobs_for_paths(["extensions/terminal/README.md"]), {"rust_core", "host", "desktop"}
+            jobs_for_paths(["host/bundled/terminal/contributions.json"]),
+            {"repository", "rust_core", "host", "desktop", "web", "extensions"},
         )
 
     def test_ui_path_runs_desktop_and_web(self):
@@ -240,7 +242,6 @@ class TestPathRouting(unittest.TestCase):
             "contracts/transport/wire/src/lib.rs",
             "contracts/domain/document/src/lib.rs",
             "clients/transport/src/lib.rs",
-            "extensions/terminal/contract/src/lib.rs",
         ):
             self.assertEqual(jobs_for_paths([path]), expected, path)
         self.assertEqual(

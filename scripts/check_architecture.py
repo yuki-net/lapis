@@ -15,7 +15,7 @@ FILE_LENGTH_PATH_SKIP = ("apps/mobile/",)
 # extensions/<機能>/<役割>/ の役割ディレクトリとその層。
 # 未登録のサブディレクトリは layer() がエラーにする（暗黙に models へ倒さない）。
 EXTENSION_ROLES = {
-    "contract": "models", "renderer": "models", "portable-renderer": "models", "api": "models",
+    "contract": "models", "renderer": "models", "portable-renderer": "models",
     "logic": "runtime", "host": "runtime",
     "adapter": "infrastructure", "native": "infrastructure",
     "ui": "ui", "state": "desktop_client",
@@ -155,9 +155,8 @@ def layer(manifest, root):
         ("workbench/ui-runtime/", "ui"),
         ("workbench/ui-kit/", "workbench_ui"),
         ("workbench/shell/", "workbench_shell"),
-        # バンドル拡張 Terminal の client 側 crate（#461）。extensions/terminal/ の
-        # 役割ディレクトリと同じ層に対応させる（state は desktop_client、ui は ui、
-        # renderer 系は models）。
+        # バンドル拡張 Terminal の client 側 crate（#461）。移設前の役割ディレクトリと
+        # 同じ層に対応させる（state は desktop_client、ui は ui、renderer 系は models）。
         ("workbench/terminal/state/", "desktop_client"),
         ("workbench/terminal/ui/", "ui"),
         ("workbench/terminal/renderer/", "models"),

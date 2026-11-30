@@ -42,7 +42,7 @@ package (zip) + manifest.json (+ Ed25519 署名)
 
 - `.lapis` package はリリース package と同じ「zip + manifest + Ed25519 署名」の形を取るが、manifest の schema と検証の順は別である。種別は manifest の `kind`（`extension` / `host`）だけで決め、拡張子や招待ファイル（`.lapis-host`）の名前では区別しない。field 一覧と読み込み順の正本は `host/extensions-entry/README.md`。
 - 署名の規則はリリースと共通とする。信頼の起点には `release/trusted-keys.json` と、Host 管理者が追加した `<state>/extensions/trusted-keys.json` を使う。恒等元・小位数点の鍵は拒否する。
-- リリース時は `extensions/` 配下の宣言を発見し、リリース鍵で各 `.lapis` を署名して Host 実行ファイルに隣接する `bundled-extensions/` に収める。Host は外部 package と同じ検証を通して初回導入する。
+- リリース時は `extensions/` と `host/bundled/` 配下の宣言を発見し（バンドル拡張の宣言は `host/bundled/` に集約、#462）、リリース鍵で各 `.lapis` を署名して Host 実行ファイルに隣接する `bundled-extensions/` に収める。Host は外部 package と同じ検証を通して初回導入する。
 
 ## インストール layout
 

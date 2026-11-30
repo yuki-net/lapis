@@ -37,7 +37,7 @@ def trust_lock(path: Path):
                 fcntl.flock(file.fileno(), fcntl.LOCK_UN)
 
 
-def prepare(source: Path, session: Path, target: Path, *, hosts: Path | None = None,
+def prepare(sources: Path | list[Path], session: Path, target: Path, *, hosts: Path | None = None,
             key_file: Path | None = None) -> None:
     staged = session / "staged-extensions"
     packages = session / "bin" / "bundled-extensions"
@@ -46,7 +46,7 @@ def prepare(source: Path, session: Path, target: Path, *, hosts: Path | None = N
         raise ValueError("開発セッションの拡張出力が既に存在します")
     if hosts is not None and key_file is None:
         raise ValueError("永続 Host には開発用の鍵ファイルが必要です")
-    stage(source, staged, target, release=False)
+    stage(sources, staged, target, release=False)
     if key_file is None:
         seed = secrets.token_bytes(32)
         key_id = "lapis-dev-session"
@@ -92,13 +92,13 @@ def prepare(source: Path, session: Path, target: Path, *, hosts: Path | None = N
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path)
+    parser.add_argument("sources", nargs="+", type=Path)
     parser.add_argument("session", type=Path)
     parser.add_argument("target", type=Path)
     parser.add_argument("--hosts", type=Path)
     parser.add_argument("--key-file", type=Path)
     args = parser.parse_args()
-    prepare(args.source, args.session, args.target, hosts=args.hosts, key_file=args.key_file)
+    prepare(args.sources, args.session, args.target, hosts=args.hosts, key_file=args.key_file)
 
 
 if __name__ == "__main__":

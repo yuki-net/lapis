@@ -59,7 +59,7 @@
     "protocol/types/workbench/src/lib.rs": 829,
     "protocol/wire-client/src/browser.rs": 602,
     "protocol/wire-client/src/lib.rs": 518,
-    "scripts/dev-session/src/main.rs": 594,
+    "scripts/dev-session/src/main.rs": 606,
     "workbench/shell/src/extension_ui/registry.rs": 1187,
     "workbench/shell/src/layout.rs": 1587,
     "workbench/shell/src/main/actions.rs": 1055,

@@ -21,7 +21,8 @@ scripts/check_architecture.py は crate 間の依存方向に加え、Desktop La
 | `protocol/wire/dto/` | Transport 固有の wire DTO | domain の規則、Client の画面構成 |
 | `extensions/git/` | Git 拡張の `contract/` は wire 契約（`protocol/types/git` の DTO を再エクスポート）、`adapter/` は Host 実装（CLI 操作・監視）、`ui/` は crate `git-ui`（`desktop-ui` は内部で `features::git` として参照する）、`state/` は crate `git-state`（利用側が直接参照する） | 拡張の実装判断、Client の画面構成 |
 | `protocol/types/terminal/` | Terminal の値・wire DTO（状態・delta・入力・snapshot）と `TerminalBackend` port の正本 | PTY 実装、Client の Window・Panel・Tab の正規状態 |
-| `extensions/terminal/` | バンドル拡張 Terminal の同梱 package 宣言（`extension.json` / `contributions.json` / `views.json`。設定・翻訳・表示）と `api/`（crate `terminal-session-api`）だけが残る。client 側 crate は `workbench/terminal/` へ移し（#461）、Host 側実装は `host/adapters/terminal/`（#460）。最終形ではディレクトリごと廃止する（#462） | Client の画面モデル・状態、PTY 実装と Host 側セッションサービス |
+| `protocol/types/terminal-session-api/` | Terminal 拡張が公開するセッション操作の v1 DTO（`terminal.v1.*` の操作名と要求・応答。#462 で `extensions/terminal/api` から移動） | Host 内部型、PTY 実装、Client の画面モデル |
+| `host/bundled/` | バンドル拡張の同梱 package 宣言（`terminal/` の `extension.json` / `contributions.json` / `views.json`。設定・翻訳・表示。#462 で `extensions/terminal/` から移動し、ディレクトリごと廃止した） | 実行時の挙動（Host の組み込みが持つ）、Client の画面モデル・状態、PTY 実装 |
 | `protocol/wire-client/` | Client共通の非同期要求・応答照合と接続世代 | UI、具体的な通信経路 |
 | `host/application/` | 操作と判断、port による外部連携 | GPUI、OS 固有 API |
 | `host/runtime/` | 正規状態、操作の直列化、購読・revision・実行資源の寿命 | Window、Panel、focus |
@@ -41,9 +42,9 @@ scripts/check_architecture.py は crate 間の依存方向に加え、Desktop La
 
 ### バンドル拡張と切り離し可能な拡張（#456）
 
-- バンドル拡張（現時点では Terminal）は Host と一緒にコンパイルされ、Host 内部に配置される。最終形では物理ディレクトリ `extensions/terminal/` は廃止される。物理移動は役割ごとに段階的に進める: 契約は `protocol/types/terminal`（#459）、Host 側実装は `host/adapters/terminal/`（#460）、client 側 crate（state / ui / renderer / portable-renderer）は `workbench/terminal/`（#461）。
+- バンドル拡張（現時点では Terminal）は Host と一緒にコンパイルされ、Host 内部に配置される。物理ディレクトリ `extensions/terminal/` は #462 で廃止済み。役割ごとの段階的な移動は完了している: 契約は `protocol/types/terminal`（#459）、Host 側実装は `host/adapters/terminal/`（#460）、client 側 crate（state / ui / renderer / portable-renderer）は `workbench/terminal/`（#461）、同梱 package 宣言は `host/bundled/terminal/` とセッション操作 DTO は `protocol/types/terminal-session-api/`（#462）。
 - バンドル拡張は拡張ストア（目録）に表示されるが、取り外し（uninstall）はできない。更新は同梱 package の規則（`InstallPolicy::BundledUpgrade` による版の更新のみ）に限る。
-- バンドル拡張の UI 宣言（`extension.json` / `views.json` / `contributions.json`）は、他の拡張と同じ拡張スキーマ・同じ登録経路で扱う。スキーマは変えない。
+- バンドル拡張の UI 宣言（`extension.json` / `views.json` / `contributions.json`）は `host/bundled/<name>/` に置き、他の拡張と同じ拡張スキーマ・同じ登録経路で扱う。スキーマは変えない。
 - 対して Git のような切り離し可能な拡張は Host 非依存であり、Host はその拡張なしでも成立する（#446）。
 - 理由: リモート接続において Terminal のセッション・PTY の寿命は Host の責務であるため、Terminal はコア機能として Host 内部に残す（#456）。
 

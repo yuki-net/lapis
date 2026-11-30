@@ -8,7 +8,7 @@ from unittest.mock import patch
 import zipfile
 
 from scripts.extensions.package import package
-from scripts.extensions.check import check
+from scripts.extensions.check import bundled_roots, check
 from scripts.extensions.bundle import bundle
 from scripts.extensions.dev_bundle import prepare
 from scripts.extensions.stage import stage
@@ -165,10 +165,12 @@ class PackageTests(unittest.TestCase):
 
     def test_repository_bundled_extensions_are_marked_bundled(self):
         root = Path(__file__).resolve().parents[2]
-        discovered = check(root / "extensions")
-        metadata = json.loads((root / "extensions/terminal/extension.json").read_text(encoding="utf-8"))
+        # バンドル拡張の宣言は host/bundled/、切り離し可能な拡張は extensions/ に置く（#462）。
+        discovered = check(*bundled_roots(root))
+        metadata = json.loads((root / "host/bundled/terminal/extension.json").read_text(encoding="utf-8"))
         self.assertIs(metadata.get("bundled"), True)
         self.assertIn(metadata["id"], discovered)
+        self.assertIn("lapis.language.ja", discovered)
 
     def test_capabilities_are_signed_in_new_schema(self):
         self.metadata["capabilities"] = [{"id": "process.pty", "version": "1.0.0"}]

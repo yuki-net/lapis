@@ -295,12 +295,12 @@ class ArchitectureTests(unittest.TestCase):
 
     def test_registered_extension_role_directories_are_classified(self):
         """EXTENSION_ROLES に登録された役割ディレクトリは暗黙のフォールバックなしで層を持つ。"""
-        for role in ("contract", "renderer", "portable-renderer", "api", "logic",
+        for role in ("contract", "renderer", "portable-renderer", "logic",
                      "host", "adapter", "native", "ui", "state"):
             with self.subTest(role=role):
                 metadata = {
                     "workspace_members": ["ext"],
-                    "packages": [package("ext", f"extensions/terminal/{role}")],
+                    "packages": [package("ext", f"extensions/example/{role}")],
                 }
                 self.assertEqual(check(metadata, {}), [])
 
@@ -308,15 +308,15 @@ class ArchitectureTests(unittest.TestCase):
         """未登録の拡張サブディレクトリは models へ暗黙に倒さずエラーにする。"""
         metadata = {
             "workspace_members": ["mystery"],
-            "packages": [package("mystery", "extensions/terminal/mystery")],
+            "packages": [package("mystery", "extensions/example/mystery")],
         }
         errors = check(metadata, {})
         self.assertEqual(len(errors), 1)
         self.assertIn("未登録の拡張サブディレクトリ", errors[0])
-        self.assertIn("extensions/terminal/mystery", errors[0])
+        self.assertIn("extensions/example/mystery", errors[0])
 
     def test_workbench_terminal_crates_keep_the_extension_role_layers(self):
-        """workbench/terminal/ の client 側 crate は extensions/terminal/ の役割と同じ層を持つ（#461）。"""
+        """workbench/terminal/ の client 側 crate は元の役割ディレクトリと同じ層を持つ（#461）。"""
         metadata = {
             "workspace_members": [
                 "terminal-types", "terminal-state", "terminal-portable-renderer",
@@ -376,7 +376,7 @@ class ArchitectureTests(unittest.TestCase):
             root = Path(directory)
             paths = {
                 "terminal-host": root / "host/adapters/terminal/host/src/lib.rs",
-                "terminal-session-api": root / "extensions/terminal/api/src/lib.rs",
+                "terminal-session-api": root / "protocol/types/terminal-session-api/src/lib.rs",
                 "other": root / "host/runtime/src/lib.rs",
             }
             for name, path in paths.items():
