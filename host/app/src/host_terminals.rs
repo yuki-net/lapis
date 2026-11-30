@@ -391,6 +391,16 @@ impl terminal::TerminalBackend for HostTerminals {
         Ok(())
     }
 
+    fn caller_id(&self) -> Option<String> {
+        // in-process Host は固定の caller で操作する。リモート接続では接続の Session が caller になる。
+        if self.embedded.is_some() {
+            return Some(EMBEDDED.to_owned());
+        }
+        self.connections
+            .session_id()
+            .map(|session| session.as_str().to_owned())
+    }
+
     fn claim(&self, id: &TerminalId) -> Result<(), terminal::TerminalError> {
         let located = self.session(id)?;
         match &self.embedded {

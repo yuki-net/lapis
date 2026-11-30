@@ -71,6 +71,11 @@ pub trait TerminalBackend: Send + Sync {
         let _ = id;
         None
     }
+    /// この backend を束ねる接続自身の caller id。操作権の owner と比較して、
+    /// 自分が owner かどうかを判定する。分からない実装は `None` を返す。
+    fn caller_id(&self) -> Option<String> {
+        None
+    }
     /// 入力できる操作権を取得する。他の Session が所有中なら奪う。
     fn claim(&self, id: &TerminalId) -> Result<(), TerminalError> {
         let _ = id;
