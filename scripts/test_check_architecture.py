@@ -315,6 +315,38 @@ class ArchitectureTests(unittest.TestCase):
         self.assertIn("未登録の拡張サブディレクトリ", errors[0])
         self.assertIn("extensions/terminal/mystery", errors[0])
 
+    def test_workbench_terminal_crates_keep_the_extension_role_layers(self):
+        """workbench/terminal/ の client 側 crate は extensions/terminal/ の役割と同じ層を持つ（#461）。"""
+        metadata = {
+            "workspace_members": [
+                "terminal-types", "terminal-state", "terminal-portable-renderer",
+                "terminal-renderer", "terminal-ui", "desktop-client",
+            ],
+            "packages": [
+                package("terminal-types", "protocol/types/terminal"),
+                package("terminal-state", "workbench/terminal/state",
+                        ["terminal-types", "terminal-portable-renderer", "terminal-renderer"]),
+                package("terminal-portable-renderer", "workbench/terminal/portable-renderer",
+                        ["terminal-types"]),
+                package("terminal-renderer", "workbench/terminal/renderer", ["terminal-types"]),
+                package("terminal-ui", "workbench/terminal/ui",
+                        ["terminal-state", "desktop-client"]),
+                package("desktop-client", "workbench/state", ["terminal-state", "terminal-types"]),
+            ],
+        }
+        self.assertEqual(check(metadata, {}), [])
+
+    def test_workbench_terminal_ui_is_a_feature_path(self):
+        """workbench/terminal/ui/ も Feature として扱い、viewport への直接依存を拒否する（#461）。"""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "workbench/terminal/ui/src/view.rs"
+            source.parent.mkdir(parents=True)
+            source.write_text('fn f(window: &Window) { window.viewport_size(); }\n', encoding="utf-8")
+            self.assertTrue(
+                any("viewport" in error for error in check_desktop_layout(root))
+            )
+
     def test_duplicate_type_names_cover_indented_modules(self):
         """インデントされた mod 内の公開型も重複検出の対象にする。"""
         with tempfile.TemporaryDirectory() as directory:

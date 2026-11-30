@@ -11,5 +11,5 @@ local-process = { path = "../../process" }
 process = { path = "../../../../protocol/types/process" }
 terminal = { package = "terminal-types", path = "../../../../protocol/types/terminal" }
 terminal-host = { path = "../host" }
-terminal-renderer = { path = "../../../../extensions/terminal/renderer" }
+terminal-renderer = { path = "../../../../workbench/terminal/renderer" }
 portable-pty.workspace = true

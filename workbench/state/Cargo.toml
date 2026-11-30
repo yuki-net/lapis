@@ -18,7 +18,7 @@ localization = { path = "../../protocol/types/localization" }
 settings = { path = "../../protocol/types/settings" }
 task = { path = "../../protocol/types/task" }
 terminal = { package = "terminal-types", path = "../../protocol/types/terminal" }
-terminal-state = { path = "../../extensions/terminal/state" }
+terminal-state = { path = "../terminal/state" }
 workspace = { path = "../../protocol/types/workspace" }
 workbench = { path = "../../protocol/types/workbench" }
 wire = { path = "../../protocol/wire/dto" }
@@ -39,5 +39,5 @@ web-sys = { version = "=0.3.106", features = ["console"] }
 
 [dev-dependencies]
 futures-channel = "0.3"
-terminal-state = { path = "../../extensions/terminal/state", features = ["testing"] }
+terminal-state = { path = "../terminal/state", features = ["testing"] }
 tempfile.workspace = true

@@ -16,7 +16,7 @@ desktop-client = { path = "../../../workbench/state" }
 desktop-ui = { path = "../../../workbench/ui" }
 git-state = { path = "../../../extensions/git/state" }
 terminal = { package = "terminal-types", path = "../../../protocol/types/terminal" }
-terminal-state = { path = "../../../extensions/terminal/state" }
+terminal-state = { path = "../../../workbench/terminal/state" }
 futures-channel = "0.3"
 lapis-launcher = { path = "../../launcher" }
 platform = { path = "../../../host/adapters/local" }

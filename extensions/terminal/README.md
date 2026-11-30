@@ -1,6 +1,6 @@
 # Terminal 拡張
 
-Terminal のセッション操作、公開 DTO、Client の画面モデルを配置する領域です。Host は Terminal 専用の `terminal` request を提供し、PTY とプロセス情報を Host 内で仲介します。
+Terminal の公開 DTO と同梱 package の宣言を配置する領域です（最終形 #462 でディレクトリごと廃止）。Client の画面モデルは `workbench/terminal/`（#461）、Host 側実装は `host/adapters/terminal/`（#460）にあります。Host は Terminal 専用の `terminal` request を提供し、PTY とプロセス情報を Host 内で仲介します。
 
 同梱 package に含めるのは宣言だけで、実行時の挙動は Host の組み込み（`host/adapters/terminal/`）が持ちます。`extension.json` は `contributions.json` と `views.json` だけを `files` に列挙し、`extension.wasm` や `process.pty` capability を持ちません。
 
@@ -9,10 +9,11 @@ Terminal のセッション操作、公開 DTO、Client の画面モデルを配
 - `extension.json` / `contributions.json` / `views.json`: 同梱 package の宣言。設定・翻訳・表示だけを宣言する。
 - `api/`: セッション操作の v1 DTO。操作名も `terminal.v1.*` で版を持つ。Host 内部型には依存しない。Client は専用 `terminal` wire の契約を使う。
 - Host 側の実装: セッション操作の判断（crate `terminal-host`）と `TerminalHost` port の PTY 実装・Host 側セッションサービス（crate `local-terminal`）は `host/adapters/terminal/` へ移した（#460）。Host の `BackendClient::terminals()` がこのサービスを使う。
-- `renderer/`（crate `terminal-renderer`）: Desktop のネイティブ描画器。VT/ANSI の画面状態と入力変換を担い、PTY を所有しない。
-- `portable-renderer/`（crate `terminal-portable-renderer`）: Web と Wasm でもビルドできる画面モデル。現在の Web は Host が生成した snapshot と差分を適用するため、PTY 出力の描画には使わない。
-- `ui/`（crate `terminal-ui`）: Terminal Feature の画面と表示状態。`desktop-ui` は内部で `features::terminal` として参照する。
-- `state/`（crate `terminal-state`）: Terminal の Client 状態（セッション、拡張 DTO、描画器）。利用側は `terminal_state` を直接参照する。Web の投影は `desktop-client` の `web_host` と `BACKEND` / `SWITCHING` を共有するため、`workbench/state/src/web_host/extension_terminal.rs` に残す。
+- client 側の crate は `workbench/terminal/` へ移した（#461）。crate 名は不変:
+  - `workbench/terminal/renderer/`（crate `terminal-renderer`）: Desktop のネイティブ描画器。VT/ANSI の画面状態と入力変換を担い、PTY を所有しない。
+  - `workbench/terminal/portable-renderer/`（crate `terminal-portable-renderer`）: Web と Wasm でもビルドできる画面モデル。現在の Web は Host が生成した snapshot と差分を適用するため、PTY 出力の描画には使わない。
+  - `workbench/terminal/ui/`（crate `terminal-ui`）: Terminal Feature の画面と表示状態。`desktop-ui` は内部で `features::terminal` として参照する。
+  - `workbench/terminal/state/`（crate `terminal-state`）: Terminal の Client 状態（セッション、拡張 DTO、描画器）。利用側は `terminal_state` を直接参照する。Web の投影は `desktop-client` の `web_host` と `BACKEND` / `SWITCHING` を共有するため、`workbench/state/src/web_host/extension_terminal.rs` に残す。
 
 ## ディレクトリ規約の判断
 
@@ -49,7 +50,7 @@ Terminal の Client UI は、共通 Layout の宣言と内部レジストリを�
 
 - 拡張は `views.json` で表示名、配置、複数個体、オープン用コマンドを宣言します。
 - 現在の Client は宣言の View ID、表示名、既定配置、個体方針とオープン用コマンドを使用します。Client は `lapis.terminal` の `lapis.content.terminal-grid.v1` 宣言を既存のネイティブ描画器に結び付けます。他の提供元やコンテンツ種別の動的な描画器登録は未実装です。
-- `extensions/terminal/ui/src/lifecycle.rs`（crate `terminal-ui`、モジュールパス `features::terminal`）が `ViewLifecycle` を実装し、タブごとの Session を管理します。表示器は Desktop と Web の Client 内で動きます。
+- `workbench/terminal/ui/src/lifecycle.rs`（crate `terminal-ui`、モジュールパス `features::terminal`）が `ViewLifecycle` を実装し、タブごとの Session を管理します。表示器は Desktop と Web の Client 内で動きます。
 - 設定への候補供給（フォント・既定 profile）は `SettingsSourceProvider` として登録します。設定画面は Terminal Feature の型を読まず、登録された供給元をキーで引きます。
 
 ## 検証

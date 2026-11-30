@@ -48,7 +48,7 @@ def strip_rust_comments(text):
 
 
 def is_feature_path(path, root=ROOT):
-    """Feature 実装の path か。extensions/<name>/ui/ も Feature として扱う。"""
+    """Feature 実装の path か。extensions/<name>/ui/ と workbench/terminal/ui/ も Feature として扱う。"""
     if "/features/" in path.as_posix():
         return True
     try:
@@ -56,7 +56,10 @@ def is_feature_path(path, root=ROOT):
     except ValueError:
         return False
     parts = relative.split("/")
-    return len(parts) >= 3 and parts[0] == "extensions" and parts[2] == "ui"
+    if len(parts) >= 3 and parts[0] == "extensions" and parts[2] == "ui":
+        return True
+    # バンドル拡張 Terminal の client 側 ui は workbench/terminal/ui/ へ移した（#461）。
+    return len(parts) >= 4 and parts[:3] == ["workbench", "terminal", "ui"]
 
 
 def check_desktop_layout(root=ROOT):
@@ -152,6 +155,13 @@ def layer(manifest, root):
         ("workbench/ui-runtime/", "ui"),
         ("workbench/ui-kit/", "workbench_ui"),
         ("workbench/shell/", "workbench_shell"),
+        # バンドル拡張 Terminal の client 側 crate（#461）。extensions/terminal/ の
+        # 役割ディレクトリと同じ層に対応させる（state は desktop_client、ui は ui、
+        # renderer 系は models）。
+        ("workbench/terminal/state/", "desktop_client"),
+        ("workbench/terminal/ui/", "ui"),
+        ("workbench/terminal/renderer/", "models"),
+        ("workbench/terminal/portable-renderer/", "models"),
         ("tools/", "tools"),
         ("apps/web/", "web_entry"),
         ("workbench/state/", "desktop_client"),

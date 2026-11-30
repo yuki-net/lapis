@@ -11,15 +11,15 @@ testing = []
 
 [dependencies]
 futures-util.workspace = true
-desktop-client = { path = "../../../workbench/state" }
+desktop-client = { path = "../../state" }
 editor-core = { path = "../../../protocol/types/editor-core" }
 extension-ui-contract = { path = "../../../protocol/types/extension-ui" }
 settings = { path = "../../../protocol/types/settings" }
 terminal = { package = "terminal-types", path = "../../../protocol/types/terminal" }
 terminal-state = { path = "../state" }
-ui-kit = { path = "../../../workbench/ui-kit" }
-ui-runtime = { path = "../../../workbench/ui-runtime" }
-workbench-shell = { path = "../../../workbench/shell" }
+ui-kit = { path = "../../ui-kit" }
+ui-runtime = { path = "../../ui-runtime" }
+workbench-shell = { path = "../../shell" }
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
