@@ -54,13 +54,11 @@ async fn short_lived_clients_release_connections_and_feature_ports_keep_working(
     .await
     .unwrap();
     tokio::task::spawn_blocking(move || {
-        let client = BackendClient::remote(
+        let _client = BackendClient::remote(
             std::env::temp_dir().join("lapis-lifetime-virtual"),
             config.clone(),
         )
         .unwrap();
-        let tasks = client.tasks();
-        let model_workspace = editor_core::WorkspaceId::new(workspace.as_str());
         for _ in 0..160 {
             let connection = QuicConnection::connect(config.clone()).unwrap();
             assert!(matches!(
@@ -73,7 +71,6 @@ async fn short_lived_clients_release_connections_and_feature_ports_keep_working(
                 ResponseBody::FileTree(_)
             ));
             drop(connection);
-            assert!(tasks.load(&model_workspace).unwrap().is_empty());
         }
     })
     .await

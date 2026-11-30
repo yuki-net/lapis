@@ -29,8 +29,9 @@ scripts/check_architecture.py は crate 間の依存方向に加え、Desktop La
 | `host/domains/documents/` | Document 資源・未保存状態・snapshot | ファイル I/O、Workspace の正規状態全体 |
 | `host/domains/workspaces/` | Workspace の path 解決とファイル port | Workspace の正規状態全体、OS 固有のファイル I/O |
 | `host/domains/auth/` | 永続化する認証・端末の正規表現 | 認証処理、wire、OS 固有の実装 |
-| `host/domains/tasks/` | Task のオーケストレーション（実行資源の管理） | Task の正規状態（`host/runtime` が所有） |
-| `host/adapters/` | FS、runner、検索、永続化 | 画面の判断 |
+| `host/adapters/` | FS、検索、永続化 | 画面の判断 |
+
+> Task 機能は #443 part 2 で Host 側（domain / runner / 永続化 adapter / wire 操作・capability）から削除済みで、再設計待ちです。Client 側の Task UI と `protocol/types/task` の値型は #444 で削除予定のため当面残ります。
 | `host/adapters/identity/` | Host の同一性（証明書・鍵の生成・保存・更新）と OS に依存する保存データの保護（DPAPI） | 証明書を使う接続の判断、画面の判断 |
 | `host/adapters/terminal/` | Terminal のセッション判断（`host/` = crate `terminal-host`）と PTY・Host 側セッションサービス（`service/` = crate `local-terminal`）。バンドル拡張の Host 組み込みとしてコンパイルされる（#460） | Client の画面モデル、Client の Window・Panel・Tab の正規状態 |
 | `extensions/git/adapter/` | Git 拡張の Host 実装（CLI 操作・監視） | 画面の判断、Workspace の正規状態 |
@@ -60,7 +61,7 @@ scripts/check_architecture.py は crate 間の依存方向に加え、Desktop La
 - 状態・値・エラーは各機能の domain crate（`document` / `git` / `task` / `workspace` / `workbench` / `settings` など）が所有する。機能をまたぐ移動は、複数 crate が同じ型を必要とする場合だけ行う。
 - 拡張へ自己完結させる機能は、型・port を自分の contract crate が正本として持つ。Terminal は値・wire DTO と `TerminalBackend` port を `protocol/types/terminal` が正本として持つ。正本が二重にならないよう、移動は正本の移送と同じ PR で完結させる。
 - 自己完結した拡張は `extensions/<機能>/` の下を役割ディレクトリで分ける。`contract/` は契約、`host/` は Host 側の正規状態、`adapter/` は OS に触れる具体実装、`assets/` は拡張が配布する固定データを置く。役割を追加するときは、その領域の README に「誰が何を判断するために置くか」を書いてから増やす。層の意味は拡張の中でも変えない（`host/` は runtime、`adapter/` は infrastructure として依存検査する）。役割ディレクトリに未登録のサブディレクトリへ crate を置くと依存検査がエラーになる。
-- port（`WorkspaceRepository` / `TerminalBackend` / `GitBackend` / `TaskBackend` / `WorkspaceSearchBackend` / `DocumentRepository` / `WorkbenchConnection` / `SettingsRepository`）は、実装ではなく利用側が正本を持つ crate に置く。`TerminalBackend` は `protocol/types/terminal`、それ以外は各機能の domain crate が持つ。実装は `host/adapters/*`（Terminal は `host/adapters/terminal/`）、および自己完結した拡張の `extensions/<機能>/host` / `extensions/<機能>/adapter` が持つ。
+- port（`WorkspaceRepository` / `TerminalBackend` / `GitBackend` / `WorkspaceSearchBackend` / `DocumentRepository` / `WorkbenchConnection` / `SettingsRepository`）は、実装ではなく利用側が正本を持つ crate に置く。`TerminalBackend` は `protocol/types/terminal`、それ以外は各機能の domain crate が持つ。実装は `host/adapters/*`（Terminal は `host/adapters/terminal/`）、および自己完結した拡張の `extensions/<機能>/host` / `extensions/<機能>/adapter` が持つ。（Host 側の `TaskBackend` port は #443 part 2 で削除済み。Client 側の `TaskConnection` は `protocol/types/task` に #444 まで残る）
 - 追加の集約は行わない。現状の配置で「どの crate が正本か」が一意になっており、統合すると domain 間の依存が増えるだけで判断材料が増えない。
 
 ### `host/application` を独立させない
@@ -83,11 +84,11 @@ scripts/check_architecture.py は crate 間の依存方向に加え、Desktop La
 ## Runtime と接続の契約
 
 - Local Host実行ファイルの選択はDesktopのComposition Rootが行う。既定はDesktopと同じ出力先とし、`--local-host-executable` の明示指定はLocal接続へ注入する。開発launcherがビルドを準備し、UIやBackendに開発ツールの出力先探索を持ち込まない。
-- Host が登録した Workspace ごとに Runtime が Document の内容・revision・undo/redo、Terminal の出力・状態、Git/Task の操作範囲を所有する。Client の Document は表示 cache であり、編集は revision を指定して正本へ送る。
+- Host が登録した Workspace ごとに Runtime が Document の内容・revision・undo/redo、Terminal の出力・状態、Git の操作範囲を所有する。Client の Document は表示 cache であり、編集は revision を指定して正本へ送る。（Task の操作範囲は #443 part 2 で削除済み・再設計待ち）
 - 埋め込み接続と Remote は同じ request/response/event と Runtime を使う。Transport は認可と配送を担い、別の正規状態を作らない。
 - Git Repository の status・revision・監視はHost Runtimeが所有する。Git操作と外部変更を同じ更新経路へ集約し、変更を既存のWorkspace eventとsnapshotでClientへ配信する。監視に失敗した場合はHost側で低頻度に再確認し、監視を再試行する。
-- Git/Task の外部 I/O は正規状態 worker の外で実行する。Runtime 内で接続・Workspace を検証し、Workspace ごとの実行資源を直列化したうえで、結果とイベントを worker に戻す。他 Workspace の操作や Document・Terminal の更新を Git の完了待ちにしない。
-- Git/Worktree/Task の公開操作は Workspace・Worktree・Execution の ID を指定する。実行ディレクトリ、内部 TaskRecord、OS の絶対パスを wire に公開せず、実行 ID と初期状態は Runtime が生成する。
+- Git の外部 I/O は正規状態 worker の外で実行する。Runtime 内で接続・Workspace を検証し、Workspace ごとの実行資源を直列化したうえで、結果とイベントを worker に戻す。他 Workspace の操作や Document・Terminal の更新を Git の完了待ちにしない。（Task の外部 I/O は #443 part 2 で削除済み）
+- Git/Worktree の公開操作は Workspace・Worktree の ID を指定する。実行ディレクトリや OS の絶対パスを wire に公開せず、Worktree ID は Runtime が生成する。（Task/Execution の公開操作と内部 TaskRecord は #443 part 2 で削除済み）
 - Document の close や接続切断は attachment の解除であり、未保存内容・履歴・Terminal・Agent の終了ではない。実行終了には明示的な終了操作が必要。
 - Document の古い revision は拒否する。保存済みの Client 表示状態を復元しても、すでに存在する正規 Document の新しい内容を上書きしない。正規内容と復旧用 draft が異なる場合は、draft を別の未保存文書として保持する。
 - Workspaceの共有Workbench表示状態はHostのRuntimeが所有する。更新時は取得済みrevisionを指定し、不一致なら現在値を返して変更しない。更新通知は同じWorkspaceの購読者へ、Clientのローカル保存完了を待たずに配信する。未登録状態と既定表示を区別し、書き込みには専用capabilityを要求する。管理Hostと保存先を指定した独立Hostでは状態を永続化する。
@@ -103,8 +104,8 @@ scripts/check_architecture.py は crate 間の依存方向に加え、Desktop La
 ## Resource Manager（管理下プロセスの計測）
 
 - 対象は Host / Desktop が自ら spawn した root PID と、その PID から辿れる子孫だけとする。OS 全体の一覧や、Lapis 外で起動された同名プロセスを列挙・終了しない。
-- Host と Desktop はそれぞれプロセスレジストリをローカルに持つ。Host のレジストリは Host 自身と Host が起動した Terminal / Task Run などの root を、Desktop のレジストリは Desktop 自身と Desktop が起動した root を所有する。Remote Host から Desktop 側の root は操作できない。
-- Task / Execution のモデルと OS Process は独立させ、レジストリは root ごとに Workspace と所有元（Terminal / Task Run 等）を保持する。Terminal 内の Agent CLI は Terminal の子孫として扱う。
+- Host と Desktop はそれぞれプロセスレジストリをローカルに持つ。Host のレジストリは Host 自身と Host が起動した Terminal などの root を、Desktop のレジストリは Desktop 自身と Desktop が起動した root を所有する。Remote Host から Desktop 側の root は操作できない。（Host が起動する Task Run worker は #443 part 2 で削除済み）
+- レジストリは root ごとに Workspace と所有元（Terminal 等）を保持する。Terminal 内の Agent CLI は Terminal の子孫として扱う。
 - PID 再利用は、登録時と比較時で同じ開始識別子を比べて判定する。識別子は壁時計の変更で値が変わらないもの（Linux は boot 相対の開始 ticks、Windows / macOS は OS が記録した作成時刻）を使い、開始時刻を確定できないプロセスは所有対象にしない。表示用の開始時刻と同一性判定は別の値として扱う。
 - 終了操作は接続中の Workspace に属する root だけを対象とし、root とその子孫を OS のプロセスツリー単位で終了する。Host / Desktop 自身は終了対象にしない。所有外の root ID は存在の有無を区別せず拒否する。
 - Worktree の破棄は実行資源の使用中判定と新規起動を共通ガードで直列化する。拡張が起動した PTY については起動時の作業ディレクトリを検査し、実行中なら破棄を拒否する。破棄中はその配下での新規 PTY 起動を拒否する。プロセスが後から変更した作業ディレクトリの追跡は未対応。

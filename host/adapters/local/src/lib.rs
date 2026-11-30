@@ -7,17 +7,13 @@ use std::{
 };
 
 use document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
-use editor_core::ExecutionId;
 use git::{FileDiff, GitBackend, GitError, GitErrorKind, RepositoryStatus, TaskWorktree};
 pub use local_credentials::{CredentialStore, CredentialStoreError};
 pub use local_git::LocalGitBackend;
 pub use local_search::LocalWorkspaceSearchBackend;
-pub use local_tasks::{LocalTaskBackend, run_task_worker};
 pub use local_workbench::LocalWorkbenchStore;
 pub use local_workspace::LocalWorkspaceRepository;
 pub use local_workspace_store::{WorkspaceRecord, WorkspaceStore, WorkspaceStoreError};
-use task_runner::{TaskControl, TaskError};
-use task_state::{TaskBackend, TaskRecord};
 use workspace::WorkspaceRepository;
 use workspace::{FileEntry, SearchError, SearchHit, WorkspaceError, WorkspaceSearchBackend};
 
@@ -120,29 +116,6 @@ impl<T: WorkspaceSearchBackend> WorkspaceSearchBackend for LoopbackBackend<T> {
             return Err(SearchError::new("loopback workspace is disconnected"));
         }
         self.inner.search(root, query, cancelled)
-    }
-}
-
-impl<T: TaskBackend> TaskBackend for LoopbackBackend<T> {
-    fn load(&self) -> Result<Vec<TaskRecord>, TaskError> {
-        if !self.gate.is_connected() {
-            return Err(TaskError::new("loopback workspace is disconnected"));
-        }
-        self.inner.load()
-    }
-
-    fn start(&self, record: &TaskRecord) -> Result<(), TaskError> {
-        if !self.gate.is_connected() {
-            return Err(TaskError::new("loopback workspace is disconnected"));
-        }
-        self.inner.start(record)
-    }
-
-    fn control(&self, execution_id: &ExecutionId, control: &TaskControl) -> Result<(), TaskError> {
-        if !self.gate.is_connected() {
-            return Err(TaskError::new("loopback workspace is disconnected"));
-        }
-        self.inner.control(execution_id, control)
     }
 }
 

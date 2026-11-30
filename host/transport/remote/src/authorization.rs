@@ -91,13 +91,6 @@ impl SessionGrant {
                 .expect("built-in capability must be valid");
             self.require_capability(&read)?;
         }
-        if let RequestBody::WorkspaceExecute(request) = request
-            && let Some(additional) = request.operation.additional_required_capability()
-        {
-            let capability = CapabilityId::try_new(additional)
-                .expect("built-in request capability must be valid");
-            self.require_capability(&capability)?;
-        }
         Ok(())
     }
 }
@@ -176,67 +169,6 @@ mod tests {
                 capability::WORKSPACE_SYNC.into()
             ))
         );
-    }
-
-    #[test]
-    fn isolated_task_start_requires_both_task_start_and_git_write() {
-        let workspace = WorkspaceId::try_new("workspace-1").unwrap();
-        let request = |isolated| {
-            RequestBody::WorkspaceExecute(client_api::WorkspaceOperationRequest {
-                workspace_id: workspace.clone(),
-                operation: client_api::WorkspaceOperation::StartTask {
-                    input: task::TaskStart {
-                        prompt: "テスト".into(),
-                        mode: task::TaskMode::Default,
-                        isolated,
-                        conversation_id: editor_core::ConversationId::new("conversation-1"),
-                        runner: None,
-                    },
-                },
-            })
-        };
-        for (capabilities, allowed, missing) in [
-            (vec![], false, "workspace.tasks.start"),
-            (vec!["workspace.tasks.start"], false, "workspace.git.write"),
-            (vec!["workspace.git.write"], false, "workspace.tasks.start"),
-            (
-                vec!["workspace.tasks.start", "workspace.git.read"],
-                false,
-                "workspace.git.write",
-            ),
-            (
-                vec!["workspace.tasks.start", "workspace.git.write"],
-                true,
-                "",
-            ),
-        ] {
-            let grant = SessionGrant::from_authenticated(
-                SessionId::try_new("session-1").unwrap(),
-                workspace.clone(),
-                CapabilitySet::try_new(
-                    capabilities
-                        .into_iter()
-                        .map(|value| CapabilityId::try_new(value).unwrap()),
-                )
-                .unwrap(),
-            );
-            let result = grant.require_request(&request(true));
-            if allowed {
-                assert_eq!(result, Ok(()));
-            } else {
-                assert_eq!(
-                    result,
-                    Err(AuthorizationError::CapabilityDenied(missing.into()))
-                );
-            }
-        }
-        let start_only = SessionGrant::from_authenticated(
-            SessionId::try_new("session-1").unwrap(),
-            workspace.clone(),
-            CapabilitySet::try_new([CapabilityId::try_new("workspace.tasks.start").unwrap()])
-                .unwrap(),
-        );
-        assert_eq!(start_only.require_request(&request(false)), Ok(()));
     }
 
     #[test]

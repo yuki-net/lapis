@@ -57,7 +57,6 @@ pub struct WorkspaceRegistration {
     pub root: PathBuf,
     pub files: Arc<dyn WorkspaceFileBackend>,
     pub git: Option<Arc<dyn git_api::GitBackend>>,
-    pub tasks: Option<Arc<dyn task_state::TaskBackend>>,
     /// Host が spawn したプロセスのレジストリ。
     pub processes: Option<Arc<dyn process::ProcessRegistry>>,
     pub workbench_persistence: Option<Arc<dyn crate::WorkbenchPersistence>>,
@@ -79,7 +78,6 @@ impl WorkspaceRegistration {
             root,
             files,
             git: None,
-            tasks: None,
             processes: None,
             workbench_persistence: None,
             document_owner_idle_timeout: None,
@@ -95,10 +93,6 @@ impl WorkspaceRegistration {
 
     pub fn with_git(mut self, backend: Arc<dyn git_api::GitBackend>) -> Self {
         self.git = Some(backend);
-        self
-    }
-    pub fn with_tasks(mut self, backend: Arc<dyn task_state::TaskBackend>) -> Self {
-        self.tasks = Some(backend);
         self
     }
     pub fn with_processes(mut self, processes: Arc<dyn process::ProcessRegistry>) -> Self {
@@ -302,7 +296,6 @@ impl BackendState {
         workspace_id: WorkspaceId,
         changed: bool,
         worktrees_changed: bool,
-        tasks_changed: bool,
         request_id: client_api::RequestId,
         result: Result<client_api::WorkspaceOperationResponse, BackendStateError>,
     ) -> DispatchOutcome {
@@ -317,14 +310,6 @@ impl BackendState {
                         .publish(EventBody::WorkspaceChanged {
                             workspace_id: workspace_id.clone(),
                         })?,
-                );
-            }
-            if tasks_changed {
-                events.push(
-                    self.workspaces
-                        .get_mut(&workspace_id)
-                        .ok_or(BackendStateError::WorkspaceNotFound)?
-                        .publish(EventBody::TasksChanged { workspace_id })?,
                 );
             }
             Ok((ResponseBody::WorkspaceExecute(result), events))
@@ -824,7 +809,7 @@ impl BackendState {
         Ok(published)
     }
 
-    /// Adapter が監視したファイル・Task の変化を event へ変換する。
+    /// Adapter が監視したファイルの変化を event へ変換する。
     /// 変化は1回の Runtime loop でまとめて1 event にする。
     pub(crate) fn poll_external_changes(
         &mut self,
@@ -836,9 +821,6 @@ impl BackendState {
                 published.push(workspace.publish(EventBody::FilesChanged {
                     workspace_id: workspace_id.clone(),
                 })?);
-            }
-            if take_changed(&mut workspace.task_changes) {
-                published.push(workspace.publish(EventBody::TasksChanged { workspace_id })?);
             }
         }
         Ok(published)
@@ -891,7 +873,6 @@ struct WorkspaceState {
     events: EventJournal,
     git: git_state::GitState,
     file_changes: Option<std::sync::mpsc::Receiver<()>>,
-    task_changes: Option<std::sync::mpsc::Receiver<()>>,
 }
 
 impl WorkspaceState {
@@ -904,10 +885,6 @@ impl WorkspaceState {
         }
         // 監視は状態の正本ではなく、変更のきっかけだけを Runtime へ渡す。
         let file_changes = registration.files.changes();
-        let task_changes = registration
-            .tasks
-            .as_ref()
-            .and_then(|tasks| tasks.changes());
         let documents = match registration.document_owner_idle_timeout {
             Some(timeout) => DocumentRegistry::new().with_owner_idle_timeout(timeout),
             None => DocumentRegistry::new(),
@@ -930,14 +907,12 @@ impl WorkspaceState {
             documents,
             operations: Arc::new(Mutex::new(crate::operations::WorkspaceOperations::new(
                 registration.git,
-                registration.tasks,
                 registration.processes,
                 &registration.workspace_id,
             ))),
             events: EventJournal::default(),
             git: git_state::GitState::default(),
             file_changes,
-            task_changes,
         })
     }
 

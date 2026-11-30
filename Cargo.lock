@@ -746,8 +746,6 @@ dependencies = [
  "process",
  "serde",
  "serde_json",
- "task",
- "task-state",
  "tempfile",
  "text",
  "workbench",
@@ -1239,7 +1237,6 @@ dependencies = [
  "process",
  "serde",
  "serde_json",
- "task",
  "terminal-types",
  "workbench",
  "workspace",
@@ -5262,22 +5259,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "local-tasks"
-version = "0.1.0"
-dependencies = [
- "editor-core",
- "local-fs",
- "notify",
- "process",
- "serde",
- "serde_json",
- "task",
- "task-runner",
- "task-state",
- "tempfile",
-]
-
-[[package]]
 name = "local-terminal"
 version = "0.1.0"
 dependencies = [
@@ -6699,12 +6680,9 @@ dependencies = [
  "local-credentials",
  "local-git",
  "local-search",
- "local-tasks",
  "local-workbench",
  "local-workspace",
  "local-workspace-store",
- "task-runner",
- "task-state",
  "tempfile",
  "workbench",
  "workspace",
@@ -7491,8 +7469,6 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "subtle",
- "task",
- "task-state",
  "tempfile",
  "time",
  "tokio",
@@ -8946,29 +8922,6 @@ dependencies = [
  "editor-core",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "task-runner"
-version = "0.1.0"
-dependencies = [
- "editor-core",
- "serde",
- "serde_json",
- "task",
- "task-state",
-]
-
-[[package]]
-name = "task-state"
-version = "0.1.0"
-dependencies = [
- "editor-core",
- "git-contract",
- "serde",
- "serde_json",
- "task",
- "tempfile",
 ]
 
 [[package]]

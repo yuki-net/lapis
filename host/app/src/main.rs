@@ -109,23 +109,6 @@ fn main() {
         }
         return;
     }
-    if arguments
-        .get(1)
-        .is_some_and(|value| value == "--task-worker")
-    {
-        let result = arguments
-            .get(2)
-            .ok_or("Task worker spec is required")
-            .map_err(|message| -> Error { message.into() })
-            .and_then(|path| {
-                platform::run_task_worker(std::path::Path::new(path)).map_err(Into::into)
-            });
-        if let Err(error) = result {
-            eprintln!("Task worker: {error}");
-            std::process::exit(1);
-        }
-        return;
-    }
     if let Err(error) = run() {
         eprintln!("Host: {error}");
         eprintln!(
