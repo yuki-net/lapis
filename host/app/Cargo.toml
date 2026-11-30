@@ -21,7 +21,6 @@ backend-state = { path = "../runtime" }
 extensions-entry = { path = "../extensions-entry" }
 extension-ui-contract = { path = "../../protocol/types/extension-ui" }
 extension-runtime = { path = "../adapters/extension-runtime", default-features = false }
-local-git-host = { path = "../adapters/git-host" }
 local-terminal = { path = "../adapters/terminal/service" }
 terminal = { package = "terminal-types", path = "../../protocol/types/terminal" }
 semver = "1"

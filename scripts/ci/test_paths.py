@@ -64,9 +64,10 @@ class TestPathRouting(unittest.TestCase):
             {"repository", "rust_core", "host", "desktop", "web", "extensions"},
         )
 
-    def test_moved_git_adapter_keeps_rust_surfaces(self):
-        """extensions 配下へ移した Host 実装も、旧 host/extensions と同じ面を検証する。"""
-        expected = {"rust_core", "host", "desktop"}
+    def test_moved_git_adapter_runs_rust_core_and_the_extensions_route(self):
+        """#446 part 2 で Host は git adapter へ依存しないため host / desktop は起こさず、
+        実 git を使う検証の受け皿となる extensions route を起こす。"""
+        expected = {"rust_core", "extensions"}
         for path in (
             "extensions/git/adapter/src/lib.rs",
             "extensions/git/adapter/Cargo.toml",

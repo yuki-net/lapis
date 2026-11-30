@@ -1,6 +1,15 @@
-//! Workspace が保持する Git の状態更新。
+//! Workspace が保持する Git の状態更新と、git 拡張イベントの再配信 (#446 part 2)。
+//!
+//! status の重複排除と worktree の削除追跡は従来どおり Host が持つが、
+//! 状態の発生源は git 拡張が発行する `extension.event` に変わった。
+//! git 拡張の topic は既存の `git.*` event body へ翻訳して購読 Session へ配信する。
 
 use super::*;
+
+/// git 拡張が発行する extension.event の topic 名。
+pub(crate) const GIT_STATUS_CHANGED_TOPIC: &str = "git.status_changed";
+pub(crate) const GIT_REPOSITORIES_CHANGED_TOPIC: &str = "git.repositories_changed";
+pub(crate) const GIT_WORKTREES_CHANGED_TOPIC: &str = "git.worktrees_changed";
 
 /// Workspace ごとの Git 状態。status の重複排除と worktree の削除追跡を所有する。
 #[derive(Default)]
@@ -8,20 +17,11 @@ pub(crate) struct GitState {
     statuses: HashMap<String, client_api::git::GitRepositoryStatus>,
     removed_worktrees: HashSet<String>,
     repositories: Option<HashSet<String>>,
-    driver_started: bool,
 }
 
 impl GitState {
     pub(crate) fn statuses(&self) -> impl Iterator<Item = &client_api::git::GitRepositoryStatus> {
         self.statuses.values()
-    }
-
-    pub(crate) fn driver_started(&self) -> bool {
-        self.driver_started
-    }
-
-    pub(crate) fn mark_driver_started(&mut self) {
-        self.driver_started = true;
     }
 
     /// 新しい revision の status だけを受け入れ、受理した status を返す。
@@ -87,43 +87,114 @@ impl GitState {
     }
 }
 
-impl BackendState {
-    pub(crate) fn start_git_updates(
-        &mut self,
-        publish: Arc<dyn Fn(WorkspaceId, String, client_api::git::GitSnapshot) + Send + Sync>,
-    ) {
-        for (id, workspace) in &mut self.workspaces {
-            if workspace.git.driver_started() {
-                continue;
-            }
-            workspace.git.mark_driver_started();
-            let id = id.clone();
-            let publish = publish.clone();
-            crate::operations::WorkspaceOperations::start_git_updates(
-                &workspace.operations,
-                workspace.resolver.root().to_owned(),
-                Arc::new(move |repository, status| publish(id.clone(), repository, status)),
-            );
-        }
-    }
+/// repositories_changed の payload。拡張が発行した repository 一覧。
+#[derive(serde::Deserialize)]
+struct RepositoriesChangedPayload {
+    repositories: Vec<client_api::git::GitRepositorySnapshot>,
+}
 
-    pub(crate) fn publish_git_status(
+/// worktrees_changed の payload。拡張が発行した worktree の状態。
+#[derive(serde::Deserialize)]
+struct WorktreesChangedPayload {
+    worktree: client_api::git::WorktreeSnapshot,
+}
+
+/// repository id がこの Workspace の wire 表現として正しいか。
+/// 絶対 path や範囲外を指す id は拒否する。
+fn require_repository_id(id: &str) -> Result<(), BackendStateError> {
+    if id == "root" {
+        return Ok(());
+    }
+    if let Some(path) = id.strip_prefix("path:") {
+        let parsed =
+            WorkspaceRelativePath::parse(path).map_err(|_| BackendStateError::WorkspaceDenied)?;
+        if parsed.as_str() != path {
+            return Err(BackendStateError::WorkspaceDenied);
+        }
+        return Ok(());
+    }
+    Err(BackendStateError::WorkspaceDenied)
+}
+
+impl BackendState {
+    /// git 拡張が発行した extension.event を既存の `git.*` event へ再配信する。
+    ///
+    /// 既知の git topic は `EventBody::Git*` へ翻訳して publish し、それ以外の
+    /// topic は従来どおり `extension.event` として配信する。stale な status や
+    /// 変化のない一覧では event を発行せず、連番の基準だけを返す。
+    pub(crate) fn publish_git_bridge_event(
         &mut self,
-        workspace_id: WorkspaceId,
-        repository_id: String,
-        status: client_api::git::GitSnapshot,
-    ) -> Result<Option<PublishedEvent>, BackendStateError> {
+        workspace_id: &WorkspaceId,
+        extension_id: &str,
+        topic: &str,
+        payload: client_api::ExtensionEventPayload,
+    ) -> Result<(Vec<PublishedEvent>, EventSequence), BackendStateError> {
         let workspace = self
             .workspaces
-            .get_mut(&workspace_id)
+            .get_mut(workspace_id)
             .ok_or(BackendStateError::WorkspaceNotFound)?;
-        let Some(repository) = workspace.git.accept(repository_id, status) else {
-            return Ok(None);
-        };
-        Ok(Some(workspace.publish(EventBody::GitStatusChanged {
-            workspace_id,
-            repository,
-        })?))
+        let watermark = workspace.events.watermark();
+        match topic {
+            GIT_STATUS_CHANGED_TOPIC => {
+                let repository: client_api::git::GitRepositoryStatus =
+                    serde_json::from_value(payload.into_value())
+                        .map_err(|_| BackendStateError::InvalidExtensionEvent)?;
+                require_repository_id(&repository.repository_id)?;
+                if let Some(worktree) = &repository.status.worktree_id {
+                    crate::operations::require_safe_id(worktree.as_str())?;
+                }
+                match workspace
+                    .git
+                    .accept(repository.repository_id, repository.status)
+                {
+                    Some(repository) => {
+                        let event = workspace.publish(EventBody::GitStatusChanged {
+                            workspace_id: workspace_id.clone(),
+                            repository,
+                        })?;
+                        let sequence = event.event.event_sequence;
+                        Ok((vec![event], sequence))
+                    }
+                    None => Ok((Vec::new(), watermark)),
+                }
+            }
+            GIT_REPOSITORIES_CHANGED_TOPIC => {
+                let payload: RepositoriesChangedPayload =
+                    serde_json::from_value(payload.into_value())
+                        .map_err(|_| BackendStateError::InvalidExtensionEvent)?;
+                for repository in &payload.repositories {
+                    require_repository_id(&repository.id)?;
+                }
+                if workspace.git.apply_repositories(&payload.repositories) {
+                    let event = workspace.publish(EventBody::GitRepositoriesChanged {
+                        workspace_id: workspace_id.clone(),
+                    })?;
+                    let sequence = event.event.event_sequence;
+                    Ok((vec![event], sequence))
+                } else {
+                    Ok((Vec::new(), watermark))
+                }
+            }
+            GIT_WORKTREES_CHANGED_TOPIC => {
+                let payload: WorktreesChangedPayload = serde_json::from_value(payload.into_value())
+                    .map_err(|_| BackendStateError::InvalidExtensionEvent)?;
+                workspace.git.apply_worktree(&payload.worktree);
+                let event = workspace.publish(EventBody::GitWorktreesChanged {
+                    workspace_id: workspace_id.clone(),
+                })?;
+                let sequence = event.event.event_sequence;
+                Ok((vec![event], sequence))
+            }
+            _ => {
+                let event = workspace.publish(EventBody::ExtensionEvent {
+                    extension_id: extension_id.to_owned(),
+                    topic: topic.to_owned(),
+                    payload,
+                })?;
+                let sequence = event.event.event_sequence;
+                Ok((vec![event], sequence))
+            }
+        }
     }
 
     /// Workspace 操作の結果から Git の状態とイベントを更新する。
@@ -225,5 +296,14 @@ mod tests {
 
         assert!(state.accept("path:other".to_owned(), snapshot(1)).is_none());
         assert!(state.accept("root".to_owned(), snapshot(1)).is_some());
+    }
+
+    #[test]
+    fn repository_ids_must_be_wire_safe() {
+        assert!(require_repository_id("root").is_ok());
+        assert!(require_repository_id("path:frontend/app").is_ok());
+        assert!(require_repository_id("path:../escape").is_err());
+        assert!(require_repository_id("/absolute").is_err());
+        assert!(require_repository_id("worktree:task-1").is_err());
     }
 }

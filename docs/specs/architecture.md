@@ -46,7 +46,7 @@ scripts/check_architecture.py は crate 間の依存方向に加え、Desktop La
 - バンドル拡張は拡張ストア（目録）に表示されるが、取り外し（uninstall）はできない。更新は同梱 package の規則（`InstallPolicy::BundledUpgrade` による版の更新のみ）に限る。
 - バンドル拡張の UI 宣言（`extension.json` / `views.json` / `contributions.json`）は `host/bundled/<name>/` に置き、他の拡張と同じ拡張スキーマ・同じ登録経路で扱う。スキーマは変えない。
 - 対して Git のような切り離し可能な拡張は Host 非依存であり、Host はその拡張なしでも成立する（#446）。
-- #446 part 1 の暫定として `host/app` と `host/adapters/local` は extensions/git へ直接依存しない。Host の Git port（`protocol/types/git` の `GitBackend`）への実装登録は `host/adapters/git-host/`（crate `local-git-host`）が実行時に `host::git_port` へ行い、part 2 で wire 側が汎用拡張ディスパッチへ移るとこの glue ごと削除する。
+- #446 part 1 の暫定だった `host/adapters/git-host/`（crate `local-git-host`）と `host::git_port` の glue は part 2 で削除済み。Host は git を実行せず、wire の git 操作は `host/runtime` の橋渡し層から git 拡張（`lapis.git` 契約を宣言した拡張）への汎用ディスパッチへ変換され、`git.*` event は拡張の `extension.event` を再配信したものになる（`docs/specs/remote.md` 参照）。
 - 理由: リモート接続において Terminal のセッション・PTY の寿命は Host の責務であるため、Terminal はコア機能として Host 内部に残す（#456）。
 
 ## 配置の判断
@@ -88,7 +88,7 @@ scripts/check_architecture.py は crate 間の依存方向に加え、Desktop La
 - Local Host実行ファイルの選択はDesktopのComposition Rootが行う。既定はDesktopと同じ出力先とし、`--local-host-executable` の明示指定はLocal接続へ注入する。開発launcherがビルドを準備し、UIやBackendに開発ツールの出力先探索を持ち込まない。
 - Host が登録した Workspace ごとに Runtime が Document の内容・revision・undo/redo、Terminal の出力・状態、Git の操作範囲を所有する。Client の Document は表示 cache であり、編集は revision を指定して正本へ送る。（Task の操作範囲は #443 part 2 で削除済み・再設計待ち）
 - 埋め込み接続と Remote は同じ request/response/event と Runtime を使う。Transport は認可と配送を担い、別の正規状態を作らない。
-- Git Repository の status・revision・監視はHost Runtimeが所有する。Git操作と外部変更を同じ更新経路へ集約し、変更を既存のWorkspace eventとsnapshotでClientへ配信する。監視に失敗した場合はHost側で低頻度に再確認し、監視を再試行する。
+- Git Repository の status cache・event 連番・worktree 削除追跡はHost Runtimeが所有するが、git の実行と監視は git 拡張が担う（#446 part 2）。拡張の `extension.event` を既存の `git.*` event へ再配信し、snapshot の `git_repositories` はその cache から返す。Client への公開は引き続き Workspace event と snapshot 経由とする。
 - Git の外部 I/O は正規状態 worker の外で実行する。Runtime 内で接続・Workspace を検証し、Workspace ごとの実行資源を直列化したうえで、結果とイベントを worker に戻す。他 Workspace の操作や Document・Terminal の更新を Git の完了待ちにしない。
 - Git/Worktree の公開操作は Workspace・Worktree の ID を指定する。実行ディレクトリや OS の絶対パスを wire に公開せず、Worktree ID は Runtime が生成する。
 - Document の close や接続切断は attachment の解除であり、未保存内容・履歴・Terminal・Agent の終了ではない。実行終了には明示的な終了操作が必要。

@@ -473,7 +473,10 @@ fn closing_workspace_uses_a_scratch_record_and_keeps_the_conversation_draft() {
     );
 }
 
+// #446 part 2 で Host は git を実行しなくなり、worktree 操作は git 拡張経由になる。
+// 実 git 拡張を入れた検証は part 3 の extensions route へ移すため、一旦 ignore する。
 #[test]
+#[ignore = "#446 part 3: git 拡張がある環境では extensions route で実行する"]
 fn unused_worktree_can_be_removed_after_switching_back_and_catalog_save_must_succeed_first() {
     use desktop_client::{ConversationRecord, ConversationRepository, ConversationState, Project};
     use editor_core::ConversationId;
@@ -606,7 +609,10 @@ fn git(root: &std::path::Path, args: &[&str]) {
     );
 }
 
+// #446 part 2 で Host は git を実行しなくなり、worktree 操作は git 拡張経由になる。
+// 実 git 拡張を入れた検証は part 3 の extensions route へ移すため、一旦 ignore する。
 #[test]
+#[ignore = "#446 part 3: git 拡張がある環境では extensions route で実行する"]
 fn conversation_worktree_roundtrip_preserves_drafts_terminals_and_source_identity() {
     let (_state, host) = terminal_test_host();
     let directory = tempfile::tempdir().unwrap();

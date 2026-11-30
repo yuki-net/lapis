@@ -521,6 +521,13 @@ impl HostExtensions {
                     semver::Version::parse(extension_runtime::DISPATCH_VERSION)
                         .expect("valid contract version"),
                 );
+                // git 拡張の契約 (#446 part 2)。wire の git 操作はこの拡張へ dispatch する。
+                contracts.add_version(
+                    ContractId::try_new(crate::git_bridge::GIT_CONTRACT)
+                        .expect("valid contract id"),
+                    semver::Version::parse(crate::git_bridge::GIT_CONTRACT_VERSION)
+                        .expect("valid contract version"),
+                );
             }
             #[cfg(windows)]
             if supports_pty {
@@ -628,6 +635,22 @@ impl HostExtensions {
                 && requirement.minimum.cmp_precedence(&version).is_le()
                 && requirement.maximum.cmp_precedence(&version).is_ge()
         }))
+    }
+
+    /// 実行中の拡張のうち git 契約を宣言したものの ID を返す (#446 part 2)。
+    pub(crate) fn git_extension_id(&self) -> Option<String> {
+        let packages = self.runtime_packages.lock().ok()?;
+        let version = semver::Version::parse(crate::git_bridge::GIT_CONTRACT_VERSION).ok()?;
+        packages
+            .iter()
+            .find(|(_, package)| {
+                package.manifest.requires.iter().any(|requirement| {
+                    requirement.contract.as_str() == crate::git_bridge::GIT_CONTRACT
+                        && requirement.minimum.cmp_precedence(&version).is_le()
+                        && requirement.maximum.cmp_precedence(&version).is_ge()
+                })
+            })
+            .map(|(id, _)| id.clone())
     }
 
     /// 起動時に検証した package の能力承認を毎回照合する。
@@ -891,53 +914,92 @@ mod tests {
 
     #[test]
     fn detached_pty_keeps_real_worktree_from_being_removed() {
-        use backend_state::{BackendService, BackendState, EmbeddedClient, WorkspaceRegistration};
+        use backend_state::{
+            BackendService, BackendState, BackendStateError, EmbeddedClient, GitDispatchContext,
+            GitOperationExecutor, WorkspaceRegistration,
+        };
+        use client_api::git::{TaskWorktree, WorktreeState};
         use client_api::{
             RequestBody, ResponseBody, SessionId, WorkspaceId, WorkspaceOperation,
             WorkspaceOperationRequest, WorkspaceOperationResponse,
         };
+        use editor_core::TaskId;
         use process::pty::{PtyAttachmentId, PtyOwnerId, PtyService, PtySize, PtySpawn};
-        use std::{path::Path, process::Command, sync::Arc};
+        use std::sync::{Arc, Mutex};
+
+        // Host は git を実行しないため、worktree 操作は fake の拡張ディスパッチで応える。
+        #[derive(Default)]
+        struct FakeGitExecutor {
+            trees: Mutex<Vec<TaskWorktree>>,
+        }
+        impl GitOperationExecutor for FakeGitExecutor {
+            fn dispatch(
+                &self,
+                _context: &GitDispatchContext,
+                operation: &str,
+                payload: serde_json::Value,
+            ) -> Result<serde_json::Value, BackendStateError> {
+                match operation {
+                    "git.v1.worktrees" => Ok(serde_json::json!({
+                        "worktrees": self.trees.lock().unwrap().clone(),
+                        "repository_root": payload["root"],
+                    })),
+                    "git.v1.worktree" => {
+                        let id = payload["worktree_id"]
+                            .as_str()
+                            .ok_or(BackendStateError::WorkspaceDenied)?;
+                        let tree = self
+                            .trees
+                            .lock()
+                            .unwrap()
+                            .iter()
+                            .find(|tree| tree.task_id.as_str() == id)
+                            .cloned()
+                            .ok_or(BackendStateError::WorkspaceDenied)?;
+                        Ok(serde_json::json!({ "worktree": tree }))
+                    }
+                    "git.v1.discard_worktree" => {
+                        let mut tree: TaskWorktree =
+                            serde_json::from_value(payload["worktree"].clone())
+                                .map_err(|_| BackendStateError::Operation("bad worktree".into()))?;
+                        tree.state = WorktreeState::Discarded;
+                        let _ = std::fs::remove_dir_all(&tree.path);
+                        Ok(serde_json::json!({
+                            "worktree": tree,
+                            "repository_root": payload["root"],
+                        }))
+                    }
+                    _ => Err(BackendStateError::Unsupported),
+                }
+            }
+        }
 
         let _test_lock = PTY_TEST_LOCK
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        fn git(root: &Path, args: &[&str]) {
-            assert!(
-                Command::new("git")
-                    .current_dir(root)
-                    .args(args)
-                    .status()
-                    .unwrap()
-                    .success()
-            );
-        }
         let root = tempfile::tempdir().unwrap();
         let outside = tempfile::tempdir().unwrap();
         let tree = outside.path().join("worktree");
-        git(root.path(), &["init", "-b", "main"]);
-        git(root.path(), &["config", "user.name", "Lapis Test"]);
-        git(
-            root.path(),
-            &["config", "user.email", "test@example.invalid"],
-        );
-        std::fs::write(root.path().join("file"), "data").unwrap();
-        git(root.path(), &["add", "file"]);
-        git(root.path(), &["commit", "-m", "initial"]);
-        git(
-            root.path(),
-            &["worktree", "add", "-b", "test", tree.to_str().unwrap()],
-        );
+        std::fs::create_dir_all(&tree).unwrap();
+        let tree = tree.canonicalize().unwrap();
+        let root = root.path().canonicalize().unwrap();
+        let executor = Arc::new(FakeGitExecutor::default());
+        *executor.trees.lock().unwrap() = vec![TaskWorktree {
+            task_id: TaskId::new("task-test"),
+            repository_root: root.clone(),
+            path: tree.clone(),
+            base_commit: "abc".into(),
+            state: WorktreeState::Active,
+            conflict: None,
+        }];
         let workspace = WorkspaceId::try_new("workspace").unwrap();
         let registration = WorkspaceRegistration::new(
             workspace.clone(),
             "workspace",
-            root.path().to_owned(),
-            Arc::new(platform::LocalWorkspaceRepository::new(
-                root.path().to_owned(),
-            )),
+            root.clone(),
+            Arc::new(platform::LocalWorkspaceRepository::new(root.clone())),
         )
-        .with_git(local_git_host::user_default());
+        .with_git_executor(executor);
         let state = BackendState::new([registration]).unwrap();
         let guard = state.resource_guard();
         let pty = Arc::new(local_process::pty::LocalPtyService::default());

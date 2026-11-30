@@ -19,7 +19,7 @@ mod extension_events;
 mod extension_pty;
 mod extensions;
 mod features;
-pub mod git_port;
+mod git_bridge;
 mod host_terminals;
 mod session_view;
 mod workbench;
@@ -72,7 +72,7 @@ pub struct BackendHost {
     inner: Arc<HostInner>,
 }
 
-struct HostInner {
+pub(crate) struct HostInner {
     service: BackendService,
     workspaces: Arc<Mutex<HashMap<PathBuf, WorkspaceId>>>,
     next_session: AtomicU64,
@@ -80,6 +80,8 @@ struct HostInner {
     store: Option<Mutex<platform::WorkspaceStore>>,
     /// 導入済み拡張の目録。state directory が無い Host は持たない。
     extensions: Arc<crate::extensions::HostExtensions>,
+    /// 実行中の拡張のうち git 契約を宣言した git 拡張の ID (#446 part 2)。
+    git_extension: Option<String>,
     /// 拡張の有効状態と実行中のプロセスは Host 起動時に固定する。
     extension_host: Option<extension_runtime::supervisor::ExtensionSupervisor>,
     #[cfg(windows)]
@@ -96,6 +98,43 @@ struct HostInner {
 }
 
 impl HostInner {
+    /// 呼び出し元の認可は transport が行う。実行中の契約宣言を必ず確認する。
+    pub(crate) fn dispatch_extension(
+        &self,
+        request: &client_api::HostExtensionDispatchRequest,
+        session: &client_api::SessionId,
+        workspace: &client_api::WorkspaceId,
+    ) -> Result<client_api::HostExtensionDispatchResponse, String> {
+        if request
+            .operation
+            .starts_with(extension_runtime::SYSTEM_OPERATION_PREFIX)
+        {
+            return Err("reserved extension operation".into());
+        }
+        if !self.extensions.declares_dispatch(&request.id)? {
+            return Err("拡張が dispatch 契約を宣言していません".into());
+        }
+        let host = self
+            .extension_host
+            .as_ref()
+            .ok_or("拡張ホストが停止しています")?;
+        let context = extension_runtime::InvocationContext {
+            session: session.as_str().to_owned(),
+            workspace: workspace.as_str().to_owned(),
+        };
+        let result = host.dispatch_with_context(
+            &request.id,
+            &request.operation,
+            &request.payload,
+            &context,
+        )?;
+        Ok(client_api::HostExtensionDispatchResponse {
+            id: request.id.clone(),
+            operation: request.operation.clone(),
+            result,
+        })
+    }
+
     /// パスから永続 ID を得る。state directory が無い場合はパスから導出する。
     fn workspace_id(&self, root: &Path) -> Result<WorkspaceId, BackendServiceError> {
         let Some(store) = &self.store else {
@@ -167,10 +206,6 @@ impl BackendHost {
         development: bool,
         development_refresh: bool,
     ) -> Result<Self, BackendServiceError> {
-        // 既定のローカル Git 実装は host-local の glue crate（local-git-host）が供給し、
-        // ここで git port へ登録する。#446 part 2 で wire が拡張ディスパッチへ移れば、
-        // この既定登録も glue ごと消える。
-        git_port::register(local_git_host::user_default());
         let mut state = BackendState::new([]).map_err(BackendServiceError::State)?;
         let store = match &state_directory {
             Some(directory) => {
@@ -243,6 +278,11 @@ impl BackendHost {
         }
         // 拡張イベントの発行を許すのは、起動時に検証した導入済み・有効化済みの拡張だけ。
         state.set_extension_publishers(extension_runtime_ids.iter().cloned());
+        // git 拡張の extension.event は既存の git.* event へ再配信する (#446 part 2)。
+        let git_extension = extensions.git_extension_id();
+        if let Some(id) = &git_extension {
+            state.set_git_event_extension(id.clone());
+        }
         let service = BackendService::start(state)?;
         // 拡張プロセスからの broker 呼び出しを受ける handler。監視通知の送信 queue は
         // supervisor 起動後に確定するため、slot 経由で hub へ渡す。
@@ -309,6 +349,7 @@ impl BackendHost {
                 state_directory,
                 store,
                 extensions,
+                git_extension,
                 extension_host,
                 #[cfg(windows)]
                 extension_pty,
@@ -356,35 +397,7 @@ impl BackendHost {
         session: &client_api::SessionId,
         workspace: &client_api::WorkspaceId,
     ) -> Result<client_api::HostExtensionDispatchResponse, String> {
-        if request
-            .operation
-            .starts_with(extension_runtime::SYSTEM_OPERATION_PREFIX)
-        {
-            return Err("reserved extension operation".into());
-        }
-        if !self.inner.extensions.declares_dispatch(&request.id)? {
-            return Err("拡張が dispatch 契約を宣言していません".into());
-        }
-        let host = self
-            .inner
-            .extension_host
-            .as_ref()
-            .ok_or("拡張ホストが停止しています")?;
-        let context = extension_runtime::InvocationContext {
-            session: session.as_str().to_owned(),
-            workspace: workspace.as_str().to_owned(),
-        };
-        let result = host.dispatch_with_context(
-            &request.id,
-            &request.operation,
-            &request.payload,
-            &context,
-        )?;
-        Ok(client_api::HostExtensionDispatchResponse {
-            id: request.id.clone(),
-            operation: request.operation.clone(),
-            result,
-        })
+        self.inner.dispatch_extension(request, session, workspace)
     }
 
     fn extension_session_disconnected(
@@ -438,8 +451,13 @@ impl BackendHost {
             Arc::new(LocalWorkspaceRepository::new(root.clone())),
         )
         .with_processes(self.inner.processes.clone());
-        if let Some(backend) = git_port::registered() {
-            registration = registration.with_git(backend);
+        // git wire 操作は git 拡張へのディスパッチで実行する (#446 part 2)。
+        if let Some(id) = &self.inner.git_extension {
+            registration =
+                registration.with_git_executor(crate::git_bridge::GitExtensionExecutor::new(
+                    Arc::downgrade(&self.inner),
+                    id.clone(),
+                ));
         }
         if let Some(directory) = &self.inner.state_directory {
             let path = directory

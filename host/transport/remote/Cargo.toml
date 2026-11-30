@@ -34,7 +34,6 @@ zeroize.workspace = true
 
 [dev-dependencies]
 time = { version = "0.3", default-features = false, features = ["std"] }
-git = { package = "git-contract", path = "../../../extensions/git/contract" }
 document = { path = "../../../protocol/types/document" }
 editor-core = { path = "../../../protocol/types/editor-core" }
 tempfile.workspace = true

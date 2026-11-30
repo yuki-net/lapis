@@ -7,7 +7,6 @@ use std::{
     time::Duration,
 };
 
-use client_api::git;
 use client_api::{
     EventEnvelope, RequestEnvelope, ResponseBody, ResponseEnvelope, SessionId, WorkspaceId,
 };
@@ -27,17 +26,17 @@ pub struct BackendService {
 }
 
 impl BackendService {
-    /// Host内部の登録用。Git I/Oは正規状態workerの外で実行する。
+    /// Host内部の登録用。git 操作は拡張ディスパッチで正規状態workerの外で実行する。
     pub fn worktree_path(
         &self,
-        workspace_id: WorkspaceId,
+        session: &BackendSession,
         worktree: editor_core::TaskId,
     ) -> Result<std::path::PathBuf, BackendServiceError> {
         let (respond, receive) = mpsc::sync_channel(1);
         self.inner
             .sender()?
             .send(Command::PrepareWorktreeLookup {
-                workspace_id,
+                session: session.clone(),
                 worktree,
                 respond,
             })
@@ -73,21 +72,11 @@ impl BackendService {
             .map_err(|_| BackendServiceError::Unavailable)?
             .map_err(BackendServiceError::State)
     }
-    pub fn start(mut state: BackendState) -> Result<Self, BackendServiceError> {
+    pub fn start(state: BackendState) -> Result<Self, BackendServiceError> {
         let (sender, receiver) = mpsc::sync_channel(64);
-        let git_sender = sender.clone();
-        let git_publish: Arc<dyn Fn(WorkspaceId, String, git::GitSnapshot) + Send + Sync> =
-            Arc::new(move |workspace_id, repository_id, status| {
-                let _ = git_sender.send(Command::GitStatusChanged {
-                    workspace_id,
-                    repository_id,
-                    status,
-                });
-            });
-        state.start_git_updates(git_publish.clone());
         let thread = thread::Builder::new()
             .name("lapis-backend-state".to_owned())
-            .spawn(move || run_worker(state, receiver, git_publish))
+            .spawn(move || run_worker(state, receiver))
             .map_err(BackendServiceError::ThreadSpawn)?;
         Ok(Self {
             inner: Arc::new(ServiceInner {
@@ -278,7 +267,7 @@ impl BackendService {
         self.inner
             .sender()?
             .send(Command::PrepareWorkspaceOperation {
-                session,
+                session: session.clone(),
                 request,
                 respond,
             })
@@ -290,12 +279,12 @@ impl BackendService {
         let admitted = prepared.is_ok();
         let result = prepared.and_then(|operation| {
             if let Some(id) = removing {
-                let root =
-                    self.worktree_path(workspace_id.clone(), id)
-                        .map_err(|error| match error {
-                            BackendServiceError::State(error) => error,
-                            error => BackendStateError::Operation(error.to_string()),
-                        })?;
+                let root = self
+                    .worktree_path(&session, id)
+                    .map_err(|error| match error {
+                        BackendServiceError::State(error) => error,
+                        error => BackendStateError::Operation(error.to_string()),
+                    })?;
                 let (respond, receive) = mpsc::sync_channel(1);
                 self.inner
                     .sender()
@@ -492,17 +481,12 @@ enum Command {
         saved: workbench::VersionedViewState,
         respond: mpsc::SyncSender<Result<(), BackendStateError>>,
     },
-    GitStatusChanged {
-        workspace_id: WorkspaceId,
-        repository_id: String,
-        status: git::GitSnapshot,
-    },
     ReserveWorktreeRemoval {
         root: std::path::PathBuf,
         respond: mpsc::SyncSender<Result<(), BackendStateError>>,
     },
     PrepareWorktreeLookup {
-        workspace_id: WorkspaceId,
+        session: BackendSession,
         worktree: editor_core::TaskId,
         respond: mpsc::SyncSender<Result<crate::state::PreparedWorktreeLookup, BackendStateError>>,
     },
@@ -584,11 +568,7 @@ impl BackendEventSink for ChannelEventSink {
     }
 }
 
-fn run_worker(
-    mut state: BackendState,
-    receiver: mpsc::Receiver<Command>,
-    git_publish: Arc<dyn Fn(WorkspaceId, String, git::GitSnapshot) + Send + Sync>,
-) {
+fn run_worker(mut state: BackendState, receiver: mpsc::Receiver<Command>) {
     let mut subscribers = HashMap::<SessionId, Subscriber>::new();
     // 拡張の監視購読。Session とは別系列で、workspace.changed / files.changed /
     // document.saved だけを受け取る。
@@ -609,26 +589,15 @@ fn run_worker(
                     let _ = respond.send(Err(error));
                 }
             },
-            Ok(Command::GitStatusChanged {
-                workspace_id,
-                repository_id,
-                status,
-            }) => {
-                if let Ok(Some(event)) =
-                    state.publish_git_status(workspace_id, repository_id, status)
-                {
-                    publish_events(&mut subscribers, &mut watchers, vec![event]);
-                }
-            }
             Ok(Command::ReserveWorktreeRemoval { root, respond }) => {
                 let _ = respond.send(state.reserve_worktree_removal(root));
             }
             Ok(Command::PrepareWorktreeLookup {
-                workspace_id,
+                session,
                 worktree,
                 respond,
             }) => {
-                let _ = respond.send(state.prepare_worktree_lookup(&workspace_id, worktree));
+                let _ = respond.send(state.prepare_worktree_lookup(&session, worktree));
             }
             Ok(Command::PrepareWorkspaceOperation {
                 session,
@@ -688,9 +657,6 @@ fn run_worker(
                 respond,
             }) => {
                 let result = state.register_workspace(registration);
-                if result.is_ok() {
-                    state.start_git_updates(git_publish.clone());
-                }
                 let _ = respond.send(result);
             }
             Ok(Command::Dispatch {
@@ -751,9 +717,8 @@ fn run_worker(
                 let result =
                     state.publish_extension_event(&workspace_id, &extension_id, &topic, payload);
                 match result {
-                    Ok(event) => {
-                        let sequence = event.event.event_sequence;
-                        publish_events(&mut subscribers, &mut watchers, vec![event]);
+                    Ok((events, sequence)) => {
+                        publish_events(&mut subscribers, &mut watchers, events);
                         let _ = respond.send(Ok(sequence));
                     }
                     Err(error) => {

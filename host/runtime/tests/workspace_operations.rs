@@ -1,11 +1,14 @@
+//! git wire 操作が拡張ディスパッチへ翻訳されることの検証 (#446 part 2)。
+//!
+//! Host は git を実行しないため、テストでも実 git の代わりに
+//! `GitOperationExecutor` の fake が `git.v1.*` 呼び出しを記録・応答する。
+
 use backend_state::{
-    BackendService, BackendState, EmbeddedClient, WorkspaceEntry, WorkspaceFileBackend,
-    WorkspaceRegistration,
+    BackendService, BackendState, BackendStateError, EmbeddedClient, GitDispatchContext,
+    GitOperationExecutor, WorkspaceEntry, WorkspaceFileBackend, WorkspaceRegistration,
 };
 use client_api::git;
-use client_api::git::{
-    FileDiff, GitBackend, GitError, RepositoryStatus, TaskWorktree, WorktreeState,
-};
+use client_api::git::{TaskWorktree, WorktreeState};
 use client_api::{
     RequestBody, ResponseBody, SessionId, WorkspaceId, WorkspaceOperation as Operation,
     WorkspaceOperationRequest, WorkspaceOperationResponse as Outcome, WorkspaceRelativePath,
@@ -42,164 +45,226 @@ impl WorkspaceFileBackend for EmptyFiles {
         Ok(vec![])
     }
 }
+
+/// git 拡張のふりをする fake。呼び出しを記録し、決まった JSON を返す。
 #[derive(Default)]
-struct FakeGit {
+struct FakeGitExecutor {
+    /// (operation, payload) の記録。
+    calls: Mutex<Vec<(String, serde_json::Value)>>,
     trees: Mutex<Vec<TaskWorktree>>,
-    watch: Mutex<Option<Arc<std::sync::atomic::AtomicBool>>>,
-    watch_drops: Arc<std::sync::atomic::AtomicUsize>,
-    notifications: Mutex<std::collections::HashMap<PathBuf, Arc<dyn Fn() + Send + Sync>>>,
-    calls: Mutex<Vec<PathBuf>>,
-    status_root: Mutex<Option<PathBuf>>,
-    fail_discovery: Mutex<bool>,
-    unscoped_discovery: Mutex<bool>,
-    status_files: Mutex<Vec<git::ChangedFile>>,
+    status_files: Mutex<Vec<git::GitFileSnapshot>>,
+    status_repository_root_outside: Mutex<bool>,
     blocked_status: Mutex<Option<(std::sync::mpsc::Sender<()>, std::sync::mpsc::Receiver<()>)>>,
     blocked_discard: Mutex<Option<(std::sync::mpsc::Sender<()>, std::sync::mpsc::Receiver<()>)>>,
+    fail_worktree_lookup: Mutex<bool>,
 }
-struct FakeGitWatch(
-    Arc<std::sync::atomic::AtomicBool>,
-    Arc<std::sync::atomic::AtomicUsize>,
-);
-impl Drop for FakeGitWatch {
-    fn drop(&mut self) {
-        self.1.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    }
-}
-impl git::GitWatch for FakeGitWatch {
-    fn take_changed(&self) -> bool {
-        self.0.swap(false, std::sync::atomic::Ordering::AcqRel)
-    }
-}
-impl GitBackend for FakeGit {
-    fn watch_repository(
-        &self,
-        path: &Path,
-        notify: Arc<dyn Fn() + Send + Sync>,
-    ) -> Result<Box<dyn git::GitWatch>, GitError> {
-        self.notifications
-            .lock()
-            .unwrap()
-            .insert(path.to_owned(), notify);
-        self.watch
-            .lock()
-            .unwrap()
-            .clone()
-            .map(|watch| {
-                Box::new(FakeGitWatch(watch, self.watch_drops.clone())) as Box<dyn git::GitWatch>
-            })
-            .ok_or_else(|| GitError::new(git::GitErrorKind::Io, "watch unavailable"))
-    }
-    fn execute(
-        &self,
-        repository: &Path,
-        _: git::GitActionRequest,
-    ) -> Result<git::GitActionResult, GitError> {
-        self.calls.lock().unwrap().push(repository.to_owned());
-        Ok(git::GitActionResult {
-            diff: None,
-            stashes: Vec::new(),
-            output: "executed".into(),
-        })
-    }
-    fn status(&self, repository: &Path) -> Result<RepositoryStatus, GitError> {
-        let blocked = self.blocked_status.lock().unwrap().take();
-        if let Some((entered, release)) = blocked {
-            entered.send(()).unwrap();
-            release.recv().unwrap();
-        }
-        self.calls.lock().unwrap().push(repository.to_owned());
-        Ok(RepositoryStatus {
-            root: self
-                .status_root
-                .lock()
-                .unwrap()
-                .clone()
-                .unwrap_or_else(|| repository.to_owned()),
+
+impl FakeGitExecutor {
+    fn snapshot(&self, workspace: &str, worktree: Option<&TaskId>) -> git::GitSnapshot {
+        git::GitSnapshot {
+            workspace_id: editor_core::WorkspaceId::new(workspace),
+            worktree_id: worktree.cloned(),
+            revision: 1,
             branch: "test".into(),
             head: "abc".into(),
             files: self.status_files.lock().unwrap().clone(),
-        })
-    }
-    fn diff(&self, repository: &Path, path: &Path) -> Result<FileDiff, GitError> {
-        self.calls.lock().unwrap().push(repository.to_owned());
-        Ok(FileDiff {
-            path: path.to_owned(),
-            additions: 1,
-            deletions: 0,
-            patch: "+test".into(),
-            binary: false,
-        })
-    }
-    fn create_worktree(
-        &self,
-        repository: &Path,
-        task_id: &TaskId,
-    ) -> Result<TaskWorktree, GitError> {
-        self.calls.lock().unwrap().push(repository.to_owned());
-        let path = repository.join("trees").join(task_id.as_str());
-        std::fs::create_dir_all(&path).unwrap();
-        let tree = TaskWorktree {
-            task_id: task_id.clone(),
-            repository_root: repository.to_owned(),
-            path,
-            base_commit: "abc".into(),
-            state: WorktreeState::Active,
-            conflict: None,
-        };
-        self.trees.lock().unwrap().push(tree.clone());
-        Ok(tree)
-    }
-    fn worktrees(&self, repository: &Path) -> Result<Vec<TaskWorktree>, GitError> {
-        if *self.fail_discovery.lock().unwrap() {
-            return Err(GitError::new(git::GitErrorKind::NotRepository, "Git なし"));
         }
-        Ok(self
-            .trees
+    }
+
+    fn outside_root(&self, root: &Path) -> PathBuf {
+        if *self.status_repository_root_outside.lock().unwrap() {
+            root.parent().unwrap().to_owned()
+        } else {
+            root.to_owned()
+        }
+    }
+
+    fn tree_for(&self, id: &TaskId) -> Result<TaskWorktree, BackendStateError> {
+        if *self.fail_worktree_lookup.lock().unwrap() {
+            return Err(BackendStateError::Operation(
+                "Git repository not found".into(),
+            ));
+        }
+        self.trees
             .lock()
             .unwrap()
             .iter()
-            .filter(|tree| {
-                *self.unscoped_discovery.lock().unwrap() || tree.repository_root == repository
-            })
+            .find(|tree| &tree.task_id == id)
             .cloned()
-            .collect())
+            .ok_or(BackendStateError::WorkspaceDenied)
     }
-    fn import_file(&self, tree: &TaskWorktree, _: &Path) -> Result<TaskWorktree, GitError> {
-        self.calls.lock().unwrap().push(tree.path.clone());
-        Ok(tree.clone())
-    }
-    fn discard_worktree(&self, tree: &TaskWorktree) -> Result<TaskWorktree, GitError> {
-        if let Some((entered, release)) = self.blocked_discard.lock().unwrap().take() {
-            entered.send(()).unwrap();
-            release.recv().unwrap();
-        }
-        self.calls.lock().unwrap().push(tree.path.clone());
-        let mut discarded = tree.clone();
-        discarded.state = WorktreeState::Discarded;
-        if let Some(stored) = self
-            .trees
+}
+
+impl GitOperationExecutor for FakeGitExecutor {
+    fn dispatch(
+        &self,
+        _context: &GitDispatchContext,
+        operation: &str,
+        payload: serde_json::Value,
+    ) -> Result<serde_json::Value, BackendStateError> {
+        self.calls
             .lock()
             .unwrap()
-            .iter_mut()
-            .find(|item| item.task_id == tree.task_id)
-        {
-            *stored = discarded.clone();
+            .push((operation.to_owned(), payload.clone()));
+        let root = Path::new(
+            payload["root"]
+                .as_str()
+                .ok_or(BackendStateError::WorkspaceDenied)?,
+        );
+        match operation {
+            "git.v1.repositories" => Ok(serde_json::json!({
+                "repositories": [{ "id": "root", "path": null }]
+            })),
+            "git.v1.status" => {
+                let blocked = self.blocked_status.lock().unwrap().take();
+                if let Some((entered, release)) = blocked {
+                    entered.send(()).unwrap();
+                    release.recv().unwrap();
+                }
+                let worktree = payload
+                    .get("worktree_id")
+                    .and_then(|value| value.as_str())
+                    .map(TaskId::new);
+                let directory = Path::new(
+                    payload["directory"]
+                        .as_str()
+                        .ok_or(BackendStateError::WorkspaceDenied)?,
+                );
+                let workspace = payload["workspace_id"]
+                    .as_str()
+                    .ok_or(BackendStateError::WorkspaceDenied)?;
+                Ok(serde_json::json!({
+                    "snapshot": self.snapshot(workspace, worktree.as_ref()),
+                    "repository_root": self.outside_root(directory).to_string_lossy(),
+                }))
+            }
+            "git.v1.diff" => {
+                let directory = Path::new(
+                    payload["directory"]
+                        .as_str()
+                        .ok_or(BackendStateError::WorkspaceDenied)?,
+                );
+                Ok(serde_json::json!({
+                    "diff": {
+                        "path": payload["path"],
+                        "additions": 1,
+                        "deletions": 0,
+                        "patch": "+test",
+                        "binary": false,
+                    },
+                    "repository_root": self.outside_root(directory).to_string_lossy(),
+                }))
+            }
+            "git.v1.action" => {
+                let directory = Path::new(
+                    payload["directory"]
+                        .as_str()
+                        .ok_or(BackendStateError::WorkspaceDenied)?,
+                );
+                Ok(serde_json::json!({
+                    "result": git::GitActionResult {
+                        diff: None,
+                        stashes: Vec::new(),
+                        output: "executed".into(),
+                    },
+                    "repository_root": self.outside_root(directory).to_string_lossy(),
+                }))
+            }
+            "git.v1.worktrees" => {
+                let trees = self
+                    .trees
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .cloned()
+                    .map(|mut tree| {
+                        if *self.status_repository_root_outside.lock().unwrap() {
+                            tree.repository_root = self.outside_root(root);
+                        }
+                        tree
+                    })
+                    .collect::<Vec<_>>();
+                Ok(serde_json::json!({
+                    "worktrees": trees,
+                    "repository_root": self.outside_root(root).to_string_lossy(),
+                }))
+            }
+            "git.v1.worktree" => {
+                let id = TaskId::new(
+                    payload["worktree_id"]
+                        .as_str()
+                        .ok_or(BackendStateError::WorkspaceDenied)?,
+                );
+                let tree = self.tree_for(&id)?;
+                Ok(serde_json::json!({ "worktree": tree }))
+            }
+            "git.v1.create_worktree" => {
+                let id = TaskId::new(
+                    payload["worktree_id"]
+                        .as_str()
+                        .ok_or(BackendStateError::WorkspaceDenied)?,
+                );
+                let path = root.join("trees").join(id.as_str());
+                std::fs::create_dir_all(&path).unwrap();
+                let tree = TaskWorktree {
+                    task_id: id,
+                    repository_root: self.outside_root(root),
+                    path,
+                    base_commit: "abc".into(),
+                    state: WorktreeState::Active,
+                    conflict: None,
+                };
+                self.trees.lock().unwrap().push(tree.clone());
+                Ok(serde_json::json!({
+                    "worktree": tree,
+                    "repository_root": self.outside_root(root).to_string_lossy(),
+                }))
+            }
+            "git.v1.import_file" => {
+                let tree: TaskWorktree = serde_json::from_value(payload["worktree"].clone())
+                    .map_err(|_| BackendStateError::Operation("bad worktree".into()))?;
+                Ok(serde_json::json!({ "worktree": tree }))
+            }
+            "git.v1.discard_worktree" => {
+                let blocked = self.blocked_discard.lock().unwrap().take();
+                if let Some((entered, release)) = blocked {
+                    entered.send(()).unwrap();
+                    release.recv().unwrap();
+                }
+                let mut tree: TaskWorktree = serde_json::from_value(payload["worktree"].clone())
+                    .map_err(|_| BackendStateError::Operation("bad worktree".into()))?;
+                tree.state = WorktreeState::Discarded;
+                if let Some(stored) = self
+                    .trees
+                    .lock()
+                    .unwrap()
+                    .iter_mut()
+                    .find(|item| item.task_id == tree.task_id)
+                {
+                    *stored = tree.clone();
+                }
+                Ok(serde_json::json!({ "worktree": tree }))
+            }
+            _ => Err(BackendStateError::Unsupported),
         }
-        Ok(discarded)
     }
 }
 
 #[test]
-fn worktree_removal_rejects_active_clients_and_reserves_the_directory_during_git_io() {
+fn worktree_removal_rejects_active_clients_and_reserves_the_directory_during_dispatch() {
     use std::{sync::mpsc, time::Duration};
     let fixture = Fixture::new();
     let parent = fixture.client("parent", "first");
     let Outcome::Worktree(tree) = outcome(execute(&parent, Operation::CreateWorktree)) else {
         panic!("Worktree required")
     };
+    let session = backend_state::BackendSession::new(
+        parent.session_id().clone(),
+        parent.workspace_id().clone(),
+    );
     let path = fixture
         .service
-        .worktree_path(parent.workspace_id().clone(), tree.worktree_id.clone())
+        .worktree_path(&session, tree.worktree_id.clone())
         .unwrap();
     let child_id = WorkspaceId::try_new("child").unwrap();
     fixture
@@ -222,7 +287,16 @@ fn worktree_removal_rejects_active_clients_and_reserves_the_directory_during_git
         ),
         ResponseBody::Error(_)
     ));
-    assert!(fixture.git.calls.lock().unwrap().is_empty());
+    assert!(
+        !fixture
+            .git
+            .calls
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(name, _)| name == "git.v1.discard_worktree"),
+        "使用中は拡張の discard を呼ばない"
+    );
     drop(child);
     let busy = Arc::new(std::sync::atomic::AtomicBool::new(true));
     let observed = Arc::clone(&busy);
@@ -241,7 +315,16 @@ fn worktree_removal_rejects_active_clients_and_reserves_the_directory_during_git
         ),
         ResponseBody::Error(_)
     ));
-    assert!(fixture.git.calls.lock().unwrap().is_empty());
+    assert!(
+        !fixture
+            .git
+            .calls
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(name, _)| name == "git.v1.discard_worktree"),
+        "PTY 使用中は拡張の discard を呼ばない"
+    );
     busy.store(false, std::sync::atomic::Ordering::Release);
     let (entered, started) = mpsc::channel();
     let (release, resume) = mpsc::channel();
@@ -284,7 +367,6 @@ fn worktree_removal_rejects_active_clients_and_reserves_the_directory_during_git
         ResponseBody::WorkspaceExecute(_)
     ));
     assert!(fixture.resources.with_path(&path, || Ok(())).is_ok());
-    // FakeGitはdirectoryを残す。予約が完了後に解放されることも確認する。
     assert!(
         EmbeddedClient::connect(
             fixture.service.clone(),
@@ -299,13 +381,13 @@ struct Fixture {
     other: tempfile::TempDir,
     service: BackendService,
     resources: Arc<backend_state::ResourceGuard>,
-    git: Arc<FakeGit>,
+    git: Arc<FakeGitExecutor>,
 }
 impl Fixture {
     fn new() -> Self {
         let root = tempfile::tempdir().unwrap();
         let other = tempfile::tempdir().unwrap();
-        let git = Arc::new(FakeGit::default());
+        let git = Arc::new(FakeGitExecutor::default());
         let registrations = [("first", &root), ("second", &other)].map(|(name, directory)| {
             WorkspaceRegistration::new(
                 WorkspaceId::try_new(name).unwrap(),
@@ -313,9 +395,12 @@ impl Fixture {
                 directory.path().to_owned(),
                 Arc::new(EmptyFiles),
             )
-            .with_git(git.clone())
+            .with_git_executor(git.clone())
         });
-        let state = BackendState::new(registrations).unwrap();
+        let state = BackendState::new(registrations)
+            .unwrap()
+            .with_extension_publishers(["lapis.git", "dev.example.other"])
+            .with_git_event_extension("lapis.git");
         let resources = state.resource_guard();
         let service = BackendService::start(state).unwrap();
         Self {
@@ -360,6 +445,102 @@ fn denied(response: ResponseBody) {
 }
 
 #[test]
+fn git_wire_operations_translate_to_extension_dispatch_calls() {
+    let fixture = Fixture::new();
+    let client = fixture.client("dispatch", "first");
+    let path = WorkspaceRelativePath::parse("note.txt").unwrap();
+
+    // 読み取り操作: status / repositories / diff / worktrees が git.v1.* へ翻訳される。
+    assert!(matches!(
+        outcome(execute(&client, Operation::GitRepositories)),
+        Outcome::GitRepositories(_)
+    ));
+    assert!(matches!(
+        outcome(execute(
+            &client,
+            Operation::RepositoryGitStatus {
+                repository_id: "root".into()
+            }
+        )),
+        Outcome::RepositoryGitStatus { .. }
+    ));
+    assert!(matches!(
+        outcome(execute(&client, Operation::GitStatus { worktree: None })),
+        Outcome::GitStatus(_)
+    ));
+    assert!(matches!(
+        outcome(execute(
+            &client,
+            Operation::GitDiff {
+                path: path.clone(),
+                worktree: None
+            }
+        )),
+        Outcome::GitDiff(_)
+    ));
+    assert!(matches!(
+        outcome(execute(&client, Operation::Worktrees)),
+        Outcome::Worktrees(_)
+    ));
+    // 書き込み操作も同じ経路へ翻訳される。
+    assert!(matches!(
+        outcome(execute(
+            &client,
+            Operation::GitAction {
+                worktree: None,
+                request: git::GitActionRequest {
+                    action: git::GitAction::Stage {
+                        path: "note.txt".into()
+                    },
+                    expected_head: Some("abc".into()),
+                }
+            }
+        )),
+        Outcome::GitAction(_)
+    ));
+    assert!(matches!(
+        outcome(execute(&client, Operation::CreateWorktree)),
+        Outcome::Worktree(_)
+    ));
+
+    let calls = fixture.git.calls.lock().unwrap();
+    let operations: Vec<&str> = calls.iter().map(|(name, _)| name.as_str()).collect();
+    for expected in [
+        "git.v1.repositories",
+        "git.v1.status",
+        "git.v1.diff",
+        "git.v1.worktrees",
+        "git.v1.action",
+        "git.v1.create_worktree",
+    ] {
+        assert!(
+            operations.contains(&expected),
+            "missing dispatch: {expected}"
+        );
+    }
+    // payload には client wire とは別に、Host が解決した root と workspace_id が載る。
+    let status = calls
+        .iter()
+        .find(|(name, _)| name == "git.v1.status")
+        .unwrap();
+    assert_eq!(
+        status.1["root"].as_str().unwrap(),
+        fixture
+            .root
+            .path()
+            .canonicalize()
+            .unwrap()
+            .to_str()
+            .unwrap()
+    );
+    assert_eq!(status.1["workspace_id"].as_str().unwrap(), "first");
+    assert_eq!(
+        status.1["directory"].as_str().unwrap(),
+        status.1["root"].as_str().unwrap()
+    );
+}
+
+#[test]
 fn git_actions_accept_deleted_parent_directories_without_relaxing_containment() {
     let fixture = Fixture::new();
     let client = fixture.client("deleted-path", "first");
@@ -384,6 +565,7 @@ fn git_actions_accept_deleted_parent_directories_without_relaxing_containment() 
         ResponseBody::Error(_)
     ));
 }
+
 #[test]
 fn request_capabilities_separate_git_reads_and_writes() {
     let workspace = WorkspaceId::try_new("first").unwrap();
@@ -448,7 +630,7 @@ fn request_capabilities_separate_git_reads_and_writes() {
 }
 
 #[test]
-fn foreign_workspace_worktree_operations_are_denied_before_backend_calls() {
+fn foreign_workspace_worktree_operations_are_denied_before_dispatch_calls() {
     let fixture = Fixture::new();
     let first = fixture.client("one", "first");
     let second = fixture.client("two", "second");
@@ -499,11 +681,17 @@ fn foreign_workspace_worktree_operations_are_denied_before_backend_calls() {
     ] {
         denied(execute(&second, operation));
     }
-    assert!(fixture.git.calls.lock().unwrap().is_empty());
+    // worktree 検索の dispatch は呼ばれるが、結果の検証で拒否され、
+    // 実行系（action / import / discard など）の dispatch は呼ばれない。
+    let calls = fixture.git.calls.lock().unwrap();
+    assert!(
+        !calls.is_empty() && calls.iter().all(|(name, _)| name == "git.v1.worktree"),
+        "実行系の dispatch は呼ばれない: {calls:?}"
+    );
 }
 
 #[test]
-fn worktree_id_traversal_is_rejected_before_backend_calls() {
+fn worktree_id_traversal_is_rejected_before_dispatch_calls() {
     let fixture = Fixture::new();
     let client = fixture.client("one", "first");
     for invalid in [
@@ -537,8 +725,7 @@ fn worktree_id_traversal_is_rejected_before_backend_calls() {
 fn parent_repository_cannot_be_exposed_by_a_nested_workspace() {
     let fixture = Fixture::new();
     let client = fixture.client("one", "first");
-    *fixture.git.status_root.lock().unwrap() =
-        Some(fixture.root.path().parent().unwrap().to_owned());
+    *fixture.git.status_repository_root_outside.lock().unwrap() = true;
     for operation in [
         Operation::GitStatus { worktree: None },
         Operation::GitDiff {
@@ -585,14 +772,16 @@ fn parent_repository_worktrees_cannot_authorize_nested_workspace_access() {
         state: WorktreeState::Active,
         conflict: None,
     });
-    *fixture.git.unscoped_discovery.lock().unwrap() = true;
     denied(execute(
         &client,
         Operation::DiscardWorktree {
             worktree_id: TaskId::new("parent-tree"),
         },
     ));
-    assert!(fixture.git.calls.lock().unwrap().is_empty());
+    // worktree dispatch 自体は呼ばれるが、結果の検証で拒否される。
+    let calls = fixture.git.calls.lock().unwrap();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0].0, "git.v1.worktree");
 }
 
 #[test]
@@ -604,8 +793,13 @@ fn git_snapshots_reject_absolute_backend_file_paths() {
         .status_files
         .lock()
         .unwrap()
-        .push(git::ChangedFile {
-            path: fixture.other.path().join("secret.txt"),
+        .push(git::GitFileSnapshot {
+            path: fixture
+                .other
+                .path()
+                .join("secret.txt")
+                .to_string_lossy()
+                .into_owned(),
             old_path: None,
             kind: git::ChangeKind::Modified,
             staged: false,
@@ -614,12 +808,12 @@ fn git_snapshots_reject_absolute_backend_file_paths() {
 }
 
 #[test]
-fn slow_git_does_not_block_documents_or_other_workspaces() {
+fn slow_git_dispatch_does_not_block_documents_or_other_workspaces() {
     use std::sync::mpsc;
     use std::time::Duration;
     let root = tempfile::tempdir().unwrap();
     let other = tempfile::tempdir().unwrap();
-    let git = Arc::new(FakeGit::default());
+    let git = Arc::new(FakeGitExecutor::default());
     let registrations = [("first", &root), ("second", &other)].map(|(name, directory)| {
         WorkspaceRegistration::new(
             WorkspaceId::try_new(name).unwrap(),
@@ -627,7 +821,7 @@ fn slow_git_does_not_block_documents_or_other_workspaces() {
             directory.path().to_owned(),
             Arc::new(EmptyFiles),
         )
-        .with_git(git.clone())
+        .with_git_executor(git.clone())
     });
     let service = BackendService::start(BackendState::new(registrations).unwrap()).unwrap();
     let connect = |name: &str, workspace: &str| {
@@ -666,7 +860,7 @@ fn slow_git_does_not_block_documents_or_other_workspaces() {
         ResponseBody::WorkspaceExecute(_)
     ));
     document_thread.join().unwrap();
-    let (document, other) = independent.expect("Git I/O must not hold the Runtime worker");
+    let (document, other) = independent.expect("拡張ディスパッチは Runtime worker を塞がない");
     assert!(matches!(document, ResponseBody::DocumentUntitled(_)));
     assert!(matches!(other, ResponseBody::WorkspaceExecute(_)));
 }
@@ -674,13 +868,8 @@ fn slow_git_does_not_block_documents_or_other_workspaces() {
 #[test]
 fn operation_errors_are_distinguishable_without_exposing_native_details() {
     let fixture = Fixture::new();
-    *fixture.git.status_root.lock().unwrap() = Some(fixture.other.path().canonicalize().unwrap());
     let client = fixture.client("errors", "first");
-    assert!(matches!(
-        execute(&client, Operation::GitStatus { worktree: None }),
-        ResponseBody::Error(_)
-    ));
-    *fixture.git.fail_discovery.lock().unwrap() = true;
+    *fixture.git.fail_worktree_lookup.lock().unwrap() = true;
     let response = execute(
         &client,
         Operation::GitStatus {
@@ -700,252 +889,184 @@ fn operation_errors_are_distinguishable_without_exposing_native_details() {
 }
 
 #[test]
-fn git_status_cache_refreshes_on_watch_changes_and_operations() {
-    use std::sync::atomic::{AtomicBool, Ordering};
+fn git_extension_events_are_rebroadcast_as_legacy_git_events() {
     use std::time::Duration;
     let fixture = Fixture::new();
-    let dirty = Arc::new(AtomicBool::new(false));
-    *fixture.git.watch.lock().unwrap() = Some(dirty.clone());
-    let client = fixture.client("cache-client", "first");
+    let client = fixture.client("events", "first");
     let events = client.subscribe().unwrap();
-    let status = || outcome(execute(&client, Operation::GitStatus { worktree: None }));
-    let Outcome::GitStatus(initial) = status() else {
-        panic!("status required")
-    };
-    assert!(matches!(
-        events.recv_timeout(Duration::from_secs(3)).unwrap().body,
-        client_api::EventBody::GitStatusChanged { .. }
-    ));
-    fixture.git.calls.lock().unwrap().clear();
-    let Outcome::GitStatus(cached) = status() else {
-        panic!("status required")
-    };
-    assert_eq!(initial.revision, cached.revision);
-    assert_eq!(fixture.git.calls.lock().unwrap().len(), 0);
-    *fixture.git.status_files.lock().unwrap() = vec![git::ChangedFile {
-        path: PathBuf::from("draft.txt"),
-        old_path: None,
-        kind: git::ChangeKind::Modified,
-        staged: false,
-    }];
-    dirty.store(true, Ordering::Release);
+
+    // repositories_changed: 1 回目は cache の初期化だけで event は出ず、
+    // 一覧が変わると legacy event として届き、cache にも載る。
     fixture
-        .git
-        .notifications
-        .lock()
-        .unwrap()
-        .get(&fixture.root.path().canonicalize().unwrap())
-        .unwrap()();
-    let client_api::EventBody::GitStatusChanged { repository, .. } =
-        events.recv_timeout(Duration::from_secs(3)).unwrap().body
-    else {
-        panic!("status event required")
-    };
-    let updated = repository.status;
-    assert_eq!(updated.files[0].path, "draft.txt");
-    assert!(updated.revision > initial.revision);
-    assert_eq!(fixture.git.calls.lock().unwrap().len(), 1);
-    fixture.git.calls.lock().unwrap().clear();
-    fixture.git.status_files.lock().unwrap()[0].staged = true;
-    let request = git::GitActionRequest {
-        action: git::GitAction::Stage {
-            path: "draft.txt".into(),
-        },
-        expected_head: Some("abc".into()),
-    };
-    assert!(matches!(
-        outcome(execute(
-            &client,
-            Operation::GitAction {
-                worktree: None,
-                request
-            }
-        )),
-        Outcome::GitAction(_)
-    ));
-    loop {
-        if let client_api::EventBody::GitStatusChanged { repository, .. } =
-            events.recv_timeout(Duration::from_secs(3)).unwrap().body
-            && repository.status.files[0].staged
-        {
-            break;
-        }
-    }
-    let calls_after_operation = fixture.git.calls.lock().unwrap().len();
-    assert_eq!(calls_after_operation, 4);
-    assert!(matches!(status(), Outcome::GitStatus(_)));
-    assert_eq!(
-        fixture.git.calls.lock().unwrap().len(),
-        calls_after_operation
-    );
-}
-
-#[test]
-fn git_status_without_watcher_uses_bounded_fallback_cache() {
-    let fixture = Fixture::new();
-    let client = fixture.client("fallback-cache", "first");
-    let events = client.subscribe().unwrap();
-    assert!(matches!(
-        outcome(execute(&client, Operation::GitStatus { worktree: None })),
-        Outcome::GitStatus(_)
-    ));
-    assert!(matches!(
-        events
-            .recv_timeout(std::time::Duration::from_secs(3))
-            .unwrap()
-            .body,
-        client_api::EventBody::GitStatusChanged { .. }
-    ));
-    fixture.git.calls.lock().unwrap().clear();
-    for _ in 0..2 {
-        assert!(matches!(
-            outcome(execute(&client, Operation::GitStatus { worktree: None })),
-            Outcome::GitStatus(_)
-        ));
-    }
-    assert_eq!(fixture.git.calls.lock().unwrap().len(), 0);
-}
-
-#[test]
-fn discarded_worktree_releases_watcher_and_is_not_rechecked() {
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use std::time::{Duration, Instant};
-    let fixture = Fixture::new();
-    *fixture.git.watch.lock().unwrap() = Some(Arc::new(AtomicBool::new(false)));
-    let client = fixture.client("worktree-cleanup", "first");
-    let events = client.subscribe().unwrap();
-    let Outcome::Worktree(tree) = outcome(execute(&client, Operation::CreateWorktree)) else {
-        panic!("worktree required")
-    };
-    let path = fixture.git.trees.lock().unwrap()[0].path.clone();
-    assert!(matches!(
-        outcome(execute(
-            &client,
-            Operation::GitStatus {
-                worktree: Some(tree.worktree_id.clone())
-            }
-        )),
-        Outcome::GitStatus(_)
-    ));
-    let deadline = Instant::now() + Duration::from_secs(3);
-    loop {
-        if let client_api::EventBody::GitStatusChanged { repository, .. } =
-            events.recv_timeout(Duration::from_secs(1)).unwrap().body
-            && repository.status.worktree_id == Some(tree.worktree_id.clone())
-        {
-            break;
-        }
-        assert!(Instant::now() < deadline);
-    }
-    assert!(matches!(
-        outcome(execute(
-            &client,
-            Operation::DiscardWorktree {
-                worktree_id: tree.worktree_id
-            }
-        )),
-        Outcome::Worktree(_)
-    ));
-    assert_eq!(fixture.git.watch_drops.load(Ordering::SeqCst), 1);
-    fixture.git.calls.lock().unwrap().clear();
-    let deadline = Instant::now() + Duration::from_secs(17);
-    while Instant::now() < deadline {
-        let _ = events.recv_timeout(deadline.saturating_duration_since(Instant::now()));
-    }
-    assert!(!fixture.git.calls.lock().unwrap().contains(&path));
-}
-
-#[test]
-fn git_events_debounce_and_refresh_only_the_changed_repository() {
-    use std::{
-        sync::atomic::{AtomicBool, Ordering},
-        time::Duration,
-    };
-    let fixture = Fixture::new();
-    let dirty = Arc::new(AtomicBool::new(false));
-    *fixture.git.watch.lock().unwrap() = Some(dirty.clone());
-    for name in ["frontend", "backend"] {
-        std::fs::create_dir(fixture.root.path().join(name)).unwrap();
-    }
-    let client = fixture.client("git-events", "first");
-    let events = client.subscribe().unwrap();
-    for name in ["frontend", "backend"] {
-        assert!(matches!(
-            outcome(execute(
-                &client,
-                Operation::RepositoryGitStatus {
-                    repository_id: format!("path:{name}")
+        .service
+        .publish_extension_event(
+            WorkspaceId::try_new("first").unwrap(),
+            "lapis.git",
+            "git.repositories_changed",
+            client_api::ExtensionEventPayload::try_new(serde_json::json!({
+                "repositories": [{ "id": "root", "path": null }]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+    fixture
+        .service
+        .publish_extension_event(
+            WorkspaceId::try_new("first").unwrap(),
+            "lapis.git",
+            "git.repositories_changed",
+            client_api::ExtensionEventPayload::try_new(serde_json::json!({
+                "repositories": [
+                    { "id": "root", "path": null },
+                    { "id": "path:frontend", "path": "frontend" }
+                ]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+    // status_changed: GitStatusChanged として再配信され、snapshot にも反映される。
+    fixture
+        .service
+        .publish_extension_event(
+            WorkspaceId::try_new("first").unwrap(),
+            "lapis.git",
+            "git.status_changed",
+            client_api::ExtensionEventPayload::try_new(
+                serde_json::to_value(git::GitRepositoryStatus {
+                    repository_id: "root".into(),
+                    status: git::GitSnapshot {
+                        workspace_id: editor_core::WorkspaceId::new("first"),
+                        worktree_id: None,
+                        revision: 3,
+                        branch: "main".into(),
+                        head: "abc".into(),
+                        files: vec![git::GitFileSnapshot {
+                            path: "note.txt".into(),
+                            old_path: None,
+                            kind: git::ChangeKind::Modified,
+                            staged: false,
+                        }],
+                    },
+                })
+                .unwrap(),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    // worktrees_changed も legacy event として届く。
+    fixture
+        .service
+        .publish_extension_event(
+            WorkspaceId::try_new("first").unwrap(),
+            "lapis.git",
+            "git.worktrees_changed",
+            client_api::ExtensionEventPayload::try_new(serde_json::json!({
+                "worktree": {
+                    "workspace_id": "first",
+                    "worktree_id": "task-1",
+                    "base_commit": "abc",
+                    "state": "active",
+                    "conflict": null,
                 }
-            )),
-            Outcome::RepositoryGitStatus { .. }
-        ));
-    }
-    let mut initialized = std::collections::HashSet::new();
-    while initialized.len() < 2 {
-        let event = events.recv_timeout(Duration::from_secs(3)).unwrap();
-        if let client_api::EventBody::GitStatusChanged { repository, .. } = event.body {
-            initialized.insert(repository.repository_id);
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+
+    let mut seen = std::collections::HashSet::new();
+    let deadline = std::time::Instant::now() + Duration::from_secs(3);
+    while seen.len() < 3 {
+        let event = events
+            .recv_timeout(deadline.saturating_duration_since(std::time::Instant::now()))
+            .unwrap();
+        match event.body {
+            client_api::EventBody::GitRepositoriesChanged { .. } => {
+                seen.insert("repositories");
+            }
+            client_api::EventBody::GitStatusChanged { repository, .. } => {
+                assert_eq!(repository.repository_id, "root");
+                assert_eq!(repository.status.revision, 3);
+                assert_eq!(repository.status.files[0].path, "note.txt");
+                seen.insert("status");
+            }
+            client_api::EventBody::GitWorktreesChanged { .. } => {
+                seen.insert("worktrees");
+            }
+            other => panic!("unexpected event: {other:?}"),
         }
     }
-    fixture.git.calls.lock().unwrap().clear();
-    *fixture.git.status_files.lock().unwrap() = vec![git::ChangedFile {
-        path: PathBuf::from("changed"),
-        old_path: None,
-        kind: git::ChangeKind::Modified,
-        staged: false,
-    }];
-    dirty.store(true, Ordering::Release);
-    let frontend = fixture.root.path().join("frontend").canonicalize().unwrap();
-    let callback = fixture
-        .git
-        .notifications
-        .lock()
-        .unwrap()
-        .get(&frontend)
-        .unwrap()
-        .clone();
-    for _ in 0..100 {
-        callback();
-    }
-    let event = events.recv_timeout(Duration::from_secs(3)).unwrap();
-    let client_api::EventBody::GitStatusChanged { repository, .. } = event.body else {
-        panic!("Git event required");
+
+    // snapshot.resync の git_repositories は拡張イベント由来の cache から応答する。
+    let snapshot = client
+        .request(RequestBody::SnapshotResync(client_api::SnapshotRequest {
+            workspace_id: client.workspace_id().clone(),
+            reason: client_api::SnapshotReason::Reconnect,
+        }))
+        .unwrap();
+    let ResponseBody::SnapshotResync(snapshot) = snapshot else {
+        panic!("snapshot required")
     };
-    assert_eq!(repository.repository_id, "path:frontend");
-    assert_eq!(repository.status.files[0].path, "changed");
-    let calls = fixture.git.calls.lock().unwrap();
-    assert_eq!(calls.len(), 1);
-    assert_eq!(calls[0], frontend);
+    assert_eq!(snapshot.snapshot.git_repositories.len(), 1);
+    assert_eq!(snapshot.snapshot.git_repositories[0].repository_id, "root");
+
+    // stale な status は再配信されない。
+    fixture
+        .service
+        .publish_extension_event(
+            WorkspaceId::try_new("first").unwrap(),
+            "lapis.git",
+            "git.status_changed",
+            client_api::ExtensionEventPayload::try_new(
+                serde_json::to_value(git::GitRepositoryStatus {
+                    repository_id: "root".into(),
+                    status: git::GitSnapshot {
+                        revision: 2,
+                        ..fixture.git.snapshot("first", None)
+                    },
+                })
+                .unwrap(),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    let event = events.recv_timeout(Duration::from_secs(1));
+    assert!(event.is_err(), "stale な status は event を消費しない");
 }
 
 #[test]
-fn git_watch_unavailable_refreshes_in_host_fallback() {
+fn git_bridge_only_applies_to_the_registered_git_extension() {
     use std::time::Duration;
     let fixture = Fixture::new();
-    let client = fixture.client("git-fallback", "first");
+    let client = fixture.client("bridge", "first");
     let events = client.subscribe().unwrap();
-    assert!(matches!(
-        outcome(execute(&client, Operation::GitStatus { worktree: None })),
-        Outcome::GitStatus(_)
-    ));
-    let initial = events.recv_timeout(Duration::from_secs(3)).unwrap();
-    let client_api::EventBody::GitStatusChanged { repository, .. } = initial.body else {
-        panic!("initial Git event required")
-    };
-    *fixture.git.status_files.lock().unwrap() = vec![git::ChangedFile {
-        path: PathBuf::from("later"),
-        old_path: None,
-        kind: git::ChangeKind::Modified,
-        staged: false,
-    }];
-    let changed = events.recv_timeout(Duration::from_secs(18)).unwrap();
-    let client_api::EventBody::GitStatusChanged {
-        repository: updated,
+    // git bridge に未登録の拡張の同名 topic は、従来どおり extension.event として配信される。
+    fixture
+        .service
+        .publish_extension_event(
+            WorkspaceId::try_new("first").unwrap(),
+            "dev.example.other",
+            "git.status_changed",
+            client_api::ExtensionEventPayload::try_new(serde_json::json!({})).unwrap(),
+        )
+        .unwrap();
+    let event = events.recv_timeout(Duration::from_secs(3)).unwrap();
+    let client_api::EventBody::ExtensionEvent {
+        extension_id,
+        topic,
         ..
-    } = changed.body
+    } = event.body
     else {
-        panic!("fallback Git event required")
+        panic!("extension.event として配信されるべき: {event:?}")
     };
-    assert!(updated.status.revision > repository.status.revision);
-    assert_eq!(updated.status.files[0].path, "later");
+    assert_eq!(extension_id, "dev.example.other");
+    assert_eq!(topic, "git.status_changed");
+
+    // extension_publishers に未登録の拡張は拒否される。
+    let rejected = fixture.service.publish_extension_event(
+        WorkspaceId::try_new("first").unwrap(),
+        "dev.example.stranger",
+        "git.status_changed",
+        client_api::ExtensionEventPayload::try_new(serde_json::json!({})).unwrap(),
+    );
+    assert!(rejected.is_err());
 }

@@ -52,12 +52,21 @@ impl BackendSession {
     }
 }
 
+/// 拡張ディスパッチへ渡す呼び出し文脈。Session の検証は呼び出し側が済ませている。
+fn dispatch_context(session: &BackendSession) -> crate::operations::GitDispatchContext {
+    crate::operations::GitDispatchContext {
+        session: session.session_id.as_str().to_owned(),
+        workspace: session.workspace_id.clone(),
+    }
+}
+
 pub struct WorkspaceRegistration {
     pub workspace_id: WorkspaceId,
     pub name: String,
     pub root: PathBuf,
     pub files: Arc<dyn WorkspaceFileBackend>,
-    pub git: Option<Arc<dyn git_api::GitBackend>>,
+    /// git wire 操作を拡張ディスパッチへ橋渡しする実行器 (#446 part 2)。
+    pub git_executor: Option<Arc<dyn crate::operations::GitOperationExecutor>>,
     /// Host が spawn したプロセスのレジストリ。
     pub processes: Option<Arc<dyn process::ProcessRegistry>>,
     pub workbench_persistence: Option<Arc<dyn crate::WorkbenchPersistence>>,
@@ -78,7 +87,7 @@ impl WorkspaceRegistration {
             name: name.into(),
             root,
             files,
-            git: None,
+            git_executor: None,
             processes: None,
             workbench_persistence: None,
             document_owner_idle_timeout: None,
@@ -92,8 +101,11 @@ impl WorkspaceRegistration {
         self
     }
 
-    pub fn with_git(mut self, backend: Arc<dyn git_api::GitBackend>) -> Self {
-        self.git = Some(backend);
+    pub fn with_git_executor(
+        mut self,
+        executor: Arc<dyn crate::operations::GitOperationExecutor>,
+    ) -> Self {
+        self.git_executor = Some(executor);
         self
     }
     pub fn with_processes(mut self, processes: Arc<dyn process::ProcessRegistry>) -> Self {
@@ -119,6 +131,8 @@ pub struct BackendState {
     ///
     /// Host の起動時に確定し、以後は Host の再起動まで変えない。
     extension_publishers: HashSet<String>,
+    /// git 拡張の extension.event を既存の `git.*` event へ再配信する拡張 ID (#446 part 2)。
+    git_event_extension: Option<String>,
     next_document_id: u64,
     document_epoch: u128,
 }
@@ -137,12 +151,14 @@ pub(crate) struct PublishedEvent {
 }
 
 pub(crate) struct PreparedWorkspaceOperation {
+    context: crate::operations::GitDispatchContext,
     operations: Arc<Mutex<crate::operations::WorkspaceOperations>>,
     root: PathBuf,
     operation: client_api::WorkspaceOperation,
 }
 
 pub(crate) struct PreparedWorktreeLookup {
+    context: crate::operations::GitDispatchContext,
     operations: Arc<Mutex<crate::operations::WorkspaceOperations>>,
     root: PathBuf,
     worktree: editor_core::TaskId,
@@ -154,7 +170,7 @@ impl PreparedWorktreeLookup {
             .operations
             .lock()
             .map_err(|_| BackendStateError::Operation("Workspace operation unavailable".into()))?
-            .worktree(&self.root, &self.worktree)?;
+            .worktree(&self.context, &self.root, &self.worktree)?;
         if tree.state == git_api::WorktreeState::Discarded {
             return Err(BackendStateError::WorkspaceDenied);
         }
@@ -169,7 +185,7 @@ impl PreparedWorkspaceOperation {
         self.operations
             .lock()
             .map_err(|_| BackendStateError::Operation("Workspace operation unavailable".into()))?
-            .execute(self.operation, &self.root)
+            .execute(&self.context, self.operation, &self.root)
     }
 }
 
@@ -263,14 +279,15 @@ impl BackendState {
     }
     pub(crate) fn prepare_worktree_lookup(
         &self,
-        workspace_id: &WorkspaceId,
+        session: &BackendSession,
         worktree: editor_core::TaskId,
     ) -> Result<PreparedWorktreeLookup, BackendStateError> {
         let workspace = self
             .workspaces
-            .get(workspace_id)
+            .get(&session.workspace_id)
             .ok_or(BackendStateError::WorkspaceNotFound)?;
         Ok(PreparedWorktreeLookup {
+            context: dispatch_context(session),
             operations: workspace.operations.clone(),
             root: workspace.resolver.root().to_owned(),
             worktree,
@@ -293,6 +310,7 @@ impl BackendState {
             .entry(session.workspace_id.clone())
             .or_default() += 1;
         Ok(PreparedWorkspaceOperation {
+            context: dispatch_context(session),
             operations: workspace.operations.clone(),
             root: workspace.resolver.root().to_owned(),
             operation: request.operation,
@@ -459,6 +477,7 @@ impl BackendState {
             workspaces,
             connected_sessions: HashMap::new(),
             extension_publishers: HashSet::new(),
+            git_event_extension: None,
             next_document_id: 1,
             document_epoch: std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -478,6 +497,16 @@ impl BackendState {
         self
     }
 
+    /// git 拡張の extension.event を `git.*` event へ再配信する拡張 ID を登録する。
+    pub fn set_git_event_extension(&mut self, extension_id: impl Into<String>) {
+        self.git_event_extension = Some(extension_id.into());
+    }
+
+    pub fn with_git_event_extension(mut self, extension_id: impl Into<String>) -> Self {
+        self.set_git_event_extension(extension_id);
+        self
+    }
+
     pub fn set_extension_publishers(
         &mut self,
         publishers: impl IntoIterator<Item = impl Into<String>>,
@@ -488,14 +517,15 @@ impl BackendState {
     /// 拡張が発行する汎用イベントを Workspace の event として publish する。
     ///
     /// 購読 Session への配信は通常の event と同じく workspace 単位で行われる。
-    /// extension_id が未登録なら拒否する。
+    /// extension_id が未登録なら拒否する。git 拡張の既知の topic は既存の
+    /// `git.*` event body へ再配信する (#446 part 2)。
     pub(crate) fn publish_extension_event(
         &mut self,
         workspace_id: &WorkspaceId,
         extension_id: &str,
         topic: &str,
         payload: client_api::ExtensionEventPayload,
-    ) -> Result<PublishedEvent, BackendStateError> {
+    ) -> Result<(Vec<PublishedEvent>, EventSequence), BackendStateError> {
         if !self.extension_publishers.contains(extension_id) {
             return Err(BackendStateError::UnknownExtension);
         }
@@ -503,15 +533,20 @@ impl BackendState {
             return Err(BackendStateError::InvalidExtensionEvent);
         }
         self.require_available_workspace(workspace_id)?;
+        if self.git_event_extension.as_deref() == Some(extension_id) {
+            return self.publish_git_bridge_event(workspace_id, extension_id, topic, payload);
+        }
         let workspace = self
             .workspaces
             .get_mut(workspace_id)
             .ok_or(BackendStateError::WorkspaceNotFound)?;
-        workspace.publish(EventBody::ExtensionEvent {
+        let event = workspace.publish(EventBody::ExtensionEvent {
             extension_id: extension_id.to_owned(),
             topic: topic.to_owned(),
             payload,
-        })
+        })?;
+        let sequence = event.event.event_sequence;
+        Ok((vec![event], sequence))
     }
 
     /// 拡張の監視購読の対象を検証し、初期 burst の連番の基準を返す。
@@ -657,7 +692,7 @@ impl BackendState {
                 self.require_workspace(session, &request.workspace_id)?;
                 self.require_connected(session)?;
                 let workspace_id = request.workspace_id.clone();
-                let event = self.publish_extension_event(
+                let (events, sequence) = self.publish_extension_event(
                     &workspace_id,
                     &request.extension_id,
                     &request.topic,
@@ -668,9 +703,9 @@ impl BackendState {
                         workspace_id,
                         extension_id: request.extension_id,
                         topic: request.topic,
-                        event_sequence: event.event.event_sequence,
+                        event_sequence: sequence,
                     }),
-                    vec![event],
+                    events,
                 ))
             }
             RequestBody::WorkspaceExecute(_)
@@ -996,7 +1031,7 @@ impl WorkspaceState {
             files: registration.files,
             documents,
             operations: Arc::new(Mutex::new(crate::operations::WorkspaceOperations::new(
-                registration.git,
+                registration.git_executor,
                 registration.processes,
                 &registration.workspace_id,
             ))),
