@@ -164,6 +164,27 @@ delta として受け取る。Desktop と Web の両方が購読する。
   寸法やレスポンシブな状態は各端末に委ねます。共有値が寸法を
   含んでいても、適用側は自分の寸法を残して構造だけを取り込む。
 
+## 拡張イベントの配信と拡張向け Workspace 監視通知
+
+拡張プロセスは wire の Client ではなく dispatch channel で Host と通信するため、拡張が関わる
+2 つの経路は既存の契約の上に構築する（Client 向けの新しい購読 stream は作らない）。
+Terminal とワークスペース検索は対象外で、Host 内部の実装のままとする。
+
+### 拡張 → Client の汎用イベント
+
+- wire に汎用の event `extension.event`（`EventBody::ExtensionEvent { extension_id, topic, payload }`）を追加する。payload は不透明な JSON で、64 KiB の上限（拡張の dispatch payload と同じ予算）を型の構築と deserialization の両方で検証する。
+- 発行の entry point は request `host.extensions.event`（`HostExtensionEventRequest { workspace_id, extension_id, topic, payload }`、応答は `HostExtensionEventResponse` に発行した `event_sequence` を含む）。`extensions.execute` capability（または `host.manage`）を要求し、要求元 Session の Workspace と一致する `workspace_id` だけを受け付ける。
+- Host 側の検証では、`extension_id` が導入済み・有効化済みの拡張（Host 起動時に確定する登録済み一覧）と一致することを要求する（不一致は NOT_FOUND）。topic は空でなく 256 byte 以下とする。
+- 配信は発行先 Workspace の event 連番を消費する通常の event として、その Workspace を購読する全 Session へ同じ内容を配る。payload の内容は capability で絞り込まない（Workspace の購読が唯一の境界）。Web / Desktop の UI はまだ描画せず、届けるだけとする。
+- 拡張プロセスからの発行は broker 呼び出し `extension.event.v1.publish`（payload に `workspace_id` / `topic` / `payload`）で行い、Host は呼び出し元の拡張 ID を `extension_id` に固定して同じ runtime 経路へ渡す。呼び出し元が実行中の拡張でない場合は拒否する。
+
+### Host → 拡張の Workspace 監視通知
+
+- 拡張は broker 呼び出し `workspace.watch.v1.subscribe`（`{"workspace_id": ...}`）で購読し、`workspace.watch.v1.unsubscribe` で解除する。実接続の dispatch 経由の呼び出しでは購読先を呼び出し元 Session の Workspace に限る。購読できるのは実行中の拡張だけで、未登録なら拒否される。
+- 購読すると runtime は直ちに初期 burst として `workspace.changed` と `files.changed` を 1 回ずつその拡張の stream へ送る。この burst は journal の event ではなく購読した拡張にだけ届くため、Client 側の event 連番は消費しない。拡張プロセスが異常終了して再起動し、再購読すると同じ burst で再同期する。
+- 以後は既存の `files.changed` / `workspace.changed` / `document.saved` をそのままの種類で、購読した Workspace のものだけ転送する。新しい file watcher は作らず、外部変更の debounce（coalescing）は従来どおり Host の `poll_external_changes` に置く。
+- 拡張へは supervisor から `lapis.system.workspace_event` の dispatch 通知として届ける（payload は `{"workspace_id": ..., "event": {"type": ..., "payload": ...}}`）。`lapis.system.` 名は Host 専用で Client からは送れない。通知の queue は上限付きで、超過分は古いものから捨てる。
+
 ## Terminal の同期契約
 
 Terminal はオプションの拡張ではなく、Host に組み込まれたバンドル拡張（コア機能）である（#456）。リモート接続でもセッションと PTY の寿命は Host が所有し、Client からは取り外せない。

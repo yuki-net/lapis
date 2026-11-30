@@ -79,6 +79,9 @@ pub const MAX_DISPATCH_BYTES: usize = 64 * 1024;
 pub const SYSTEM_OPERATION_PREFIX: &str = "lapis.system.";
 pub const SESSION_DETACHED_OPERATION: &str = "lapis.system.session-detached";
 pub const RELEASE_CLAIMS_OPERATION: &str = "lapis.system.release-claims";
+/// Host が購読中の拡張へ送る Workspace 監視通知。payload は
+/// `{"workspace_id": ..., "event": {"type": ..., "payload": ...}}`。
+pub const WORKSPACE_EVENT_OPERATION: &str = "lapis.system.workspace_event";
 
 /// Host が認証済み接続から生成する。Client の payload からは受け取らない。
 #[derive(Clone, Debug, Deserialize, Serialize)]

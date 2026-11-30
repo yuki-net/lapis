@@ -62,11 +62,13 @@ pub use error::{
 };
 pub use event::EventBody;
 pub use extensions::{
-    HostExtension, HostExtensionCapabilitiesRequest, HostExtensionCapabilitiesResponse,
-    HostExtensionCapability, HostExtensionContributions, HostExtensionDispatchRequest,
-    HostExtensionDispatchResponse, HostExtensionSetCapabilityRequest,
+    ExtensionEventPayload, ExtensionEventPayloadTooLarge, HostExtension,
+    HostExtensionCapabilitiesRequest, HostExtensionCapabilitiesResponse, HostExtensionCapability,
+    HostExtensionContributions, HostExtensionDispatchRequest, HostExtensionDispatchResponse,
+    HostExtensionEventRequest, HostExtensionEventResponse, HostExtensionSetCapabilityRequest,
     HostExtensionSetCapabilityResponse, HostExtensionSetEnabledRequest,
     HostExtensionSetEnabledResponse, HostExtensionsListRequest, HostExtensionsListResponse,
+    MAX_EXTENSION_EVENT_PAYLOAD_BYTES,
 };
 pub use files::{
     CreateDirectoryRequest, CreateDirectoryResponse, FileTreeEntry, FileTreeKind, FileTreeRequest,

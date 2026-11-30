@@ -43,6 +43,26 @@ impl HostRemoteHandler {
 }
 impl RemoteRequestHandler for HostRemoteHandler {
     fn handle(&self, grant: SessionGrant, request: RequestEnvelope) -> RemoteResponseFuture<'_> {
+        // 拡張イベントの発行は handler でも capability を検証してから backend へ渡す。
+        // session 層の authorize_request と同じく extensions.execute（または host.manage）。
+        if matches!(request.body, RequestBody::HostExtensionEvent(_)) {
+            let allowed = grant.capabilities().iter().any(|capability| {
+                matches!(
+                    capability.as_str(),
+                    capability::EXTENSIONS_EXECUTE | capability::HOST_MANAGE
+                )
+            });
+            if !allowed {
+                let id = request.request_id.clone();
+                return Box::pin(async move {
+                    ResponseEnvelope {
+                        request_id: id,
+                        body: error(FORBIDDEN),
+                    }
+                });
+            }
+            return self.inner.handle(grant, request);
+        }
         if !matches!(
             request.body,
             RequestBody::HostRegister(_)
