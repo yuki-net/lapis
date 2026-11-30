@@ -13,7 +13,7 @@ path = "src/main.rs"
 workspace = { path = "../../protocol/types/workspace" }
 workbench = { path = "../../protocol/types/workbench" }
 document = { path = "../../protocol/types/document" }
-git = { package = "git-contract", path = "../../extensions/git/contract" }
+git = { path = "../../protocol/types/git" }
 futures-channel = "0.3"
 process = { path = "../../protocol/types/process" }
 editor-core = { path = "../../protocol/types/editor-core" }
@@ -21,6 +21,7 @@ backend-state = { path = "../runtime" }
 extensions-entry = { path = "../extensions-entry" }
 extension-ui-contract = { path = "../../protocol/types/extension-ui" }
 extension-runtime = { path = "../adapters/extension-runtime", default-features = false }
+local-git-host = { path = "../adapters/git-host" }
 local-terminal = { path = "../adapters/terminal/service" }
 terminal = { package = "terminal-types", path = "../../protocol/types/terminal" }
 semver = "1"

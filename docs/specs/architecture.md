@@ -46,6 +46,7 @@ scripts/check_architecture.py は crate 間の依存方向に加え、Desktop La
 - バンドル拡張は拡張ストア（目録）に表示されるが、取り外し（uninstall）はできない。更新は同梱 package の規則（`InstallPolicy::BundledUpgrade` による版の更新のみ）に限る。
 - バンドル拡張の UI 宣言（`extension.json` / `views.json` / `contributions.json`）は `host/bundled/<name>/` に置き、他の拡張と同じ拡張スキーマ・同じ登録経路で扱う。スキーマは変えない。
 - 対して Git のような切り離し可能な拡張は Host 非依存であり、Host はその拡張なしでも成立する（#446）。
+- #446 part 1 の暫定として `host/app` と `host/adapters/local` は extensions/git へ直接依存しない。Host の Git port（`protocol/types/git` の `GitBackend`）への実装登録は `host/adapters/git-host/`（crate `local-git-host`）が実行時に `host::git_port` へ行い、part 2 で wire 側が汎用拡張ディスパッチへ移るとこの glue ごと削除する。
 - 理由: リモート接続において Terminal のセッション・PTY の寿命は Host の責務であるため、Terminal はコア機能として Host 内部に残す（#456）。
 
 ## 配置の判断
