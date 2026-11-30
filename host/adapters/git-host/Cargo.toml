@@ -1,0 +1,10 @@
+[package]
+name = "local-git-host"
+version.workspace = true
+edition.workspace = true
+description.workspace = true
+license.workspace = true
+
+[dependencies]
+git = { path = "../../../protocol/types/git" }
+local-git = { path = "../../../extensions/git/adapter" }

@@ -937,7 +937,7 @@ mod tests {
                 root.path().to_owned(),
             )),
         )
-        .with_git(Arc::new(platform::LocalGitBackend::user_default()));
+        .with_git(local_git_host::user_default());
         let state = BackendState::new([registration]).unwrap();
         let guard = state.resource_guard();
         let pty = Arc::new(local_process::pty::LocalPtyService::default());

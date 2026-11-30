@@ -8,9 +8,8 @@ license.workspace = true
 [dependencies]
 document = { path = "../../../protocol/types/document" }
 editor-core = { path = "../../../protocol/types/editor-core" }
-git = { package = "git-contract", path = "../../../extensions/git/contract" }
+git = { path = "../../../protocol/types/git" }
 local-credentials = { path = "../credentials" }
-local-git = { path = "../../../extensions/git/adapter" }
 local-search = { path = "../search" }
 local-workbench = { path = "../workbench" }
 local-workspace = { path = "../workspace" }

@@ -19,6 +19,7 @@ mod extension_events;
 mod extension_pty;
 mod extensions;
 mod features;
+pub mod git_port;
 mod host_terminals;
 mod session_view;
 mod web_publisher;
@@ -57,7 +58,7 @@ use backend_state::{
     BackendService, BackendServiceError, BackendState, EmbeddedClient, WorkspaceRegistration,
 };
 use client_api::{SessionId, WorkspaceId};
-use platform::{LocalGitBackend, LocalWorkspaceRepository};
+use platform::LocalWorkspaceRepository;
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -167,6 +168,10 @@ impl BackendHost {
         development: bool,
         development_refresh: bool,
     ) -> Result<Self, BackendServiceError> {
+        // 既定のローカル Git 実装は host-local の glue crate（local-git-host）が供給し、
+        // ここで git port へ登録する。#446 part 2 で wire が拡張ディスパッチへ移れば、
+        // この既定登録も glue ごと消える。
+        git_port::register(local_git_host::user_default());
         let mut state = BackendState::new([]).map_err(BackendServiceError::State)?;
         let store = match &state_directory {
             Some(directory) => {
@@ -433,8 +438,10 @@ impl BackendHost {
             root.clone(),
             Arc::new(LocalWorkspaceRepository::new(root.clone())),
         )
-        .with_git(Arc::new(LocalGitBackend::user_default()))
         .with_processes(self.inner.processes.clone());
+        if let Some(backend) = git_port::registered() {
+            registration = registration.with_git(backend);
+        }
         if let Some(directory) = &self.inner.state_directory {
             let path = directory
                 .join("workbench")

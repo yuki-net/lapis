@@ -4270,8 +4270,9 @@ dependencies = [
  "futures-channel",
  "futures-util",
  "getrandom 0.3.4",
- "git-contract",
+ "git",
  "libc",
+ "local-git-host",
  "local-identity",
  "local-process",
  "local-terminal",
@@ -5219,6 +5220,14 @@ dependencies = [
  "notify",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "local-git-host"
+version = "0.1.0"
+dependencies = [
+ "git",
+ "local-git",
 ]
 
 [[package]]
@@ -6672,9 +6681,8 @@ version = "0.1.0"
 dependencies = [
  "document",
  "editor-core",
- "git-contract",
+ "git",
  "local-credentials",
- "local-git",
  "local-search",
  "local-workbench",
  "local-workspace",

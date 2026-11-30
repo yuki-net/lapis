@@ -9,7 +9,6 @@ use std::{
 use document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
 use git::{FileDiff, GitBackend, GitError, GitErrorKind, RepositoryStatus, TaskWorktree};
 pub use local_credentials::{CredentialStore, CredentialStoreError};
-pub use local_git::LocalGitBackend;
 pub use local_search::LocalWorkspaceSearchBackend;
 pub use local_workbench::LocalWorkbenchStore;
 pub use local_workspace::LocalWorkspaceRepository;
