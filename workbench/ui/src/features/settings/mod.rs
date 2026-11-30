@@ -44,13 +44,12 @@ pub(crate) struct SettingsFeature {
     last_scroll_offset: gpui::Pixels,
     /// 候補を持たない値を編集中の項目。確定するまで保存しない。
     editing: Option<TextEdit>,
-    /// Desktop からの Web 公開管理。リモート接続や Web 構成では `None`。
+    /// Desktop からの Web 招待発行と端末管理。リモート接続や Web 構成では `None`。
     web: Option<WebState>,
     /// ローカル Web の接続情報を都度集める供給元。無い構成では接続ページを出さない。
     web_access: Option<crate::app::WebAccessSource>,
     /// 接続中の Workspace ID。Web の初回接続で入力する値として表示する。
     workspace_id: Option<String>,
-    selected_web_host: Option<String>,
     /// コピーやブラウザー起動の結果を一時的に示す。
     web_message: String,
     extension: Option<desktop_client::ExtensionContributionSession>,
@@ -144,9 +143,7 @@ impl SettingsFeature {
         ];
         let web = web_control.map(|control| WebState {
             worker: ClientWorker::new(control),
-            status: None,
             devices: Vec::new(),
-            address: "127.0.0.1".into(),
             connection_url: None,
             busy: false,
             generation: 0,
@@ -177,7 +174,6 @@ impl SettingsFeature {
             web,
             web_access,
             workspace_id: None,
-            selected_web_host: None,
             web_message: String::new(),
             extension: None,
             extension_worker: None,
@@ -221,7 +217,7 @@ impl SettingsFeature {
             self.capability_info = None;
             if let Some(web) = &mut self.web {
                 web.generation = web.generation.wrapping_add(1);
-                web.status = None;
+                web.connection_url = None;
                 web.devices.clear();
                 web.busy = false;
             }

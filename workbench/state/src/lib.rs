@@ -41,7 +41,8 @@ pub use web_access::{
     PageScheme, WebAccess, WebAddress, WebAddressKind, address_kind_for, is_tailscale_interface,
     split_host_port, split_url,
 };
-pub use web_control::{HostDevice, HostWebStatus, WebAccessControl};
+pub use web_control::{HostDevice, WebAccessControl};
+pub use wire::WEB_PAGE_PORT;
 pub use workbench_sync::{WorkbenchSync, WorkbenchSyncResult, WorkbenchWatch};
 
 #[cfg(any(target_arch = "wasm32", test))]

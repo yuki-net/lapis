@@ -533,34 +533,14 @@ pub fn run_managed_host(root: &Path, directory: &Path) -> Result<(), Error> {
         .enable_all()
         .build()?
         .block_on(async {
-            let web = Arc::new(std::sync::OnceLock::new());
             let server = QuicServer::bind(
                 "127.0.0.1:0".parse()?,
                 tls,
                 auth.clone(),
-                Arc::new(
-                    crate::HostRemoteHandler::new(host.clone())
-                        .with_auth(auth.clone())
-                        .with_web(web.clone()),
-                ),
+                Arc::new(crate::HostRemoteHandler::new(host.clone()).with_auth(auth.clone())),
                 RemoteLimits::default(),
             )
             .await?;
-            let connection = wire::HostConnection {
-                version: wire::HOST_CONNECTION_VERSION,
-                address: server.listening_address()?,
-                server_name: "lapis-host".into(),
-                workspace_id: workspace.as_str().to_owned(),
-                certificate: identity.certificate.as_ref().to_vec(),
-            };
-            let publisher = Arc::new(crate::web_publisher::WebPublisher::new(
-                directory,
-                &connection,
-            )?);
-            let restore = publisher.clone();
-            tokio::task::spawn_blocking(move || restore.restore()).await?;
-            web.set(publisher)
-                .map_err(|_| "Web 公開を初期化できません")?;
             let record = Record {
                 version: 1,
                 key: LOCAL_KEY.to_owned(),

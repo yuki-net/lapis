@@ -293,15 +293,13 @@ impl BackendClient {
         }
     }
 
-    /// Local Host の Web 公開状態を取得する。呼び出しは worker で行う。
-    pub fn web_status(
-        &self,
-        workspace: WorkspaceId,
-    ) -> Result<client_api::HostWebStatus, BackendServiceError> {
-        self.web_control(
-            workspace,
-            RequestBody::HostWebStatus(client_api::HostWebStatusRequest {}),
-        )
+    /// Local Host の QUIC 接続情報。Web の招待 URL の組み立てに使う。
+    /// Local 接続以外では `None`。
+    pub fn local_connection(&self, root: &Path) -> Option<QuicConnectionConfig> {
+        match &self.source {
+            Source::Local(hosts) => hosts.config(root).ok(),
+            _ => None,
+        }
     }
 
     /// Host の拡張の目録を取得する。呼び出しは worker で行う。
@@ -448,51 +446,6 @@ impl BackendClient {
             embedded,
             _embedded_guard: embedded_guard,
         })
-    }
-
-    /// Local Host の Web 公開を開始する。呼び出しは worker で行う。
-    pub fn start_web(
-        &self,
-        workspace: WorkspaceId,
-        address: String,
-        port: u16,
-    ) -> Result<client_api::HostWebStatus, BackendServiceError> {
-        self.web_control(
-            workspace,
-            RequestBody::HostWebStart(client_api::HostWebStartRequest { address, port }),
-        )
-    }
-
-    /// Local Host の Web 公開を停止する。呼び出しは worker で行う。
-    pub fn stop_web(
-        &self,
-        workspace: WorkspaceId,
-    ) -> Result<client_api::HostWebStatus, BackendServiceError> {
-        self.web_control(
-            workspace,
-            RequestBody::HostWebStop(client_api::HostWebStopRequest {}),
-        )
-    }
-
-    fn web_control(
-        &self,
-        workspace: WorkspaceId,
-        body: RequestBody,
-    ) -> Result<client_api::HostWebStatus, BackendServiceError> {
-        if !matches!(&self.source, Source::Local(_)) {
-            return Err(BackendServiceError::Unavailable);
-        }
-        match self.connect_workspace(workspace)?.request(body)? {
-            ResponseBody::HostWebStatus(status)
-            | ResponseBody::HostWebStart(status)
-            | ResponseBody::HostWebStop(status) => Ok(status),
-            ResponseBody::Error(error) => Err(BackendServiceError::Connection(
-                error
-                    .detail
-                    .unwrap_or_else(|| error.code.as_str().to_owned()),
-            )),
-            _ => Err(BackendServiceError::Unavailable),
-        }
     }
 
     pub fn register_workspace(&self, root: &Path) -> Result<WorkspaceId, BackendServiceError> {

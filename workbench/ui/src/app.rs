@@ -48,9 +48,9 @@ pub struct DesktopServices {
     pub(crate) conversation: ConversationSession,
     pub(crate) settings: SettingsSession,
     pub(crate) process: ProcessSession,
-    /// ローカル Web の接続設定を一度に集める経路。Web を使わない構成では `None`。
+    /// ローカル Web の接続情報を集める経路。Web を使わない構成では `None`。
     pub(crate) web_access: Option<WebAccessSource>,
-    /// Desktop からの Web 公開管理（開始/停止・招待・端末）。リモート接続では `None`。
+    /// Desktop からの Web 招待発行と端末管理。リモート接続では `None`。
     pub(crate) web_access_control: Option<std::sync::Arc<dyn desktop_client::WebAccessControl>>,
     pub(crate) workbench_watch: Option<desktop_client::WorkbenchWatch>,
     /// アプリ側の更新処理。install layout を検出できない実行では持たない。

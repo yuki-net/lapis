@@ -6,7 +6,7 @@ use crate::definition::{
     DefinitionCatalog, OptionSource, SettingCategory, SettingControl, SettingDefinition,
     SettingGroup, SettingPage, SettingPageContent, TERMINAL_CARET_SHAPE, TERMINAL_DEFAULT_PROFILE,
     TERMINAL_FONT_FAMILY, TERMINAL_FONT_SIZE, TERMINAL_LINE_HEIGHT, UI_LOCALE, UI_SYNTAX_THEME,
-    UI_THEME, UPDATE_MODE, UPDATE_SOURCE, UPDATE_SOURCE_LOCATION,
+    UI_THEME, UPDATE_MODE, UPDATE_SOURCE, UPDATE_SOURCE_LOCATION, WEB_PAGE_URL,
 };
 use crate::scope::ScopeKind;
 use crate::syntax::{SyntaxTheme, TerminalCaretShape};
@@ -25,7 +25,7 @@ const ALL_SCOPES: &[ScopeKind] = &[
 
 static CATALOG: OnceLock<DefinitionCatalog> = OnceLock::new();
 
-/// 現在の Web 接続情報を表示するページ。保存値を持たない。
+/// Web 接続情報を表示するページ。ページ URL の保存値だけを持つ。
 pub const CONNECTION_WEB_PAGE: &str = "connection.web";
 
 /// 定義データはプロセスで1つだけ構築する。
@@ -77,8 +77,7 @@ fn categories() -> Vec<SettingCategory> {
                 pages: &["language.locale"],
             }],
         },
-        // 接続先は保存値ではなく実行時の状態なので、カタログの葉として並べるが
-        // 項目は持たず、画面側が現在の接続情報を表示する。
+        // 接続ページはカタログの葉として並べ、画面側が現在の接続情報を表示する。
         SettingCategory {
             id: "connection",
             label: "settings.category.connection",
@@ -268,6 +267,16 @@ fn settings() -> Vec<SettingDefinition> {
             page: "update.channel",
             label: "settings.field.update-source-location",
             description: Some("settings.field.update-source-location.description"),
+            control: SettingControl::Text,
+            value_kind: ValueKind::Text,
+            scopes: USER,
+            default: None,
+        },
+        SettingDefinition {
+            key: WEB_PAGE_URL,
+            page: CONNECTION_WEB_PAGE,
+            label: "settings.field.web-page-url",
+            description: Some("settings.field.web-page-url.description"),
             control: SettingControl::Text,
             value_kind: ValueKind::Text,
             scopes: USER,
@@ -484,17 +493,27 @@ mod tests {
         );
     }
 
-    /// 接続ページは保存値を持たないが、ナビの葉として到達できる必要がある。
+    /// 接続ページはナビの葉として到達でき、保存値はページ URL だけが持つ。
     #[test]
-    fn connection_page_is_a_feature_leaf_without_settings() {
+    fn connection_page_is_a_feature_leaf_with_only_the_page_url_setting() {
         let catalog = catalog();
-        let page = catalog
-            .page(CONNECTION_WEB_PAGE)
-            .expect("接続ページの定義がある");
+        let page = catalog.page(CONNECTION_WEB_PAGE).expect("接続ページがある");
         assert_eq!(page.content, SettingPageContent::Feature);
-        assert_eq!(page.category, "connection");
-        assert_eq!(page.group, "connection.local");
-        assert_eq!(catalog.settings_of(CONNECTION_WEB_PAGE).count(), 0);
+        assert_eq!(
+            (page.category, page.group),
+            ("connection", "connection.local")
+        );
+        assert_eq!(
+            catalog
+                .settings_of(CONNECTION_WEB_PAGE)
+                .map(|definition| definition.key)
+                .collect::<Vec<_>>(),
+            vec![WEB_PAGE_URL]
+        );
+        let definition = catalog.definition(WEB_PAGE_URL).expect("定義がある");
+        assert_eq!(definition.control, SettingControl::Text);
+        assert_eq!(definition.scopes, USER);
+        assert!(definition.default.is_none());
         assert!(
             catalog
                 .categories()

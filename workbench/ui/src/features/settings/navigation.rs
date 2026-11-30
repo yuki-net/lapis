@@ -68,9 +68,8 @@ impl SettingsFeature {
         }
         if self.web.is_some()
             && self.matches_search(&[
-                self.t("settings.web.publish-title"),
+                self.t("settings.web.title"),
                 self.t("settings.web.devices"),
-                self.t("settings.web.address"),
                 self.t("settings.web.invite"),
             ])
         {
@@ -343,7 +342,7 @@ impl SettingsFeature {
                         .hover(|style| style.bg(theme::colors(cx).button_background_hover))
                         .text_size(px(12.0))
                         .text_color(theme::colors(cx).text_primary)
-                        .child(self.t("settings.web.publish-title"))
+                        .child(self.t("settings.web.title"))
                         .focusable()
                         .on_click(cx.listener(|this, _, _, cx| this.select_page("host.web", cx))),
                 )
@@ -423,77 +422,7 @@ impl SettingsFeature {
                     .children(fields),
             );
         }
-        if let Some(edit) = &self.editing
-            && catalog
-                .settings_of(page.id)
-                .any(|definition| definition.key == edit.key)
-        {
-            let input = edit.input.clone();
-            let key = edit.key.as_str();
-            container = container.child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_2()
-                    .p_4()
-                    .rounded(px(8.0))
-                    .border_1()
-                    .border_color(theme::colors(cx).border_default)
-                    .bg(theme::colors(cx).background_tertiary)
-                    .child(
-                        div()
-                            .text_size(px(12.0))
-                            .text_color(theme::colors(cx).text_tertiary)
-                            .child(self.t("settings.value.edit-description")),
-                    )
-                    .child(input)
-                    .child(
-                        div()
-                            .flex()
-                            .gap_2()
-                            .child(
-                                div()
-                                    .id(gpui::SharedString::from(format!(
-                                        "settings-text-save-{key}"
-                                    )))
-                                    .px_3()
-                                    .py_2()
-                                    .rounded(px(6.0))
-                                    .bg(theme::colors(cx).button_background_selected)
-                                    .text_size(px(12.0))
-                                    .text_color(theme::colors(cx).text_accent)
-                                    .child(self.t("settings.value.save"))
-                                    .on_click(
-                                        cx.listener(|this, _, _, cx| this.commit_text_edit(cx)),
-                                    ),
-                            )
-                            .child(
-                                div()
-                                    .id(gpui::SharedString::from(format!(
-                                        "settings-text-cancel-{key}"
-                                    )))
-                                    .px_3()
-                                    .py_2()
-                                    .rounded(px(6.0))
-                                    .border_1()
-                                    .border_color(theme::colors(cx).border_default)
-                                    .text_size(px(12.0))
-                                    .text_color(theme::colors(cx).text_primary)
-                                    .child(self.t("settings.value.cancel"))
-                                    .on_click(
-                                        cx.listener(|this, _, _, cx| this.cancel_text_edit(cx)),
-                                    ),
-                            ),
-                    )
-                    .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
-                        if event.keystroke.key != "enter" {
-                            return;
-                        }
-                        cx.stop_propagation();
-                        this.commit_text_edit(cx);
-                    })),
-            );
-        }
+        container = container.children(self.render_text_edit_panel(page.id, cx));
         container
     }
 }

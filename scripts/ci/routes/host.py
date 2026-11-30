@@ -1,4 +1,4 @@
-"""Host route: Windows の Host 検証（test / build と Web 公開の検証）。"""
+"""Host route: Windows の Host 検証（test / build）。"""
 
 import sys
 
@@ -13,7 +13,7 @@ ROUTE = Route(
     key="host",
     name="Host",
     runs_on=("windows",),
-    # Host の test / build と Web 公開の検証で約 30 分。承認済み拡張の
+    # Host の test / build の検証で約 30 分。承認済み拡張の
     # native / PTY 検証は extensions route が持つため、ここには含めない。
     # job の後処理で target/ のキャッシュ保存に数分かかるので、上限は
     # 保存分を含めて決める。
@@ -32,11 +32,11 @@ ROUTE = Route(
         # Test Host より先に依存クレートをまとめてビルドする。cold cache でも
         # Test Host の 20 分枠が依存クレートのコンパイルで潰れないようにするため。
         # `cargo test -p host --all-targets` が全ターゲットをビルドするため、旧
-        # "Build Host" のような独立した build step は不要。web 公開テストが必要と
-        # する lapis-web バイナリだけはここでビルドする。
+        # "Build Host" のような独立した build step は不要。Web ページサーバー
+        # （lapis-web）のビルドと test は web route が持つため、ここではビルドしない。
         Step(
-            "Build host and web bins",
-            ["cargo", "build", "--locked", "-p", "host", "-p", "lapis-web", "--bins"],
+            "Build host bins",
+            ["cargo", "build", "--locked", "-p", "host", "--bins"],
             timeout_minutes=25,
             paths=(
                 "host/", "protocol/", "extensions/", "apps/",
@@ -45,17 +45,5 @@ ROUTE = Route(
             ),
         ),
         Step("Test Host", py("scripts/check.py", "host", "test"), timeout_minutes=20),
-        # paths は build step の部分集合なので、この step が走る変更では
-        # 必ず先に lapis-web バイナリがビルドされている。
-        Step(
-            "Test managed Web publication",
-            ["cargo", "test", "--locked", "-p", "host", "--test", "managed_web_auth",
-             "managed_host_owns_web_publication_and_stops_it_on_exit", "--", "--ignored"],
-            env={"LAPIS_TEST_WEB_EXECUTABLE": "{root}/target/debug/lapis-web{exe}"},
-            paths=(
-                "host/transport/web/", "host/app/src/web_publisher.rs", "apps/web/",
-                "Cargo.toml", "Cargo.lock", ".cargo/",
-            ),
-        ),
     ),
 )

@@ -55,7 +55,7 @@ Desktop の接続先は `--host`、環境変数 `LAPIS_HOST_FILE`、ローカル
 $env:LAPIS_HOST_FILE = "target/dev-desktop/desktop.json"; cargo dev
 ```
 
-`cargo dev` も `Run Desktop` も Desktop と Host の両方をビルドします。2段階ビルドはありません。`Run Host` だけは Desktop を起動しないため Host だけをビルドし、Desktop のビルドが壊れていても Web 用 Host は起動できます。`Run Desktop (Hot Reload)` は Host を Cargo で、Desktop を修正版 `dx` でビルドします。
+`cargo dev` も `Run Desktop` も Desktop と Host の両方をビルドします。2段階ビルドはありません。`Run Host` だけは Desktop を起動しないため Host だけをビルドし、Desktop のビルドが壊れていても Host は起動できます。`Run Desktop (Hot Reload)` は Host を Cargo で、Desktop を修正版 `dx` でビルドします。
 
 `cargo dev` と Hot Reload は、ローカル Host 用の同梱拡張をビルドし、開発専用鍵で署名します。公開鍵は指定した Host の信頼済み鍵一覧に追加し、既存の鍵は保持します。既に稼働中の Host はそのまま再利用するため、同梱拡張の変更は Host の再起動後に読み込まれます。開発時は同じ署名者の同一版も内容が変われば更新し、有効・無効の設定を維持します。Terminal が要求するプロセス権限は拡張の設定から許可します。
 
@@ -75,16 +75,13 @@ Hot Reload は次を守ります。
 通常の初回接続は、Desktop が管理する Local Host を使います。別起動 Host の Web 招待管理は対象外です。
 
 1. `apps/web` で `npm ci` と `npm run build` を実行します。Node.js 24、`wasm32-unknown-unknown`、`wasm-bindgen-cli` 0.2.129 が必要です。
-2. `cargo dev` で Desktop と Local Host を起動し、設定の「Web 接続」を開きます。
-3. 同一 PC または Tailscale のアドレスを選択して公開を開始し、招待リンクをコピーします。
-4. 同じ PC または Tailscale 内のブラウザーで招待リンクを開きます。リンクは5分間有効で一回限りです。
-5. 接続後は `/<host>/<workspace>` を使用し、同じブラウザーでは保存済み credential で再接続します。
+ 2. Web ページサーバーを別プロセスで起動します。`Run Web`（`lapis-web --listen 127.0.0.1:4747 --dist apps/web/dist`）が既定で `http://127.0.0.1:4747/` を配信します。
+ 3. `cargo dev` で Desktop と Local Host を起動し、設定の「接続 → Web 接続」を開きます。ページ URL が既定の `http://localhost:4747/` と違う場合は「Web ページの URL」にその URL を入力して保存します。
+ 4. 設定の「Web 接続」ページで「招待リンクをコピー」を押します。コピーされる接続 URL はページ URL に `#/connect?...` の fragment を付けたものです。
+ 5. 同じ PC またはページへ到達できる端末のブラウザーで接続 URL を開きます。リンクは5分間有効で一回限りです。
+ 6. 接続後は `/<host>/<workspace>` を使用し、同じブラウザーでは保存済み credential で再接続します。
 
-ページ配信は `4747` ポートを使います。Desktop を閉じても Host と公開は継続し、Host の終了時に公開も終了します。公開中の設定は Host の再起動時に復元し、アドレスが使用できない場合は設定画面にエラーを表示します。Tailscale ACL と OS ファイアウォールで到達可能な端末を制限してください。失効は Desktop の同じ設定ページから行います。
-
-Tailscale の候補は、Tailscale と確認できるインターフェースまたは `tailscale ip -4` の IPv4 から選びます。候補が出ない環境では Tailscale の起動と CLI の利用可否を確認してください。
-
-公開アドレスは接続元ではなく Host の待受先です。Tailscale アドレスを選ぶと、同じ PC を含む複数の端末が同時に接続できます。招待リンクは一回限りなので、端末ごとに発行してください。`127.0.0.1` を選んだ場合は同じ PC からのみ接続できます。
+ページ配信は `lapis-web` が独立したプロセスとして行い、Host や Desktop とは寿命が分かれます。既定のページ URL は `http://localhost:4747/` です。別のポートや別端末で配信している場合は、Desktop の設定でページ URL をその URL へ変えてください。Tailscale ACL と OS ファイアウォールで到達可能な端末を制限してください。端末の失効は Desktop の Web 接続ページから行います。
 
 Tailscale アドレスの `http://` はブラウザー上では secure context ではなく、Clipboard API や WebGPU などが利用できない場合があります。WebGPU が使えない場合は `?backend=webgl` を指定してください（例: `http://<host>/?backend=webgl#/connect?...`）。`#` より後ろに足すと接続情報が壊れるため、必ず `#` の前のクエリ部分へ追加します。通信は Tailscale の経路で保護されますが、Web サーバー自体は TLS を提供しません。localhost はブラウザー上の扱いが異なります。
 
@@ -95,7 +92,7 @@ Tailscale アドレスの `http://` はブラウザー上では secure context �
 
 `?demo=1` を付けると Host なしのサンプル Workspace で UI だけを確認できます。
 
-Desktop からは設定 → 接続 → Web 接続で、いま使える候補（この端末 / LAN / Tailscale）を選べます。公開を開始すると「招待リンクをコピー」で `#/connect?host=<host:port>&name=<server name>&sha256=<cert hash>&token=<token>` 形式の接続 URL を取得でき、これをブラウザーで開くか入力欄へ貼り付けます。ページを開くときは fragment を除いた URL を使います。接続先の解決はブラウザーが行うため、Host URL の入力は不要です。アドレスは保存されず表示のたびに集め直すため、Tailscale の IP が変わっても開き直せば現在の値になります。
+Desktop からは設定 → 接続 → Web 接続でページ URL を確認・編集できます（未設定なら `http://localhost:4747/`）。「招待リンクをコピー」で `#/connect?host=<host:port>&name=<server name>&sha256=<cert hash>&token=<token>` 形式の接続 URL を取得でき、これをブラウザーで開くか入力欄へ貼り付けます。ページを開くときは fragment を除いたページ URL を使います。接続先の解決はブラウザーが行うため、Host URL の入力は不要です。
 
 ### 通信の経路
 
@@ -129,11 +126,11 @@ loopback で待ち受けているときは `open` の 1 行だけです。
 
 `4787` が他の用途で埋まっているときは `Run Host` の `--listen` を変えてください。その場合、Desktop は招待を作り直せば接続できます。
 
-`Run Web` は別起動 Host の Web 動作を調べる開発用構成で、事前に `npm run build` が必要です。製品の招待発行には `cargo dev` の Local Host を使用してください。
+`Run Web` はページ配信だけを行う構成で、事前に `npm run build` が必要です。製品の招待発行には `cargo dev` の Local Host を使用してください。
 
 ## Web の UI を確認する
 
-デモ用の `Run Web (Page)`（`lapis-web --dev --dist apps/web/dist`）では変更時に Web が再ビルドされ、ブラウザーが再読み込みします。Host に接続する場合は `npm run build` を実行してから Desktop の設定で公開します。
+デモ用の `Run Web (Page)`（`lapis-web --dev --dist apps/web/dist`）では変更時に Web が再ビルドされ、ブラウザーが再読み込みします。Host に接続する場合は `npm run build` を実行し、`lapis-web` を別プロセスで起動してから、Desktop の設定でページ URL を確認して招待リンクをコピーします。
 
 - 反映は再読み込みで行います。Desktop の Hot Reload のように State を保ったまま差し替えるものではありません。
 - 初回と依存 crate を変えたときは数十秒かかります。2回目以降は cargo の増分ビルドで数秒です。

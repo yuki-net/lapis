@@ -285,7 +285,6 @@ mod tests {
             RequestBody::HostDeviceRevoke(client_api::HostDeviceRevokeRequest {
                 device_id: "device-1".into(),
             }),
-            RequestBody::HostWebStatus(client_api::HostWebStatusRequest {}),
             RequestBody::HostWorktree(editor_core::TaskId::new("task-1")),
             RequestBody::DocumentRelocate(client_api::DocumentRelocateRequest {
                 document_id: client_api::DocumentId::try_new("doc-1").unwrap(),

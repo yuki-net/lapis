@@ -34,7 +34,6 @@ fn run() -> Result<i32, Box<dyn std::error::Error>> {
         return hot_reload(root, &arguments);
     }
     // `--host-only` は Desktop を起動しないため、Host だけをビルドする。
-    // Desktop のビルド失敗で Web 用 Host が起動できなくなるのを避ける。
     let host_only = mode == Mode::HostOnly;
     let cargo = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let build = Command::new(cargo)
@@ -66,7 +65,8 @@ fn run() -> Result<i32, Box<dyn std::error::Error>> {
         );
         host.status()?
     } else {
-        copy_binary(root, &bin, "lapis-web")?;
+        // Web ページは Host とは別プロセスの `lapis-web` で起動するため、ここでは
+        // Host と同じ session には配置しない（docs/dev.md を参照）。
         let desktop = copy_binary(root, &bin, "lapis")?;
         let hosts = argument_value(&arguments, "--local-host-directory")?
             .map(PathBuf::from)
@@ -82,9 +82,6 @@ fn run() -> Result<i32, Box<dyn std::error::Error>> {
         );
         let mut command = Command::new(desktop);
         command.env("LAPIS_DEV_BUNDLED_REFRESH", "1");
-        if env::var_os("LAPIS_WEB_DIST").is_none() {
-            command.env("LAPIS_WEB_DIST", root.join("apps/web/dist"));
-        }
         command
             .current_dir(root)
             .arg("--state-directory")
@@ -251,8 +248,6 @@ fn hot_reload(root: &Path, arguments: &[OsString]) -> Result<i32, Box<dyn std::e
                 "--package",
                 "host",
                 "--package",
-                "lapis-web",
-                "--package",
                 "extension-runtime",
                 "--bins",
             ])
@@ -282,14 +277,6 @@ fn hot_reload(root: &Path, arguments: &[OsString]) -> Result<i32, Box<dyn std::e
                 .ok_or("Host build directory is unavailable")?
                 .join(&extension_host_name),
             bin.join(&extension_host_name),
-        )?;
-        let web_name = format!("lapis-web{}", env::consts::EXE_SUFFIX);
-        fs::copy(
-            built
-                .parent()
-                .ok_or("Host build directory is unavailable")?
-                .join(&web_name),
-            bin.join(&web_name),
         )?;
         let hosts = argument_value(arguments, "--local-host-directory")?
             .map(PathBuf::from)
@@ -326,9 +313,6 @@ fn hot_reload(root: &Path, arguments: &[OsString]) -> Result<i32, Box<dyn std::e
         );
         let mut command = Command::new(&dx);
         command.env("LAPIS_DEV_BUNDLED_REFRESH", "1");
-        if env::var_os("LAPIS_WEB_DIST").is_none() {
-            command.env("LAPIS_WEB_DIST", root.join("apps/web/dist"));
-        }
         let status = command
             .current_dir(root)
             .args([
