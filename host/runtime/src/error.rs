@@ -20,6 +20,10 @@ pub enum BackendStateError {
     Document(DocumentError),
     CounterOverflow,
     Unsupported,
+    /// 导入済み・有効化済みの拡張として登録されていない extension_id。
+    UnknownExtension,
+    /// 拡張イベントの topic など、要求の形式が不正。
+    InvalidExtensionEvent,
     Operation(String),
 }
 
@@ -40,6 +44,10 @@ impl fmt::Display for BackendStateError {
             Self::Document(error) => error.fmt(formatter),
             Self::CounterOverflow => formatter.write_str("backend resource counter overflowed"),
             Self::Unsupported => formatter.write_str("request is not implemented by this service"),
+            Self::UnknownExtension => formatter.write_str("extension is not installed and enabled"),
+            Self::InvalidExtensionEvent => {
+                formatter.write_str("extension event request is invalid")
+            }
         }
     }
 }

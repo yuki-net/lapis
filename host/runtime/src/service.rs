@@ -344,6 +344,77 @@ impl BackendService {
             .map_err(BackendServiceError::State)
     }
 
+    /// 拡張が発行する汎用イベントを Workspace へ publish する。拡張プロセスからの経路。
+    ///
+    /// 呼び出し元が実行中の拡張であることは呼び出し側が検証済みとし、ここでは
+    /// extension_id が発行を許された拡張かだけを検証する。
+    pub fn publish_extension_event(
+        &self,
+        workspace_id: WorkspaceId,
+        extension_id: impl Into<String>,
+        topic: impl Into<String>,
+        payload: client_api::ExtensionEventPayload,
+    ) -> Result<client_api::EventSequence, BackendServiceError> {
+        let (respond, receive) = mpsc::sync_channel(1);
+        self.inner
+            .sender()?
+            .send(Command::PublishExtensionEvent {
+                workspace_id,
+                extension_id: extension_id.into(),
+                topic: topic.into(),
+                payload,
+                respond,
+            })
+            .map_err(|_| BackendServiceError::Unavailable)?;
+        receive
+            .recv()
+            .map_err(|_| BackendServiceError::Unavailable)?
+            .map_err(BackendServiceError::State)
+    }
+
+    /// 拡張の Workspace 監視購読を登録し、購読開始時の初期 burst を受け取る receiver を返す。
+    ///
+    /// 購読すると直ちに `workspace.changed` と `files.changed` が 1 回ずつ届く。
+    /// 拡張プロセスの再起動後に購読し直せば、同じ burst で再同期できる。
+    pub fn subscribe_extension_watch(
+        &self,
+        extension_id: impl Into<String>,
+        workspace_id: WorkspaceId,
+    ) -> Result<BackendEventReceiver, BackendServiceError> {
+        let (respond, receive) = mpsc::sync_channel(1);
+        self.inner
+            .sender()?
+            .send(Command::ExtensionWatchSubscribe {
+                extension_id: extension_id.into(),
+                workspace_id,
+                respond,
+            })
+            .map_err(|_| BackendServiceError::Unavailable)?;
+        receive
+            .recv()
+            .map_err(|_| BackendServiceError::Unavailable)?
+            .map_err(BackendServiceError::State)
+    }
+
+    /// 拡張の監視購読を解除する。未購読でも成功として扱う（冪等）。
+    pub fn unsubscribe_extension_watch(
+        &self,
+        extension_id: &str,
+    ) -> Result<(), BackendServiceError> {
+        let (respond, receive) = mpsc::sync_channel(1);
+        self.inner
+            .sender()?
+            .send(Command::ExtensionWatchUnsubscribe {
+                extension_id: extension_id.to_owned(),
+                respond,
+            })
+            .map_err(|_| BackendServiceError::Unavailable)?;
+        receive
+            .recv()
+            .map_err(|_| BackendServiceError::Unavailable)?
+            .map_err(BackendServiceError::State)
+    }
+
     pub fn dispatch_with_subscription(
         &self,
         session: BackendSession,
@@ -478,6 +549,22 @@ enum Command {
         session: BackendSession,
         respond: mpsc::SyncSender<Result<BackendEventReceiver, BackendStateError>>,
     },
+    PublishExtensionEvent {
+        workspace_id: WorkspaceId,
+        extension_id: String,
+        topic: String,
+        payload: client_api::ExtensionEventPayload,
+        respond: mpsc::SyncSender<Result<client_api::EventSequence, BackendStateError>>,
+    },
+    ExtensionWatchSubscribe {
+        extension_id: String,
+        workspace_id: WorkspaceId,
+        respond: mpsc::SyncSender<Result<BackendEventReceiver, BackendStateError>>,
+    },
+    ExtensionWatchUnsubscribe {
+        extension_id: String,
+        respond: mpsc::SyncSender<Result<(), BackendStateError>>,
+    },
     Disconnect(SessionId),
     Shutdown,
 }
@@ -503,6 +590,9 @@ fn run_worker(
     git_publish: Arc<dyn Fn(WorkspaceId, String, git::GitSnapshot) + Send + Sync>,
 ) {
     let mut subscribers = HashMap::<SessionId, Subscriber>::new();
+    // 拡張の監視購読。Session とは別系列で、workspace.changed / files.changed /
+    // document.saved だけを受け取る。
+    let mut watchers = HashMap::<String, Subscriber>::new();
     loop {
         match receiver.recv_timeout(FALLBACK_POLL_INTERVAL) {
             Ok(Command::CommitWorkbench {
@@ -512,7 +602,7 @@ fn run_worker(
                 respond,
             }) => match state.commit_saved_workbench(&workspace_id, expected, saved) {
                 Ok(event) => {
-                    publish_events(&mut subscribers, vec![event]);
+                    publish_events(&mut subscribers, &mut watchers, vec![event]);
                     let _ = respond.send(Ok(()));
                 }
                 Err(error) => {
@@ -527,7 +617,7 @@ fn run_worker(
                 if let Ok(Some(event)) =
                     state.publish_git_status(workspace_id, repository_id, status)
                 {
-                    publish_events(&mut subscribers, vec![event]);
+                    publish_events(&mut subscribers, &mut watchers, vec![event]);
                 }
             }
             Ok(Command::ReserveWorktreeRemoval { root, respond }) => {
@@ -571,7 +661,7 @@ fn run_worker(
                     result,
                 );
                 let _ = respond.send(outcome.response);
-                publish_events(&mut subscribers, outcome.events);
+                publish_events(&mut subscribers, &mut watchers, outcome.events);
             }
             Ok(Command::RelocateDocument {
                 source,
@@ -585,7 +675,7 @@ fn run_worker(
                     state.relocate_document(source, destination, document_id, revision, path);
                 match result {
                     Ok(events) => {
-                        publish_events(&mut subscribers, events);
+                        publish_events(&mut subscribers, &mut watchers, events);
                         let _ = respond.send(Ok(()));
                     }
                     Err(error) => {
@@ -613,7 +703,7 @@ fn run_worker(
                     subscribers.remove(&session.session_id);
                 }
                 let _ = respond.send(outcome.response);
-                publish_events(&mut subscribers, outcome.events);
+                publish_events(&mut subscribers, &mut watchers, outcome.events);
             }
             Ok(Command::DispatchWithSubscription {
                 session,
@@ -634,7 +724,7 @@ fn run_worker(
                     subscribers.remove(&session.session_id);
                 }
                 let _ = respond.send(outcome.response);
-                publish_events(&mut subscribers, outcome.events);
+                publish_events(&mut subscribers, &mut watchers, outcome.events);
             }
             Ok(Command::Subscribe { session, respond }) => {
                 if let Err(error) = state.require_connected(&session) {
@@ -651,24 +741,97 @@ fn run_worker(
                 );
                 let _ = respond.send(Ok(BackendEventReceiver { receiver }));
             }
+            Ok(Command::PublishExtensionEvent {
+                workspace_id,
+                extension_id,
+                topic,
+                payload,
+                respond,
+            }) => {
+                let result =
+                    state.publish_extension_event(&workspace_id, &extension_id, &topic, payload);
+                match result {
+                    Ok(event) => {
+                        let sequence = event.event.event_sequence;
+                        publish_events(&mut subscribers, &mut watchers, vec![event]);
+                        let _ = respond.send(Ok(sequence));
+                    }
+                    Err(error) => {
+                        let _ = respond.send(Err(error));
+                    }
+                }
+            }
+            Ok(Command::ExtensionWatchSubscribe {
+                extension_id,
+                workspace_id,
+                respond,
+            }) => {
+                match state.require_watch_target(&extension_id, &workspace_id) {
+                    Ok(watermark) => {
+                        let (sender, receiver) = mpsc::sync_channel(SUBSCRIBER_QUEUE_CAPACITY);
+                        let sink = Arc::new(ChannelEventSink { sender });
+                        // 購読開始時の初期 burst。journal には載せず、購読した拡張にだけ届ける。
+                        // 拡張プロセスが再起動して購読し直した場合も同じ burst で再同期する。
+                        for body in [
+                            client_api::EventBody::WorkspaceChanged {
+                                workspace_id: workspace_id.clone(),
+                            },
+                            client_api::EventBody::FilesChanged {
+                                workspace_id: workspace_id.clone(),
+                            },
+                        ] {
+                            let _ = sink.try_send(EventEnvelope {
+                                event_sequence: watermark,
+                                body,
+                            });
+                        }
+                        watchers.insert(extension_id, Subscriber { workspace_id, sink });
+                        let _ = respond.send(Ok(BackendEventReceiver { receiver }));
+                    }
+                    Err(error) => {
+                        let _ = respond.send(Err(error));
+                    }
+                }
+            }
+            Ok(Command::ExtensionWatchUnsubscribe {
+                extension_id,
+                respond,
+            }) => {
+                watchers.remove(&extension_id);
+                let _ = respond.send(Ok(()));
+            }
             Ok(Command::Disconnect(session_id)) => {
                 let events = state.disconnect(&session_id);
                 subscribers.remove(&session_id);
-                publish_events(&mut subscribers, events);
+                publish_events(&mut subscribers, &mut watchers, events);
             }
             Ok(Command::Shutdown) | Err(mpsc::RecvTimeoutError::Disconnected) => break,
             Err(mpsc::RecvTimeoutError::Timeout) => {}
         }
         if let Ok(events) = state.poll_document_owners() {
-            publish_events(&mut subscribers, events);
+            publish_events(&mut subscribers, &mut watchers, events);
         }
         if let Ok(events) = state.poll_external_changes() {
-            publish_events(&mut subscribers, events);
+            publish_events(&mut subscribers, &mut watchers, events);
         }
     }
 }
 
-fn publish_events(subscribers: &mut HashMap<SessionId, Subscriber>, events: Vec<PublishedEvent>) {
+/// 拡張の監視購読へ転送する event の種類。既存の event をそのまま流す。
+fn is_watch_event(body: &client_api::EventBody) -> bool {
+    matches!(
+        body,
+        client_api::EventBody::WorkspaceChanged { .. }
+            | client_api::EventBody::FilesChanged { .. }
+            | client_api::EventBody::DocumentSaved { .. }
+    )
+}
+
+fn publish_events(
+    subscribers: &mut HashMap<SessionId, Subscriber>,
+    watchers: &mut HashMap<String, Subscriber>,
+    events: Vec<PublishedEvent>,
+) {
     for published in events {
         subscribers.retain(|_, subscriber| {
             if subscriber.workspace_id != published.workspace_id {
@@ -676,6 +839,44 @@ fn publish_events(subscribers: &mut HashMap<SessionId, Subscriber>, events: Vec<
             }
             subscriber.sink.try_send(published.event.clone())
         });
+        if is_watch_event(&published.event.body) {
+            watchers.retain(|_, watcher| {
+                if watcher.workspace_id != published.workspace_id {
+                    return true;
+                }
+                watcher.sink.try_send(published.event.clone())
+            });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_watch_event;
+    use client_api::{DocumentId, EventBody, Revision, WorkspaceId};
+
+    #[test]
+    fn watch_events_are_the_existing_workspace_notification_kinds() {
+        let workspace_id = WorkspaceId::try_new("workspace-1").unwrap();
+        assert!(is_watch_event(&EventBody::WorkspaceChanged {
+            workspace_id: workspace_id.clone()
+        }));
+        assert!(is_watch_event(&EventBody::FilesChanged {
+            workspace_id: workspace_id.clone()
+        }));
+        assert!(is_watch_event(&EventBody::DocumentSaved {
+            document_id: DocumentId::try_new("document-1").unwrap(),
+            revision: Revision::new(1),
+        }));
+        assert!(!is_watch_event(&EventBody::WorkbenchChanged {
+            workspace_id,
+            revision: 1,
+        }));
+        assert!(!is_watch_event(&EventBody::ExtensionEvent {
+            extension_id: "dev.example.git".into(),
+            topic: "status.changed".into(),
+            payload: client_api::ExtensionEventPayload::try_new(serde_json::json!({})).unwrap(),
+        }));
     }
 }
 

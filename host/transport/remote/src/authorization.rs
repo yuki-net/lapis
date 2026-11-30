@@ -79,6 +79,7 @@ impl SessionGrant {
                 | RequestBody::HostExtensionSetEnabled(_)
                 | RequestBody::HostExtensionSetCapability(_)
                 | RequestBody::HostExtensionDispatch(_)
+                | RequestBody::HostExtensionEvent(_)
         ) && self
             .capabilities
             .iter()
@@ -205,6 +206,13 @@ mod tests {
                 operation: "test.v1.run".into(),
                 payload: "{}".into(),
             });
+        let extension_event =
+            RequestBody::HostExtensionEvent(client_api::HostExtensionEventRequest {
+                workspace_id: WorkspaceId::try_new("workspace-1").unwrap(),
+                extension_id: "test.extension".into(),
+                topic: "status.changed".into(),
+                payload: client_api::ExtensionEventPayload::try_new(serde_json::json!({})).unwrap(),
+            });
         assert_eq!(grant.require_request(&file_tree), Ok(()));
         let create_directory = RequestBody::CreateDirectory(client_api::CreateDirectoryRequest {
             workspace_id: WorkspaceId::try_new("workspace-1").unwrap(),
@@ -227,6 +235,30 @@ mod tests {
             grant.require_request(&extension_dispatch),
             Err(AuthorizationError::CapabilityDenied(_))
         ));
+        // 拡張イベントの発行も extensions.execute を要求する。
+        assert_eq!(
+            grant.require_request(&extension_event),
+            Err(AuthorizationError::CapabilityDenied(
+                capability::EXTENSIONS_EXECUTE.into()
+            ))
+        );
+        let executor = SessionGrant::from_authenticated(
+            SessionId::try_new("executor").unwrap(),
+            WorkspaceId::try_new("workspace-1").unwrap(),
+            CapabilitySet::try_new(
+                [CapabilityId::try_new(capability::EXTENSIONS_EXECUTE).unwrap()],
+            )
+            .unwrap(),
+        );
+        assert_eq!(executor.require_request(&extension_event), Ok(()));
+        // host.manage は owner_override で拡張操作を代替できる。
+        let owner = SessionGrant::from_authenticated(
+            SessionId::try_new("owner").unwrap(),
+            WorkspaceId::try_new("workspace-1").unwrap(),
+            CapabilitySet::try_new([CapabilityId::try_new(capability::HOST_MANAGE).unwrap()])
+                .unwrap(),
+        );
+        assert_eq!(owner.require_request(&extension_event), Ok(()));
     }
 
     /// host.* 管理操作と DocumentRelocate は host.manage を要求する。

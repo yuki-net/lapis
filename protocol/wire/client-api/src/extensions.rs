@@ -1,4 +1,89 @@
+use std::{error::Error, fmt};
+
 use serde::{Deserialize, Serialize};
+
+use crate::EventSequence;
+
+/// 拡張イベントの payload の上限。
+///
+/// 拡張が Host へ送る dispatch payload と同じ 64 KiB の予算を使う
+/// （`extension-runtime` の `MAX_DISPATCH_BYTES` と同じ値）。
+pub const MAX_EXTENSION_EVENT_PAYLOAD_BYTES: usize = 64 * 1024;
+
+/// 拡張が発行する汎用イベントの payload。サイズ上限付きの不透明な JSON。
+///
+/// 構築と deserialization の両方で上限を検証するため、この型を経由した値は
+/// 常に上限以下である。
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(transparent)]
+pub struct ExtensionEventPayload(serde_json::Value);
+
+impl ExtensionEventPayload {
+    pub fn try_new(value: serde_json::Value) -> Result<Self, ExtensionEventPayloadTooLarge> {
+        let encoded = serde_json::to_vec(&value).map_err(|_| ExtensionEventPayloadTooLarge)?;
+        if encoded.len() > MAX_EXTENSION_EVENT_PAYLOAD_BYTES {
+            return Err(ExtensionEventPayloadTooLarge);
+        }
+        Ok(Self(value))
+    }
+
+    pub fn as_value(&self) -> &serde_json::Value {
+        &self.0
+    }
+
+    pub fn into_value(self) -> serde_json::Value {
+        self.0
+    }
+}
+
+impl<'de> Deserialize<'de> for ExtensionEventPayload {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        Self::try_new(serde_json::Value::deserialize(deserializer)?)
+            .map_err(serde::de::Error::custom)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 拡張イベントの payload がサイズ上限を超えている。
+pub struct ExtensionEventPayloadTooLarge;
+
+impl fmt::Display for ExtensionEventPayloadTooLarge {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "extension event payload exceeds {MAX_EXTENSION_EVENT_PAYLOAD_BYTES} bytes"
+        )
+    }
+}
+
+impl Error for ExtensionEventPayloadTooLarge {}
+
+/// 拡張が発行した汎用イベントを、Workspace を購読する Session へ配信する。
+///
+/// `extension_id` は導入済み・有効化済みの拡張でなければならない。payload は
+/// 不透明な JSON で、capability による内容の絞り込みは行わない。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HostExtensionEventRequest {
+    pub workspace_id: crate::WorkspaceId,
+    pub extension_id: String,
+    pub topic: String,
+    pub payload: ExtensionEventPayload,
+}
+
+/// `host.extensions.event` が受理され、event が発行されたことを示す。
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HostExtensionEventResponse {
+    pub workspace_id: crate::WorkspaceId,
+    pub extension_id: String,
+    pub topic: String,
+    /// 発行された event の Workspace 内連番。
+    pub event_sequence: EventSequence,
+}
 
 /// Host が持つ拡張の目録を要求する。
 ///
@@ -220,6 +305,72 @@ mod tests {
             }))
             .is_err()
         );
+    }
+
+    #[test]
+    fn extension_event_publish_requires_execute_capability_and_its_workspace() {
+        let workspace_id = crate::WorkspaceId::try_new("workspace-1").unwrap();
+        let request = RequestBody::HostExtensionEvent(HostExtensionEventRequest {
+            workspace_id: workspace_id.clone(),
+            extension_id: "dev.example.git".into(),
+            topic: "status.changed".into(),
+            payload: ExtensionEventPayload::try_new(serde_json::json!({"branch": "main"})).unwrap(),
+        });
+        assert_eq!(request.method(), "host.extensions.event");
+        assert_eq!(
+            request.required_capability(),
+            crate::capability::EXTENSIONS_EXECUTE
+        );
+        assert_eq!(request.workspace_id(), Some(&workspace_id));
+
+        let encoded = serde_json::to_value(&request).unwrap();
+        assert_eq!(encoded["type"], "host.extensions.event");
+        assert_eq!(
+            serde_json::from_value::<RequestBody>(encoded).unwrap(),
+            request
+        );
+        assert!(
+            serde_json::from_value::<HostExtensionEventRequest>(serde_json::json!({
+                "workspace_id": "workspace-1",
+                "extension_id": "dev.example.git",
+                "topic": "status.changed",
+                "payload": {},
+                "session": "forged",
+            }))
+            .is_err(),
+            "不明な field は拒否する"
+        );
+
+        let response = ResponseBody::HostExtensionEvent(HostExtensionEventResponse {
+            workspace_id,
+            extension_id: "dev.example.git".into(),
+            topic: "status.changed".into(),
+            event_sequence: crate::EventSequence::new(7),
+        });
+        assert_eq!(response.method(), Some("host.extensions.event"));
+        let encoded = serde_json::to_value(&response).unwrap();
+        assert_eq!(
+            serde_json::from_value::<ResponseBody>(encoded).unwrap(),
+            response
+        );
+    }
+
+    #[test]
+    fn extension_event_request_rejects_oversized_payload_on_the_wire() {
+        let workspace_id = crate::WorkspaceId::try_new("workspace-1").unwrap();
+        let oversized = serde_json::json!({"blob": "x".repeat(MAX_EXTENSION_EVENT_PAYLOAD_BYTES)});
+        let wire = serde_json::json!({
+            "type": "host.extensions.event",
+            "payload": {
+                "workspace_id": "workspace-1",
+                "extension_id": "dev.example.git",
+                "topic": "status.changed",
+                "payload": oversized,
+            }
+        });
+        assert!(serde_json::from_value::<RequestBody>(wire).is_err());
+        assert!(ExtensionEventPayload::try_new(oversized).is_err());
+        let _ = workspace_id;
     }
 
     #[test]

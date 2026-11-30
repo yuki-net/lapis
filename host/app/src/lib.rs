@@ -14,6 +14,7 @@ pub use profile::{
 pub use remote_handler::HostRemoteHandler;
 mod document;
 pub use client::{BackendClient, ExtensionConnection};
+mod extension_events;
 #[cfg(windows)]
 mod extension_pty;
 mod extensions;
@@ -166,7 +167,7 @@ impl BackendHost {
         development: bool,
         development_refresh: bool,
     ) -> Result<Self, BackendServiceError> {
-        let state = BackendState::new([]).map_err(BackendServiceError::State)?;
+        let mut state = BackendState::new([]).map_err(BackendServiceError::State)?;
         let store = match &state_directory {
             Some(directory) => {
                 std::fs::create_dir_all(directory).map_err(|_| BackendServiceError::Unavailable)?;
@@ -236,6 +237,24 @@ impl BackendHost {
                 }))
                 .map_err(|_| BackendServiceError::Unavailable)?;
         }
+        // 拡張イベントの発行を許すのは、起動時に検証した導入済み・有効化済みの拡張だけ。
+        state.set_extension_publishers(extension_runtime_ids.iter().cloned());
+        let service = BackendService::start(state)?;
+        // 拡張プロセスからの broker 呼び出しを受ける handler。監視通知の送信 queue は
+        // supervisor 起動後に確定するため、slot 経由で hub へ渡す。
+        let watch_slot: Arc<std::sync::OnceLock<extension_runtime::supervisor::WatchEventQueue>> =
+            Arc::new(std::sync::OnceLock::new());
+        let event_hub = Arc::new(crate::extension_events::ExtensionEventHub::new(
+            service.clone(),
+            Arc::clone(&extensions),
+            Arc::clone(&watch_slot),
+        ));
+        let host_calls: Arc<dyn extension_runtime::supervisor::HostCallHandler> =
+            Arc::new(crate::extension_events::ExtensionHostCalls::new(
+                event_hub,
+                #[cfg(windows)]
+                Arc::clone(&extension_pty),
+            ));
         let extension_host = if components.is_empty() && native_components.is_empty() {
             None
         } else {
@@ -248,14 +267,16 @@ impl BackendHost {
                             path.to_path_buf(),
                             components,
                             native_components,
-                            Some(extension_pty.clone()),
+                            Some(host_calls),
                         )
                     };
                     #[cfg(not(windows))]
-                    let supervisor = extension_runtime::supervisor::ExtensionSupervisor::start(
-                        path.to_path_buf(),
-                        components,
-                    );
+                    let supervisor =
+                        extension_runtime::supervisor::ExtensionSupervisor::start_with_handler(
+                            path.to_path_buf(),
+                            components,
+                            Some(host_calls),
+                        );
                     Some(supervisor)
                 }
                 None => {
@@ -267,6 +288,9 @@ impl BackendHost {
                 }
             }
         };
+        if let Some(supervisor) = &extension_host {
+            let _ = watch_slot.set(supervisor.watch_events());
+        }
         let processes = local_process::LocalProcessRegistry::new(process::ProcessOrigin::Host);
         let terminals = Arc::new(local_terminal::TerminalService::new(
             local_terminal::LocalTerminalHost::new(Arc::new(
@@ -275,7 +299,7 @@ impl BackendHost {
         ));
         let host = Self {
             inner: Arc::new(HostInner {
-                service: BackendService::start(state)?,
+                service,
                 workspaces,
                 next_session: AtomicU64::new(1),
                 state_directory,

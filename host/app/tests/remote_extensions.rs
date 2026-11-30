@@ -239,6 +239,65 @@ fn extension_requests_require_the_matching_capability() {
     ));
 }
 
+/// `host.extensions.event`（拡張イベントの発行）は extensions.execute を要求する。
+///
+/// 認可を通過した要求は runtime の検証へ進み、未登録の拡張なら NOT_FOUND になる。
+#[test]
+fn extension_event_publish_requires_execute_capability() {
+    let env = env();
+    let rt = runtime();
+
+    let event_request = || {
+        RequestBody::HostExtensionEvent(HostExtensionEventRequest {
+            workspace_id: env.workspace.clone(),
+            extension_id: "dev.example.one".into(),
+            topic: "status.changed".into(),
+            payload: ExtensionEventPayload::try_new(serde_json::json!({"branch": "main"})).unwrap(),
+        })
+    };
+
+    // extensions.read / extensions.manage だけでは発行できない。
+    let (_reader_credential, reader) = grant(
+        &env,
+        Scope::Workspace,
+        "event-reader",
+        &extension_capabilities(&[capability::EXTENSIONS_READ]),
+    );
+    assert!(forbidden(handle(&rt, &env, &reader, 1, event_request())));
+    let (_manager_credential, manager) = grant(
+        &env,
+        Scope::Workspace,
+        "event-manager",
+        &extension_capabilities(&[capability::EXTENSIONS_MANAGE]),
+    );
+    assert!(forbidden(handle(&rt, &env, &manager, 2, event_request())));
+
+    // extensions.execute なら capability 検証を通過して runtime の検証結果が返る。
+    let (_executor_credential, executor) = grant(
+        &env,
+        Scope::Workspace,
+        "event-executor",
+        &extension_capabilities(&[capability::EXTENSIONS_EXECUTE]),
+    );
+    assert!(matches!(
+        handle(
+            &rt,
+            &env,
+            &executor,
+            3,
+            RequestBody::WorkspaceConnect(WorkspaceConnectRequest {
+                workspace_id: env.workspace.clone(),
+            })
+        ),
+        ResponseBody::WorkspaceConnect(_)
+    ));
+    let result = handle(&rt, &env, &executor, 4, event_request());
+    assert!(
+        matches!(result, ResponseBody::Error(ref error) if error.code.as_str() == NOT_FOUND),
+        "この環境には発行可能な拡張が無いため未登録扱いで拒否される: {result:?}"
+    );
+}
+
 /// 署名済みの `.lapis` package を組み立てる。開発 mode の Host が署名なしも受け付ける。
 fn write_package(
     directory: &std::path::Path,

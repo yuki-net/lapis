@@ -479,6 +479,65 @@ mod tests {
     }
 
     #[test]
+    fn extension_event_is_tracked_like_any_other_event() {
+        use client_api::{ExtensionEventPayload, HostExtensionEventRequest};
+
+        let workspace = WorkspaceId::try_new("workspace-1").unwrap();
+        let mut client = ClientCore::default();
+        client.connected().unwrap();
+        connected_to(&mut client, &workspace);
+
+        let publish = |client: &mut ClientCore| {
+            client
+                .begin(RequestBody::HostExtensionEvent(HostExtensionEventRequest {
+                    workspace_id: workspace.clone(),
+                    extension_id: "dev.example.git".into(),
+                    topic: "status.changed".into(),
+                    payload: ExtensionEventPayload::try_new(serde_json::json!({"branch":"main"}))
+                        .unwrap(),
+                }))
+                .unwrap()
+        };
+        let (ClientMessage::Request(sent), mut reply) = publish(&mut client) else {
+            panic!("request")
+        };
+        client
+            .receive(ServerMessage::Response(ResponseEnvelope {
+                request_id: sent.request_id.clone(),
+                body: ResponseBody::HostExtensionEvent(client_api::HostExtensionEventResponse {
+                    workspace_id: workspace.clone(),
+                    extension_id: "dev.example.git".into(),
+                    topic: "status.changed".into(),
+                    event_sequence: client_api::EventSequence::new(1),
+                }),
+            }))
+            .unwrap();
+        assert!(matches!(
+            reply.try_recv(),
+            Ok(Some(Ok(ResponseBody::HostExtensionEvent(_))))
+        ));
+
+        // extension.event は他の event と同じ連番系列で届き、欠落も検出する。
+        let event = |sequence: u64| {
+            ServerMessage::Event(EventEnvelope {
+                event_sequence: EventSequence::new(sequence),
+                body: EventBody::ExtensionEvent {
+                    extension_id: "dev.example.git".into(),
+                    topic: "status.changed".into(),
+                    payload: ExtensionEventPayload::try_new(serde_json::json!({"branch":"main"}))
+                        .unwrap(),
+                },
+            })
+        };
+        let received = client.receive(event(2)).unwrap().expect("event を返す");
+        assert!(matches!(received.body, EventBody::ExtensionEvent { .. }));
+        assert!(matches!(
+            client.receive(event(4)),
+            Err(ClientError::EventGap)
+        ));
+    }
+
+    #[test]
     fn snapshot_for_another_workspace_is_rejected_before_advancing_watermark() {
         use client_api::{
             SnapshotReason, SnapshotRequest, SnapshotResponse, WorkspaceSnapshot, WorkspaceSummary,

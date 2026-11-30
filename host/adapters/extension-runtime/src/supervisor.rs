@@ -17,6 +17,7 @@ use std::{
 use crate::{
     DISPATCH_VERSION, HostCall, HostReply, InvocationContext, LIFECYCLE_VERSION,
     MAX_DISPATCH_BYTES, RELEASE_CLAIMS_OPERATION, Request, Response, SESSION_DETACHED_OPERATION,
+    WORKSPACE_EVENT_OPERATION,
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 
@@ -25,6 +26,60 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const POLL: Duration = Duration::from_millis(100);
 const TERMINATION_TIMEOUT: Duration = Duration::from_secs(2);
 const MAX_PENDING_DISCONNECTS: usize = 1024;
+/// 監視通知の滞留上限。超えた分は古いものから捨てる。
+pub const MAX_PENDING_WATCH_EVENTS: usize = 1024;
+/// 1 回の監督 loop で送る監視通知の上限。
+const MAX_WATCH_EVENTS_PER_POLL: usize = 64;
+const WATCH_EVENT_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Host → 拡張の監視通知の送信 queue。(extension id, payload)。
+/// supervisor の監督スレッドが受け取り、購読中の拡張へ dispatch する。
+pub type WatchEventQueue = Arc<Mutex<VecDeque<(String, String)>>>;
+
+/// 共有する監視通知 queue を作る。
+pub fn watch_event_queue() -> WatchEventQueue {
+    Arc::new(Mutex::new(VecDeque::new()))
+}
+
+/// 監視通知を queue へ積む。上限を超えた分は古いものから捨てる。
+///
+/// 形式の不正な通知は積まない。
+pub fn push_watch_event(queue: &WatchEventQueue, extension: &str, payload: String) {
+    if extension.is_empty() || extension.len() > 128 || payload.len() > MAX_DISPATCH_BYTES {
+        return;
+    }
+    if let Ok(mut queue) = queue.lock() {
+        if queue.len() >= MAX_PENDING_WATCH_EVENTS {
+            queue.pop_front();
+        }
+        queue.push_back((extension.to_owned(), payload));
+    }
+}
+
+#[cfg(test)]
+mod watch_event_tests {
+    use super::*;
+
+    #[test]
+    fn watch_event_queue_is_bounded_and_rejects_invalid_entries() {
+        let queue = watch_event_queue();
+        push_watch_event(&queue, "dev.example.git", "{}".into());
+        assert_eq!(queue.lock().unwrap().len(), 1);
+        push_watch_event(&queue, "", "{}".into());
+        push_watch_event(
+            &queue,
+            "dev.example.git",
+            "x".repeat(MAX_DISPATCH_BYTES + 1),
+        );
+        assert_eq!(queue.lock().unwrap().len(), 1, "不正な通知は積まない");
+        for _ in 0..(MAX_PENDING_WATCH_EVENTS + 8) {
+            push_watch_event(&queue, "dev.example.git", "{}".into());
+        }
+        let guard = queue.lock().unwrap();
+        assert_eq!(guard.len(), MAX_PENDING_WATCH_EVENTS);
+        assert_eq!(guard.front().unwrap().0, "dev.example.git");
+    }
+}
 
 #[derive(Default)]
 struct Disconnects {
@@ -150,6 +205,7 @@ pub struct ExtensionSupervisor {
     thread: Option<JoinHandle<()>>,
     status: Arc<Mutex<SupervisorStatus>>,
     disconnects: Arc<Mutex<Disconnects>>,
+    watch_events: WatchEventQueue,
 }
 
 /// 実行ファイルの存在だけで能力を宣言せず、別プロセスと版を照合する。
@@ -224,6 +280,8 @@ impl ExtensionSupervisor {
         let status = Arc::new(Mutex::new(SupervisorStatus::Starting));
         let disconnects = Arc::new(Mutex::new(Disconnects::default()));
         let pending_disconnects = Arc::clone(&disconnects);
+        let watch_events = watch_event_queue();
+        let pending_watch_events = Arc::clone(&watch_events);
         let state = Arc::clone(&status);
         let thread = thread::spawn(move || {
             supervise(
@@ -231,7 +289,11 @@ impl ExtensionSupervisor {
                 &components,
                 receiver,
                 call_receiver,
-                (&worker_cancelled, &pending_disconnects),
+                (
+                    &worker_cancelled,
+                    &pending_disconnects,
+                    &pending_watch_events,
+                ),
                 &state,
                 handler.as_deref(),
             )
@@ -243,7 +305,13 @@ impl ExtensionSupervisor {
             thread: Some(thread),
             status,
             disconnects,
+            watch_events,
         }
+    }
+
+    /// 監視通知の送信 queue。呼び出し側がここへ積み、監督スレッドが拡張へ送る。
+    pub fn watch_events(&self) -> WatchEventQueue {
+        Arc::clone(&self.watch_events)
     }
 
     /// 切断通知は I/O を行わず監督スレッドへ渡す。過負荷時は所有権のみ解放する。
@@ -343,11 +411,11 @@ fn supervise(
     components: &[RuntimeImage],
     stop: mpsc::Receiver<()>,
     calls: mpsc::Receiver<Dispatch>,
-    control: (&AtomicBool, &Mutex<Disconnects>),
+    control: (&AtomicBool, &Mutex<Disconnects>, &WatchEventQueue),
     status: &Mutex<SupervisorStatus>,
     handler: Option<&dyn HostCallHandler>,
 ) {
-    let (cancelled, disconnects) = control;
+    let (cancelled, disconnects, watch_events) = control;
     let mut retries = 0;
     loop {
         if cancelled.load(Ordering::Acquire) || stop.try_recv().is_ok() {
@@ -441,6 +509,37 @@ fn supervise(
                             handler,
                             Some(&id),
                         )?;
+                    }
+                }
+                // Workspace 監視通知は送信失敗を worker の再起動に繋げない。
+                //対象が active でなければ単に落ちる。
+                if let Ok(mut queue) = watch_events.lock() {
+                    for _ in 0..MAX_WATCH_EVENTS_PER_POLL {
+                        let Some((extension, payload)) = queue.pop_front() else {
+                            break;
+                        };
+                        if !components.iter().any(|entry| {
+                            entry.image.id == extension
+                                && entry.image.require_dispatch
+                                && worker.active.contains(&extension)
+                        }) {
+                            continue;
+                        }
+                        let _ = worker.request(
+                            Request::Dispatch {
+                                id: extension.clone(),
+                                operation: WORKSPACE_EVENT_OPERATION.into(),
+                                payload,
+                                context: InvocationContext {
+                                    session: "host-internal".into(),
+                                    workspace: "host".into(),
+                                },
+                            },
+                            WATCH_EVENT_TIMEOUT,
+                            Some(cancelled),
+                            handler,
+                            Some(&extension),
+                        );
                     }
                 }
                 if let Ok(call) = calls.try_recv() {

@@ -9,11 +9,12 @@ use client_api::git as git_api;
 use client_api::{
     DocumentCloseResponse, DocumentCreateResponse, DocumentEditResponse, DocumentEncoding,
     DocumentHistoryResponse, DocumentId, DocumentOpenResponse, DocumentSaveResponse, ErrorCode,
-    EventBody, EventEnvelope, FORBIDDEN, FileTreeEntry, FileTreeKind, FileTreeResponse, INTERNAL,
-    INVALID_PATH, INVALID_REQUEST, NOT_FOUND, ProtocolError, RequestBody, RequestEnvelope,
-    ResponseBody, ResponseEnvelope, Revision, SessionId, SnapshotResponse, UNSUPPORTED,
-    WorkspaceCloseResponse, WorkspaceConnectResponse, WorkspaceId, WorkspaceIdentitySnapshot,
-    WorkspaceListResponse, WorkspaceRelativePath, WorkspaceSnapshot, WorkspaceSummary,
+    EventBody, EventEnvelope, EventSequence, FORBIDDEN, FileTreeEntry, FileTreeKind,
+    FileTreeResponse, INTERNAL, INVALID_PATH, INVALID_REQUEST, NOT_FOUND, ProtocolError,
+    RequestBody, RequestEnvelope, ResponseBody, ResponseEnvelope, Revision, SessionId,
+    SnapshotResponse, UNSUPPORTED, WorkspaceCloseResponse, WorkspaceConnectResponse, WorkspaceId,
+    WorkspaceIdentitySnapshot, WorkspaceListResponse, WorkspaceRelativePath, WorkspaceSnapshot,
+    WorkspaceSummary,
 };
 use document_state::{DocumentRegistry, DocumentResource};
 use text::TextEdit;
@@ -114,9 +115,16 @@ pub struct BackendState {
     active_operations: HashMap<WorkspaceId, usize>,
     workspaces: HashMap<WorkspaceId, WorkspaceState>,
     connected_sessions: HashMap<SessionId, WorkspaceId>,
+    /// 拡張イベントの発行を許す、導入済み・有効化済みの拡張 ID。
+    ///
+    /// Host の起動時に確定し、以後は Host の再起動まで変えない。
+    extension_publishers: HashSet<String>,
     next_document_id: u64,
     document_epoch: u128,
 }
+
+/// 拡張イベントの topic の上限。dispatch の操作名と同じ長さの予算。
+pub(crate) const MAX_EXTENSION_TOPIC_BYTES: usize = 256;
 
 pub(crate) struct DispatchOutcome {
     pub(crate) response: ResponseEnvelope,
@@ -450,12 +458,77 @@ impl BackendState {
             active_operations: HashMap::new(),
             workspaces,
             connected_sessions: HashMap::new(),
+            extension_publishers: HashSet::new(),
             next_document_id: 1,
             document_epoch: std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap_or_default()
                 .as_nanos(),
         })
+    }
+
+    /// 拡張イベントの発行・監視購読を許す拡張 ID を登録する。
+    ///
+    /// 対象は Host 起動時に検証済みの、導入済み・有効化済みの拡張だけ。
+    pub fn with_extension_publishers(
+        mut self,
+        publishers: impl IntoIterator<Item = impl Into<String>>,
+    ) -> Self {
+        self.set_extension_publishers(publishers);
+        self
+    }
+
+    pub fn set_extension_publishers(
+        &mut self,
+        publishers: impl IntoIterator<Item = impl Into<String>>,
+    ) {
+        self.extension_publishers = publishers.into_iter().map(Into::into).collect();
+    }
+
+    /// 拡張が発行する汎用イベントを Workspace の event として publish する。
+    ///
+    /// 購読 Session への配信は通常の event と同じく workspace 単位で行われる。
+    /// extension_id が未登録なら拒否する。
+    pub(crate) fn publish_extension_event(
+        &mut self,
+        workspace_id: &WorkspaceId,
+        extension_id: &str,
+        topic: &str,
+        payload: client_api::ExtensionEventPayload,
+    ) -> Result<PublishedEvent, BackendStateError> {
+        if !self.extension_publishers.contains(extension_id) {
+            return Err(BackendStateError::UnknownExtension);
+        }
+        if topic.is_empty() || topic.len() > MAX_EXTENSION_TOPIC_BYTES {
+            return Err(BackendStateError::InvalidExtensionEvent);
+        }
+        self.require_available_workspace(workspace_id)?;
+        let workspace = self
+            .workspaces
+            .get_mut(workspace_id)
+            .ok_or(BackendStateError::WorkspaceNotFound)?;
+        workspace.publish(EventBody::ExtensionEvent {
+            extension_id: extension_id.to_owned(),
+            topic: topic.to_owned(),
+            payload,
+        })
+    }
+
+    /// 拡張の監視購読の対象を検証し、初期 burst の連番の基準を返す。
+    pub(crate) fn require_watch_target(
+        &self,
+        extension_id: &str,
+        workspace_id: &WorkspaceId,
+    ) -> Result<EventSequence, BackendStateError> {
+        if !self.extension_publishers.contains(extension_id) {
+            return Err(BackendStateError::UnknownExtension);
+        }
+        self.require_available_workspace(workspace_id)?;
+        let workspace = self
+            .workspaces
+            .get(workspace_id)
+            .ok_or(BackendStateError::WorkspaceNotFound)?;
+        Ok(workspace.events.watermark())
     }
 
     pub(crate) fn dispatch(
@@ -576,6 +649,26 @@ impl BackendState {
                 Ok((
                     ResponseBody::CreateDirectory(client_api::CreateDirectoryResponse {
                         path: request.path,
+                    }),
+                    vec![event],
+                ))
+            }
+            RequestBody::HostExtensionEvent(request) => {
+                self.require_workspace(session, &request.workspace_id)?;
+                self.require_connected(session)?;
+                let workspace_id = request.workspace_id.clone();
+                let event = self.publish_extension_event(
+                    &workspace_id,
+                    &request.extension_id,
+                    &request.topic,
+                    request.payload,
+                )?;
+                Ok((
+                    ResponseBody::HostExtensionEvent(client_api::HostExtensionEventResponse {
+                        workspace_id,
+                        extension_id: request.extension_id,
+                        topic: request.topic,
+                        event_sequence: event.event.event_sequence,
                     }),
                     vec![event],
                 ))
@@ -954,7 +1047,10 @@ pub(crate) fn protocol_error(error: BackendStateError) -> ProtocolError {
         return ProtocolError::revision_conflict(conflict);
     }
     let code = match error {
-        BackendStateError::WorkspaceNotFound | BackendStateError::DocumentNotFound => NOT_FOUND,
+        BackendStateError::WorkspaceNotFound
+        | BackendStateError::DocumentNotFound
+        | BackendStateError::UnknownExtension => NOT_FOUND,
+        BackendStateError::InvalidExtensionEvent => INVALID_REQUEST,
         BackendStateError::WorkspaceDenied | BackendStateError::DocumentNotAttached => FORBIDDEN,
         BackendStateError::DocumentNotOwner => INVALID_REQUEST,
         BackendStateError::WorkspaceNotConnected

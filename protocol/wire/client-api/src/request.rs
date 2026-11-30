@@ -40,6 +40,8 @@ pub enum RequestBody {
     HostExtensionSetCapability(crate::HostExtensionSetCapabilityRequest),
     #[serde(rename = "host.extensions.dispatch")]
     HostExtensionDispatch(crate::HostExtensionDispatchRequest),
+    #[serde(rename = "host.extensions.event")]
+    HostExtensionEvent(crate::HostExtensionEventRequest),
     #[serde(rename = "terminal")]
     Terminal(crate::TerminalRequest),
     #[serde(rename = "document.relocate")]
@@ -112,6 +114,7 @@ impl RequestBody {
             Self::HostExtensionCapabilities(_) => "host.extensions.capabilities",
             Self::HostExtensionSetCapability(_) => "host.extensions.set_capability",
             Self::HostExtensionDispatch(_) => "host.extensions.dispatch",
+            Self::HostExtensionEvent(_) => "host.extensions.event",
             Self::Terminal(_) => "terminal",
             Self::DocumentRelocate(_) => "document.relocate",
             Self::CreateDirectory(_) => "files.create_directory",
@@ -154,7 +157,9 @@ impl RequestBody {
             | Self::HostWebStatus(_)
             | Self::HostWebStart(_)
             | Self::HostWebStop(_) => capability::HOST_MANAGE,
-            Self::HostExtensionDispatch(_) => capability::EXTENSIONS_EXECUTE,
+            Self::HostExtensionDispatch(_) | Self::HostExtensionEvent(_) => {
+                capability::EXTENSIONS_EXECUTE
+            }
             Self::Terminal(_) => capability::WORKSPACE_TERMINAL,
             Self::HostExtensionSetEnabled(_) | Self::HostExtensionSetCapability(_) => {
                 capability::EXTENSIONS_MANAGE
@@ -207,6 +212,7 @@ impl RequestBody {
             | Self::HostExtensionSetCapability(_)
             | Self::HostExtensionDispatch(_)
             | Self::DocumentRelocate(_) => None,
+            Self::HostExtensionEvent(request) => Some(&request.workspace_id),
             Self::Terminal(request) => Some(request.workspace_id()),
             Self::CreateDirectory(request) => Some(&request.workspace_id),
             Self::DocumentUntitled(request) => Some(&request.workspace_id),

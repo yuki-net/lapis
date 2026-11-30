@@ -40,6 +40,8 @@ pub enum ResponseBody {
     HostExtensionSetCapability(crate::HostExtensionSetCapabilityResponse),
     #[serde(rename = "host.extensions.dispatch")]
     HostExtensionDispatch(crate::HostExtensionDispatchResponse),
+    #[serde(rename = "host.extensions.event")]
+    HostExtensionEvent(crate::HostExtensionEventResponse),
     #[serde(rename = "terminal")]
     Terminal(crate::TerminalResponse),
     #[serde(rename = "document.relocate")]
@@ -114,6 +116,7 @@ impl ResponseBody {
             Self::HostExtensionCapabilities(_) => Some("host.extensions.capabilities"),
             Self::HostExtensionSetCapability(_) => Some("host.extensions.set_capability"),
             Self::HostExtensionDispatch(_) => Some("host.extensions.dispatch"),
+            Self::HostExtensionEvent(_) => Some("host.extensions.event"),
             Self::Terminal(_) => Some("terminal"),
             Self::DocumentRelocate(_) => Some("document.relocate"),
             Self::CreateDirectory(_) => Some("files.create_directory"),
