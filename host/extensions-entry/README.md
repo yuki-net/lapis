@@ -168,7 +168,14 @@ Client は宣言を設定画面と翻訳へ適用する。`lapis.core` を翻訳
   目録での表現は #458 で決定し、manifest の省略可能な `bundled: true` を正とし、
   同梱経路の登録時に目録の `bundled` へ写し、`ExtensionDeclaration` 経由で
   `host.extensions.list` の `bundled` field として Client へ届ける。
-  取り外し拒否の実装は #463。
+- 取り外し拒否は #463 で実装済み。`ExtensionLoader::remove` は目録で `bundled` の入口を
+  `PackageError::Bundled`（機械可読 code: `BUNDLED_EXTENSION`、`PackageError::code()` で取得）で
+  拒否し、承認の取り消し・実体の退避・journal の記録・目録の書き換えのどれも行わない。
+  Host 側（`host/app` の `remove_extension` / 標準入力の `ext-remove`）はこの error を
+  code 付きの文字列としてそのまま返す。設定 UI には削除操作自体が無く、バンドル拡張は
+  バッジ表示のみ（#458）で、削除を試みた場合にだけこの error が画面へ出る。
+  有効化・無効化（`set_enabled`）はバンドル拡張にも許す。トグルであり取り外しではないこと、
+  無効化しても再起動で同梱 package が消えるわけではないことが理由。
 - それ以外の拡張は切り離し可能であり、通常の package として導入・無効化・取り除きができる。
   Git は #446 により Host 非依存へ切り離される。
 - バンドル拡張の `extension.json` / `views.json` / `contributions.json` は、他の拡張と

@@ -599,6 +599,8 @@ impl BackendHost {
     }
 
     /// 導入済み package を取り除く。拡張データは残す。
+    ///
+    /// 同梱拡張（`bundled`）は `BUNDLED_EXTENSION` の code を含む error で拒否される（#463）。
     pub fn remove_extension(&self, id: &str) -> Result<(), String> {
         self.inner.extensions.remove(id)
     }

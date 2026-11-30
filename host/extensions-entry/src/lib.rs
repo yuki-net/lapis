@@ -28,8 +28,9 @@ pub use declaration::{ExtensionDeclaration, ExtensionDeclarations};
 pub use id::{ExtensionPackageId, InvalidExtensionPackageId};
 pub use journal::{JOURNAL_SCHEMA, PendingInstall, PendingOperation, PendingPhase};
 pub use package::{
-    CAPABILITY_PACKAGE_SCHEMA, ExtensionLoader, InstallOutcome, MANIFEST_NAME, PACKAGE_SCHEMA,
-    PackageCapability, PackageError, PackageFile, PackageKind, PackageManifest, VerifiedPackage,
+    BUNDLED_EXTENSION, CAPABILITY_PACKAGE_SCHEMA, ExtensionLoader, InstallOutcome, MANIFEST_NAME,
+    PACKAGE_SCHEMA, PackageCapability, PackageError, PackageFile, PackageKind, PackageManifest,
+    VerifiedPackage,
 };
 pub use permissions::CapabilityApprovals;
 

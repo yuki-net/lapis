@@ -775,16 +775,19 @@ impl SettingsFeature {
 
     /// 一覧の操作欄に同梱バッジを出すか。
     ///
-    /// 同梱拡張は取り外し・無効化の対象外として扱う方針（取り外し拒否自体は #463）で、
-    /// 有効化トグルを出さずバッジだけを表示する。
+    /// 同梱拡張はバッジだけを表示し、操作（トグル・削除）を出さない。取り外しは
+    /// Host 側で `BUNDLED_EXTENSION` として拒否される (#463) ため、この画面には
+    /// 削除操作自体が無い。万一削除が試みられた場合の error は `message` にそのまま出る。
     pub(super) fn bundled_badge_shown(entry: &desktop_client::HostExtension) -> bool {
         entry.bundled
     }
 
     /// 同梱拡張のバッジ。クリックできる操作ではない。
     fn render_bundled_badge(&self, id: &str, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let selector = format!("extension-bundled-{id}");
         div()
-            .id(gpui::SharedString::from(format!("extension-bundled-{id}")))
+            .id(gpui::SharedString::from(selector.clone()))
+            .debug_selector(move || selector.clone())
             .px_3()
             .py_2()
             .rounded(px(4.0))
@@ -810,8 +813,10 @@ impl SettingsFeature {
                 .child(self.t("settings.extensions.read-only"))
                 .into_any_element();
         }
+        let selector = format!("extension-toggle-{id}");
         div()
-            .id(gpui::SharedString::from(format!("extension-toggle-{id}")))
+            .id(gpui::SharedString::from(selector.clone()))
+            .debug_selector(move || selector.clone())
             .px_3()
             .py_2()
             .rounded(px(4.0))
@@ -848,8 +853,10 @@ impl SettingsFeature {
         }
         let id = _id;
         let enabled = _enabled;
+        let selector = format!("extension-toggle-{id}");
         div()
-            .id(gpui::SharedString::from(format!("extension-toggle-{id}")))
+            .id(gpui::SharedString::from(selector.clone()))
+            .debug_selector(move || selector.clone())
             .px_3()
             .py_2()
             .rounded(px(4.0))
