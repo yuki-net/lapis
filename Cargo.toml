@@ -31,6 +31,7 @@ members = [
     # 移したため、ここには載らない（`protocol/types/*` の glob でメンバーになる）。
     "extensions/git/adapter",
     "extensions/git/contract",
+    "extensions/git/native",
     "extensions/git/state",
     "extensions/git/ui",
 ]

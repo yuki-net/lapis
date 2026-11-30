@@ -18,6 +18,29 @@ use crate::HostInner;
 pub(crate) const GIT_CONTRACT: &str = "lapis.git";
 pub(crate) const GIT_CONTRACT_VERSION: &str = "1.0.0";
 
+/// git 拡張が宣言する能力。wire の `workspace.git.read` / `workspace.git.write` が
+/// 拡張単位の承認へ写像される (#446 part 3)。読み取り操作と書き込み操作で分ける。
+pub(crate) const GIT_READ_CAPABILITY: &str = "workspace.git.read";
+pub(crate) const GIT_WRITE_CAPABILITY: &str = "workspace.git.write";
+pub(crate) const GIT_CAPABILITY_VERSION: &str = "1.0.0";
+
+/// git.v1.* 操作が必要とする能力。承認されていない操作は dispatch されない。
+/// 書き込み操作は「承認済みコマンド実行」として扱う。
+pub(crate) fn required_capability(operation: &str) -> Option<&'static str> {
+    match operation {
+        "git.v1.repositories"
+        | "git.v1.status"
+        | "git.v1.diff"
+        | "git.v1.worktrees"
+        | "git.v1.worktree" => Some(GIT_READ_CAPABILITY),
+        "git.v1.action"
+        | "git.v1.create_worktree"
+        | "git.v1.import_file"
+        | "git.v1.discard_worktree" => Some(GIT_WRITE_CAPABILITY),
+        _ => None,
+    }
+}
+
 /// dispatch の error payload が契約する kind。client へは固定文言だけを返す。
 #[derive(Deserialize)]
 struct GitErrorKind {
@@ -33,6 +56,7 @@ fn safe_git_error(message: &str) -> BackendStateError {
         Some("not_repository") => "Git repository not found",
         Some("conflict") => "Git operation conflicts with current state",
         Some("invalid_output") => "Git returned invalid output",
+        Some("forbidden") => "Git operation is not approved",
         _ => "Git command failed",
     };
     BackendStateError::Operation(text.to_owned())
@@ -92,6 +116,7 @@ mod tests {
                 r#"{"kind":"invalid_output"}"#,
                 "Git returned invalid output",
             ),
+            (r#"{"kind":"forbidden"}"#, "Git operation is not approved"),
             ("/secret/path not a git repository", "Git command failed"),
             ("not json at all", "Git command failed"),
         ];
@@ -102,5 +127,30 @@ mod tests {
             assert_eq!(text, expected);
             assert!(!text.contains("/secret/path"));
         }
+    }
+
+    #[test]
+    fn git_operations_map_to_read_or_write_capability() {
+        // 読み取り操作は workspace.git.read、書き込み操作は workspace.git.write。
+        for operation in [
+            "git.v1.repositories",
+            "git.v1.status",
+            "git.v1.diff",
+            "git.v1.worktrees",
+            "git.v1.worktree",
+        ] {
+            assert_eq!(required_capability(operation), Some(GIT_READ_CAPABILITY));
+        }
+        for operation in [
+            "git.v1.action",
+            "git.v1.create_worktree",
+            "git.v1.import_file",
+            "git.v1.discard_worktree",
+        ] {
+            assert_eq!(required_capability(operation), Some(GIT_WRITE_CAPABILITY));
+        }
+        // git.v1 以外（lapis.system.* など）は能力を要求しない。
+        assert_eq!(required_capability("lapis.system.workspace_event"), None);
+        assert_eq!(required_capability("echo.v1.echo"), None);
     }
 }

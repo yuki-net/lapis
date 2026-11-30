@@ -76,6 +76,33 @@ class TestPathRouting(unittest.TestCase):
         ):
             self.assertEqual(jobs_for_paths([path]), expected, path)
 
+    def test_git_native_package_runs_repository_rust_core_and_the_extensions_route(self):
+        """#446 part 3 の git 拡張 native package。native image のビルドと e2e は
+        extensions route が持ち、宣言の検査は repository が持つ。"""
+        expected = {"repository", "rust_core", "extensions"}
+        for path in (
+            "extensions/git/native/src/lib.rs",
+            "extensions/git/native/Cargo.toml",
+            "extensions/git/native/extension.json",
+            "extensions/git/native-build.json",
+        ):
+            self.assertEqual(jobs_for_paths([path]), expected, path)
+
+    def test_git_extension_tests_run_the_extensions_route_alongside_their_crates(self):
+        """実 git 拡張を使う e2e / worktree 統合テストは extensions route で実行する。
+        Own crate の route はそのまま残す（fixture が無い環境では実 git を実行しない）。"""
+        self.assertEqual(
+            jobs_for_paths(["host/app/tests/git_extension_e2e.rs"]),
+            {"host", "extensions"},
+        )
+        self.assertEqual(
+            jobs_for_paths(["apps/desktop/app/tests/git_extension_worktrees.rs"]),
+            {"desktop", "extensions"},
+        )
+        # それ以外の host / desktop の test は extensions route を起こさない。
+        self.assertEqual(jobs_for_paths(["host/app/tests/extensions.rs"]), {"host"})
+        self.assertEqual(jobs_for_paths(["apps/desktop/app/tests/project_conversations.rs"]), {"desktop"})
+
     def test_new_extension_paths_run_repository_and_all_rust_surfaces(self):
         """拡張の事前登録がなくても、コードと宣言・アセットを検証する。"""
         expected = {"repository", "rust_core", "host", "desktop", "web", "extensions"}

@@ -3234,6 +3234,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "git-extension-native"
+version = "0.1.0"
+dependencies = [
+ "editor-core",
+ "extension-native-api",
+ "git",
+ "local-git",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "git-state"
 version = "0.1.0"
 dependencies = [
@@ -4974,10 +4987,13 @@ version = "0.1.0"
 name = "lapis"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "client-api",
  "desktop-client",
  "desktop-ui",
+ "ed25519-dalek",
  "editor-core",
+ "extension-runtime",
  "futures-channel",
  "getrandom 0.3.4",
  "git-state",
@@ -4990,7 +5006,9 @@ dependencies = [
  "remote",
  "reqwest",
  "rfd",
+ "serde_json",
  "settings",
+ "sha2 0.10.9",
  "sysinfo",
  "tempfile",
  "terminal-state",
@@ -5000,6 +5018,7 @@ dependencies = [
  "workbench",
  "workspace",
  "zeroize",
+ "zip",
 ]
 
 [[package]]

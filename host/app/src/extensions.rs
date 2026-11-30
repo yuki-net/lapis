@@ -70,6 +70,17 @@ fn declares_pty_contract(package: &extensions_entry::VerifiedPackage) -> bool {
     })
 }
 
+/// git 拡張（`lapis.git` 契約を宣言した package）かを判定する (#446 part 3)。
+fn declares_git_contract(package: &extensions_entry::VerifiedPackage) -> bool {
+    let version = semver::Version::parse(crate::git_bridge::GIT_CONTRACT_VERSION)
+        .expect("valid contract version");
+    package.manifest.requires.iter().any(|requirement| {
+        requirement.contract.as_str() == crate::git_bridge::GIT_CONTRACT
+            && requirement.minimum.cmp_precedence(&version).is_le()
+            && requirement.maximum.cmp_precedence(&version).is_ge()
+    })
+}
+
 impl StartupContribution {
     pub(crate) fn available(&self, active: &[String]) -> bool {
         !self.requires_runtime || active.contains(&self.payload.extension_id)
@@ -451,14 +462,21 @@ impl HostExtensions {
         development: bool,
     ) -> Self {
         // 実行可能な worker の handshake を確認した場合にだけ、その実行契約を提供する。
+        // 開発モードでは環境変数 LAPIS_DEV_EXTENSION_HOST で worker の実行ファイルを
+        // 指定できる（cargo test の実行ファイルとなりディレクトリが異なる環境用。
+        // 本番モードでは現在の実行ファイルと同じディレクトリだけを見る）。
         let worker = directory
-            .and_then(|_| std::env::current_exe().ok())
-            .and_then(|exe| {
-                exe.parent().map(|parent| {
-                    parent.join(format!(
-                        "lapis-extension-host{}",
-                        std::env::consts::EXE_SUFFIX
-                    ))
+            .and_then(|_| {
+                if development && let Some(path) = std::env::var_os("LAPIS_DEV_EXTENSION_HOST") {
+                    return Some(std::path::PathBuf::from(path));
+                }
+                std::env::current_exe().ok().and_then(|exe| {
+                    exe.parent().map(|parent| {
+                        parent.join(format!(
+                            "lapis-extension-host{}",
+                            std::env::consts::EXE_SUFFIX
+                        ))
+                    })
                 })
             })
             .filter(|path| path.is_file())
@@ -653,28 +671,59 @@ impl HostExtensions {
             .map(|(id, _)| id.clone())
     }
 
-    /// 起動時に検証した package の能力承認を毎回照合する。
-    #[cfg(windows)]
-    pub(crate) fn pty_approved(&self, id: &str) -> Result<bool, String> {
+    /// 起動時に検証した package の能力承認を毎回照合する。既定では一切承認しない。
+    pub(crate) fn capability_granted(
+        &self,
+        id: &str,
+        capability: &extensions_entry::PackageCapability,
+    ) -> Result<bool, String> {
         let packages = self
             .runtime_packages
             .lock()
             .map_err(|error| error.to_string())?;
         let package = packages.get(id).ok_or("実行中の拡張がありません")?;
-        if !declares_pty_contract(package) {
+        let directory = self
+            .permissions_directory
+            .as_ref()
+            .ok_or("拡張の状態ディレクトリがありません")?;
+        extensions_entry::CapabilityApprovals::new(directory.clone())
+            .is_granted(package, capability)
+            .map_err(|error| error.to_string())
+    }
+
+    /// git 拡張の能力承認。wire の `workspace.git.read` / `workspace.git.write` に対応する (#446 part 3)。
+    pub(crate) fn git_capability_granted(
+        &self,
+        id: &str,
+        capability: &str,
+    ) -> Result<bool, String> {
+        let capability = extensions_entry::PackageCapability {
+            id: ContractId::try_new(capability).map_err(|error| error.to_string())?,
+            version: semver::Version::parse(crate::git_bridge::GIT_CAPABILITY_VERSION)
+                .expect("valid capability version"),
+        };
+        self.capability_granted(id, &capability)
+    }
+
+    /// 起動時に検証した package の能力承認を毎回照合する。
+    #[cfg(windows)]
+    pub(crate) fn pty_approved(&self, id: &str) -> Result<bool, String> {
+        let declares_pty = {
+            let packages = self
+                .runtime_packages
+                .lock()
+                .map_err(|error| error.to_string())?;
+            let package = packages.get(id).ok_or("実行中の拡張がありません")?;
+            declares_pty_contract(package)
+        };
+        if !declares_pty {
             return Ok(false);
         }
         let capability = extensions_entry::PackageCapability {
             id: ContractId::try_new("process.pty").expect("valid capability"),
             version: semver::Version::new(1, 0, 0),
         };
-        let directory = self
-            .permissions_directory
-            .as_ref()
-            .ok_or("拡張の状態ディレクトリがありません")?;
-        extensions_entry::CapabilityApprovals::new(directory.clone())
-            .is_granted(package, &capability)
-            .map_err(|error| error.to_string())
+        self.capability_granted(id, &capability)
     }
 
     #[cfg(windows)]
@@ -694,15 +743,18 @@ impl HostExtensions {
     }
 
     /// 検証済みの導入 package が宣言した能力だけを承認・取消する。
-    #[cfg(windows)]
-    pub(crate) fn set_pty_approval(
+    /// 能力の宣言と承認は別で、未承認が既定。package が変われば再承認が必要。
+    pub(crate) fn set_capability_approval(
         &self,
         id: &str,
+        capability: &str,
+        version: &str,
         granted: bool,
         expected_digest: &str,
     ) -> Result<(), String> {
         let id = ExtensionPackageId::try_new(id).map_err(|error| error.to_string())?;
-        let capability_id = ContractId::try_new("process.pty").expect("valid capability");
+        let capability_id = ContractId::try_new(capability).map_err(|error| error.to_string())?;
+        let version = semver::Version::parse(version).map_err(|error| error.to_string())?;
         if !granted {
             return self.revoke_capability(&id, &capability_id);
         }
@@ -714,16 +766,56 @@ impl HostExtensions {
         if package.manifest_digest() != expected_digest {
             return Err("Extension changed; review permissions again".into());
         }
-        if !declares_pty_contract(&package) {
-            return Err("PTY v1 契約が宣言されていません".into());
-        }
         let capability = extensions_entry::PackageCapability {
             id: capability_id,
-            version: semver::Version::new(1, 0, 0),
+            version,
         };
+        // 宣言されていない能力は承認できない（manifest の capabilities が正本）。
+        if !package
+            .manifest
+            .capabilities
+            .iter()
+            .any(|declared| declared.id == capability.id && declared.version == capability.version)
+        {
+            return Err("宣言されていない能力です".into());
+        }
         extensions_entry::CapabilityApprovals::new(catalog.root().to_owned())
             .set(&package, &capability, granted)
             .map_err(|error| error.to_string())
+    }
+
+    /// 検証済みの導入 package が宣言した能力だけを承認・取消する。
+    #[cfg(windows)]
+    pub(crate) fn set_pty_approval(
+        &self,
+        id: &str,
+        granted: bool,
+        expected_digest: &str,
+    ) -> Result<(), String> {
+        let id = ExtensionPackageId::try_new(id).map_err(|error| error.to_string())?;
+        // 取消は package を読めなくてもできるため先に実行する（従来どおり）。
+        if !granted {
+            return self.revoke_capability(
+                &id,
+                &ContractId::try_new("process.pty").expect("valid capability"),
+            );
+        }
+        let loader = self.loader()?;
+        let mut catalog = self.catalog_mut()?;
+        let package = loader
+            .load_installed(&mut catalog, &id)
+            .map_err(|error| error.to_string())?;
+        if !declares_pty_contract(&package) {
+            return Err("PTY v1 契約が宣言されていません".into());
+        }
+        drop(catalog);
+        self.set_capability_approval(
+            id.as_str(),
+            "process.pty",
+            "1.0.0",
+            granted,
+            expected_digest,
+        )
     }
 
     pub(crate) fn revoke_capability(
@@ -759,16 +851,31 @@ impl HostExtensions {
             .inspect_installed(&mut catalog, &id)
             .map_err(|error| error.to_string())?;
         let approvals = extensions_entry::CapabilityApprovals::new(catalog.root().to_owned());
+        #[cfg(windows)]
+        let pty_supported = self.supports_pty;
+        #[cfg(not(windows))]
+        let pty_supported = false;
         let mut capabilities = Vec::new();
         for capability in &package.manifest.capabilities {
-            #[cfg(windows)]
-            let supported = self.supports_pty
-                && loader.is_compatible(&package)
-                && capability.id.as_str() == "process.pty"
-                && capability.version == semver::Version::new(1, 0, 0)
-                && declares_pty_contract(&package);
-            #[cfg(not(windows))]
-            let supported = false;
+            // この Host が提供できる能力だけ supported になる。git 能力は git 拡張
+            // （lapis.git 契約を宣言した package）に対して OS に依らず提供する (#446 part 3)。
+            let supported = match capability.id.as_str() {
+                "process.pty" => {
+                    pty_supported
+                        && loader.is_compatible(&package)
+                        && capability.version == semver::Version::new(1, 0, 0)
+                        && declares_pty_contract(&package)
+                }
+                crate::git_bridge::GIT_READ_CAPABILITY
+                | crate::git_bridge::GIT_WRITE_CAPABILITY => {
+                    loader.is_compatible(&package)
+                        && capability.version
+                            == semver::Version::parse(crate::git_bridge::GIT_CAPABILITY_VERSION)
+                                .expect("valid capability version")
+                        && declares_git_contract(&package)
+                }
+                _ => false,
+            };
             capabilities.push(client_api::HostExtensionCapability {
                 id: capability.id.as_str().to_owned(),
                 version: capability.version.to_string(),
@@ -1301,6 +1408,144 @@ mod tests {
         assert!(
             extensions
                 .declares_dispatch("dev.example.dispatch")
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn git_capabilities_default_to_unapproved_and_follow_extension_approval() {
+        use sha2::Digest as _;
+        use std::io::Write as _;
+
+        let state = tempfile::tempdir().unwrap();
+        let mut contracts = HostContracts::current();
+        for name in [
+            extension_runtime::LIFECYCLE_CONTRACT,
+            extension_runtime::DISPATCH_CONTRACT,
+            crate::git_bridge::GIT_CONTRACT,
+        ] {
+            contracts.add_version(
+                ContractId::try_new(name).unwrap(),
+                semver::Version::new(1, 0, 0),
+            );
+        }
+        let mut extensions = HostExtensions::load_with_development(Some(state.path()), true);
+        extensions.loader = Loader::Ready(
+            ExtensionLoader::new(TrustedKeys::repository().unwrap(), contracts)
+                .allow_unsigned_local_development(),
+        );
+        // git 拡張の package。schema 2 で能力を宣言する（署名なしの開発 package）。
+        let component = b"fixture component";
+        let manifest = serde_json::json!({
+            "schema": 2, "kind": "extension", "id": "lapis.git", "version": "1.0.0",
+            "requires": [
+                {"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"},
+                {"contract": extension_runtime::LIFECYCLE_CONTRACT, "minimum": "1.0.0", "maximum": "1.0.0"},
+                {"contract": extension_runtime::DISPATCH_CONTRACT, "minimum": "1.0.0", "maximum": "1.0.0"},
+                {"contract": crate::git_bridge::GIT_CONTRACT, "minimum": "1.0.0", "maximum": "1.0.0"},
+            ],
+            "capabilities": [
+                {"id": crate::git_bridge::GIT_READ_CAPABILITY, "version": "1.0.0"},
+                {"id": crate::git_bridge::GIT_WRITE_CAPABILITY, "version": "1.0.0"},
+            ],
+            "files": [{"path": "extension.wasm", "sha256": format!("{:x}", sha2::Sha256::digest(component))}],
+        });
+        let path = state.path().join("git.lapis");
+        let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+        let options = zip::write::SimpleFileOptions::default();
+        zip.start_file("manifest.json", options).unwrap();
+        zip.write_all(&serde_json::to_vec(&manifest).unwrap())
+            .unwrap();
+        zip.start_file("extension.wasm", options).unwrap();
+        zip.write_all(component).unwrap();
+        zip.finish().unwrap();
+        extensions.install(&path, true).unwrap();
+        let (_, _, _, runtime_ids, failures, _) = extensions.startup_components();
+        assert!(failures.is_empty(), "{failures:?}");
+        assert_eq!(runtime_ids, ["lapis.git"]);
+        assert_eq!(extensions.git_extension_id().as_deref(), Some("lapis.git"));
+
+        // 未承認が既定。wire の workspace.git.read / write は拡張の能力承認へ写像される。
+        assert!(
+            !extensions
+                .git_capability_granted("lapis.git", crate::git_bridge::GIT_READ_CAPABILITY)
+                .unwrap()
+        );
+        assert!(
+            !extensions
+                .git_capability_granted("lapis.git", crate::git_bridge::GIT_WRITE_CAPABILITY)
+                .unwrap()
+        );
+        let listed = extensions.capabilities("lapis.git").unwrap();
+        assert_eq!(listed.capabilities.len(), 2);
+        for capability in &listed.capabilities {
+            assert!(
+                capability.supported,
+                "git 拡張には git 能力を提供する: {capability:?}"
+            );
+            assert!(!capability.approved);
+        }
+        let digest = listed.manifest_digest.clone();
+
+        // 承認は検証済み manifest の digest に結び付く。違う digest は拒否する。
+        assert!(
+            extensions
+                .set_capability_approval(
+                    "lapis.git",
+                    crate::git_bridge::GIT_READ_CAPABILITY,
+                    crate::git_bridge::GIT_CAPABILITY_VERSION,
+                    true,
+                    "0".repeat(64).as_str(),
+                )
+                .is_err()
+        );
+        extensions
+            .set_capability_approval(
+                "lapis.git",
+                crate::git_bridge::GIT_READ_CAPABILITY,
+                crate::git_bridge::GIT_CAPABILITY_VERSION,
+                true,
+                &digest,
+            )
+            .unwrap();
+        assert!(
+            extensions
+                .git_capability_granted("lapis.git", crate::git_bridge::GIT_READ_CAPABILITY)
+                .unwrap()
+        );
+        assert!(
+            !extensions
+                .git_capability_granted("lapis.git", crate::git_bridge::GIT_WRITE_CAPABILITY)
+                .unwrap(),
+            "承認は能力ごとに独立する"
+        );
+        let listed = extensions.capabilities("lapis.git").unwrap();
+        let read = listed
+            .capabilities
+            .iter()
+            .find(|capability| capability.id == crate::git_bridge::GIT_READ_CAPABILITY)
+            .unwrap();
+        assert!(read.approved);
+
+        // 取消も能力単位で動く。
+        extensions
+            .set_capability_approval(
+                "lapis.git",
+                crate::git_bridge::GIT_READ_CAPABILITY,
+                crate::git_bridge::GIT_CAPABILITY_VERSION,
+                false,
+                &digest,
+            )
+            .unwrap();
+        assert!(
+            !extensions
+                .git_capability_granted("lapis.git", crate::git_bridge::GIT_READ_CAPABILITY)
+                .unwrap()
+        );
+        // 宣言していない能力は承認できない。
+        assert!(
+            extensions
+                .set_capability_approval("lapis.git", "process.pty", "1.0.0", true, &digest,)
                 .is_err()
         );
     }
