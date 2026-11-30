@@ -192,7 +192,7 @@ fn terminal_uses_declared_settings_and_falls_back_to_previous_values(
     let extensions = settings.extension_contributions();
     let generation = extensions.begin_reload();
     let declaration: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../../../extensions/terminal/contributions.json"
+        "../../../../../host/bundled/terminal/contributions.json"
     ))
     .unwrap();
     extensions.apply(generation, serde_json::from_value(serde_json::json!({

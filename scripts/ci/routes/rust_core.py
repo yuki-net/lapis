@@ -3,6 +3,7 @@
 import sys
 
 from scripts.ci.model import PYTHON_VERSION, Route, Step
+from scripts.extensions.check import BUNDLED_SOURCES
 
 RUSTFMT = "rustfmt"
 CLIPPY = "clippy"
@@ -37,7 +38,8 @@ EXTENSION_STEPS = (
     Step("Smoke pty extension", py("-m", "scripts.extensions.smoke_pty")),
     Step(
         "Stage bundled extensions",
-        py("-m", "scripts.extensions.stage", "extensions", "{runner_temp}/lapis-bundled-input",
+        # 宣言の source 根は extensions/（切り離し可能な拡張）と host/bundled/（バンドル拡張、#462）。
+        py("-m", "scripts.extensions.stage", *BUNDLED_SOURCES, "{runner_temp}/lapis-bundled-input",
            "--debug"),
     ),
     Step(

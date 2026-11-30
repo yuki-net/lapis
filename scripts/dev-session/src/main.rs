@@ -146,13 +146,21 @@ fn argument_value(arguments: &[OsString], flag: &str) -> Result<Option<OsString>
     Ok(found)
 }
 
+/// 同梱拡張宣言の source 根。切り離し可能な拡張は `extensions/`、バンドル拡張は
+/// Host 側の `host/bundled/` に置く（#462）。
+const BUNDLED_SOURCES: [&str; 2] = ["extensions", "host/bundled"];
+
 fn prepare_extensions(
     root: &Path,
     session: &Path,
     hosts: &Path,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let extension_root = root.join("extensions");
-    if !extension_root.is_dir() {
+    let extension_roots: Vec<PathBuf> = BUNDLED_SOURCES
+        .iter()
+        .map(|name| root.join(name))
+        .filter(|path| path.is_dir())
+        .collect();
+    if extension_roots.is_empty() {
         // テスト用の隔離 worktree には拡張ソースが無い。Client が空の保存先を
         // 参照できるようディレクトリだけを用意する。
         fs::create_dir_all(hosts)?;
@@ -167,10 +175,14 @@ fn prepare_extensions(
         .into());
     }
     let python = if cfg!(windows) { "python" } else { "python3" };
-    let status = Command::new(python)
+    let mut command = Command::new(python);
+    command
         .current_dir(root)
-        .args(["-m", "scripts.extensions.dev_bundle"])
-        .arg(&extension_root)
+        .args(["-m", "scripts.extensions.dev_bundle"]);
+    for extension_root in &extension_roots {
+        command.arg(extension_root);
+    }
+    let status = command
         .arg(session)
         .arg(root.join("target/dev-bundled-components"))
         .arg("--hosts")

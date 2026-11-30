@@ -71,6 +71,9 @@ PATH_RULES = [
     (["host/transport/web/"], {"rust_core", "host", "desktop", "web"}),
     (["host/transport/"], {"rust_core", "host", "desktop"}),
     (["host/application/"], {"rust_core", "host", "desktop"}),
+    # バンドル拡張の同梱 package 宣言（#462 で host/bundled/ へ集約）。stage/package の
+    # 検証に加え、Client の表示・設定宣言を読む test があるため広く検証する。
+    (["host/bundled/"], {"repository", "rust_core", "host", "desktop", "web", "extensions"}),
     # 上記より狭い規則に当たらない Host 配下（削除された crate の path を
     # 含む）。未分類のままにすると全 job が走るため、Host の面へ割り当てる。
     (["host/"], {"rust_core", "host", "desktop"}),
@@ -90,20 +93,9 @@ PATH_RULES = [
     (["clients/transport/"], {"rust_core", "host", "desktop", "web"}),
 
     # Extensions。
-    # Terminal の契約は protocol/types/terminal へ移したため、新 path は
-    # protocol/types/ の規則（同じ面）に当たる。ここは移設前の path の
-    # 削除差分を同じ面へ割り当てるために残す。
-    # Terminal 拡張は役割ごとに影響する surface が異なるため、契約と実装を
-    # 分ける（実装は PTY を含み wasm でビルドしない）。Terminal の host/adapter の
-    # 実装は host/adapters/terminal/ へ移したため、その規則は Host 側にある。
-    (["extensions/terminal/contract/"], {"rust_core", "host", "desktop", "web"}),
-    # Terminal の client 側 crate（state/ui/renderer/portable-renderer）は
-    # workbench/terminal/ へ移した（#461）。移設前の path は削除差分として現れるため、
-    # 新 path と同じ面へ割り当てる。
-    (["extensions/terminal/state/", "extensions/terminal/ui/",
-      "extensions/terminal/renderer/", "extensions/terminal/portable-renderer/"],
-     {"rust_core", "host", "desktop", "web"}),
-    (["extensions/terminal/README.md"], {"rust_core", "host", "desktop"}),
+    # Terminal 拡張の契約は protocol/types/terminal、client 側 crate は
+    # workbench/terminal/、Host 側実装は host/adapters/terminal/ へ移し（#459-#461）、
+    # 同梱 package 宣言は host/bundled/ へ移した（#462）。それぞれの新 path の規則に当たる。
     # Git の Host 実装は adapter（infrastructure）として extensions 配下へ
     # 移した。契約と異なり Client の wasm ではビルドしない。
     (["extensions/git/adapter/"],

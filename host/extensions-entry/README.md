@@ -172,8 +172,9 @@ Client は宣言を設定画面と翻訳へ適用する。`lapis.core` を翻訳
 - それ以外の拡張は切り離し可能であり、通常の package として導入・無効化・取り除きができる。
   Git は #446 により Host 非依存へ切り離される。
 - バンドル拡張の `extension.json` / `views.json` / `contributions.json` は、他の拡張と
-  同じスキーマ・同じ登録経路で扱う。`extensions/terminal/extension.json` は `"bundled": true`
-  を持ち、`scripts/extensions/package.py` が署名対象の manifest へ写す。
+  同じスキーマ・同じ登録経路で扱う。宣言は Host 側の `host/bundled/<name>/` に置き（#462）、
+  `host/bundled/terminal/extension.json` は `"bundled": true` を持ち、
+  `scripts/extensions/package.py` が署名対象の manifest へ写す。
 
 ## 中断時の回復
 

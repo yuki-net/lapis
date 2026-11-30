@@ -22,10 +22,11 @@ Ed25519 seed を file から読む。秘密鍵を repository や package に含�
 発行者公開鍵は Host 管理者が信頼鍵一覧へ明示的に追加する。読み込み時の厳密な manifest・
 署名・ハッシュ・互換性の検証は Host が行う。
 
-同梱拡張は `extensions/<name>/extension.json` の存在で自動発見し、repository check で
-package 作成を検証する。まだ package 化していない既存のディレクトリは対象にしない。
+同梱拡張は source 根（`extensions/` と `host/bundled/`。バンドル拡張の宣言は #462 で
+Host 側の `host/bundled/` へ集約）の `<name>/extension.json` の存在で自動発見し、
+repository check で package 作成を検証する。まだ package 化していない既存のディレクトリは対象にしない。
 
-リリース時は `python -m scripts.extensions.bundle extensions <同梱先>` で発見した拡張を
+リリース時は `python -m scripts.extensions.bundle <staging 済み入力> <同梱先>` で発見した拡張を
 リリース署名鍵で署名する。署名鍵はリリース処理と同じ `LAPIS_RELEASE_SIGNING_KEY` の
 ファイルから読み、配布物には含めない。Host は通常の外部拡張と同じ検証を通して初回導入する。
 
@@ -36,4 +37,4 @@ package 作成を検証する。まだ package 化していない既存のディ
 `extension.json` に `"bundled": true` を追加すると、署名対象の `manifest.json` に
 `"bundled": true` が記録される（#458）。値は `true` だけを受理し、省略時は `false`。
 Host は同梱経路での導入時だけこの宣言を目録へ反映し、ストア一覧でバッジ表示する。
-現在は `extensions/terminal/extension.json` が同梱拡張としてこの宣言を持つ。
+現在は `host/bundled/terminal/extension.json` が同梱拡張としてこの宣言を持つ（#462）。
