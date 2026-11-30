@@ -50,6 +50,62 @@ class PackageTests(unittest.TestCase):
             self.assertEqual((output / "terminal" / "native/windows-x86_64.dll").read_bytes(), b"native")
             self.assertEqual((output / "terminal" / "views.json").read_text(), "{}")
 
+    def test_stage_builds_native_only_extension_from_native_manifest(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, output, target = root / "extensions", root / "staged", root / "target"
+            # native/extension.json + native/Cargo.toml + native-build.json の
+            # native-only 拡張（extensions/git/native と同じ形）。
+            native = source / "git" / "native"
+            native.mkdir(parents=True)
+            (native / "extension.json").write_text(json.dumps({
+                "id": "lapis.git", "version": "1.0.0",
+                "requires": [{"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
+                "capabilities": [{"id": "workspace.git.read", "version": "1.0.0"}],
+                "files": ["extension.wasm"]
+            }), encoding="utf-8")
+            (native / "Cargo.toml").write_text("", encoding="utf-8")
+            (source / "git" / "native-build.json").write_text('{"manifest":"native/Cargo.toml"}', encoding="utf-8")
+            artifact = target / "debug" / "git_extension_native.dll"
+            artifact.parent.mkdir(parents=True)
+            artifact.write_bytes(b"native")
+            with patch("scripts.extensions.stage.sys.platform", "win32"), \
+                 patch("scripts.extensions.stage.platform.machine", return_value="AMD64"), \
+                 patch("scripts.extensions.stage.subprocess.run") as build:
+                build.return_value.stdout = json.dumps({"reason": "compiler-artifact", "manifest_path": str(native / "Cargo.toml"), "target": {"kind": ["cdylib"]}, "filenames": [str(artifact)]})
+                self.assertEqual(stage(source, output, target, release=False), ["lapis.git"])
+            definition = json.loads((output / "git" / "extension.json").read_text(encoding="utf-8"))
+            self.assertEqual(definition["id"], "lapis.git")
+            self.assertEqual(definition["files"], ["native/windows-x86_64.dll"])
+            self.assertIn("lapis.extension.native-abi", [item["contract"] for item in definition["requires"]])
+            self.assertEqual(definition["capabilities"], [{"id": "workspace.git.read", "version": "1.0.0"}])
+            self.assertEqual((output / "git" / "native" / "windows-x86_64.dll").read_bytes(), b"native")
+
+    def test_stage_skips_native_only_extension_on_other_platforms(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, output, target = root / "extensions", root / "staged", root / "target"
+            native = source / "git" / "native"
+            native.mkdir(parents=True)
+            (native / "extension.json").write_text(json.dumps({
+                "id": "lapis.git", "version": "1.0.0",
+                "requires": [{"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
+                "files": ["extension.wasm"]
+            }), encoding="utf-8")
+            (native / "Cargo.toml").write_text("", encoding="utf-8")
+            (source / "git" / "native-build.json").write_text('{"manifest":"native/Cargo.toml"}', encoding="utf-8")
+            data = source / "language"
+            data.mkdir()
+            (data / "extension.json").write_text(json.dumps({
+                "id": "example.language", "version": "1.0.0",
+                "requires": [{"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
+                "files": ["data.json"]
+            }), encoding="utf-8")
+            (data / "data.json").write_text("{}", encoding="utf-8")
+            with patch("scripts.extensions.stage.sys.platform", "linux2"):
+                self.assertEqual(stage(source, output, target, release=False), ["example.language"])
+            self.assertFalse((output / "git").exists())
+
     def test_stage_discovers_data_and_wasm_components(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

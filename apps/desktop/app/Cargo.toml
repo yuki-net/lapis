@@ -37,6 +37,13 @@ editor-core = { path = "../../../protocol/types/editor-core" }
 workbench = { path = "../../../protocol/types/workbench" }
 workspace = { path = "../../../protocol/types/workspace" }
 tempfile.workspace = true
+# git 拡張の e2e fixture（署名済み package の組み立て）を tests/git_extension_worktrees.rs が使う。
+base64 = "0.22"
+ed25519-dalek = "3"
+extension-runtime = { path = "../../../host/adapters/extension-runtime", default-features = false }
+sha2.workspace = true
+serde_json.workspace = true
+zip = { version = "9.5.1", default-features = false, features = ["deflate-flate2"] }
 
 [build-dependencies]
 winresource.workspace = true

@@ -66,6 +66,60 @@ STEPS = (
             "Cargo.toml", "Cargo.lock", ".cargo/",
         ),
     ),
+    # git 拡張（#446 part 3）。native image をビルドし、Host + git 拡張の end-to-end と
+    # 実 git worktree を使う統合テストをここでだけ実行する（host / desktop route は
+    # fixture が無いため実 git を実行しない）。環境変数は {root} で絶対 path に展開する
+    # （テストバイナリの作業ディレクトリは crate ディレクトリのため）。
+    Step(
+        "Build git extension native image",
+        ["cargo", "build", "--locked", "-p", "git-extension-native",
+         "--target-dir", "target/git-extension"],
+        timeout_minutes=15,
+        paths=(
+            "extensions/git/",
+            "protocol/types/git/", "protocol/types/editor-core/",
+            "protocol/extension-api/native/",
+            "host/adapters/fs/",
+            "Cargo.toml", "Cargo.lock", ".cargo/",
+        ),
+    ),
+    Step(
+        "Test git extension native unit",
+        ["cargo", "test", "--locked", "-p", "git-extension-native"],
+        paths=("extensions/git/native/",),
+    ),
+    Step(
+        "Test git extension e2e (host)",
+        ["cargo", "test", "--locked", "-p", "host", "--test", "git_extension_e2e"],
+        timeout_minutes=20,
+        env={
+            "LAPIS_GIT_EXTENSION_DLL": "{root}/target/git-extension/debug/git_extension_native.dll",
+            "LAPIS_DEV_EXTENSION_HOST": "{root}/target/debug/lapis-extension-host.exe",
+        },
+        paths=(
+            "host/app/tests/git_extension_e2e.rs",
+            "host/app/src/",
+            "extensions/git/",
+            "host/adapters/extension-runtime/",
+            "protocol/extension-api/native/",
+            "Cargo.toml", "Cargo.lock", ".cargo/",
+        ),
+    ),
+    Step(
+        "Test git extension worktree integration (desktop)",
+        ["cargo", "test", "--locked", "-p", "lapis", "--test", "git_extension_worktrees"],
+        timeout_minutes=40,
+        env={
+            "LAPIS_GIT_EXTENSION_DLL": "{root}/target/git-extension/debug/git_extension_native.dll",
+            "LAPIS_DEV_EXTENSION_HOST": "{root}/target/debug/lapis-extension-host.exe",
+        },
+        paths=(
+            "apps/desktop/app/tests/git_extension_worktrees.rs",
+            "extensions/git/",
+            "host/",
+            "Cargo.toml", "Cargo.lock", ".cargo/",
+        ),
+    ),
 )
 
 ROUTE = Route(
@@ -73,10 +127,11 @@ ROUTE = Route(
     name="Extensions",
     # 承認済み拡張の native 実行は Windows の Host バイナリと PTY を前提にする。
     runs_on=("windows",),
-    # Host から分離した 10 step（fixture のビルドと native / PTY 検証）。
-    # job の後処理で target/ のキャッシュ保存に数分かかるため、上限は
+    # Host から分離した step 群（fixture のビルドと native / PTY 検証）に加え、
+    # git 拡張の e2e と実 git worktree の統合テスト（desktop crate のビルドを含む）を
+    # 持つ。job の後処理で target/ のキャッシュ保存に数分かかるため、上限は
     # 保存分を含めて決める。
-    timeout_minutes=45,
+    timeout_minutes=90,
     python=PYTHON_VERSION,
     rust=True,
     rust_components="rustfmt, clippy",

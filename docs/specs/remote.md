@@ -239,10 +239,17 @@ Client から見える wire（`git.*` の操作名・DTO・event 名）は変え
 - `workspace.git.read` は読み取り操作（status / repositories / diff / worktrees / 読み取り action）と
   `git.*` event の内容を許可し、`workspace.git.write` は書き込み操作（mutation action /
   worktree 作成・取込・破棄）を許可する。この対応は変えない。
-- これらの capability は拡張単位の承認へ写像される: git 操作は Host が内部で git 拡張へ
-  dispatch するため、Client に `extensions.execute` を与えなくても従来どおり動く。
-  git 拡張自体の実行は「導入済み・有効化済みで `lapis.git` 契約を宣言していること」が承認であり、
-  取り外し・無効化すれば Host の git 機能は止まる（操作は UNSUPPORTED で失敗する）。
+- これらの capability は拡張単位の承認へ写像される (#446 part 3 で実装): git 操作は Host が内部で
+  git 拡張へ dispatch するため、Client に `extensions.execute` を与えなくても従来どおり動く。
+  - git 拡張の package（`extensions/git/native/extension.json`、id `lapis.git`）は能力
+    `workspace.git.read` / `workspace.git.write` を宣言し、承認は `host/extensions-entry` の
+    `CapabilityApprovals` に保存される（既定は未承認。package が変われば再承認が必要）。
+  - `host` の `dispatch_extension` は git 拡張への `git.v1.*` 操作ごとに承認を確認する。
+    読み取り操作は `workspace.git.read`、書き込み操作は `workspace.git.write` を要し、未承認なら
+    `{"kind":"forbidden"}` で拒否する（client には「Git operation is not approved」だけを返す）。
+    書き込み操作の承認は「承認済みコマンド実行」の意味を持つ。
+  - git 拡張自体の実行は「導入済み・有効化済みで `lapis.git` 契約を宣言していること」が承認であり、
+    取り外し・無効化すれば Host の git 機能は止まる（操作は UNSUPPORTED で失敗する）。
 - `git.*` event の内容は `workspace.git.read` を持たない Session には従来どおり
   連番を保ったまま伏せる（`backend_handler.rs` の event sink）。
 

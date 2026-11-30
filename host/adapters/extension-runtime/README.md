@@ -13,6 +13,7 @@ native ABI の読み込みは試作段階。Windows x86_64 では、信頼済み
 `lapis.extension.native-abi` v1、ライフサイクル v1、dispatch v1 を要求する package の
 `native/windows-x86_64.dll` を起動時に検証し、別プロセスへ渡す。未署名の開発用 package は
 native コードを実行できない。他の OS・アーキテクチャは未対応。
+この経路を使う最初の拡張は git 拡張（`extensions/git/native/`、id `lapis.git`。#446 part 3）。
 Windows では検証済み bytes を一時 file に固定・再照合し、依存 DLL は system32 から探す。
 これは native コードの OS 操作を制限する sandbox ではなく、実行コードの信頼判断は呼び出し側が担う。
 信頼済み鍵への追加は、その鍵の native 拡張に現在のユーザー権限でのコード実行を許可する。

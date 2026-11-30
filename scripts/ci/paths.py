@@ -33,6 +33,9 @@ PATH_RULES = [
     (["clients/state/"], {"desktop", "rust_core", "web"}),
     (["apps/desktop/persistence/"], {"desktop", "rust_core"}),
     (["apps/launcher/"], {"desktop", "rust_core"}),
+    # 実 git 拡張を使う worktree 統合テスト（#446 part 3）。desktop route と
+    # extensions route の両方で実行する（fixture が無い環境では実 git を実行しない）。
+    (["apps/desktop/app/tests/git_extension_worktrees.rs"], {"desktop", "extensions"}),
     (["apps/desktop/"], {"desktop"}),
     (["clients/ui/"], {"desktop", "web"}),
     # Terminal の client 側 crate は workbench/terminal/ へ移した（#461）。renderer は
@@ -54,6 +57,8 @@ PATH_RULES = [
     # Desktop が直接利用する公開境界は両 surface を検証する。
     (["host/app/Cargo.toml", "host/app/src/lib.rs", "host/app/src/client.rs", "host/app/src/profile.rs"],
      {"host", "desktop"}),
+    # git 拡張の e2e（#446 part 3）。host route と extensions route の両方で実行する。
+    (["host/app/tests/git_extension_e2e.rs"], {"host", "extensions"}),
     (["host/app/"], {"host"}),
 
     # Backend 共通（Host 以外）。
@@ -102,6 +107,10 @@ PATH_RULES = [
     # 実 git を使う統合検証は extensions route 側へ移す（part 3）。
     (["extensions/git/adapter/"],
      {"rust_core", "extensions"}),
+    # git 拡張の native package（実行コード・package 宣言・ビルド定義、#446 part 3）。
+    # native image のビルドと e2e は extensions route が持つ。
+    (["extensions/git/native/", "extensions/git/native-build.json"],
+     {"repository", "rust_core", "extensions"}),
     # 未登録の拡張・宣言・アセットも Client へ影響し得るため、既知の Host
     # 専用箇所以外は広く検証する。native / PTY は extensions route も見る。
     (["extensions/"], {"repository", "rust_core", "host", "desktop", "web", "extensions"}),

@@ -19,7 +19,7 @@ scripts/check_architecture.py は crate 間の依存方向に加え、Desktop La
 | `protocol/types/extension-ui/` | 拡張が公開する UI 宣言の語彙（配置・表示名・アイコン・表示条件、`UiContribution` / `FeatureDescriptor`） | GPUI の View・Entity 生成、表示状態の解決、Feature の実装 |
 | `protocol/wire/client-api/` | request/response/event、revision、認可可能な操作契約 | OS 実装、Client の画面構成 |
 | `protocol/wire/dto/` | Transport 固有の wire DTO | domain の規則、Client の画面構成 |
-| `extensions/git/` | Git 拡張の `contract/` は wire 契約（`protocol/types/git` の DTO を再エクスポート）、`adapter/` は Host 実装（CLI 操作・監視）、`ui/` は crate `git-ui`（`desktop-ui` は内部で `features::git` として参照する）、`state/` は crate `git-state`（利用側が直接参照する） | 拡張の実装判断、Client の画面構成 |
+| `extensions/git/` | Git 拡張の `contract/` は wire 契約（`protocol/types/git` の DTO を再エクスポート）、`adapter/` は git CLI 実装（`local-git`）、`native/` は native 拡張プロセスの実行コードと package 宣言（id `lapis.git`、#446 part 3）、`ui/` は crate `git-ui`（`desktop-ui` は内部で `features::git` として参照する）、`state/` は crate `git-state`（利用側が直接参照する） | 拡張の実装判断、Client の画面構成 |
 | `protocol/types/terminal/` | Terminal の値・wire DTO（状態・delta・入力・snapshot）と `TerminalBackend` port の正本 | PTY 実装、Client の Window・Panel・Tab の正規状態 |
 | `protocol/types/terminal-session-api/` | Terminal 拡張が公開するセッション操作の v1 DTO（`terminal.v1.*` の操作名と要求・応答。#462 で `extensions/terminal/api` から移動） | Host 内部型、PTY 実装、Client の画面モデル |
 | `host/bundled/` | バンドル拡張の同梱 package 宣言（`terminal/` の `extension.json` / `contributions.json` / `views.json`。設定・翻訳・表示。#462 で `extensions/terminal/` から移動し、ディレクトリごと廃止した） | 実行時の挙動（Host の組み込みが持つ）、Client の画面モデル・状態、PTY 実装 |
@@ -45,8 +45,9 @@ scripts/check_architecture.py は crate 間の依存方向に加え、Desktop La
 - バンドル拡張（現時点では Terminal）は Host と一緒にコンパイルされ、Host 内部に配置される。物理ディレクトリ `extensions/terminal/` は #462 で廃止済み。役割ごとの段階的な移動は完了している: 契約は `protocol/types/terminal`（#459）、Host 側実装は `host/adapters/terminal/`（#460）、client 側 crate（state / ui / renderer / portable-renderer）は `workbench/terminal/`（#461）、同梱 package 宣言は `host/bundled/terminal/` とセッション操作 DTO は `protocol/types/terminal-session-api/`（#462）。
 - バンドル拡張は拡張ストア（目録）に表示されるが、取り外し（uninstall）はできない。更新は同梱 package の規則（`InstallPolicy::BundledUpgrade` による版の更新のみ）に限る。
 - バンドル拡張の UI 宣言（`extension.json` / `views.json` / `contributions.json`）は `host/bundled/<name>/` に置き、他の拡張と同じ拡張スキーマ・同じ登録経路で扱う。スキーマは変えない。
-- 対して Git のような切り離し可能な拡張は Host 非依存であり、Host はその拡張なしでも成立する（#446）。
+- 対して Git のような切り離し可能な拡張は Host 非依存であり、Host はその拡張なしでも成立する（#446）。同梱（bundled）にはせず、`extensions/git/native/` の package（id `lapis.git`）として導入する。
 - #446 part 1 の暫定だった `host/adapters/git-host/`（crate `local-git-host`）と `host::git_port` の glue は part 2 で削除済み。Host は git を実行せず、wire の git 操作は `host/runtime` の橋渡し層から git 拡張（`lapis.git` 契約を宣言した拡張）への汎用ディスパッチへ変換され、`git.*` event は拡張の `extension.event` を再配信したものになる（`docs/specs/remote.md` 参照）。
+- #446 part 3 で git 拡張は native 拡張として package 化された（`extensions/git/native/`。git は fs / process を要するため wasm ではなく native とし、platform ごとの image をビルドする）。`workspace.git.read` / `workspace.git.write` は拡張の能力承認へ写像され、`host` の `dispatch_extension` が git.v1.* 操作ごとに承認を確認する。実 git を使う統合テストは extensions route に置き、Host / Desktop の CI では実 git を実行しない。
 - 理由: リモート接続において Terminal のセッション・PTY の寿命は Host の責務であるため、Terminal はコア機能として Host 内部に残す（#456）。
 
 ## 配置の判断

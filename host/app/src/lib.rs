@@ -114,6 +114,21 @@ impl HostInner {
         if !self.extensions.declares_dispatch(&request.id)? {
             return Err("拡張が dispatch 契約を宣言していません".into());
         }
+        // git 拡張への git.v1.* 操作は拡張単位の能力承認を要する (#446 part 3)。
+        // wire の workspace.git.read / write がこの承認へ写像され、書き込み操作は
+        // 「承認済みコマンド実行」として扱う。未承認なら dispatch しない。
+        if self.git_extension.as_deref() == Some(request.id.as_str())
+            && let Some(capability) = crate::git_bridge::required_capability(&request.operation)
+            && !self
+                .extensions
+                .git_capability_granted(&request.id, capability)?
+        {
+            return Err(serde_json::json!({
+                "kind": "forbidden",
+                "message": format!("{capability} is not approved for {}", request.id),
+            })
+            .to_string());
+        }
         let host = self
             .extension_host
             .as_ref()
@@ -617,25 +632,40 @@ impl BackendHost {
         &self,
         request: &client_api::HostExtensionSetCapabilityRequest,
     ) -> Result<client_api::HostExtensionSetCapabilityResponse, String> {
-        if request.capability != "process.pty" || request.version != "1.0.0" {
-            return Err("未対応の能力です".into());
-        }
-        #[cfg(windows)]
-        self.inner.extension_pty.set_approval(
-            &request.id,
-            request.approved,
-            &request.manifest_digest,
-        )?;
-        #[cfg(not(windows))]
-        {
-            if request.approved {
-                return Err("この Host は PTY 能力を提供していません".into());
+        match request.capability.as_str() {
+            // git 能力（#446 part 3）。wire の workspace.git.read / write の承認へ写像する。
+            capability @ (crate::git_bridge::GIT_READ_CAPABILITY
+            | crate::git_bridge::GIT_WRITE_CAPABILITY)
+                if request.version == crate::git_bridge::GIT_CAPABILITY_VERSION =>
+            {
+                self.inner.extensions.set_capability_approval(
+                    &request.id,
+                    capability,
+                    &request.version,
+                    request.approved,
+                    &request.manifest_digest,
+                )?;
             }
-            let id = extensions_entry::ExtensionPackageId::try_new(&request.id)
-                .map_err(|error| error.to_string())?;
-            let capability = extensions_entry::ContractId::try_new(&request.capability)
-                .map_err(|error| error.to_string())?;
-            self.inner.extensions.revoke_capability(&id, &capability)?;
+            "process.pty" if request.version == "1.0.0" => {
+                #[cfg(windows)]
+                self.inner.extension_pty.set_approval(
+                    &request.id,
+                    request.approved,
+                    &request.manifest_digest,
+                )?;
+                #[cfg(not(windows))]
+                {
+                    if request.approved {
+                        return Err("この Host は PTY 能力を提供していません".into());
+                    }
+                    let id = extensions_entry::ExtensionPackageId::try_new(&request.id)
+                        .map_err(|error| error.to_string())?;
+                    let capability = extensions_entry::ContractId::try_new(&request.capability)
+                        .map_err(|error| error.to_string())?;
+                    self.inner.extensions.revoke_capability(&id, &capability)?;
+                }
+            }
+            _ => return Err("未対応の能力です".into()),
         }
         Ok(client_api::HostExtensionSetCapabilityResponse {
             id: request.id.clone(),

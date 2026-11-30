@@ -27,25 +27,28 @@ def stage(sources: Path | list[Path], output: Path, target: Path, *, release: bo
                 raise ValueError("拡張ディレクトリに symlink は使えません")
             if not directory.is_dir():
                 continue
-            direct, component = directory / "extension.json", directory / "component" / "extension.json"
-            if direct.is_symlink() or component.is_symlink() or (directory / "component").is_symlink():
-                raise ValueError("拡張の定義に symlink は使えません")
-            if direct.exists() and component.exists():
+            # 定義の置き場は 3 通り。直下（data のみ）、component/（wasm component）、
+            # native/（native 実行コード。native-build.json と組で native-only）。
+            direct = directory / "extension.json"
+            component = directory / "component" / "extension.json"
+            native_manifest = directory / "native" / "extension.json"
+            for candidate in (direct, component, native_manifest):
+                if candidate.is_symlink() or candidate.parent.is_symlink():
+                    raise ValueError("拡張の定義に symlink は使えません")
+            present = [path for path in (direct, component, native_manifest) if path.exists()]
+            if len(present) > 1:
                 raise ValueError(f"拡張の定義が複数あります: {directory}")
-            manifest = direct if direct.exists() else component
-            if not manifest.exists():
+            if not present:
                 continue
-            if manifest.is_symlink() or manifest.stat().st_size > 1024 * 1024:
+            manifest = present[0]
+            if manifest.stat().st_size > 1024 * 1024:
                 raise ValueError("拡張の定義が不正です")
             definition = json.loads(manifest.read_text(encoding="utf-8"))
             files = definition.get("files")
             if not isinstance(files, list) or not files:
                 raise ValueError("拡張の files が不正です")
-            destination = output / directory.name
-            if destination.exists():
-                raise ValueError(f"staging 先の拡張名が重複しています: {directory.name}")
-            destination.mkdir()
-            component_cargo = manifest.parent / "Cargo.toml" if manifest == component else None
+            component_cargo = None if manifest == direct else manifest.parent / "Cargo.toml"
+            native_only = manifest == native_manifest
             wasm = None
             native = None
             native_config = directory / "native-build.json"
@@ -53,6 +56,15 @@ def stage(sources: Path | list[Path], output: Path, target: Path, *, release: bo
                 raise ValueError("native build 定義に symlink は使えません")
             use_native = (component_cargo is not None and native_config.exists()
                           and sys.platform == "win32" and platform.machine().lower() in ("amd64", "x86_64"))
+            if native_only and not use_native:
+                # native image は platform ごとにビルドする。この platform 用の image を
+                # 作れない環境では staging しない（配布物の作成は対応 platform 側で行う）。
+                print(f"skip native-only extension on this platform: {directory.name}", file=sys.stderr)
+                continue
+            destination = output / directory.name
+            if destination.exists():
+                raise ValueError(f"staging 先の拡張名が重複しています: {directory.name}")
+            destination.mkdir()
             if use_native:
                 if native_config.stat().st_size > 4096:
                     raise ValueError("native build 定義が大きすぎます")
