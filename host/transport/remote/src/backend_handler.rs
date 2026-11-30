@@ -385,9 +385,9 @@ mod tests {
             event_sequence: client_api::EventSequence::new(7),
             body: EventBody::GitStatusChanged {
                 workspace_id: workspace_id.clone(),
-                repository: git::GitRepositoryStatus {
+                repository: client_api::git::GitRepositoryStatus {
                     repository_id: "path:private".into(),
-                    status: git::GitSnapshot {
+                    status: client_api::git::GitSnapshot {
                         workspace_id: editor_core::WorkspaceId::new("workspace"),
                         worktree_id: None,
                         revision: 1,

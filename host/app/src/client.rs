@@ -487,7 +487,16 @@ impl BackendClient {
         worktree: editor_core::TaskId,
     ) -> Result<PathBuf, BackendServiceError> {
         let path = match &self.source {
-            Source::Embedded(host) => host.service().worktree_path(workspace, worktree)?,
+            Source::Embedded(host) => {
+                let client = self.connect_workspace(workspace.clone())?;
+                let session = backend_state::BackendSession::new(
+                    client
+                        .session_id()
+                        .ok_or(BackendServiceError::Unavailable)?,
+                    workspace.clone(),
+                );
+                host.service().worktree_path(&session, worktree)?
+            }
             Source::Local(_) => {
                 match self
                     .connect_workspace(workspace)?

@@ -97,9 +97,11 @@ PATH_RULES = [
     # workbench/terminal/、Host 側実装は host/adapters/terminal/ へ移し（#459-#461）、
     # 同梱 package 宣言は host/bundled/ へ移した（#462）。それぞれの新 path の規則に当たる。
     # Git の Host 実装は adapter（infrastructure）として extensions 配下へ
-    # 移した。契約と異なり Client の wasm ではビルドしない。
+    # 移した。契約と異なり Client の wasm ではビルドせず、#446 part 2 で
+    # Host 側の依存もなくなったため host / desktop は起こさない。
+    # 実 git を使う統合検証は extensions route 側へ移す（part 3）。
     (["extensions/git/adapter/"],
-     {"rust_core", "host", "desktop"}),
+     {"rust_core", "extensions"}),
     # 未登録の拡張・宣言・アセットも Client へ影響し得るため、既知の Host
     # 専用箇所以外は広く検証する。native / PTY は extensions route も見る。
     (["extensions/"], {"repository", "rust_core", "host", "desktop", "web", "extensions"}),

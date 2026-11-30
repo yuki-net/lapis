@@ -12,6 +12,7 @@ pub use auth_state::{DeviceStatus, StoredCredential, StoredDevice};
 pub use client::EmbeddedClient;
 pub use error::BackendStateError;
 pub use events::{BackendEventReceiver, BackendEventSink};
+pub use operations::{GitDispatchContext, GitOperationExecutor};
 pub use resource_guard::ResourceGuard;
 pub use service::{BackendService, BackendServiceError};
 pub use state::{BackendSession, BackendState, WorkspaceRegistration};

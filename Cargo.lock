@@ -4272,7 +4272,6 @@ dependencies = [
  "getrandom 0.3.4",
  "git",
  "libc",
- "local-git-host",
  "local-identity",
  "local-process",
  "local-terminal",
@@ -5220,14 +5219,6 @@ dependencies = [
  "notify",
  "serde_json",
  "tempfile",
-]
-
-[[package]]
-name = "local-git-host"
-version = "0.1.0"
-dependencies = [
- "git",
- "local-git",
 ]
 
 [[package]]
@@ -7462,7 +7453,6 @@ dependencies = [
  "editor-core",
  "futures-util",
  "getrandom 0.3.4",
- "git-contract",
  "http",
  "jsonwebtoken",
  "quinn",

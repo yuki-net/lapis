@@ -182,76 +182,26 @@ fn desktop_ports_reuse_one_independent_host_and_preserve_unsaved_documents_acros
 }
 
 #[test]
-fn managed_host_opens_verified_worktrees_and_shares_documents() {
+fn git_wire_operations_fail_cleanly_without_an_installed_git_extension() {
+    // #446 part 2: Host は git を実行せず、git 拡張なしでは操作が静かに失敗する。
+    // 実 git を使う worktree の end-to-end 検証は拡張側の route へ移す（part 3）。
     let state = tempfile::tempdir().unwrap();
     let root = tempfile::tempdir().unwrap();
     let _cleanup = ManagedCleanup(state.path().to_owned());
-    for args in [
-        vec!["init"],
-        vec!["config", "user.name", "Test"],
-        vec!["config", "user.email", "test@example.invalid"],
-    ] {
-        assert!(
-            std::process::Command::new("git")
-                .arg("-C")
-                .arg(root.path())
-                .args(args)
-                .output()
-                .unwrap()
-                .status
-                .success()
-        );
-    }
     fs::write(root.path().join("note.ts"), "base").unwrap();
-    for args in [vec!["add", "."], vec!["commit", "-m", "base"]] {
-        assert!(
-            std::process::Command::new("git")
-                .arg("-C")
-                .arg(root.path())
-                .args(args)
-                .output()
-                .unwrap()
-                .status
-                .success()
-        );
-    }
     let client = backend(state.path());
     let documents = client.documents();
     let workspace = documents.workspace(root.path()).unwrap();
     let git = client.git();
+    assert!(git.worktrees(&workspace).is_err());
+    assert!(git.status(&workspace, None).is_err());
     assert!(
         git.open_worktree(&workspace, &editor_core::TaskId::new("unknown"))
             .is_err()
     );
-    let tree = git.create_worktree(&workspace).unwrap();
-    let path = git.open_worktree(&workspace, &tree.worktree_id).unwrap();
-    assert_ne!(path, root.path().canonicalize().unwrap());
-    let opened = documents.open(&path.join("note.ts")).unwrap();
-    documents
-        .edit(&opened.id, opened.document.revision(), 0..4, "draft")
-        .unwrap();
-    let second = backend(state.path());
-    let second_documents = second.documents();
-    let second_workspace = second_documents.workspace(root.path()).unwrap();
-    assert_eq!(
-        second
-            .git()
-            .open_worktree(&second_workspace, &tree.worktree_id)
-            .unwrap(),
-        path
-    );
-    assert_eq!(
-        second_documents
-            .open(&path.join("note.ts"))
-            .unwrap()
-            .document
-            .content_for_save(),
-        "draft"
-    );
-    assert_eq!(
-        fs::read_to_string(root.path().join("note.ts")).unwrap(),
-        "base"
-    );
+    // git 以外の資源は従来どおり動く。
+    let opened = documents.open(&root.path().join("note.ts")).unwrap();
+    assert_eq!(opened.document.content_for_save(), "base");
 }
 
 #[test]
