@@ -15,16 +15,6 @@ pub enum WebAddressKind {
     Tailscale,
 }
 
-impl WebAddressKind {
-    pub fn label_key(self) -> &'static str {
-        match self {
-            Self::Local => "settings.web.kind.local",
-            Self::Network => "settings.web.kind.network",
-            Self::Tailscale => "settings.web.kind.tailscale",
-        }
-    }
-}
-
 /// 候補アドレス。`host` は `127.0.0.1` や `100.64.1.2` のような host 部だけを持つ。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WebAddress {

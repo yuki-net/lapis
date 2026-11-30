@@ -69,9 +69,6 @@ struct Options {
     dev: bool,
     /// OIDC 完了ページが `postMessage` する Origin。既定は 127.0.0.1 の待受。
     origin: String,
-    /// 親プロセスが Web 公開を所有する場合の管理モード。
-    /// 待受開始後に `ready=` を出力し、標準入力の終了で停止する。
-    managed: bool,
 }
 
 impl Options {
@@ -84,13 +81,11 @@ impl Options {
             root: PathBuf::from("."),
             dev: false,
             origin: "http://127.0.0.1:4747".to_owned(),
-            managed: false,
         };
         let mut values = arguments.iter();
         while let Some(argument) = values.next() {
             match argument.as_str() {
                 "--dev" => options.dev = true,
-                "--managed" => options.managed = true,
                 "--host" => {
                     // Vite と同じく、指定なしで全インターフェースを待ち受ける。
                     options.listen = SocketAddr::from(([0, 0, 0, 0], options.listen.port()));
@@ -192,19 +187,6 @@ async fn run(options: Options) -> Result<(), Box<dyn std::error::Error>> {
 
     let listener = TcpListener::bind(options.listen).await?;
     let address = listener.local_addr()?;
-    if options.managed {
-        // 親プロセスは先頭行の `ready=` を待ち、アドレスを公開先として扱う。
-        use std::io::Write;
-        println!("ready={address}");
-        std::io::stdout().flush()?;
-        // 親が終了したら、接続中の socket が残っていても公開を止める。
-        std::thread::Builder::new()
-            .name("lapis-web-parent".into())
-            .spawn(|| {
-                let _ = std::io::copy(&mut std::io::stdin().lock(), &mut std::io::sink());
-                std::process::exit(0);
-            })?;
-    }
     print_addresses(address);
     if options.dev {
         eprintln!("web: watching {}", WATCHED_DIRECTORIES.join(", "));

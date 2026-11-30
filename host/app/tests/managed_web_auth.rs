@@ -1,3 +1,6 @@
+//! managed Host の Web 向け認証（招待・ペアリング・端末失効）と、別プロセスの
+//! Web ページからの直接接続を検証する。
+
 use client_api::*;
 use remote::*;
 use std::{
@@ -14,14 +17,6 @@ struct ManagedHost {
 
 impl ManagedHost {
     fn start(root: &std::path::Path, state: &std::path::Path) -> Self {
-        Self::start_with_web(root, state, None)
-    }
-
-    fn start_with_web(
-        root: &std::path::Path,
-        state: &std::path::Path,
-        web: Option<(&std::path::Path, &std::path::Path)>,
-    ) -> Self {
         let mut command = Command::new(env!("CARGO_BIN_EXE_lapis-host"));
         command
             .args([
@@ -32,11 +27,6 @@ impl ManagedHost {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
-        if let Some((executable, dist)) = web {
-            command
-                .env("LAPIS_WEB_EXECUTABLE", executable)
-                .env("LAPIS_WEB_DIST", dist);
-        }
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
@@ -84,160 +74,75 @@ impl ManagedHost {
         ));
         client
     }
-}
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "LAPIS_TEST_WEB_EXECUTABLE にビルド済み lapis-web を指定して実行する"]
-async fn managed_host_owns_web_publication_and_stops_it_on_exit() {
-    use std::io::{Read, Write};
-    let executable = std::path::PathBuf::from(
-        std::env::var_os("LAPIS_TEST_WEB_EXECUTABLE").expect("lapis-web executable"),
-    );
-    let root = tempfile::tempdir().unwrap();
-    let state = tempfile::tempdir().unwrap();
-    let dist = tempfile::tempdir().unwrap();
-    let listen_ip = std::env::var("LAPIS_TEST_WEB_ADDRESS").unwrap_or_else(|_| "127.0.0.1".into());
-    std::fs::write(dist.path().join("index.html"), "managed web").unwrap();
-    let host =
-        ManagedHost::start_with_web(root.path(), state.path(), Some((&executable, dist.path())));
-    let mut owner = host.owner().await;
-    assert!(matches!(
-        request(
-            &mut owner,
-            "invalid",
-            RequestBody::HostWebStart(HostWebStartRequest {
-                address: "0.0.0.0".into(),
-                port: 0
-            })
-        )
-        .await,
-        ResponseBody::Error(_)
-    ));
-    assert!(matches!(
-        request(
-            &mut owner,
-            "status",
-            RequestBody::HostWebStatus(HostWebStatusRequest {})
-        )
-        .await,
-        ResponseBody::HostWebStatus(HostWebStatus { url: None, .. })
-    ));
-    let response = request(
-        &mut owner,
-        "start",
-        RequestBody::HostWebStart(HostWebStartRequest {
-            address: listen_ip.clone(),
-            port: 0,
-        }),
-    )
-    .await;
-    let ResponseBody::HostWebStart(status) = response else {
-        panic!("start web: {response:?}")
-    };
-    let page_url = status.url.clone().unwrap();
-    assert_eq!(status.server_name.as_deref(), Some("lapis-host"));
-    assert_eq!(status.certificate_sha256.as_ref().map(Vec::len), Some(32));
-    let address: SocketAddr = page_url
-        .trim_start_matches("http://")
-        .trim_end_matches('/')
-        .parse()
-        .unwrap();
-    let mut stream =
-        std::net::TcpStream::connect_timeout(&address, Duration::from_secs(2)).unwrap();
-    stream
-        .set_read_timeout(Some(Duration::from_secs(2)))
-        .unwrap();
-    write!(
-        stream,
-        "GET / HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n"
-    )
-    .unwrap();
-    let mut response = String::new();
-    stream.read_to_string(&mut response).unwrap();
-    assert!(response.contains("managed web"));
-    assert!(matches!(
-        request(
-            &mut owner,
-            "stop",
-            RequestBody::HostWebStop(HostWebStopRequest {})
-        )
-        .await,
-        ResponseBody::HostWebStop(HostWebStatus { url: None, .. })
-    ));
-    assert!(std::net::TcpStream::connect_timeout(&address, Duration::from_millis(200)).is_err());
-    let ResponseBody::HostWebStart(status) = request(
-        &mut owner,
-        "restart",
-        RequestBody::HostWebStart(HostWebStartRequest {
-            address: listen_ip,
-            port: 0,
-        }),
-    )
-    .await
-    else {
-        panic!("restart web")
-    };
-    let address: SocketAddr = status
-        .url
-        .unwrap()
-        .trim_start_matches("http://")
-        .trim_end_matches('/')
-        .parse()
-        .unwrap();
-    // 接続が残っていても Host 終了とともに公開を終了する。
-    let _open_connection = std::net::TcpStream::connect(address).unwrap();
-    drop(owner);
-    drop(host);
-    let deadline = std::time::Instant::now() + Duration::from_secs(5);
-    while std::net::TcpStream::connect_timeout(&address, Duration::from_millis(100)).is_ok() {
-        assert!(
-            std::time::Instant::now() < deadline,
-            "Web outlived the Host"
-        );
-        tokio::time::sleep(Duration::from_millis(30)).await;
+    /// Host の QUIC 接続先。invite fragment の組み立てに使う。
+    fn quic_endpoint(&self) -> (SocketAddr, String, Vec<u8>) {
+        let address: SocketAddr = self.bootstrap["address"].as_str().unwrap().parse().unwrap();
+        let server_name = self.bootstrap["server_name"].as_str().unwrap().to_owned();
+        let certificate: Vec<u8> =
+            serde_json::from_value(self.bootstrap["certificate"].clone()).unwrap();
+        (address, server_name, wire::sha256(&certificate))
     }
-    let host =
-        ManagedHost::start_with_web(root.path(), state.path(), Some((&executable, dist.path())));
-    let mut owner = host.owner().await;
-    let ResponseBody::HostWebStatus(status) = request(
-        &mut owner,
-        "restored",
-        RequestBody::HostWebStatus(HostWebStatusRequest {}),
-    )
-    .await
-    else {
-        panic!("restored status")
-    };
-    assert_eq!(
-        status.url.as_deref(),
-        Some(format!("http://{address}/").as_str())
-    );
-    assert!(matches!(
-        request(
-            &mut owner,
-            "stop-restored",
-            RequestBody::HostWebStop(HostWebStopRequest {})
-        )
-        .await,
-        ResponseBody::HostWebStop(HostWebStatus { url: None, .. })
-    ));
-    drop(owner);
-    drop(host);
-    let host =
-        ManagedHost::start_with_web(root.path(), state.path(), Some((&executable, dist.path())));
-    let mut owner = host.owner().await;
-    assert!(matches!(
-        request(
-            &mut owner,
-            "stopped",
-            RequestBody::HostWebStatus(HostWebStatusRequest {})
-        )
-        .await,
-        ResponseBody::HostWebStatus(HostWebStatus { url: None, .. })
-    ));
 }
 
 impl Drop for ManagedHost {
+    fn drop(&mut self) {
+        let _ = self.process.kill();
+        let _ = self.process.wait();
+    }
+}
+
+/// Host とは別に起動した Web ページサーバー。Host はこのプロセスを管理しない。
+struct WebPage {
+    process: Child,
+    page_url: String,
+}
+
+impl WebPage {
+    fn start(bind: &str) -> Self {
+        let executable = std::path::PathBuf::from(
+            std::env::var_os("LAPIS_TEST_WEB_EXECUTABLE").expect("lapis-web"),
+        );
+        let dist =
+            std::path::PathBuf::from(std::env::var_os("LAPIS_TEST_WEB_DIST").expect("web dist"));
+        // 空きポートを選び、ページサーバーを独立プロセスとして起動する。
+        let probe = std::net::TcpListener::bind((bind, 0)).unwrap();
+        let port = probe.local_addr().unwrap().port();
+        drop(probe);
+        let page_url = format!("http://{bind}:{port}/");
+        let mut command = Command::new(executable);
+        command
+            .arg("--listen")
+            .arg(format!("{bind}:{port}"))
+            .arg("--origin")
+            .arg(&page_url)
+            .arg("--dist")
+            .arg(&dist)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x08000000);
+        }
+        let process = command.spawn().unwrap();
+        let page = Self { process, page_url };
+        // 起動を待つ。Host の管理ではないため ready 行は無い。
+        let address: SocketAddr = format!("{bind}:{port}").parse().unwrap();
+        let deadline = std::time::Instant::now() + Duration::from_secs(15);
+        while std::net::TcpStream::connect_timeout(&address, Duration::from_millis(100)).is_err() {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "Web page server did not start"
+            );
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        page
+    }
+}
+
+impl Drop for WebPage {
     fn drop(&mut self) {
         let _ = self.process.kill();
         let _ = self.process.wait();
@@ -398,9 +303,6 @@ async fn browser_invitation_connects_and_reloads_on_tailscale_http() {
     use futures_util::{SinkExt, StreamExt};
     use tokio_tungstenite::tungstenite::Message;
 
-    let web =
-        std::path::PathBuf::from(std::env::var_os("LAPIS_TEST_WEB_EXECUTABLE").expect("lapis-web"));
-    let dist = std::path::PathBuf::from(std::env::var_os("LAPIS_TEST_WEB_DIST").expect("web dist"));
     let chrome = std::path::PathBuf::from(std::env::var_os("LAPIS_TEST_CHROME").expect("chrome"));
     let bind = std::env::var("LAPIS_TEST_WEB_ADDRESS").unwrap_or_else(|_| "127.0.0.1".into());
     let loopback = bind.parse::<std::net::Ipv4Addr>().unwrap().is_loopback();
@@ -408,24 +310,12 @@ async fn browser_invitation_connects_and_reloads_on_tailscale_http() {
     std::fs::write(root.path().join("README.md"), "# Web test\n").unwrap();
     let state = tempfile::tempdir().unwrap();
     let profile = tempfile::tempdir().unwrap();
-    let host = ManagedHost::start_with_web(root.path(), state.path(), Some((&web, &dist)));
+    let host = ManagedHost::start(root.path(), state.path());
+    // ページサーバーは Host とは別プロセスで起動する。
+    let page = WebPage::start(&bind);
+    let page_url = page.page_url.clone();
     let mut owner = host.owner().await;
-    let ResponseBody::HostWebStart(status) = request(
-        &mut owner,
-        "start",
-        RequestBody::HostWebStart(HostWebStartRequest {
-            address: bind,
-            port: 0,
-        }),
-    )
-    .await
-    else {
-        panic!("Web start failed")
-    };
-    let page_url = status.url.clone().unwrap();
-    let quic = status.address.expect("QUIC address");
-    assert_eq!(status.server_name.as_deref(), Some("lapis-host"));
-    assert_eq!(status.certificate_sha256.as_ref().map(Vec::len), Some(32));
+    let (quic, server_name, certificate_sha256) = host.quic_endpoint();
     let ResponseBody::HostInvite(invite) = request(
         &mut owner,
         "invite",
@@ -447,8 +337,8 @@ async fn browser_invitation_connects_and_reloads_on_tailscale_http() {
     let invite_fragment = |token: &str| {
         wire::InviteFragment::new(
             format!("{page_host}:{}", quic.port()),
-            status.server_name.clone().unwrap(),
-            status.certificate_sha256.clone().unwrap(),
+            server_name.clone(),
+            certificate_sha256.clone(),
             token,
         )
         .unwrap()

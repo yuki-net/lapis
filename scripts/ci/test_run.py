@@ -264,7 +264,7 @@ class StepPathsTests(unittest.TestCase):
     def test_step_paths_skip_when_no_changed_path_matches(self):
         step = Step(
             "web", [sys.executable, "-c", "pass"],
-            paths=("host/transport/web/", "host/app/src/web_publisher.rs"),
+            paths=("host/transport/web/", "host/app/src/local.rs"),
         )
         self.assertFalse(run.step_paths_match(step, ["host/app/src/client.rs"]))
         self.assertFalse(run.step_paths_match(step, []))
@@ -272,10 +272,10 @@ class StepPathsTests(unittest.TestCase):
     def test_step_paths_run_when_a_changed_path_matches(self):
         step = Step(
             "web", [sys.executable, "-c", "pass"],
-            paths=("host/transport/web/", "host/app/src/web_publisher.rs"),
+            paths=("host/transport/web/", "host/app/src/local.rs"),
         )
         self.assertTrue(run.step_paths_match(step, ["host/transport/web/src/main.rs"]))
-        self.assertTrue(run.step_paths_match(step, ["host/app/src/web_publisher.rs"]))
+        self.assertTrue(run.step_paths_match(step, ["host/app/src/local.rs"]))
 
     def test_unknown_base_runs_every_step(self):
         """base を解決できないときは安全側に倒して全 step を実行する。"""

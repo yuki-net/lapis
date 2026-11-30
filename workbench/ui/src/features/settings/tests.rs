@@ -1,6 +1,6 @@
 use super::*;
 use crate::features::settings_coordinator::SettingsCoordinator;
-use desktop_client::{HostDevice, HostWebStatus, WebAccessControl};
+use desktop_client::{HostDevice, WebAccessControl};
 use extension_ui_contract::ThemeId;
 use gpui::px;
 use settings::{
@@ -671,47 +671,40 @@ fn default_terminal_profile_options_come_from_the_published_catalog(cx: &mut gpu
     });
 }
 
+/// 招待は渡されたページ URL に fragment を付けて返す。受け取ったページ URL を記録する。
 #[derive(Default)]
-struct TestWeb(std::sync::Mutex<Option<String>>);
+struct TestWeb(std::sync::Mutex<Vec<String>>);
 impl WebAccessControl for TestWeb {
-    fn status(&self, _: &std::path::Path) -> Result<HostWebStatus, String> {
-        Ok(HostWebStatus {
-            url: self.0.lock().unwrap().clone(),
-            addresses: vec!["127.0.0.1".into()],
-            error: None,
-            address: Some("127.0.0.1:4787".parse().unwrap()),
-            server_name: Some("lapis-host".into()),
-            certificate_sha256: Some(vec![0; 32]),
-        })
-    }
-    fn start(&self, _: &std::path::Path, _: &str, _: u16) -> Result<HostWebStatus, String> {
-        *self.0.lock().unwrap() = Some("http://127.0.0.1:1234/".into());
-        self.status(std::path::Path::new("."))
-    }
-    fn stop(&self, _: &std::path::Path) -> Result<HostWebStatus, String> {
-        *self.0.lock().unwrap() = None;
-        self.status(std::path::Path::new("."))
-    }
-    fn invite(&self, _: &std::path::Path) -> Result<zeroize::Zeroizing<String>, String> {
-        Err("not used".into())
+    fn invite(
+        &self,
+        _: &std::path::Path,
+        page_url: &str,
+    ) -> Result<zeroize::Zeroizing<String>, String> {
+        self.0.lock().unwrap().push(page_url.to_owned());
+        Ok(zeroize::Zeroizing::new(format!(
+            "{page_url}#/connect?host=127.0.0.1:4787&name=lapis-host&sha256={}&token={}",
+            "0".repeat(64),
+            "ab".repeat(32)
+        )))
     }
     fn devices(&self, _: &std::path::Path) -> Result<Vec<HostDevice>, String> {
         Ok(Vec::new())
     }
     fn revoke(&self, _: &std::path::Path, _: &str) -> Result<(), String> {
-        Err("not used".into())
+        Ok(())
     }
 }
 
 #[gpui::test]
-fn web_controls_refresh_after_start_and_stop(cx: &mut gpui::TestAppContext) {
+fn web_invitation_uses_the_configured_page_url(cx: &mut gpui::TestAppContext) {
+    let control = Arc::new(TestWeb::default());
     let feature = cx.update(|cx| {
         theme::init(&ThemeId::new("lapis.dark"), None, cx);
         SettingsCoordinator::init(
             desktop_client::SettingsSession::load(Arc::new(MemorySettings)).unwrap(),
             cx,
         );
-        let control: Arc<dyn WebAccessControl> = Arc::new(TestWeb::default());
+        let control: Arc<dyn WebAccessControl> = control.clone();
         let feature = cx.new(|cx| SettingsFeature::with_web_access(cx, None, Some(control)));
         feature.update(cx, |feature, cx| {
             feature.set_workspace(Some(PathBuf::from("workspace")), None, cx);
@@ -728,46 +721,57 @@ fn web_controls_refresh_after_start_and_stop(cx: &mut gpui::TestAppContext) {
         }
     };
     wait(cx);
+    // 未設定なら既定ポートの loopback がページ URL になる。
     cx.update(|cx| {
+        assert_eq!(feature.read(cx).web_page_url(), "http://localhost:4747/");
         feature.update(cx, |feature, cx| {
-            feature.web_request(WebOperation::Start("127.0.0.1".into()), cx)
+            feature.web_request(WebOperation::Invite, cx)
         })
     });
     wait(cx);
     cx.update(|cx| {
         assert_eq!(
-            feature
-                .read(cx)
-                .web
-                .as_ref()
-                .unwrap()
-                .status
-                .as_ref()
-                .unwrap()
-                .url
-                .as_deref(),
-            Some("http://127.0.0.1:1234/")
-        )
+            feature.read(cx).web.as_ref().unwrap().connection_url.as_deref(),
+            Some(
+                format!(
+                    "http://localhost:4747/#/connect?host=127.0.0.1:4787&name=lapis-host&sha256={}&token={}",
+                    "0".repeat(64),
+                    "ab".repeat(32)
+                )
+                .as_str()
+            )
+        );
+        assert_eq!(
+            control.0.lock().unwrap().as_slice(),
+            ["http://localhost:4747/".to_owned()]
+        );
     });
+    // 保存したページ URL があればそちらが使われる。
+    feature.update(cx, |feature, cx| {
+        feature.choose(
+            settings::WEB_PAGE_URL,
+            SettingValue::text("http://100.64.1.23:4747/"),
+            cx,
+        );
+    });
+    wait_for_settings(cx);
     cx.update(|cx| {
+        assert_eq!(feature.read(cx).web_page_url(), "http://100.64.1.23:4747/");
         feature.update(cx, |feature, cx| {
-            feature.web_request(WebOperation::Stop, cx)
+            feature.web_request(WebOperation::Invite, cx)
         })
     });
     wait(cx);
     cx.update(|cx| {
-        assert_eq!(
-            feature
-                .read(cx)
-                .web
-                .as_ref()
-                .unwrap()
-                .status
-                .as_ref()
-                .unwrap()
-                .url,
-            None
-        )
+        let connection_url = feature
+            .read(cx)
+            .web
+            .as_ref()
+            .unwrap()
+            .connection_url
+            .clone()
+            .expect("招待が発行されている");
+        assert!(connection_url.starts_with("http://100.64.1.23:4747/#/connect?"));
     });
 }
 
@@ -810,26 +814,14 @@ fn web_management_page_can_be_opened_from_settings_navigation(cx: &mut gpui::Tes
         window.refresh();
         window.draw(cx).clear();
     });
-    assert!(visual.debug_bounds("web-start").is_some());
+    // ページ配信の開始/停止ボタンは持たず、招待だけが出る。
+    assert!(visual.debug_bounds("web-start").is_none());
+    assert!(visual.debug_bounds("web-stop").is_none());
     assert!(visual.debug_bounds("web-invite").is_some());
-}
-
-fn web_addresses() -> Vec<desktop_client::WebAddress> {
-    vec![
-        desktop_client::WebAddress::new(desktop_client::WebAddressKind::Local, "127.0.0.1"),
-        desktop_client::WebAddress::new(desktop_client::WebAddressKind::Network, "192.168.1.20"),
-        desktop_client::WebAddress::new(desktop_client::WebAddressKind::Tailscale, "100.64.1.23"),
-    ]
-}
-
-fn selected_web_address(feature: &SettingsFeature) -> Option<desktop_client::WebAddress> {
-    let access = feature.web_access()?.with_loopback_fallback();
-    feature.selected_web_address(&access)
 }
 
 fn web_feature(
     cx: &mut gpui::TestAppContext,
-    addresses: Vec<desktop_client::WebAddress>,
     workspace_id: Option<String>,
 ) -> gpui::Entity<SettingsFeature> {
     cx.update(|cx| {
@@ -837,11 +829,10 @@ fn web_feature(
         let settings = desktop_client::SettingsSession::load(Arc::new(MemorySettings)).unwrap();
         SettingsCoordinator::init(settings, cx);
         let source: crate::app::WebAccessSource = Arc::new(move || {
-            Some(desktop_client::WebAccess::new(
-                4747,
-                addresses.clone(),
-                workspace_id.clone(),
-            ))
+            Some(
+                desktop_client::WebAccess::new(4747, Vec::new(), workspace_id.clone())
+                    .with_loopback_fallback(),
+            )
         });
         cx.new(|cx| SettingsFeature::with_web_access(cx, Some(source), None))
     })
@@ -942,96 +933,43 @@ fn changing_the_update_source_clears_the_previous_location(cx: &mut gpui::TestAp
     });
 }
 
-/// 接続ページは保存値ではなく、いま集めた候補を表示する。
+/// 接続ページは既定で loopback のページ URL を表示する。
 #[gpui::test]
-fn connection_page_shows_the_current_web_addresses(cx: &mut gpui::TestAppContext) {
-    let feature = web_feature(cx, web_addresses(), Some("workspace-1".to_owned()));
+fn connection_page_shows_the_default_page_url(cx: &mut gpui::TestAppContext) {
+    let feature = web_feature(cx, Some("workspace-1".to_owned()));
     cx.update(|cx| {
         feature.update(cx, |feature, cx| {
             feature.select_page(settings::catalog::CONNECTION_WEB_PAGE, cx);
         });
-        let access = feature.read(cx).web_access().expect("接続情報がある");
-        assert_eq!(access.addresses().len(), 3);
-        let selected = selected_web_address(feature.read(cx)).expect("候補がある");
-        let access = feature.read(cx).web_access().expect("接続情報がある");
-        assert_eq!(selected.host, "127.0.0.1");
-        assert_eq!(
-            access.page_url(Some(&selected)).as_deref(),
-            Some("http://127.0.0.1:4747/")
-        );
+        assert!(feature.read(cx).web_access().is_some());
+        assert_eq!(feature.read(cx).web_page_url(), "http://localhost:4747/");
     });
 }
 
-/// 候補を選ぶと、コピーと「ブラウザーで開く」の対象がその候補へ変わる。
+/// 保存したページ URL があれば、既定の代わりにそれを表示する。
 #[gpui::test]
-fn choosing_a_web_address_changes_the_urls_to_open_and_copy(cx: &mut gpui::TestAppContext) {
-    let feature = web_feature(cx, web_addresses(), None);
+fn connection_page_uses_the_saved_page_url(cx: &mut gpui::TestAppContext) {
+    let feature = web_feature(cx, None);
+    feature.update(cx, |feature, cx| {
+        feature.choose(
+            settings::WEB_PAGE_URL,
+            SettingValue::text("http://100.64.1.23:4747/"),
+            cx,
+        );
+    });
+    wait_for_settings(cx);
     cx.update(|cx| {
         feature.update(cx, |feature, cx| {
             feature.select_page(settings::catalog::CONNECTION_WEB_PAGE, cx);
-            feature.select_web_host("100.64.1.23".to_owned(), cx);
         });
-        let selected = selected_web_address(feature.read(cx)).expect("候補がある");
-        let access = feature.read(cx).web_access().expect("接続情報がある");
-        assert_eq!(selected.host, "100.64.1.23");
-        assert_eq!(
-            access.page_url(Some(&selected)).as_deref(),
-            Some("http://100.64.1.23:4747/")
-        );
-    });
-}
-
-/// Tailscale の IP が変わっても、表示は供給元の現在値へ追随する。
-#[gpui::test]
-fn web_addresses_follow_the_current_network(cx: &mut gpui::TestAppContext) {
-    let current = std::sync::Arc::new(std::sync::Mutex::new("100.64.1.23".to_owned()));
-    let observed = current.clone();
-    let feature = cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
-        let settings = desktop_client::SettingsSession::load(Arc::new(MemorySettings)).unwrap();
-        SettingsCoordinator::init(settings, cx);
-        let source: crate::app::WebAccessSource = Arc::new(move || {
-            let host = observed.lock().unwrap().clone();
-            Some(desktop_client::WebAccess::new(
-                4747,
-                vec![
-                    desktop_client::WebAddress::new(
-                        desktop_client::WebAddressKind::Local,
-                        "127.0.0.1",
-                    ),
-                    desktop_client::WebAddress::new(
-                        desktop_client::WebAddressKind::Tailscale,
-                        host,
-                    ),
-                ],
-                None,
-            ))
-        });
-        cx.new(|cx| SettingsFeature::with_web_access(cx, Some(source), None))
-    });
-    cx.update(|cx| {
-        feature.update(cx, |feature, cx| {
-            feature.select_page(settings::catalog::CONNECTION_WEB_PAGE, cx);
-            feature.select_web_host("100.64.1.23".to_owned(), cx);
-        });
-        *current.lock().unwrap() = "100.64.9.9".to_owned();
-        // 保存値ではないため、選んだホストが消えていれば現在の候補へ戻る。
-        let selected = selected_web_address(feature.read(cx)).expect("候補がある");
-        assert_eq!(selected.host, "127.0.0.1");
-        let access = feature.read(cx).web_access().expect("接続情報がある");
-        assert!(
-            access
-                .addresses()
-                .iter()
-                .any(|address| address.host == "100.64.9.9")
-        );
+        assert_eq!(feature.read(cx).web_page_url(), "http://100.64.1.23:4747/");
     });
 }
 
 /// Desktop は接続中の Workspace ID を初回入力の候補として表示する。
 #[gpui::test]
 fn connection_page_shows_the_connected_workspace_id(cx: &mut gpui::TestAppContext) {
-    let feature = web_feature(cx, web_addresses(), None);
+    let feature = web_feature(cx, None);
     cx.update(|cx| {
         feature.update(cx, |feature, cx| {
             feature.set_workspace(None, Some("workspace-9".to_owned()), cx);
@@ -1063,7 +1001,7 @@ fn connection_page_is_hidden_without_a_web_source(cx: &mut gpui::TestAppContext)
     cx.update(|cx| {
         assert!(!feature.read(cx).page_available(page));
     });
-    let available = web_feature(cx, web_addresses(), None);
+    let available = web_feature(cx, None);
     cx.update(|cx| {
         assert!(available.read(cx).page_available(page));
     });
@@ -1090,7 +1028,7 @@ fn connection_page_is_hidden_when_the_source_returns_none(cx: &mut gpui::TestApp
 
 /// 描画した接続ページのボタンが、実際にコピーとブラウザー起動を行う。
 #[gpui::test]
-fn connection_page_buttons_copy_and_open_the_selected_address(cx: &mut gpui::TestAppContext) {
+fn connection_page_buttons_copy_and_open_the_page_url(cx: &mut gpui::TestAppContext) {
     use gpui::Modifiers;
 
     let (feature, visual) = cx.add_window_view(|_, cx| {
@@ -1098,20 +1036,7 @@ fn connection_page_buttons_copy_and_open_the_selected_address(cx: &mut gpui::Tes
         let settings = desktop_client::SettingsSession::load(Arc::new(MemorySettings)).unwrap();
         SettingsCoordinator::init(settings, cx);
         let source: crate::app::WebAccessSource = std::sync::Arc::new(|| {
-            Some(desktop_client::WebAccess::new(
-                4747,
-                vec![
-                    desktop_client::WebAddress::new(
-                        desktop_client::WebAddressKind::Local,
-                        "127.0.0.1",
-                    ),
-                    desktop_client::WebAddress::new(
-                        desktop_client::WebAddressKind::Tailscale,
-                        "100.64.1.23",
-                    ),
-                ],
-                None,
-            ))
+            Some(desktop_client::WebAccess::new(4747, Vec::new(), None).with_loopback_fallback())
         });
         SettingsFeature::with_web_access(cx, Some(source), None)
     });
@@ -1123,22 +1048,14 @@ fn connection_page_buttons_copy_and_open_the_selected_address(cx: &mut gpui::Tes
         window.draw(cx).clear();
     });
 
-    // Tailscale の候補を選ぶと、コピーと起動の対象がその候補へ変わる。
-    let tailscale = visual
-        .debug_bounds("web-address-100.64.1.23")
-        .expect("候補が出ている");
-    visual.simulate_click(tailscale.center(), Modifiers::none());
-    visual.update(|window, cx| {
-        window.refresh();
-        window.draw(cx).clear();
-    });
+    // 招待管理が無い構成では、ページ URL そのものをコピーする。
     let copy = visual
         .debug_bounds("web-page-url-copy")
         .expect("ページ URL のコピー操作が出ている");
     visual.simulate_click(copy.center(), Modifiers::none());
     assert_eq!(
         visual.read_from_clipboard().and_then(|item| item.text()),
-        Some("http://100.64.1.23:4747/".to_owned())
+        Some("http://localhost:4747/".to_owned())
     );
 
     let open = visual
@@ -1147,6 +1064,6 @@ fn connection_page_buttons_copy_and_open_the_selected_address(cx: &mut gpui::Tes
     visual.simulate_click(open.center(), Modifiers::none());
     assert_eq!(
         visual.opened_url().as_deref(),
-        Some("http://100.64.1.23:4747/")
+        Some("http://localhost:4747/")
     );
 }

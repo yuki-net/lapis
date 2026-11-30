@@ -24,12 +24,6 @@ pub enum ResponseBody {
     HostDeviceList(crate::HostDeviceListResponse),
     #[serde(rename = "host.devices.revoke")]
     HostDeviceRevoke(crate::HostDeviceRevokeResponse),
-    #[serde(rename = "host.web.status")]
-    HostWebStatus(crate::HostWebStatus),
-    #[serde(rename = "host.web.start")]
-    HostWebStart(crate::HostWebStatus),
-    #[serde(rename = "host.web.stop")]
-    HostWebStop(crate::HostWebStatus),
     #[serde(rename = "host.extensions.list")]
     HostExtensions(crate::HostExtensionsListResponse),
     #[serde(rename = "host.extensions.set_enabled")]
@@ -108,9 +102,6 @@ impl ResponseBody {
             Self::HostInvite(_) => Some("host.invite"),
             Self::HostDeviceList(_) => Some("host.devices.list"),
             Self::HostDeviceRevoke(_) => Some("host.devices.revoke"),
-            Self::HostWebStatus(_) => Some("host.web.status"),
-            Self::HostWebStart(_) => Some("host.web.start"),
-            Self::HostWebStop(_) => Some("host.web.stop"),
             Self::HostExtensions(_) => Some("host.extensions.list"),
             Self::HostExtensionSetEnabled(_) => Some("host.extensions.set_enabled"),
             Self::HostExtensionCapabilities(_) => Some("host.extensions.capabilities"),

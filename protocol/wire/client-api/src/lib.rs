@@ -77,8 +77,7 @@ pub use files::{
 pub use handshake::{ClientKind, HelloRequest, HelloResponse};
 pub use host::{
     HostDevice, HostDeviceListRequest, HostDeviceListResponse, HostDeviceRevokeRequest,
-    HostDeviceRevokeResponse, HostInviteRequest, HostInviteResponse, HostWebStartRequest,
-    HostWebStatus, HostWebStatusRequest, HostWebStopRequest,
+    HostDeviceRevokeResponse, HostInviteRequest, HostInviteResponse,
 };
 pub use ids::{ClientId, DocumentId, InvalidResourceId, RequestId, SessionId, WorkspaceId};
 pub use operations::{WorkspaceOperation, WorkspaceOperationRequest, WorkspaceOperationResponse};

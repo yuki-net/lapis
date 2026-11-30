@@ -22,7 +22,6 @@ mod features;
 pub mod git_port;
 mod host_terminals;
 mod session_view;
-mod web_publisher;
 mod workbench;
 mod workspace;
 /// Hostが提供する操作だけをペアリングで許可する。

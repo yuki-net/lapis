@@ -28,13 +28,12 @@ fn workspace_client_cannot_use_host_management_requests() {
                 device_id: "device-x".into(),
             }),
         ),
-        (4, RequestBody::HostWebStatus(HostWebStatusRequest {})),
         (
-            5,
+            4,
             RequestBody::HostWorktree(editor_core::TaskId::new("unknown")),
         ),
         (
-            6,
+            5,
             RequestBody::DocumentRelocate(DocumentRelocateRequest {
                 document_id: DocumentId::try_new("unknown").unwrap(),
                 destination_workspace: env.workspace.clone(),
@@ -43,7 +42,7 @@ fn workspace_client_cannot_use_host_management_requests() {
             }),
         ),
         (
-            7,
+            6,
             RequestBody::HostRegister(HostRegisterRequest {
                 root: "/not/registered".into(),
             }),
@@ -223,7 +222,7 @@ fn web_invitation_grants_user_scope_without_host_management() {
             &env,
             &web_grant,
             2,
-            RequestBody::HostWebStatus(HostWebStatusRequest {})
+            RequestBody::HostDeviceList(HostDeviceListRequest {})
         ),
         ResponseBody::Error(ref error) if error.code.as_str() == FORBIDDEN
     ));

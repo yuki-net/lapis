@@ -24,12 +24,6 @@ pub enum RequestBody {
     HostDeviceList(crate::HostDeviceListRequest),
     #[serde(rename = "host.devices.revoke")]
     HostDeviceRevoke(crate::HostDeviceRevokeRequest),
-    #[serde(rename = "host.web.status")]
-    HostWebStatus(crate::HostWebStatusRequest),
-    #[serde(rename = "host.web.start")]
-    HostWebStart(crate::HostWebStartRequest),
-    #[serde(rename = "host.web.stop")]
-    HostWebStop(crate::HostWebStopRequest),
     #[serde(rename = "host.extensions.list")]
     HostExtensions(crate::HostExtensionsListRequest),
     #[serde(rename = "host.extensions.set_enabled")]
@@ -106,9 +100,6 @@ impl RequestBody {
             Self::HostInvite(_) => "host.invite",
             Self::HostDeviceList(_) => "host.devices.list",
             Self::HostDeviceRevoke(_) => "host.devices.revoke",
-            Self::HostWebStatus(_) => "host.web.status",
-            Self::HostWebStart(_) => "host.web.start",
-            Self::HostWebStop(_) => "host.web.stop",
             Self::HostExtensions(_) => "host.extensions.list",
             Self::HostExtensionSetEnabled(_) => "host.extensions.set_enabled",
             Self::HostExtensionCapabilities(_) => "host.extensions.capabilities",
@@ -152,11 +143,7 @@ impl RequestBody {
             Self::HostWorktree(_) | Self::HostInvite(_) | Self::DocumentRelocate(_) => {
                 capability::HOST_MANAGE
             }
-            Self::HostDeviceList(_)
-            | Self::HostDeviceRevoke(_)
-            | Self::HostWebStatus(_)
-            | Self::HostWebStart(_)
-            | Self::HostWebStop(_) => capability::HOST_MANAGE,
+            Self::HostDeviceList(_) | Self::HostDeviceRevoke(_) => capability::HOST_MANAGE,
             Self::HostExtensionDispatch(_) | Self::HostExtensionEvent(_) => {
                 capability::EXTENSIONS_EXECUTE
             }
@@ -203,9 +190,6 @@ impl RequestBody {
             | Self::HostInvite(_)
             | Self::HostDeviceList(_)
             | Self::HostDeviceRevoke(_)
-            | Self::HostWebStatus(_)
-            | Self::HostWebStart(_)
-            | Self::HostWebStop(_)
             | Self::HostExtensions(_)
             | Self::HostExtensionSetEnabled(_)
             | Self::HostExtensionCapabilities(_)

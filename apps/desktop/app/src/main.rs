@@ -267,8 +267,8 @@ fn main() {
         Some(local)
     }))
     .with_host_connector(move || connection::open_picker(startup.connector_directory.clone()))
-    // 設定の接続ページは表示のたびに候補を集める。保存値にしないことで、
-    // Tailscale の IP 変更のようにアドレスが変わっても現在の接続情報へ追随する。
+    // 設定の接続ページは Web ページの URL だけを表示する。ページ自体は別プロセスの
+    // `lapis-web` が配信し、その URL は設定値（未設定なら既定ポートの loopback）を使う。
     .with_web_access(|| Some(web_access::local_web_access()));
     if !is_remote {
         desktop_services = desktop_services

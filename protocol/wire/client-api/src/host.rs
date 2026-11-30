@@ -1,5 +1,3 @@
-use std::net::SocketAddr;
-
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroize;
 
@@ -42,35 +40,6 @@ pub struct HostDeviceRevokeRequest {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HostDeviceRevokeResponse {
     pub revoked: bool,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct HostWebStatusRequest {}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct HostWebStartRequest {
-    pub address: String,
-    pub port: u16,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct HostWebStopRequest {}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct HostWebStatus {
-    pub url: Option<String>,
-    pub addresses: Vec<String>,
-    #[serde(default)]
-    pub error: Option<String>,
-    /// Web が直接接続する QUIC endpoint。`url` はページ配信の URL。
-    #[serde(default)]
-    pub address: Option<SocketAddr>,
-    /// WebTransport の server name。
-    #[serde(default)]
-    pub server_name: Option<String>,
-    /// Host 証明書 DER の SHA-256。
-    #[serde(default)]
-    pub certificate_sha256: Option<Vec<u8>>,
 }
 
 impl std::fmt::Debug for HostInviteResponse {

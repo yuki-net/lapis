@@ -52,6 +52,83 @@ impl SettingsFeature {
         }
     }
 
+    /// 編集中のテキスト項目の入力パネル。そのページの項目を編集中のときだけ表示する。
+    pub(super) fn render_text_edit_panel(
+        &self,
+        page_id: &str,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::Div> {
+        let edit = self.editing.as_ref()?;
+        let catalog = settings::catalog();
+        if !catalog
+            .settings_of(page_id)
+            .any(|definition| definition.key == edit.key)
+        {
+            return None;
+        }
+        let input = edit.input.clone();
+        let key = edit.key.as_str();
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .p_4()
+                .rounded(px(8.0))
+                .border_1()
+                .border_color(theme::colors(cx).border_default)
+                .bg(theme::colors(cx).background_tertiary)
+                .child(
+                    div()
+                        .text_size(px(12.0))
+                        .text_color(theme::colors(cx).text_tertiary)
+                        .child(self.t("settings.value.edit-description")),
+                )
+                .child(input)
+                .child(
+                    div()
+                        .flex()
+                        .gap_2()
+                        .child(
+                            div()
+                                .id(gpui::SharedString::from(format!(
+                                    "settings-text-save-{key}"
+                                )))
+                                .px_3()
+                                .py_2()
+                                .rounded(px(6.0))
+                                .bg(theme::colors(cx).button_background_selected)
+                                .text_size(px(12.0))
+                                .text_color(theme::colors(cx).text_accent)
+                                .child(self.t("settings.value.save"))
+                                .on_click(cx.listener(|this, _, _, cx| this.commit_text_edit(cx))),
+                        )
+                        .child(
+                            div()
+                                .id(gpui::SharedString::from(format!(
+                                    "settings-text-cancel-{key}"
+                                )))
+                                .px_3()
+                                .py_2()
+                                .rounded(px(6.0))
+                                .border_1()
+                                .border_color(theme::colors(cx).border_default)
+                                .text_size(px(12.0))
+                                .text_color(theme::colors(cx).text_primary)
+                                .child(self.t("settings.value.cancel"))
+                                .on_click(cx.listener(|this, _, _, cx| this.cancel_text_edit(cx))),
+                        ),
+                )
+                .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                    if event.keystroke.key != "enter" {
+                        return;
+                    }
+                    cx.stop_propagation();
+                    this.commit_text_edit(cx);
+                })),
+        )
+    }
+
     /// 保存する値は定義データの候補から来るため、UI 側で型を組み立てない。
     ///
     /// 配布元が実際に変わったときだけ、以前の場所を同じ操作で消す。場所の意味は取得元
