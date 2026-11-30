@@ -7,7 +7,6 @@ use client_api::{
 use editor_core::{TaskId, WorkspaceId};
 use git::{GitConnection, GitDiffSnapshot, GitError, GitErrorKind, GitSnapshot, WorktreeSnapshot};
 use process::{ProcessConnection, ProcessError, ProcessErrorKind, ProcessRootId, ProcessSnapshot};
-use task::{TaskConnection, TaskError};
 
 pub(super) struct Connections {
     host: BackendClient,
@@ -330,31 +329,6 @@ impl GitConnection for HostGit {
             Outcome::Worktree(value) => Ok(value),
             _ => Err(git_error("Unexpected worktree discard")),
         }
-    }
-}
-
-/// Task ドメインは Host 側から削除済み (#443)。Client の Task UI が #444 で
-/// 除かれるまで、既存の呼び出しを壊さずに未対応を返すための stub。
-pub(super) struct UnsupportedTasks;
-
-impl TaskConnection for UnsupportedTasks {
-    fn load(&self, _: &WorkspaceId) -> Result<Vec<task::TaskSnapshot>, TaskError> {
-        Err(TaskError::new("Task はこの Host では利用できません"))
-    }
-    fn start(&self, _: &WorkspaceId, _: task::TaskStart) -> Result<task::TaskSnapshot, TaskError> {
-        Err(TaskError::new("Task はこの Host では利用できません"))
-    }
-    fn control(
-        &self,
-        _: &WorkspaceId,
-        _: &editor_core::ExecutionId,
-        _: &task::TaskControl,
-    ) -> Result<(), TaskError> {
-        Err(TaskError::new("Task はこの Host では利用できません"))
-    }
-
-    fn subscribe(&self, _: &WorkspaceId) -> Option<Box<dyn task::TaskSubscription>> {
-        None
     }
 }
 

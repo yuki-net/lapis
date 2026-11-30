@@ -257,12 +257,6 @@ fn resolved_bindings(registry: &crate::keymap::KeymapRegistry) -> Result<Vec<Key
         Some("!Terminal"),
         crate::features::id::COMMAND_TOGGLE_RIGHT_ZONE
     );
-    command_binding!(
-        true,
-        ToggleAssistant,
-        Some("!Terminal"),
-        crate::features::id::COMMAND_TOGGLE_ASSISTANT
-    );
     command_binding!(false, Quit, None, crate::features::id::COMMAND_QUIT);
     command_binding!(
         true,
@@ -487,7 +481,7 @@ mod keymap_tests {
     fn rebind_replaces_command_and_preserves_internal_bindings(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
             bind_keys(cx);
-            assert_eq!(cx.key_bindings().borrow().bindings().len(), 55);
+            assert_eq!(cx.key_bindings().borrow().bindings().len(), 54);
             let key = |s| gpui::Keystroke::parse(s).unwrap();
             assert_eq!(cx.all_bindings_for_input(&[key("ctrl-s")]).len(), 1);
             let before = cx.all_bindings_for_input(&[key("backspace")]).len();
@@ -736,7 +730,6 @@ mod keymap_tests {
             KeyBinding::new("ctrl-j", ToggleBottomZone, Some("!Terminal")),
             KeyBinding::new("ctrl-alt-l", ToggleLeftZone, Some("!Terminal")),
             KeyBinding::new("ctrl-alt-r", ToggleRightZone, Some("!Terminal")),
-            KeyBinding::new("ctrl-shift-a", ToggleAssistant, Some("!Terminal")),
             KeyBinding::new("cmd-q", Quit, None),
             KeyBinding::new("ctrl-q", Quit, Some("!Terminal")),
         ];

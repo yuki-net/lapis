@@ -17,10 +17,9 @@ use desktop_client::{
 use document::{
     Document, DocumentCache, DocumentConnection, DocumentError, FileData, FileFingerprint, Revision,
 };
-use editor_core::{ConversationId, DocumentId, ExecutionId, TaskId, WorkspaceId};
+use editor_core::{ConversationId, DocumentId, TaskId, WorkspaceId};
 use git::{GitConnection, GitDiffSnapshot, GitError, GitErrorKind, GitSnapshot, WorktreeSnapshot};
 use settings::{SettingsDocument, SettingsError, SettingsRepository, SettingsScope};
-use task::{TaskConnection, TaskControl, TaskError, TaskSnapshot, TaskStart};
 use terminal::{TerminalBackend, TerminalError, TerminalEvent, TerminalId};
 use workspace::{
     FileEntry, FileEntryKind, SearchError, SearchHit, WorkspaceError, WorkspaceRepository,
@@ -410,18 +409,6 @@ impl WorkspaceSearchBackend for PrototypeBackend {
             }
         }
         Ok(hits)
-    }
-}
-
-impl TaskConnection for PrototypeBackend {
-    fn load(&self, _: &WorkspaceId) -> Result<Vec<TaskSnapshot>, TaskError> {
-        Ok(Vec::new())
-    }
-    fn start(&self, _: &WorkspaceId, _: TaskStart) -> Result<TaskSnapshot, TaskError> {
-        Err(TaskError::new(UNAVAILABLE))
-    }
-    fn control(&self, _: &WorkspaceId, _: &ExecutionId, _: &TaskControl) -> Result<(), TaskError> {
-        Err(TaskError::new(UNAVAILABLE))
     }
 }
 

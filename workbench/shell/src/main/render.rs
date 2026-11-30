@@ -38,7 +38,6 @@ impl Shell {
             .on_action(cx.listener(Self::toggle_bottom_zone))
             .on_action(cx.listener(Self::toggle_left_zone))
             .on_action(cx.listener(Self::toggle_right_zone))
-            .on_action(cx.listener(Self::toggle_assistant))
             .on_key_down(cx.listener(Self::tool_picker_key_down))
             .on_key_down(cx.listener(Self::settings_menu_key_down))
             .on_key_down(cx.listener(Self::header_menu_key_down))

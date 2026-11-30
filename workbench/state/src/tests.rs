@@ -3,7 +3,7 @@ use document::{
     Document, DocumentCache, DocumentConnection, DocumentError, DocumentErrorKind,
     DocumentRepository, FileData, FileFingerprint, Revision,
 };
-use editor_core::{ConversationId, DocumentId, ExecutionId, TaskId, WorkspaceId};
+use editor_core::{ConversationId, DocumentId, WorkspaceId};
 use git::GitError;
 use git_state::GitSession;
 use settings::{SettingsError, SettingsRepository, SettingsScope};
@@ -12,10 +12,6 @@ use std::{
     ops::Range,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, atomic::Ordering},
-};
-use task::{
-    ExecutionSnapshot, ExecutionStatus, Task, TaskControl, TaskError, TaskMode, TaskSnapshot,
-    TaskStart, unix_time_ms,
 };
 use terminal::{
     TerminalBackend, TerminalDelta, TerminalError, TerminalEvent, TerminalId, TerminalInput,
@@ -182,13 +178,6 @@ impl ConversationRepository for WorkspaceRecordingConversationState {
     }
 }
 
-#[derive(Default)]
-struct MemoryTaskBackend {
-    records: Mutex<Vec<TaskSnapshot>>,
-    controls: Mutex<Vec<(ExecutionId, TaskControl)>>,
-    starts: Mutex<Vec<TaskStart>>,
-}
-
 struct UnavailableTerminalBackend;
 
 impl TerminalBackend for UnavailableTerminalBackend {
@@ -347,64 +336,6 @@ fn model_delta(revision: u64, size: TerminalSize, text: &str) -> TerminalDelta {
         cursor: Default::default(),
         modes: Default::default(),
         scrollback: None,
-    }
-}
-
-impl task::TaskConnection for MemoryTaskBackend {
-    fn load(&self, workspace: &WorkspaceId) -> Result<Vec<TaskSnapshot>, TaskError> {
-        Ok(self
-            .records
-            .lock()
-            .unwrap()
-            .iter()
-            .filter(|record| &record.execution.workspace_id == workspace)
-            .cloned()
-            .collect())
-    }
-
-    fn start(&self, workspace: &WorkspaceId, input: TaskStart) -> Result<TaskSnapshot, TaskError> {
-        let mut records = self.records.lock().unwrap();
-        let sequence = records.len() + 1;
-        let task_id = TaskId::new(format!("canonical-task-{sequence}"));
-        let record = TaskSnapshot {
-            task: Task {
-                id: task_id.clone(),
-                conversation_id: input.conversation_id.clone(),
-                title: input.prompt.clone(),
-                prompt: input.prompt.clone(),
-                created_at_ms: unix_time_ms(),
-            },
-            execution: ExecutionSnapshot {
-                id: ExecutionId::new(format!("canonical-execution-{sequence}")),
-                task_id: task_id.clone(),
-                workspace_id: workspace.clone(),
-                worktree_id: input.isolated.then_some(task_id),
-                runner: "test".to_owned(),
-                mode: input.mode,
-                status: ExecutionStatus::Queued,
-                started_at_ms: None,
-                completed_at_ms: None,
-                external_thread_id: None,
-                failure: None,
-            },
-            events: Vec::new(),
-        };
-        self.starts.lock().unwrap().push(input);
-        records.insert(0, record.clone());
-        Ok(record)
-    }
-
-    fn control(
-        &self,
-        _workspace: &WorkspaceId,
-        execution_id: &ExecutionId,
-        control: &TaskControl,
-    ) -> Result<(), TaskError> {
-        self.controls
-            .lock()
-            .unwrap()
-            .push((execution_id.clone(), control.clone()));
-        Ok(())
     }
 }
 
@@ -895,7 +826,7 @@ fn conversations_switch_independent_workspace_snapshots() {
     let mut conversations = ConversationSession::new(store.clone(), editor.snapshot());
     let first = conversations.active_id().clone();
     conversations
-        .capture(&mut editor, ConversationViewState::default(), None, &[])
+        .capture(&mut editor, ConversationViewState::default(), &[])
         .unwrap();
     let second = conversations
         .create(
@@ -908,7 +839,7 @@ fn conversations_switch_independent_workspace_snapshots() {
         .unwrap();
     editor.open_path(second_path).unwrap();
     conversations
-        .capture(&mut editor, conversations.active_view(), None, &[])
+        .capture(&mut editor, conversations.active_view(), &[])
         .unwrap();
 
     let first_view = conversations.switch(&first, &mut editor).unwrap();
@@ -1221,65 +1152,4 @@ fn terminal_session_resyncs_from_a_snapshot_after_a_delta_gap() {
             .trim_end(),
         "resynced"
     );
-}
-
-#[test]
-fn task_session_starts_plan_refreshes_and_routes_control() {
-    let workspace = WorkspaceId::new("canonical-workspace");
-    let backend = Arc::new(MemoryTaskBackend::default());
-    let mut tasks = TaskSession::new(backend.clone());
-    let conversation = ConversationId::new("active-conversation");
-    tasks.set_conversation(conversation.clone());
-    let execution_id = tasks
-        .start_codex_with_mode(workspace.clone(), "質問する", TaskMode::Plan)
-        .unwrap();
-
-    assert_eq!(tasks.records().len(), 1);
-    assert_eq!(tasks.records()[0].execution.mode, TaskMode::Plan);
-    assert_eq!(tasks.records()[0].execution.status, ExecutionStatus::Queued);
-    assert_eq!(tasks.records()[0].task.conversation_id, conversation);
-    tasks.set_conversation(ConversationId::new("another-conversation"));
-    assert_eq!(tasks.records()[0].task.conversation_id, conversation);
-
-    backend.records.lock().unwrap()[0].execution.status = ExecutionStatus::WaitingForInput;
-    assert!(tasks.refresh(&workspace).unwrap());
-    tasks
-        .control(
-            &execution_id,
-            TaskControl::Reply {
-                text: "青".to_owned(),
-            },
-        )
-        .unwrap();
-    assert_eq!(backend.controls.lock().unwrap().len(), 1);
-}
-
-#[test]
-fn task_session_rejects_non_default_mode_for_the_acp_runner() {
-    let workspace = WorkspaceId::new("canonical-workspace");
-    let backend = Arc::new(MemoryTaskBackend::default());
-    let mut tasks = TaskSession::new(backend.clone());
-
-    let error = tasks
-        .start_agent(workspace.clone(), "質問する", TaskMode::Plan)
-        .unwrap_err();
-    assert!(error.to_string().contains("TaskMode::Default"));
-    // 拒否時は実行記録も開始要求も作らない。
-    assert!(tasks.records().is_empty());
-    assert!(backend.starts.lock().unwrap().is_empty());
-}
-
-#[test]
-fn task_session_starts_the_acp_runner_with_the_default_mode() {
-    let workspace = WorkspaceId::new("canonical-workspace");
-    let backend = Arc::new(MemoryTaskBackend::default());
-    let mut tasks = TaskSession::new(backend.clone());
-
-    tasks
-        .start_agent(workspace, "pong と回答してください", TaskMode::Default)
-        .unwrap();
-    let starts = backend.starts.lock().unwrap();
-    assert_eq!(starts.len(), 1);
-    assert_eq!(starts[0].runner.as_deref(), Some(ACP_RUNNER_ID));
-    assert_eq!(starts[0].mode, TaskMode::Default);
 }

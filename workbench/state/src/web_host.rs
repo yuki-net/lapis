@@ -31,7 +31,6 @@ use editor_core::{DocumentId, SessionId, WorkspaceId};
 use futures_channel::{mpsc, oneshot};
 use git::{GitConnection, GitDiffSnapshot, GitError, GitErrorKind, GitSnapshot, WorktreeSnapshot};
 use settings::{SettingsDocument, SettingsError, SettingsRepository, SettingsScope};
-use task::{TaskConnection, TaskControl, TaskError, TaskSnapshot, TaskStart};
 use terminal::{TerminalEvent, TerminalRevision, TerminalScreen, TerminalSnapshot};
 use workbench::ConversationViewState;
 use workspace::{
@@ -1787,13 +1786,12 @@ impl crate::ConversationRepository for WebBackend {
                     workspace: None,
                     ..view.clone()
                 },
-                selected_execution: None,
                 terminals: Vec::new(),
-                environment: None,
+                sub_root: None,
+                active_worktree: None,
                 source_role: crate::SourceRole::Primary,
                 other_workspace: None,
                 other_terminals: Vec::new(),
-                other_execution: None,
                 parked_sources: Vec::new(),
             };
             Ok((Vec::new(), vec![record], Some(id)))
@@ -1911,23 +1909,6 @@ impl WorkspaceSearchBackend for WebBackend {
         _: &std::sync::atomic::AtomicBool,
     ) -> Result<Vec<SearchHit>, SearchError> {
         Err(SearchError::new(UNAVAILABLE))
-    }
-}
-
-impl TaskConnection for WebBackend {
-    fn load(&self, _: &WorkspaceId) -> Result<Vec<TaskSnapshot>, TaskError> {
-        Err(TaskError::new(UNAVAILABLE))
-    }
-    fn start(&self, _: &WorkspaceId, _: TaskStart) -> Result<TaskSnapshot, TaskError> {
-        Err(TaskError::new(UNAVAILABLE))
-    }
-    fn control(
-        &self,
-        _: &WorkspaceId,
-        _: &editor_core::ExecutionId,
-        _: &TaskControl,
-    ) -> Result<(), TaskError> {
-        Err(TaskError::new(UNAVAILABLE))
     }
 }
 

@@ -29,7 +29,6 @@ language = { path = "../../protocol/types/language" }
 localization = { path = "../../protocol/types/localization" }
 process = { path = "../../protocol/types/process" }
 settings = { path = "../../protocol/types/settings" }
-task = { path = "../../protocol/types/task" }
 terminal = { package = "terminal-types", path = "../../protocol/types/terminal" }
 terminal-state = { path = "../terminal/state" }
 terminal-ui = { path = "../terminal/ui" }

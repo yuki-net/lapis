@@ -253,10 +253,8 @@ impl DesktopRoot {
                 self.schedule_persist(cx);
             }
             UiCommand::CloseDocument(id) => self.close_hosts(0, Some(id), window, cx),
-            UiCommand::SelectTask(id) => self.select_task(id, cx),
-            UiCommand::SetWorkbenchMode(mode) => self.set_workbench_mode(mode, cx),
+            UiCommand::SelectConversation(id) => self.select_conversation(id, cx),
             UiCommand::SetViewBinding { view, scope } => self.set_view_binding(view, scope, cx),
-            UiCommand::BindViewToSelectedTask(view) => self.bind_view_to_selected_task(view, cx),
             UiCommand::AcceptRemoteWorkbench => {
                 let admitted = self.worker.submit(
                     cx,
@@ -268,7 +266,9 @@ impl DesktopRoot {
                     },
                     |root, result, cx| match result {
                         Ok(Some(view)) => {
-                            root.restore_workbench_layout(view, cx);
+                            root.workbench.restore_persisted(&view.workbench);
+                            root.shell
+                                .update(cx, |shell, cx| shell.restore_view(view, cx));
                             root.set_status("HostのWorkbench状態を採用しました".into(), cx);
                         }
                         Ok(None) => {

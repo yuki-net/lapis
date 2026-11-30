@@ -192,11 +192,6 @@ impl KeymapRegistry {
                     "ctrl-alt-r",
                     "Ctrl Alt R",
                 ),
-                KeyBindingDefinition::new(
-                    id::COMMAND_TOGGLE_ASSISTANT,
-                    "ctrl-shift-a",
-                    "Ctrl Shift A",
-                ),
                 KeyBindingDefinition::new(id::COMMAND_OPEN_DOCUMENT, "cmd-o", "Cmd O"),
                 KeyBindingDefinition::new(id::COMMAND_SAVE_DOCUMENT, "cmd-s", "Cmd S"),
                 KeyBindingDefinition::new(id::COMMAND_NEW_DOCUMENT, "cmd-n", "Cmd N"),

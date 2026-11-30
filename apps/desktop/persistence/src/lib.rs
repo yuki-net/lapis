@@ -155,28 +155,6 @@ fn decode_conversations(bytes: &[u8]) -> Result<StoredConversations, serde_json:
                 continue;
             };
             discard_invalid_layout(view);
-            if let Some(workbench) = view
-                .get_mut("workbench")
-                .and_then(serde_json::Value::as_object_mut)
-            {
-                if let Some(layout) = workbench
-                    .get_mut("ide_layout")
-                    .and_then(serde_json::Value::as_object_mut)
-                {
-                    discard_invalid_layout(layout);
-                }
-                if let Some(layouts) = workbench
-                    .get_mut("task_layouts")
-                    .and_then(serde_json::Value::as_object_mut)
-                {
-                    for layout in layouts
-                        .values_mut()
-                        .filter_map(serde_json::Value::as_object_mut)
-                    {
-                        discard_invalid_layout(layout);
-                    }
-                }
-            }
         }
     }
     serde_json::from_value(value)
@@ -246,7 +224,7 @@ impl ConversationRepository for LocalConversationRepository {
             .map_err(|error| WorkspaceError::new(error.to_string()))?;
         if &self.load()? != expected {
             return Err(WorkspaceError::new(
-                "別のWindowがProject/Taskを更新しました。下書きを保持したまま、Windowを開き直してください",
+                "別のWindowがProject/Conversationを更新しました。下書きを保持したまま、Windowを開き直してください",
             ));
         }
         atomic_json_write(
@@ -534,7 +512,6 @@ fn atomic_json_write(path: &Path, value: &impl Serialize) -> Result<(), Workspac
 mod tests {
     use desktop_client::{ConversationViewState, DocumentViewState, WorkspaceViewState};
     use editor_core::DocumentId;
-    use editor_core::ExecutionId;
     use terminal::TerminalStatus;
     use terminal_state::RestoredTerminal;
     use workbench::VersionedViewState;
@@ -632,13 +609,6 @@ mod tests {
                 show_panel_controls: false,
                 ..ConversationViewState::default()
             },
-            selected_execution: Some(ExecutionId::new("execution-1")),
-            environment: None,
-            source_role: Default::default(),
-            other_workspace: None,
-            other_terminals: Vec::new(),
-            other_execution: None,
-            parked_sources: Vec::new(),
             terminals: vec![RestoredTerminal {
                 id: None,
                 cwd: PathBuf::from("C:/作業/lapis"),
@@ -646,6 +616,12 @@ mod tests {
                 columns: 132,
                 rows: 40,
             }],
+            sub_root: None,
+            active_worktree: None,
+            source_role: Default::default(),
+            other_workspace: None,
+            other_terminals: Vec::new(),
+            parked_sources: Vec::new(),
         }];
 
         repository
@@ -678,11 +654,14 @@ mod tests {
         legacy["records"][0]["view"]["active_tool"] = serde_json::json!("projects");
         fs::write(&repository.path, serde_json::to_vec(&legacy).unwrap()).unwrap();
         assert_eq!(repository.load().unwrap(), restored);
+        // 旧形式の Task モード/タスク別レイアウトは読み飛ばされ、現在の workbench 状態だけが残る。
         let mut old_workbench = saved.clone();
         old_workbench["records"][0]["view"]["workbench"]["mode"] = serde_json::json!("agent");
         old_workbench["records"][0]["view"]["workbench"]["ide_layout"] =
             serde_json::json!({"layout":{"version":1}, "panels":[], "show_panel_controls":true});
         old_workbench["records"][0]["view"]["workbench"]["task_layouts"] = serde_json::json!({"task-a":{"layout":{"version":1}, "panels":[], "show_panel_controls":true}});
+        old_workbench["records"][0]["view"]["workbench"]["bindings"] =
+            serde_json::json!([{"view":"terminal:terminal-1","scope":{"resource":"terminal-1"}}]);
         fs::write(
             &repository.path,
             serde_json::to_vec(&old_workbench).unwrap(),
@@ -691,29 +670,13 @@ mod tests {
         let recovered = repository.load().unwrap();
         assert_eq!(recovered.1[0].workspace, restored.1[0].workspace);
         assert_eq!(
-            recovered.1[0].view.workbench.mode,
-            desktop_client::WorkbenchModeState::Agent
-        );
-        assert!(
-            recovered.1[0]
-                .view
-                .workbench
-                .ide_layout
-                .as_ref()
-                .unwrap()
-                .layout
-                .is_none()
-        );
-        assert!(
-            recovered.1[0]
-                .view
-                .workbench
-                .task_layouts
-                .values()
-                .next()
-                .unwrap()
-                .layout
-                .is_none()
+            recovered.1[0].view.workbench,
+            desktop_client::WorkbenchViewState {
+                bindings: vec![desktop_client::ViewBindingState {
+                    view: "terminal:terminal-1".into(),
+                    scope: desktop_client::ViewScopeState::Resource("terminal-1".into()),
+                }],
+            }
         );
         for invalid in [
             serde_json::json!("invalid"),
@@ -733,9 +696,9 @@ mod tests {
     }
 
     #[test]
-    fn concurrent_windows_cannot_overwrite_each_others_task_catalog() {
+    fn concurrent_windows_cannot_overwrite_each_others_conversation_catalog() {
         let directory = tempfile::tempdir().unwrap();
-        let path = directory.path().join("tasks.json");
+        let path = directory.path().join("conversations.json");
         let barrier = std::sync::Arc::new(std::sync::Barrier::new(2));
         let results = std::thread::scope(|scope| {
             let handles = ["first", "second"].map(|name| {
@@ -911,32 +874,18 @@ mod tests {
                 active_document_id: None,
             },
             view: ConversationViewState::default(),
-            selected_execution: None,
             terminals: Vec::new(),
-            environment: None,
+            sub_root: None,
+            active_worktree: None,
             source_role: desktop_client::SourceRole::Primary,
             other_workspace: None,
             other_terminals: Vec::new(),
-            other_execution: None,
             parked_sources: Vec::new(),
         }
     }
 
     fn view_with_active_tabs() -> ConversationViewState {
-        let mut view = tabs_view(&["doc-a", "doc-b"]);
-        let layout = view.layout.clone();
-        view.workbench.ide_layout = Some(workbench::WorkbenchLayoutState {
-            layout: layout.clone(),
-            show_panel_controls: true,
-        });
-        view.workbench.task_layouts.insert(
-            ConversationId::new("task-a"),
-            workbench::WorkbenchLayoutState {
-                layout,
-                show_panel_controls: true,
-            },
-        );
-        view
+        tabs_view(&["doc-a", "doc-b"])
     }
 
     fn active_tab_id(view: &ZoneLayoutViewState) -> Option<&str> {
@@ -951,27 +900,6 @@ mod tests {
         let layout = view.layout.as_ref().unwrap();
         assert_eq!(active_tab_id(layout), None);
         assert_eq!(tab_ids(view), ["doc-a", "doc-b"]);
-        assert_eq!(
-            active_tab_id(
-                view.workbench
-                    .ide_layout
-                    .as_ref()
-                    .unwrap()
-                    .layout
-                    .as_ref()
-                    .unwrap()
-            ),
-            None
-        );
-        assert_eq!(
-            active_tab_id(
-                view.workbench.task_layouts[&ConversationId::new("task-a")]
-                    .layout
-                    .as_ref()
-                    .unwrap()
-            ),
-            None
-        );
     }
 
     #[test]
@@ -1022,15 +950,6 @@ mod tests {
         let restored = &restored.1[0].view;
         assert_eq!(
             active_tab_id(restored.layout.as_ref().unwrap()),
-            Some("doc-a")
-        );
-        assert_eq!(
-            active_tab_id(
-                restored.workbench.task_layouts[&ConversationId::new("task-a")]
-                    .layout
-                    .as_ref()
-                    .unwrap()
-            ),
             Some("doc-a")
         );
     }

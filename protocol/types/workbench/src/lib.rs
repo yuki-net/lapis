@@ -1,6 +1,6 @@
 //! ClientとHostが共有する作業画面の配置値。
 
-use editor_core::{ConversationId, DocumentId, WorkspaceId};
+use editor_core::{DocumentId, WorkspaceId};
 use serde::{Deserialize, Deserializer, Serialize};
 use workspace::WorkspaceRelativePath;
 
@@ -78,17 +78,6 @@ impl ConversationViewState {
             }
         }
         preserve(&mut self.layout, &previous.layout);
-        if let (Some(next), Some(old)) = (
-            &mut self.workbench.ide_layout,
-            &previous.workbench.ide_layout,
-        ) {
-            preserve(&mut next.layout, &old.layout);
-        }
-        for (task, next) in &mut self.workbench.task_layouts {
-            if let Some(old) = previous.workbench.task_layouts.get(task) {
-                preserve(&mut next.layout, &old.layout);
-            }
-        }
     }
 
     /// 共有Workbenchへ通知できる状態に整える。
@@ -97,19 +86,6 @@ impl ConversationViewState {
         self.workspace = None;
         if let Some(layout) = &mut self.layout {
             layout.clear_active_tabs();
-        }
-        if let Some(layout) = self
-            .workbench
-            .ide_layout
-            .as_mut()
-            .and_then(|layout| layout.layout.as_mut())
-        {
-            layout.clear_active_tabs();
-        }
-        for layout in self.workbench.task_layouts.values_mut() {
-            if let Some(layout) = &mut layout.layout {
-                layout.clear_active_tabs();
-            }
         }
         self
     }
@@ -179,30 +155,11 @@ impl WorkspaceView {
     }
 }
 
-/// Viewの配置とTaskへの参照。Host上の実行資源は含めない。
+/// Viewの表示上の所属。Host上の実行資源は含めない。
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct WorkbenchViewState {
-    pub mode: WorkbenchModeState,
-    pub selected_task: Option<ConversationId>,
     pub bindings: Vec<ViewBindingState>,
-    pub ide_layout: Option<WorkbenchLayoutState>,
-    pub ide_context: Option<ConversationId>,
-    pub task_layouts: std::collections::BTreeMap<ConversationId, WorkbenchLayoutState>,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct WorkbenchLayoutState {
-    pub layout: Option<ZoneLayoutViewState>,
-    pub show_panel_controls: bool,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum WorkbenchModeState {
-    #[default]
-    Ide,
-    Agent,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -215,8 +172,6 @@ pub struct ViewBindingState {
 #[serde(rename_all = "kebab-case")]
 pub enum ViewScopeState {
     SharedWorkbench,
-    Task(ConversationId),
-    FollowSelectedTask,
     Resource(String),
 }
 
@@ -593,21 +548,6 @@ mod tests {
         let local = layout.clone();
         let view = ConversationViewState {
             layout: Some(layout.clone()),
-            workbench: WorkbenchViewState {
-                ide_layout: Some(WorkbenchLayoutState {
-                    layout: Some(layout.clone()),
-                    show_panel_controls: true,
-                }),
-                task_layouts: [(
-                    ConversationId::new("task-a"),
-                    WorkbenchLayoutState {
-                        layout: Some(layout.clone()),
-                        show_panel_controls: true,
-                    },
-                )]
-                .into(),
-                ..Default::default()
-            },
             workspace: Some(SharedWorkspaceView {
                 workspace_id: WorkspaceId::new("workspace-1"),
                 open_documents: Vec::new(),
@@ -626,30 +566,6 @@ mod tests {
         assert_eq!(
             shared.layout.as_ref().unwrap().zones[0].panels[0].tabs,
             local.zones[0].panels[0].tabs
-        );
-        assert_eq!(
-            shared
-                .workbench
-                .ide_layout
-                .as_ref()
-                .unwrap()
-                .layout
-                .as_ref()
-                .unwrap()
-                .zones[0]
-                .panels[0]
-                .active_tab,
-            None
-        );
-        assert_eq!(
-            shared.workbench.task_layouts[&ConversationId::new("task-a")]
-                .layout
-                .as_ref()
-                .unwrap()
-                .zones[0]
-                .panels[0]
-                .active_tab,
-            None
         );
 
         let mut restored = shared.layout.unwrap();
@@ -710,44 +626,19 @@ mod tests {
     }
 
     #[test]
-    fn view_owner_is_inherited_only_from_the_matching_task_layout() {
+    fn view_owner_is_inherited_from_the_previous_layout() {
         let tab = |view: Option<&str>| TabRef::View {
             id: "same".into(),
             view: view.map(str::to_owned),
         };
-        let make_layout = |view: Option<&str>| {
-            let mut layout = tabs_layout(None);
-            layout.zones[0].panels[0].tabs = vec![tab(view)];
-            WorkbenchLayoutState {
-                layout: Some(layout),
-                show_panel_controls: true,
-            }
-        };
-        let a = ConversationId::new("task-a");
-        let b = ConversationId::new("task-b");
-        let mut previous = ConversationViewState::default();
-        previous
-            .workbench
-            .task_layouts
-            .insert(a.clone(), make_layout(Some("example.a")));
-        previous
-            .workbench
-            .task_layouts
-            .insert(b.clone(), make_layout(Some("example.b")));
+        let mut previous = tabs_layout(None);
+        previous.zones[0].panels[0].tabs = vec![tab(Some("example.a"))];
         let mut next = previous.clone();
-        next.workbench
-            .task_layouts
-            .insert(a.clone(), make_layout(None));
-        next.workbench
-            .task_layouts
-            .insert(b.clone(), make_layout(None));
+        next.zones[0].panels[0].tabs = vec![tab(None)];
         next.preserve_view_ids_from(&previous);
-        for (task, expected) in [(a, "example.a"), (b, "example.b")] {
-            let layout = next.workbench.task_layouts[&task].layout.as_ref().unwrap();
-            assert!(
-                matches!(&layout.zones[0].panels[0].tabs[0], TabRef::View { view: Some(view), .. } if view == expected)
-            );
-        }
+        assert!(
+            matches!(&next.zones[0].panels[0].tabs[0], TabRef::View { view: Some(view), .. } if view == "example.a")
+        );
     }
 
     #[test]

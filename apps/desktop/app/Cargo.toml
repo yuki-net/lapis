@@ -26,7 +26,6 @@ persistence = { path = "../persistence" }
 remote = { path = "../../../host/transport/remote" }
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
 settings = { path = "../../../protocol/types/settings" }
-task = { path = "../../../protocol/types/task" }
 tempfile.workspace = true
 getrandom.workspace = true
 rfd.workspace = true

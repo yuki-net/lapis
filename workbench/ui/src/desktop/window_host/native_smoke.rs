@@ -54,7 +54,7 @@ pub(crate) fn run_native_smoke(
 ) {
     let id = root.editor.read(cx).document_id().unwrap();
     let shared_path = root.editor.read(cx).document().path().unwrap().to_owned();
-    let shared_task = root
+    let shared_conversation = root
         .group
         .read(cx)
         .latest
@@ -80,7 +80,7 @@ pub(crate) fn run_native_smoke(
         if std::env::var_os("LAPIS_INSPECTOR_SMOKE").is_some() {
             crate::devtools::native_smoke::run(handle, cx).await;
         }
-        verify_workbench_routes(&this, handle, cx).await;
+        verify_conversation_switch_routes(&this, handle, cx).await;
         verify_panel_layout_resize(&this, handle, cx).await;
         #[cfg(target_os = "windows")]
         verify_panel_drag_resize(&this, handle, cx).await;
@@ -126,7 +126,7 @@ pub(crate) fn run_native_smoke(
             eprintln!("SMOKE drag outside creates native window OK");
         })
         .unwrap();
-        verify_ide_task_list_with_detached_window(&this, handle, cx).await;
+        verify_conversation_switch_with_detached_window(&this, handle, cx).await;
         crate::timer::Timer::after(std::time::Duration::from_millis(500)).await;
         eprintln!("SMOKE idle sample begin");
         crate::timer::Timer::after(std::time::Duration::from_secs(5)).await;
@@ -743,7 +743,7 @@ pub(crate) fn run_native_smoke(
             eprintln!("INSPECTOR_NATIVE_ROOT_CASCADE_PASS");
         }
         let peer_path = shared_path.clone();
-        let peer_task = shared_task.clone();
+        let peer_conversation = shared_conversation.clone();
         peer.update(cx, |other, cx| {
             other.editor.update(cx, |editor, cx| {
                 editor.submit(
@@ -751,7 +751,7 @@ pub(crate) fn run_native_smoke(
                     move |client| {
                         client
                             .conversation
-                            .switch(&peer_task, &mut client.editor)
+                            .switch(&peer_conversation, &mut client.editor)
                             .map_err(|e| e.to_string())?;
                         client
                             .editor
@@ -787,7 +787,7 @@ pub(crate) fn run_native_smoke(
                                     return None;
                                 }
                                 let path = shared_path.clone();
-                                let task = shared_task.clone();
+                                let conversation = shared_conversation.clone();
                                 entity.update(cx, |other, cx| {
                                     other.editor.update(cx, |editor, cx| {
                                         editor.submit(
@@ -795,7 +795,7 @@ pub(crate) fn run_native_smoke(
                                             move |client| {
                                                 client
                                                     .conversation
-                                                    .switch(&task, &mut client.editor)
+                                                    .switch(&conversation, &mut client.editor)
                                                     .map_err(|e| e.to_string())?;
                                                 client
                                                     .editor
@@ -854,7 +854,7 @@ async fn verify_panel_layout_resize(
                     .first_panel_in_zone(ZonePosition::Left)
                     .unwrap();
                 let first = crate::shell::PanelTab::tool(crate::features::id::VIEW_PREVIEW);
-                let second = crate::shell::PanelTab::tool(crate::features::id::VIEW_ASSISTANT);
+                let second = crate::shell::PanelTab::tool(crate::features::id::VIEW_SEARCH);
                 let source = shell
                     .shell
                     .layout
@@ -1322,9 +1322,9 @@ async fn verify_drag_routes(
     wait_for(root, cx, Some(2)).await;
 }
 
-async fn verify_ide_task_list_with_detached_window(
+async fn verify_conversation_switch_with_detached_window(
     root: &WeakEntity<DesktopRoot>,
-    handle: gpui::AnyWindowHandle,
+    _handle: gpui::AnyWindowHandle,
     cx: &mut gpui::AsyncApp,
 ) {
     let (a, b, before) = root
@@ -1354,26 +1354,18 @@ async fn verify_ide_task_list_with_detached_window(
             (a, b, before)
         })
         .unwrap();
-    for task in [&b, &a] {
+    for conversation in [&b, &a] {
         root.update(cx, |root, cx| {
             root.handle_conversation_event(
-                crate::features::conversation::ConversationEvent::Switch(task.clone()),
+                crate::features::conversation::ConversationEvent::Switch(conversation.clone()),
                 cx,
             );
         })
         .unwrap();
         wait_for(root, cx, Some(2)).await;
         root.update(cx, |root, cx| {
-            assert_eq!(
-                root.persisted_view(cx)
-                    .layout
-                    .workbench
-                    .selected_task
-                    .as_ref(),
-                Some(task)
-            );
             let group = root.group.read(cx);
-            assert_eq!(group.latest.as_ref().unwrap().conversation, a);
+            assert_eq!(group.latest.as_ref().unwrap().conversation, *conversation);
             for (id, layout, document) in &before {
                 assert_eq!(group.members[id].shell.read(cx).view_state(), *layout);
                 assert_eq!(group.members[id].editor.read(cx).document_id(), *document);
@@ -1381,7 +1373,7 @@ async fn verify_ide_task_list_with_detached_window(
         })
         .unwrap();
     }
-    // 同じ入口でも終了中・再同期中とAgentの作業環境切替は引き続き拒否する。
+    // 同じ入口でも終了中・再同期中の会話切替は引き続き拒否する。
     for closing in [true, false] {
         root.update(cx, |root, cx| {
             root.group.update(cx, |group, _| {
@@ -1392,14 +1384,7 @@ async fn verify_ide_task_list_with_detached_window(
                 crate::features::conversation::ConversationEvent::Switch(b.clone()),
                 cx,
             );
-            assert_eq!(
-                root.persisted_view(cx)
-                    .layout
-                    .workbench
-                    .selected_task
-                    .as_ref(),
-                Some(&a)
-            );
+            assert_eq!(root.group.read(cx).latest.as_ref().unwrap().conversation, a);
             root.group.update(cx, |group, _| {
                 group.closing = false;
                 group.synchronization_required = false;
@@ -1407,50 +1392,18 @@ async fn verify_ide_task_list_with_detached_window(
         })
         .unwrap();
     }
-    for mode in [
-        crate::workbench::WorkbenchMode::Agent,
-        crate::workbench::WorkbenchMode::Ide,
-    ] {
-        handle
-            .update(cx, |_, window, cx| {
-                root.update(cx, |root, cx| {
-                    root.command(UiCommand::SetWorkbenchMode(mode), window, cx)
-                })
-                .unwrap();
-            })
-            .unwrap();
-        if mode == crate::workbench::WorkbenchMode::Agent {
-            root.update(cx, |root, cx| {
-                root.handle_conversation_event(
-                    crate::features::conversation::ConversationEvent::Switch(b.clone()),
-                    cx,
-                );
-                assert_eq!(
-                    root.persisted_view(cx)
-                        .layout
-                        .workbench
-                        .selected_task
-                        .as_ref(),
-                    Some(&a)
-                );
-                assert_eq!(root.group.read(cx).latest.as_ref().unwrap().conversation, a);
-            })
-            .unwrap();
-        }
-    }
     eprintln!(
-        "SMOKE Task list IDE selection preserves both windows; closing, resync and Agent guards remain effective OK"
+        "SMOKE Conversation list switch preserves both windows; closing and resync guards remain effective OK"
     );
 }
 
-async fn verify_workbench_routes(
+async fn verify_conversation_switch_routes(
     root: &WeakEntity<DesktopRoot>,
     handle: gpui::AnyWindowHandle,
     cx: &mut gpui::AsyncApp,
 ) {
-    let (original_layout, original_workbench) = root
+    let (original_layout, _) = root
         .update(cx, |root, cx| {
-            let original_workbench = root.smoke_workbench();
             let original_layout = root.shell.update(cx, |shell, cx| {
                 let original = shell.shell.layout.clone();
                 let main = shell
@@ -1459,7 +1412,7 @@ async fn verify_workbench_routes(
                     .first_panel_in_zone(ZonePosition::Left)
                     .unwrap();
                 let first = crate::shell::PanelTab::tool(crate::features::id::VIEW_PREVIEW);
-                let second = crate::shell::PanelTab::tool(crate::features::id::VIEW_ASSISTANT);
+                let second = crate::shell::PanelTab::tool(crate::features::id::VIEW_SEARCH);
                 let source = shell
                     .shell
                     .layout
@@ -1501,7 +1454,7 @@ async fn verify_workbench_routes(
                 cx.notify();
                 original
             });
-            (original_layout, original_workbench)
+            (original_layout, ())
         })
         .unwrap();
     let setup = root
@@ -1514,7 +1467,7 @@ async fn verify_workbench_routes(
                 let path = client.editor.workspace_root().unwrap().to_owned();
                 let b = client
                     .conversation
-                    .create_task(&mut client.editor, &project, path, None)
+                    .create_conversation(&mut client.editor, &project, path, None)
                     .map_err(|error| error.to_string())?;
                 client
                     .conversation
@@ -1551,7 +1504,7 @@ async fn verify_workbench_routes(
         handle
             .update(cx, |_, window, cx| {
                 root.update(cx, |root, cx| {
-                    root.command(UiCommand::SelectTask(selected.clone()), window, cx)
+                    root.command(UiCommand::SelectConversation(selected.clone()), window, cx)
                 })
                 .unwrap();
             })
@@ -1559,12 +1512,8 @@ async fn verify_workbench_routes(
         wait_for(root, cx, Some(1)).await;
         root.update(cx, |root, cx| {
             assert_eq!(
-                root.persisted_view(cx)
-                    .layout
-                    .workbench
-                    .selected_task
-                    .as_ref(),
-                Some(selected)
+                root.group.read(cx).latest.as_ref().unwrap().conversation,
+                *selected
             );
             assert_eq!(root.shell.read(cx).view_state(), before.0);
             assert_eq!(root.editor.read(cx).document_id(), before.1);
@@ -1572,125 +1521,12 @@ async fn verify_workbench_routes(
                 root.group.read(cx).latest.as_ref().unwrap().workspace,
                 before.2
             );
-            assert_eq!(root.group.read(cx).latest.as_ref().unwrap().conversation, a);
         })
         .unwrap();
     }
-    handle
-        .update(cx, |_, window, cx| {
-            root.update(cx, |root, cx| {
-                root.command(
-                    UiCommand::SetWorkbenchMode(crate::workbench::WorkbenchMode::Agent),
-                    window,
-                    cx,
-                )
-            })
-            .unwrap();
-        })
-        .unwrap();
-    wait_for(root, cx, Some(1)).await;
-    let agent_view = root
-        .update(cx, |root, cx| {
-            assert_eq!(root.group.read(cx).latest.as_ref().unwrap().conversation, b);
-            assert_eq!(
-                root.persisted_view(cx).layout.workbench.mode,
-                desktop_client::WorkbenchModeState::Agent
-            );
-            root.shell.update(cx, |shell, cx| {
-                let main = shell
-                    .shell
-                    .layout
-                    .first_panel_in_zone(ZonePosition::Left)
-                    .unwrap();
-                let preview = crate::shell::PanelTab::tool(crate::features::id::VIEW_PREVIEW);
-                let source = shell
-                    .shell
-                    .layout
-                    .open_tab(ZonePosition::Left, preview.clone())
-                    .unwrap();
-                shell
-                    .shell
-                    .layout
-                    .drop_tab(
-                        &source,
-                        &preview,
-                        &crate::shell::PanelDrop::Edge {
-                            panel: main,
-                            edge: crate::shell::PanelEdge::Right,
-                        },
-                        (800.0, 600.0),
-                        crate::time::Instant::now(),
-                    )
-                    .unwrap();
-                cx.notify();
-            });
-            root.schedule_persist(cx);
-            root.shell.read(cx).view_state()
-        })
-        .unwrap();
-    for mode in [
-        crate::workbench::WorkbenchMode::Ide,
-        crate::workbench::WorkbenchMode::Agent,
-    ] {
-        handle
-            .update(cx, |_, window, cx| {
-                root.update(cx, |root, cx| {
-                    root.command(UiCommand::SetWorkbenchMode(mode), window, cx)
-                })
-                .unwrap();
-            })
-            .unwrap();
-        wait_for(root, cx, Some(1)).await;
-        root.update(cx, |root, cx| {
-            let expected = if mode == crate::workbench::WorkbenchMode::Ide {
-                &a
-            } else {
-                &b
-            };
-            assert_eq!(
-                &root.group.read(cx).latest.as_ref().unwrap().conversation,
-                expected
-            );
-            if mode == crate::workbench::WorkbenchMode::Ide {
-                assert_eq!(root.editor.read(cx).document_id(), before.1);
-                assert_eq!(root.shell.read(cx).view_state(), before.0);
-            } else {
-                assert_eq!(root.shell.read(cx).view_state(), agent_view);
-            }
-        })
-        .unwrap();
-    }
-    handle
-        .update(cx, |_, window, cx| {
-            root.update(cx, |root, cx| {
-                root.command(UiCommand::SelectTask(a.clone()), window, cx)
-            })
-            .unwrap();
-        })
-        .unwrap();
-    wait_for(root, cx, Some(1)).await;
-    handle
-        .update(cx, |_, window, cx| {
-            root.update(cx, |root, cx| {
-                root.command(
-                    UiCommand::SetWorkbenchMode(crate::workbench::WorkbenchMode::Ide),
-                    window,
-                    cx,
-                );
-            })
-            .unwrap();
-        })
-        .unwrap();
-    wait_for(root, cx, Some(1)).await;
     root.update(cx, |root, cx| {
-        assert_eq!(
-            root.persisted_view(cx).layout.workbench.mode,
-            desktop_client::WorkbenchModeState::Ide
-        );
-        assert_eq!(root.editor.read(cx).document_id(), before.1);
         assert_eq!(root.group.read(cx).latest.as_ref().unwrap().conversation, a);
-        eprintln!("SMOKE IDE Task A/B/A and IDE/Agent round trip preserve Panel layouts OK");
-        root.restore_smoke_workbench(original_workbench);
+        eprintln!("SMOKE Conversation A/B/A switch round trip preserve Panel layouts OK");
         root.shell.update(cx, |shell, cx| {
             shell.shell.layout = original_layout;
             cx.notify();

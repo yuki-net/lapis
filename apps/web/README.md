@@ -11,8 +11,7 @@ Desktop と同じ Rust/GPUI の UI を WebAssembly でブラウザーに表示�
 - `/` は保存済みの Host / Workspace 一覧です。初回は Desktop で発行した招待リンクを開くか、画面に貼り付けます。
 - `/<host>/<workspace>` はその Workspace を開いた状態です。パスのセグメントは表示用ラベルで、接続先 URL と Workspace ID は保存済みの対応表から引きます。
 - 一覧の「このブラウザーから接続情報を削除」はローカルの credential と対応表を消します。Host 側の端末失効は Desktop の設定で行います。
-- `#/t/<task-id>` は選択する Task です。選択に合わせて `history.replaceState` で更新し、履歴は増やしません。
-- Workspace の切替はアプリ内の Workspace メニューから行います。同じ接続のまま `workspace.close` → `workspace.connect` を実行し、ページ遷移・再接続はしません。URL も `history.replaceState` で `/<host>/<workspace>` に追従し、`#/t/<task-id>` は保持します。`workspace.switch` がない接続では切替メニューを表示しません。
+- Workspace の切替はアプリ内の Workspace メニューから行います。同じ接続のまま `workspace.close` → `workspace.connect` を実行し、ページ遷移・再接続はしません。URL も `history.replaceState` で `/<host>/<workspace>` に追従します。`workspace.switch` がない接続では切替メニューを表示しません。
 - ページの生存中は Workspace ごとの表示状態を保持します。一度開いた Workspace に戻ると、保持した状態を復元してから `snapshot.resync` と Workbench の再取得で差分を反映します。保持は接続中の Workspace 一覧数を上限とし、超えた分は古いものから破棄して次回は snapshot から復帰します。`localStorage` へは保存しません。
 - 招待リンクは `#/connect?host=<host:port>&name=<server name>&sha256=<cert hash>&token=<token>` の形式です。ホストは `https://<host:port>/lapis` へ WebTransport で直接接続し、Workspace は Host が決定します。token は fragment のみに置き、読み取り後にアドレスから消します。接続先と証明書ハッシュは Host URL ごとに `localStorage` へ保存し、再読み込み後の再接続に使います。
 - Host / Workspace の改名時にできる旧ラベル（alias）は `localStorage` 内の registry に保存しますが、解決に使うのは **7 日間**だけです。期限を過ぎた alias は保存時に破棄し、古いラベルから別物の接続先へ誤って開かないようにします。
@@ -42,7 +41,7 @@ OIDC が設定された Host では「OIDC でログイン」から IdP のロ�
 - タブをバックグラウンドから戻したときと再接続時は、snapshot を取り直して再同期します。切断中は古い共有状態であることをステータスバーに表示します。
 - Workspace を閉じたときとページ終了時は `workspace.view.unsubscribe` を送り、以後の delta を受け取りません。
 - 共有するのはタブ構成と文書の更新状況だけで、パネル寸法・カーソル位置・スクロールは送らず、適用もしません。未保存の文書は共有側で閉じられていてもタブとして残します。
-- 既存の Workbench 同期と Task 共有の挙動は変わりません。
+- 既存の Workbench 同期の挙動は変わりません。
 
 ## Workbench の同期
 
@@ -57,7 +56,7 @@ Workbench（タブ構成・パネルの開閉と配置）は Host を正本と�
 - Host 接続時、起動時に開くのは1ファイルだけです。他のファイルは開いた直後は空で、Host からの読み込みが終わると次の再取得で表示されます。
 - Workbench は Host へ保存し、接続時に開いていた文書・未保存下書き・パネル配置を復元します。
 - Terminal は Host へ接続して開始・入力・リサイズ・終了・出力の受信まで行います。ページ再読み込み後は Host の snapshot から既存 Terminal を再発見できます。
-- Git、Search、Task は未接続です。
+- Git、Search は未接続です。
 - Host のイベント購読は Terminal・Document・Workspace view state です。他の Client の文書変更は、イベントと操作時の再取得で反映されます。
 
 ## フォント

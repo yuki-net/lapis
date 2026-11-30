@@ -57,7 +57,6 @@ impl DesktopRoot {
         if self.session_view.is_none()
             || self.group.read(cx).closing
             || self.group.read(cx).synchronization_required
-            || self.task_context_resolution == TaskContextResolution::Pending
             || self.editor.read(cx).has_in_flight()
         {
             return;
@@ -74,7 +73,6 @@ impl DesktopRoot {
                 root.session_view_task = None;
                 if root.group.read(cx).closing
                     || root.group.read(cx).synchronization_required
-                    || root.task_context_resolution == TaskContextResolution::Pending
                     || root.editor.read(cx).has_in_flight()
                 {
                     return;

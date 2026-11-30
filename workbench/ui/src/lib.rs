@@ -34,4 +34,3 @@ pub use app::{
 #[cfg(target_family = "wasm")]
 pub use entry::web_fonts;
 pub use entry::{application_assets, boot};
-pub use features::tasks::{event_text, mode_label, status_label};

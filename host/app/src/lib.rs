@@ -482,11 +482,6 @@ impl BackendHost {
     pub fn git(&self) -> Arc<dyn git::GitConnection> {
         BackendClient::from(self.clone()).git()
     }
-    /// Task 機能は Host 側から削除済み (#443)。Client の Task UI が #444 で
-    /// 除かれるまで、未対応を返す stub を返す。
-    pub fn tasks(&self) -> Arc<dyn task::TaskConnection> {
-        BackendClient::from(self.clone()).tasks()
-    }
     pub fn processes(&self) -> Arc<dyn process::ProcessConnection> {
         BackendClient::from(self.clone()).processes()
     }

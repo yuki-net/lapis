@@ -403,9 +403,9 @@ mod tests {
 
     #[test]
     fn install_root_can_be_an_equals_option() {
-        let (root, forwarded) = parse(&["--install-root=/tmp/lapis", "--show-tasks"]);
+        let (root, forwarded) = parse(&["--install-root=/tmp/lapis", "--show-terminal"]);
         assert_eq!(root, Some(OsString::from("/tmp/lapis")));
-        assert_eq!(forwarded, vec![OsString::from("--show-tasks")]);
+        assert_eq!(forwarded, vec![OsString::from("--show-terminal")]);
     }
 
     #[test]

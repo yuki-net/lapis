@@ -13,10 +13,9 @@ use std::time::Duration;
 
 use desktop_client::{
     ConversationRepository, ConversationSession, EditorSession, ProcessSession, SettingsSession,
-    TaskSession, WorkspaceSearchSession,
+    WorkspaceSearchSession,
 };
 use git_state::GitSession;
-use host::BackendHost;
 use persistence::{
     HostConversationRepository, LocalConversationRepository, LocalUserSettingsRepository,
     LocalWorkspaceStateRepository,
@@ -28,12 +27,6 @@ use terminal_state::TerminalSession;
 /// `lapis-host.exe` が担当するため、このbinaryでは処理しない。
 fn main() {
     let arguments = std::env::args_os().collect::<Vec<_>>();
-    if arguments.get(1).map(std::ffi::OsString::as_os_str)
-        == Some(std::ffi::OsStr::new("--task-smoke"))
-    {
-        run_task_smoke(&arguments);
-        return;
-    }
     let Some(startup) = connection::Startup::open(&arguments).unwrap_or_else(|error| {
         let error = connection_hint(&error);
         if arguments
@@ -140,7 +133,7 @@ fn main() {
             .is_some_and(|record| record.workspace.root.as_ref() != Some(&root))
         && let Err(error) = conversation_session.open_project(&mut session, root)
     {
-        eprintln!("Project/Taskの復元に失敗しました: {error}");
+        eprintln!("Project/Conversationの復元に失敗しました: {error}");
     }
     let settings_session = SettingsSession::load(Arc::new(
         LocalUserSettingsRepository::in_directory(&startup.directory),
@@ -183,12 +176,6 @@ fn main() {
     if host_profile.is_none() {
         host_profile = host.host_info();
     }
-    let mut task_session = TaskSession::new(host.tasks());
-    if let Some(workspace) = session.workspace_id()
-        && let Err(error) = task_session.refresh(workspace)
-    {
-        eprintln!("Task restore failed: {error}");
-    }
     let git_session = GitSession::new(host.git());
     let local_processes = local_process::LocalProcessRegistry::new(process::ProcessOrigin::Desktop);
     let terminal_backend: Arc<dyn terminal::TerminalBackend> = host.terminals();
@@ -206,7 +193,6 @@ fn main() {
     let initial_view = desktop_ui::InitialView {
         empty_window: false,
         native_window_smoke: arguments.iter().any(|value| value == "--window-host-smoke"),
-        show_tasks: arguments.iter().any(|value| value == "--show-tasks"),
         show_terminal,
     };
     let connection_identity = host_profile
@@ -222,7 +208,6 @@ fn main() {
             })
         });
     let mut desktop_services = desktop_ui::DesktopServices::new(
-        task_session,
         git_session,
         terminal_session,
         search_session,
@@ -353,108 +338,6 @@ fn same_workspace(left: &Path, right: &Path) -> bool {
     {
         left == right
     }
-}
-
-fn run_task_smoke(arguments: &[std::ffi::OsString]) {
-    let Some(workspace_root) = arguments.get(2).map(std::path::PathBuf::from) else {
-        eprintln!("Usage: lapis --task-smoke <workspace> [prompt]");
-        std::process::exit(2);
-    };
-    let prompt = arguments
-        .get(3)
-        .map(|value| value.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "ファイルを変更せず、Lapis とだけ回答してください。".to_owned());
-    let auto_interact = arguments.iter().any(|value| value == "--auto-interact");
-    let cancel_on_running = arguments.iter().any(|value| value == "--cancel-on-running");
-    let mode = if arguments.iter().any(|value| value == "--plan") {
-        task::TaskMode::Plan
-    } else {
-        task::TaskMode::Default
-    };
-    let host = BackendHost::start().expect("Backend Host must start");
-    let workspace = host
-        .documents()
-        .workspace(&workspace_root)
-        .expect("Workspace must register");
-    let mut session = TaskSession::new(host.tasks());
-    let execution_id = match session.start_codex_with_mode(workspace.clone(), prompt, mode) {
-        Ok(id) => id,
-        Err(error) => {
-            eprintln!("Task start failed: {error}");
-            std::process::exit(1);
-        }
-    };
-    println!("execution={execution_id}");
-    let mut last_sequence = 0;
-    let mut last_controlled_status = None;
-    for _ in 0..900 {
-        std::thread::sleep(Duration::from_millis(200));
-        if let Err(error) = session.refresh(&workspace) {
-            eprintln!("Task refresh failed: {error}");
-            std::process::exit(1);
-        }
-        let Some(record) = session
-            .records()
-            .iter()
-            .find(|record| record.execution.id == execution_id)
-            .cloned()
-        else {
-            continue;
-        };
-        for event in &record.events {
-            if event.sequence <= last_sequence {
-                continue;
-            }
-            println!(
-                "{} {}",
-                event.sequence,
-                desktop_ui::event_text(&event.event)
-            );
-            last_sequence = event.sequence;
-        }
-        let execution_status = record.execution.status;
-        if (auto_interact || cancel_on_running) && last_controlled_status != Some(execution_status)
-        {
-            let control = match execution_status {
-                task::ExecutionStatus::Running if cancel_on_running => {
-                    Some(task::TaskControl::Cancel)
-                }
-                task::ExecutionStatus::WaitingForInput => {
-                    auto_interact.then(|| task::TaskControl::Reply {
-                        text: "青".to_owned(),
-                    })
-                }
-                task::ExecutionStatus::WaitingForApproval => {
-                    auto_interact.then_some(task::TaskControl::Decline)
-                }
-                _ => None,
-            };
-            if let Some(control) = control {
-                if let Err(error) = session.control(&execution_id, control) {
-                    eprintln!("Task control failed: {error}");
-                    std::process::exit(1);
-                }
-                last_controlled_status = Some(execution_status);
-            }
-        }
-        if record.execution.status.is_terminal() {
-            println!(
-                "status={}",
-                desktop_ui::status_label(record.execution.status)
-            );
-            let expected = if cancel_on_running {
-                task::ExecutionStatus::Cancelled
-            } else {
-                task::ExecutionStatus::Succeeded
-            };
-            if record.execution.status != expected {
-                std::process::exit(1);
-            }
-            return;
-        }
-    }
-    eprintln!("Task smoke timed out");
-    std::process::exit(1);
 }
 
 #[cfg(test)]

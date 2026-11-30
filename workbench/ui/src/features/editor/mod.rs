@@ -59,12 +59,6 @@ pub(super) fn descriptor() -> extension_ui_contract::FeatureDescriptor {
             "preview",
             40,
         ))
-        .contributes(UiContribution::command(
-            id::COMMAND_TOGGLE_ASSISTANT,
-            "command.toggle-assistant",
-            "assistant",
-            60,
-        ))
 }
 
 pub(super) fn rust_descriptor() -> extension_ui_contract::FeatureDescriptor {
@@ -101,7 +95,6 @@ pub(crate) struct Editor {
     recovery: bool,
     recovering: bool,
     enabled: bool,
-    context_transition: bool,
     edit_epoch: Option<crate::client_adapter::EditEpoch>,
     in_flight: usize,
     group_sync_pending: bool,
@@ -208,7 +201,6 @@ impl Editor {
             recovery: false,
             recovering: false,
             enabled: true,
-            context_transition: false,
             edit_epoch: None,
             in_flight: 0,
             group_sync_pending: false,
@@ -327,7 +319,7 @@ impl Editor {
         operation: impl FnOnce(&mut DocumentClient) -> Result<(), String> + Send + 'static,
         cx: &mut Context<Self>,
     ) -> bool {
-        if !self.enabled || self.context_transition {
+        if !self.enabled {
             return false;
         }
         if self.recovery && !self.recovering {
@@ -497,39 +489,6 @@ impl Editor {
         cx.notify();
     }
 
-    /// Workspace切替を通常の入力・Closeと同じ待ち処理の境界で保護する。
-    pub(crate) fn begin_context_transition(&mut self) -> bool {
-        if !self.enabled || self.has_pending() || self.recovery {
-            return false;
-        }
-        self.generation += 1;
-        self.context_transition = true;
-        self.in_flight += 1;
-        true
-    }
-
-    pub(crate) fn context_transition_pending(&self) -> bool {
-        self.context_transition
-    }
-
-    pub(crate) fn finish_context_transition(
-        &mut self,
-        snapshot: Option<&ClientSnapshot>,
-        cx: &mut Context<Self>,
-    ) {
-        if !self.context_transition {
-            return;
-        }
-        self.context_transition = false;
-        self.in_flight = self.in_flight.saturating_sub(1);
-        if let Some(snapshot) = snapshot {
-            self.edit_epoch = Some(snapshot.edit_epoch);
-            self.accept_snapshot(snapshot, false, cx);
-        }
-        self.notify_idle(cx);
-        cx.notify();
-    }
-
     /// 古い世代の応答も含め、待ち処理の解消をHostへ通知する。
     fn notify_idle(&mut self, cx: &mut Context<Self>) {
         if self.in_flight == 0 && self.sync_pending && !self.recovery {
@@ -693,7 +652,7 @@ impl Editor {
         text: &str,
         cx: &mut Context<Self>,
     ) -> Result<bool, DocumentError> {
-        if !self.enabled || self.context_transition {
+        if !self.enabled {
             return Ok(false);
         }
         if self.is_read_only() {

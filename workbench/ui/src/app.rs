@@ -1,6 +1,5 @@
 use desktop_client::{
-    ConversationSession, EditorSession, ProcessSession, SettingsSession, TaskSession,
-    WorkspaceSearchSession,
+    ConversationSession, EditorSession, ProcessSession, SettingsSession, WorkspaceSearchSession,
 };
 use git_state::GitSession;
 use gpui::{App, AppContext, Application};
@@ -42,8 +41,6 @@ pub type ExtensionCapabilityManager = std::sync::Arc<
 pub struct DesktopServices {
     pub(crate) connect_host: Option<std::sync::Arc<dyn Fn() -> Result<(), String> + Send + Sync>>,
     pub(crate) connection: Option<ConnectionIdentity>,
-    pub(crate) initial_task: Option<editor_core::ConversationId>,
-    pub(crate) task: TaskSession,
     pub(crate) git: GitSession,
     pub(crate) terminal: TerminalSession,
     pub(crate) extension_terminal: bool,
@@ -106,7 +103,6 @@ impl UpdaterHandle {
 
 impl DesktopServices {
     pub fn new(
-        task: TaskSession,
         git: GitSession,
         terminal: TerminalSession,
         search: WorkspaceSearchSession,
@@ -116,8 +112,6 @@ impl DesktopServices {
         Self {
             connect_host: None,
             connection: None,
-            initial_task: None,
-            task,
             git,
             terminal,
             extension_terminal: false,
@@ -161,11 +155,6 @@ impl DesktopServices {
         access: impl Fn() -> Option<desktop_client::WebAccess> + Send + Sync + 'static,
     ) -> Self {
         self.web_access = Some(std::sync::Arc::new(access));
-        self
-    }
-    /// URL の fragment から復元した Task を、最初の snapshot で選択する。
-    pub fn with_initial_task(mut self, task: editor_core::ConversationId) -> Self {
-        self.initial_task = Some(task);
         self
     }
     pub fn with_host_connector(
@@ -248,7 +237,6 @@ pub struct InitialView {
     pub empty_window: bool,
     #[doc(hidden)]
     pub native_window_smoke: bool,
-    pub show_tasks: bool,
     pub show_terminal: bool,
 }
 
@@ -324,7 +312,6 @@ pub(crate) struct WindowFactory {
     dialog: std::sync::Arc<dyn desktop_client::WorkspaceDialog>,
     state: std::sync::Arc<dyn desktop_client::WorkspaceStateRepository>,
     documents: std::sync::Arc<dyn document::DocumentConnection>,
-    task: std::sync::Arc<dyn task::TaskConnection>,
     git: std::sync::Arc<dyn git::GitConnection>,
     terminal: std::sync::Arc<dyn terminal::TerminalBackend>,
     extension_terminal: bool,
@@ -355,7 +342,6 @@ impl WindowFactory {
             dialog: editor.file_dialog(),
             state: editor.state_repository(),
             documents: editor.document_connection(),
-            task: services.task.backend(),
             git: services.git.backend(),
             terminal: services.terminal.backend(),
             extension_terminal: services.extension_terminal,
@@ -380,7 +366,6 @@ impl WindowFactory {
             EditorSession::new_empty(self.repository, self.dialog, self.state, self.documents);
         let conversation = ConversationSession::new(self.conversation, editor.snapshot());
         let mut services = DesktopServices::new(
-            TaskSession::new(self.task),
             GitSession::new(self.git),
             TerminalSession::new(self.terminal),
             WorkspaceSearchSession::new(self.search),

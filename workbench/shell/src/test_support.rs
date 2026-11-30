@@ -15,7 +15,6 @@ pub fn registry() -> FeatureRegistry {
         (ids::VIEW_CHANGES, "view.changes"),
         (ids::VIEW_PROJECT_TASKS, "view.projects"),
         (ids::VIEW_PREVIEW, "view.preview"),
-        (ids::VIEW_ASSISTANT, "view.assistant"),
         (ids::VIEW_RESOURCES, "view.resources"),
         (ids::VIEW_COMMAND_SEARCH, "view.command-search"),
         (ids::VIEW_SETTINGS, "view.settings"),

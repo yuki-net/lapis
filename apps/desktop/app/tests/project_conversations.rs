@@ -18,8 +18,8 @@ fn terminal_test_backend(host: &BackendHost) -> Arc<dyn terminal::TerminalBacken
 }
 
 #[test]
-fn resolving_selected_task_keeps_dirty_editor_and_running_terminal_context() {
-    use desktop_client::{ConversationViewState, WorkbenchModeState, WorkbenchViewState};
+fn resolving_selected_conversation_keeps_dirty_editor_and_running_terminal_context() {
+    use desktop_client::ConversationViewState;
 
     let directory = tempfile::tempdir().unwrap();
     let primary = directory.path().join("a");
@@ -40,7 +40,7 @@ fn resolving_selected_task_keeps_dirty_editor_and_running_terminal_context() {
     );
     editor.open_workspace(primary.clone()).unwrap();
     let repository = Arc::new(LocalConversationRepository::new(
-        directory.path().join("tasks.json"),
+        directory.path().join("conversations.json"),
     ));
     let mut tasks = ConversationSession::new(repository.clone(), editor.snapshot());
     let a = tasks.active_id().clone();
@@ -49,11 +49,11 @@ fn resolving_selected_task_keeps_dirty_editor_and_running_terminal_context() {
         .register_source(&mut editor, &project, other.clone())
         .unwrap();
     let b = tasks
-        .create_task(&mut editor, &project, other.clone(), None)
+        .create_conversation(&mut editor, &project, other.clone(), None)
         .unwrap();
     tasks.switch(&a, &mut editor).unwrap();
     editor.open_path(primary.join("note.ts")).unwrap();
-    editor.replace_range(0..4, "dirty task a").unwrap();
+    editor.replace_range(0..4, "dirty conversation a").unwrap();
     let before = editor.snapshot();
     let tabs = editor.tabs();
     let workspace = editor.workspace_id().cloned();
@@ -61,20 +61,25 @@ fn resolving_selected_task_keeps_dirty_editor_and_running_terminal_context() {
     let terminal = terminals.start(&primary, 80, 24).unwrap();
     let expected = host.documents().workspace(&other).unwrap();
     for selected in [&b, &a, &b, &a] {
-        let resolved = tasks.task_workspace_id(selected, &editor).unwrap();
+        let record = tasks
+            .records()
+            .iter()
+            .find(|record| &record.id == selected)
+            .unwrap();
+        let resolved = record
+            .workspace
+            .root
+            .as_ref()
+            .map(|root| host.documents().workspace(root).unwrap());
         if selected == &b {
             assert_eq!(resolved, Some(expected.clone()));
         }
-        let view = ConversationViewState {
-            workbench: WorkbenchViewState {
-                mode: WorkbenchModeState::Ide,
-                selected_task: Some(selected.clone()),
-                ..Default::default()
-            },
-            ..Default::default()
-        };
         tasks
-            .capture(&mut editor, view, None, terminals.terminals())
+            .capture(
+                &mut editor,
+                ConversationViewState::default(),
+                terminals.terminals(),
+            )
             .unwrap();
         assert_eq!(tasks.active_id(), &a);
         assert_eq!(editor.snapshot(), before);
@@ -84,7 +89,7 @@ fn resolving_selected_task_keeps_dirty_editor_and_running_terminal_context() {
         assert_eq!(terminals.terminals()[0].cwd, primary);
     }
     tasks
-        .capture_with_terminals(&mut editor, tasks.active_view().clone(), None, None)
+        .capture_with_terminals(&mut editor, tasks.active_view().clone(), None)
         .unwrap();
     assert_eq!(tasks.active_record().unwrap().terminals.len(), 1);
     assert_eq!(
@@ -103,7 +108,6 @@ fn resolving_selected_task_keeps_dirty_editor_and_running_terminal_context() {
         .capture_bound(
             &mut editor,
             tasks.active_view().clone(),
-            None,
             Some(&b),
             Some(&[bound]),
         )
@@ -128,10 +132,6 @@ fn resolving_selected_task_keeps_dirty_editor_and_running_terminal_context() {
     let reloaded = ConversationSession::new(repository, Default::default());
     assert_eq!(reloaded.active_id(), &a);
     assert_eq!(
-        reloaded.active_view().workbench.selected_task.as_ref(),
-        Some(&a)
-    );
-    assert_eq!(
         std::fs::read_to_string(primary.join("note.ts")).unwrap(),
         "base"
     );
@@ -146,7 +146,8 @@ fn resolving_selected_task_keeps_dirty_editor_and_running_terminal_context() {
 }
 
 #[test]
-fn unchanged_window_adopts_latest_task_on_capture_and_switch_without_forking_or_overwriting() {
+fn unchanged_window_adopts_latest_conversation_on_capture_and_switch_without_forking_or_overwriting()
+ {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().canonicalize().unwrap();
     std::fs::write(root.join("note.ts"), "base").unwrap();
@@ -163,38 +164,40 @@ fn unchanged_window_adopts_latest_task_on_capture_and_switch_without_forking_or_
     };
     let mut first_editor = make_editor("first.json");
     let mut second_editor = make_editor("second.json");
-    let repository = Arc::new(LocalConversationRepository::new(root.join("tasks.json")));
+    let repository = Arc::new(LocalConversationRepository::new(
+        root.join("conversations.json"),
+    ));
     let mut first = ConversationSession::new(repository.clone(), first_editor.snapshot());
     first
-        .capture(&mut first_editor, Default::default(), None, &[])
+        .capture(&mut first_editor, Default::default(), &[])
         .unwrap();
     let mut second = ConversationSession::new(repository.clone(), second_editor.snapshot());
     let active = second.active_id().clone();
     first_editor.open_path(root.join("note.ts")).unwrap();
     first_editor.replace_range(0..4, "first draft").unwrap();
     first
-        .capture(&mut first_editor, Default::default(), None, &[])
+        .capture(&mut first_editor, Default::default(), &[])
         .unwrap();
     second
-        .capture(&mut second_editor, Default::default(), None, &[])
+        .capture(&mut second_editor, Default::default(), &[])
         .unwrap();
     assert_eq!(second.records().len(), 1);
     assert_eq!(second.active_id(), &active);
     assert_eq!(second_editor.active_text().unwrap(), "first draft");
     // 最新状態の採用後、次のcaptureで古いEditor状態を書き戻さない。
     second
-        .capture(&mut second_editor, Default::default(), None, &[])
+        .capture(&mut second_editor, Default::default(), &[])
         .unwrap();
     first_editor.new_document();
     first_editor.replace_range(0..0, "new draft").unwrap();
     first
-        .capture(&mut first_editor, Default::default(), None, &[])
+        .capture(&mut first_editor, Default::default(), &[])
         .unwrap();
     second.switch(&active, &mut second_editor).unwrap();
     assert_eq!(second.records().len(), 1);
     assert_eq!(second_editor.active_text().unwrap(), "new draft");
     second
-        .capture(&mut second_editor, Default::default(), None, &[])
+        .capture(&mut second_editor, Default::default(), &[])
         .unwrap();
     let reloaded = ConversationSession::new(repository, Default::default());
     assert_eq!(reloaded.records().len(), 1);
@@ -205,10 +208,8 @@ fn unchanged_window_adopts_latest_task_on_capture_and_switch_without_forking_or_
 }
 
 #[test]
-fn concurrent_task_saves_preserve_both_drafts_and_allow_further_saves() {
-    use desktop_client::{
-        ConversationViewState, ViewBindingState, ViewScopeState, WorkbenchLayoutState,
-    };
+fn concurrent_conversation_saves_preserve_both_drafts_and_allow_further_saves() {
+    use desktop_client::{ConversationViewState, ViewBindingState, ViewScopeState};
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().canonicalize().unwrap();
     for name in ["a.ts", "b.ts"] {
@@ -227,10 +228,12 @@ fn concurrent_task_saves_preserve_both_drafts_and_allow_further_saves() {
     };
     let mut first_editor = make_editor("first-editor.json");
     let mut second_editor = make_editor("second-editor.json");
-    let repository = Arc::new(LocalConversationRepository::new(root.join("tasks.json")));
+    let repository = Arc::new(LocalConversationRepository::new(
+        root.join("conversations.json"),
+    ));
     let mut first = ConversationSession::new(repository.clone(), first_editor.snapshot());
     first
-        .capture(&mut first_editor, Default::default(), None, &[])
+        .capture(&mut first_editor, Default::default(), &[])
         .unwrap();
     let mut second = ConversationSession::new(repository.clone(), second_editor.snapshot());
     first_editor.open_path(root.join("a.ts")).unwrap();
@@ -238,26 +241,15 @@ fn concurrent_task_saves_preserve_both_drafts_and_allow_further_saves() {
     second_editor.open_path(root.join("b.ts")).unwrap();
     second_editor.replace_range(0..4, "second draft").unwrap();
     first
-        .capture(&mut first_editor, Default::default(), None, &[])
+        .capture(&mut first_editor, Default::default(), &[])
         .unwrap();
     let original_id = second.active_id().clone();
     let mut local_view = ConversationViewState::default();
-    local_view.workbench.selected_task = Some(original_id.clone());
-    local_view.workbench.ide_context = Some(original_id.clone());
     local_view.workbench.bindings.push(ViewBindingState {
-        view: "editor".into(),
-        scope: ViewScopeState::Task(original_id.clone()),
+        view: "terminal:terminal-1".into(),
+        scope: ViewScopeState::Resource("terminal-1".into()),
     });
-    local_view.workbench.task_layouts.insert(
-        original_id.clone(),
-        WorkbenchLayoutState {
-            layout: None,
-            show_panel_controls: true,
-        },
-    );
-    second
-        .capture(&mut second_editor, local_view, None, &[])
-        .unwrap();
+    second.capture(&mut second_editor, local_view, &[]).unwrap();
     assert_ne!(first.active_id(), second.active_id());
     assert!(
         second
@@ -268,22 +260,13 @@ fn concurrent_task_saves_preserve_both_drafts_and_allow_further_saves() {
     );
     let recovered_view = &second.active_record().unwrap().view.workbench;
     assert_eq!(
-        recovered_view.selected_task.as_ref(),
-        Some(second.active_id())
-    );
-    assert_eq!(
-        recovered_view.ide_context.as_ref(),
-        Some(second.active_id())
-    );
-    assert!(recovered_view.task_layouts.contains_key(second.active_id()));
-    assert!(recovered_view.task_layouts.contains_key(&original_id));
-    assert_eq!(
         recovered_view.bindings[0].scope,
-        ViewScopeState::Task(second.active_id().clone())
+        ViewScopeState::Resource("terminal-1".into())
     );
+    assert_ne!(second.active_id(), &original_id);
     let count = second.records().len();
     second
-        .capture(&mut second_editor, Default::default(), None, &[])
+        .capture(&mut second_editor, Default::default(), &[])
         .unwrap();
     assert_eq!(second.records().len(), count);
     let reloaded = ConversationSession::new(repository, Default::default());
@@ -308,7 +291,7 @@ fn concurrent_task_saves_preserve_both_drafts_and_allow_further_saves() {
         .unwrap();
     assert_ne!(first_project, second_project);
     second
-        .create_task(&mut second_editor, &second_project, second_root, None)
+        .create_conversation(&mut second_editor, &second_project, second_root, None)
         .unwrap();
     assert!(
         second
@@ -319,7 +302,7 @@ fn concurrent_task_saves_preserve_both_drafts_and_allow_further_saves() {
 }
 
 #[test]
-fn independently_created_tasks_do_not_reuse_local_sequence_ids() {
+fn independently_created_conversations_do_not_reuse_local_sequence_ids() {
     let directory = tempfile::tempdir().unwrap();
     let first = ConversationSession::new(
         Arc::new(LocalConversationRepository::new(
@@ -339,7 +322,7 @@ fn independently_created_tasks_do_not_reuse_local_sequence_ids() {
 }
 
 #[test]
-fn independently_started_clients_keep_both_initial_tasks_when_saving() {
+fn independently_started_clients_keep_both_initial_conversations_when_saving() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().canonicalize().unwrap();
     let host = BackendHost::start().unwrap();
@@ -355,17 +338,19 @@ fn independently_started_clients_keep_both_initial_tasks_when_saving() {
     };
     let mut first_editor = make_editor("first.json");
     let mut second_editor = make_editor("second.json");
-    let repository = Arc::new(LocalConversationRepository::new(root.join("tasks.json")));
+    let repository = Arc::new(LocalConversationRepository::new(
+        root.join("conversations.json"),
+    ));
     let mut first = ConversationSession::new(repository.clone(), first_editor.snapshot());
     let mut second = ConversationSession::new(repository.clone(), second_editor.snapshot());
     let first_id = first.active_id().clone();
     let second_id = second.active_id().clone();
     assert_ne!(first_id, second_id);
     first
-        .capture(&mut first_editor, Default::default(), None, &[])
+        .capture(&mut first_editor, Default::default(), &[])
         .unwrap();
     second
-        .capture(&mut second_editor, Default::default(), None, &[])
+        .capture(&mut second_editor, Default::default(), &[])
         .unwrap();
     let restored = ConversationSession::new(repository, Default::default());
     assert!(restored.load_error().is_none());
@@ -385,13 +370,13 @@ fn independently_started_clients_keep_both_initial_tasks_when_saving() {
 }
 
 #[test]
-fn existing_sequential_task_id_is_preserved_when_reopened() {
+fn existing_sequential_conversation_id_is_preserved_when_reopened() {
     use desktop_client::ConversationRepository;
     use editor_core::ConversationId;
 
     let directory = tempfile::tempdir().unwrap();
     let repository = Arc::new(LocalConversationRepository::new(
-        directory.path().join("tasks.json"),
+        directory.path().join("conversations.json"),
     ));
     let initial = ConversationSession::new(repository.clone(), Default::default());
     let mut records = initial.records().to_vec();
@@ -407,7 +392,7 @@ fn existing_sequential_task_id_is_preserved_when_reopened() {
 }
 
 #[test]
-fn concurrent_removal_does_not_persist_a_missing_active_task() {
+fn concurrent_removal_does_not_persist_a_missing_active_conversation() {
     use desktop_client::ConversationRepository;
 
     let directory = tempfile::tempdir().unwrap();
@@ -420,11 +405,11 @@ fn concurrent_removal_does_not_persist_a_missing_active_task() {
         host.documents(),
     );
     editor.open_workspace(root.clone()).unwrap();
-    let repository = Arc::new(LocalConversationRepository::new(root.join("tasks.json")));
+    let repository = Arc::new(LocalConversationRepository::new(
+        root.join("conversations.json"),
+    ));
     let mut first = ConversationSession::new(repository.clone(), editor.snapshot());
-    first
-        .capture(&mut editor, Default::default(), None, &[])
-        .unwrap();
+    first.capture(&mut editor, Default::default(), &[]).unwrap();
     let retained = first.active_id().clone();
     let removed = first.create(&mut editor, Default::default()).unwrap();
     let mut stale = ConversationSession::new(repository.clone(), editor.snapshot());
@@ -455,7 +440,7 @@ fn concurrent_removal_does_not_persist_a_missing_active_task() {
 }
 
 #[test]
-fn closing_workspace_uses_a_scratch_record_and_keeps_the_task_draft() {
+fn closing_workspace_uses_a_scratch_record_and_keeps_the_conversation_draft() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().canonicalize().unwrap();
     std::fs::write(root.join("note.ts"), "base").unwrap();
@@ -467,20 +452,18 @@ fn closing_workspace_uses_a_scratch_record_and_keeps_the_task_draft() {
         host.documents(),
     );
     editor.open_workspace(root.clone()).unwrap();
-    let repository = Arc::new(LocalConversationRepository::new(root.join("tasks.json")));
+    let repository = Arc::new(LocalConversationRepository::new(
+        root.join("conversations.json"),
+    ));
     let mut tasks = ConversationSession::new(repository.clone(), editor.snapshot());
     editor.open_path(root.join("note.ts")).unwrap();
     editor.replace_range(0..4, "draft").unwrap();
-    tasks
-        .capture(&mut editor, Default::default(), None, &[])
-        .unwrap();
+    tasks.capture(&mut editor, Default::default(), &[]).unwrap();
     let original = tasks.active_id().clone();
     tasks.close_workspace(&mut editor).unwrap();
     assert!(editor.workspace_root().is_none());
-    assert!(tasks.active_record().unwrap().environment.is_none());
-    tasks
-        .capture(&mut editor, Default::default(), None, &[])
-        .unwrap();
+    assert!(tasks.active_record().unwrap().sub_root.is_none());
+    tasks.capture(&mut editor, Default::default(), &[]).unwrap();
     tasks.switch(&original, &mut editor).unwrap();
     assert_eq!(editor.active_text().unwrap(), "draft");
     assert!(
@@ -541,7 +524,7 @@ fn unused_worktree_can_be_removed_after_switching_back_and_catalog_save_must_suc
     );
     editor.open_workspace(root.clone()).unwrap();
     let repository = Arc::new(Repository {
-        inner: LocalConversationRepository::new(root.join("tasks.json")),
+        inner: LocalConversationRepository::new(root.join("conversations.json")),
         fail: Default::default(),
     });
     let mut tasks = ConversationSession::new(repository.clone(), editor.snapshot());
@@ -624,7 +607,7 @@ fn git(root: &std::path::Path, args: &[&str]) {
 }
 
 #[test]
-fn task_worktree_roundtrip_preserves_drafts_terminals_and_source_identity() {
+fn conversation_worktree_roundtrip_preserves_drafts_terminals_and_source_identity() {
     let (_state, host) = terminal_test_host();
     let directory = tempfile::tempdir().unwrap();
     let primary = directory.path().join("primary");
@@ -671,7 +654,7 @@ fn task_worktree_roundtrip_preserves_drafts_terminals_and_source_identity() {
     );
     editor.open_workspace(primary.clone()).unwrap();
     let repository = Arc::new(LocalConversationRepository::new(
-        directory.path().join("tasks.json"),
+        directory.path().join("conversations.json"),
     ));
     let mut tasks = ConversationSession::new(repository.clone(), editor.snapshot());
     let project = tasks.projects()[0].id().clone();
@@ -679,7 +662,7 @@ fn task_worktree_roundtrip_preserves_drafts_terminals_and_source_identity() {
         .register_source(&mut editor, &project, sub.clone())
         .unwrap();
     let task = tasks
-        .create_task(&mut editor, &project, primary.clone(), Some(sub.clone()))
+        .create_conversation(&mut editor, &project, primary.clone(), Some(sub.clone()))
         .unwrap();
     let connection = host.git();
     let trees = connection
@@ -693,7 +676,7 @@ fn task_worktree_roundtrip_preserves_drafts_terminals_and_source_identity() {
     let mut terminal = TerminalSession::new(terminal_test_backend(&host));
     let id = terminal.start(&primary, 80, 24).unwrap();
     tasks
-        .capture(&mut editor, Default::default(), None, terminal.terminals())
+        .capture(&mut editor, Default::default(), terminal.terminals())
         .unwrap();
     tasks
         .set_worktree(&mut editor, connection.as_ref(), Some(&tree))
@@ -705,9 +688,7 @@ fn task_worktree_roundtrip_preserves_drafts_terminals_and_source_identity() {
     editor.open_path(tree_path.join("note.ts")).unwrap();
     editor.replace_range(0..4, "worktree draft").unwrap();
     let tree_document = editor.active_document_id().cloned();
-    tasks
-        .capture(&mut editor, Default::default(), None, &[])
-        .unwrap();
+    tasks.capture(&mut editor, Default::default(), &[]).unwrap();
     tasks.switch_source(&mut editor, SourceRole::Sub).unwrap();
     assert!(
         tasks
@@ -775,16 +756,6 @@ fn task_worktree_roundtrip_preserves_drafts_terminals_and_source_identity() {
         .set_worktree(&mut editor, connection.as_ref(), Some(&original_tree))
         .unwrap();
     assert_eq!(editor.workspace_root(), Some(primary.as_path()));
-    assert!(
-        tasks
-            .active_record()
-            .unwrap()
-            .environment
-            .as_ref()
-            .unwrap()
-            .worktree(SourceRole::Primary)
-            .is_none()
-    );
     assert_eq!(editor.active_text().unwrap(), "primary draft");
     tasks
         .set_worktree(&mut editor, connection.as_ref(), Some(&tree))
@@ -805,7 +776,7 @@ fn task_worktree_roundtrip_preserves_drafts_terminals_and_source_identity() {
 }
 
 #[test]
-fn reopening_project_restores_inactive_task_without_creating_duplicates() {
+fn reopening_project_restores_inactive_conversation_without_creating_duplicates() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().canonicalize().unwrap();
     let other = root.join("other");
@@ -820,16 +791,16 @@ fn reopening_project_restores_inactive_task_without_creating_duplicates() {
     );
     editor.open_workspace(root.clone()).unwrap();
     let mut tasks = ConversationSession::new(
-        Arc::new(LocalConversationRepository::new(root.join("tasks.json"))),
+        Arc::new(LocalConversationRepository::new(
+            root.join("conversations.json"),
+        )),
         editor.snapshot(),
     );
     let first = tasks.active_id().clone();
     let project = tasks.projects()[0].id().clone();
     editor.open_path(root.join("note.ts")).unwrap();
     editor.replace_range(0..8, "draft").unwrap();
-    tasks
-        .capture(&mut editor, Default::default(), None, &[])
-        .unwrap();
+    tasks.capture(&mut editor, Default::default(), &[]).unwrap();
     tasks.open_project(&mut editor, other).unwrap();
     let count = tasks.records().len();
     tasks.open_project(&mut editor, root.clone()).unwrap();
@@ -837,7 +808,7 @@ fn reopening_project_restores_inactive_task_without_creating_duplicates() {
     assert_eq!(tasks.records().len(), count);
     assert_eq!(editor.active_text().unwrap(), "draft");
     tasks
-        .create_task(&mut editor, &project, root.clone(), None)
+        .create_conversation(&mut editor, &project, root.clone(), None)
         .unwrap();
     let active = tasks.active_id().clone();
     let before = editor.snapshot();
@@ -848,7 +819,7 @@ fn reopening_project_restores_inactive_task_without_creating_duplicates() {
 }
 
 #[test]
-fn project_tasks_restore_primary_sub_drafts_and_keep_host_terminal_running() {
+fn project_conversations_restore_primary_sub_drafts_and_keep_host_terminal_running() {
     let (_state, host) = terminal_test_host();
     let directory = tempfile::tempdir().unwrap();
     let primary = directory.path().join("primary");
@@ -869,7 +840,7 @@ fn project_tasks_restore_primary_sub_drafts_and_keep_host_terminal_running() {
     );
     editor.open_workspace(primary.clone()).unwrap();
     let repository = Arc::new(LocalConversationRepository::new(
-        directory.path().join("tasks.json"),
+        directory.path().join("conversations.json"),
     ));
     let mut tasks = ConversationSession::new(repository.clone(), editor.snapshot());
     let project = tasks.projects()[0].id().clone();
@@ -882,12 +853,12 @@ fn project_tasks_restore_primary_sub_drafts_and_keep_host_terminal_running() {
     assert_eq!(tasks.projects()[0].sources().count(), 2);
     assert!(
         tasks
-            .create_task(&mut editor, &project, directory.path().to_owned(), None)
+            .create_conversation(&mut editor, &project, directory.path().to_owned(), None)
             .is_err()
     );
     assert_eq!(editor.workspace_root(), Some(primary.as_path()));
     let first = tasks
-        .create_task(&mut editor, &project, primary.clone(), Some(sub.clone()))
+        .create_conversation(&mut editor, &project, primary.clone(), Some(sub.clone()))
         .unwrap();
     editor.open_path(primary.join("note.ts")).unwrap();
     editor.replace_range(0..7, "primary draft").unwrap();
@@ -895,18 +866,16 @@ fn project_tasks_restore_primary_sub_drafts_and_keep_host_terminal_running() {
     let mut terminal = TerminalSession::new(terminal_test_backend(&host));
     let terminal_id = terminal.start(&primary, 80, 24).unwrap();
     tasks
-        .capture(&mut editor, Default::default(), None, terminal.terminals())
+        .capture(&mut editor, Default::default(), terminal.terminals())
         .unwrap();
     tasks.switch_source(&mut editor, SourceRole::Sub).unwrap();
     assert_eq!(editor.workspace_root(), Some(sub.as_path()));
     assert!(tasks.active_record().unwrap().terminals.is_empty());
     editor.open_path(sub.join("note.ts")).unwrap();
     editor.replace_range(0..3, "sub draft").unwrap();
-    tasks
-        .capture(&mut editor, Default::default(), None, &[])
-        .unwrap();
+    tasks.capture(&mut editor, Default::default(), &[]).unwrap();
     let second = tasks
-        .create_task(&mut editor, &project, primary.clone(), None)
+        .create_conversation(&mut editor, &project, primary.clone(), None)
         .unwrap();
     assert_ne!(first, second);
     assert!(editor.tabs().is_empty());
@@ -941,7 +910,7 @@ fn project_tasks_restore_primary_sub_drafts_and_keep_host_terminal_running() {
         }
         assert!(
             std::time::Instant::now() < deadline,
-            "Task切替後のPTYが入力に応答しません"
+            "会話切替後のPTYが入力に応答しません"
         );
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
@@ -961,7 +930,7 @@ fn project_tasks_restore_primary_sub_drafts_and_keep_host_terminal_running() {
 #[test]
 fn corrupt_catalog_is_reported_and_never_overwritten() {
     let directory = tempfile::tempdir().unwrap();
-    let path = directory.path().join("tasks.json");
+    let path = directory.path().join("conversations.json");
     std::fs::write(&path, "{broken").unwrap();
     let host = BackendHost::start().unwrap();
     let mut editor = EditorSession::new_empty(
@@ -980,16 +949,12 @@ fn corrupt_catalog_is_reported_and_never_overwritten() {
         editor.snapshot(),
     );
     assert!(tasks.load_error().is_some());
-    assert!(
-        tasks
-            .capture(&mut editor, Default::default(), None, &[])
-            .is_err()
-    );
+    assert!(tasks.capture(&mut editor, Default::default(), &[]).is_err());
     assert_eq!(std::fs::read_to_string(path).unwrap(), "{broken");
 }
 
 #[test]
-fn failed_task_persistence_restores_the_previous_editor_and_task() {
+fn failed_conversation_persistence_restores_the_previous_editor_and_record() {
     let directory = tempfile::tempdir().unwrap();
     let primary = directory.path().join("primary");
     std::fs::create_dir(&primary).unwrap();
@@ -1009,7 +974,9 @@ fn failed_task_persistence_restores_the_previous_editor_and_task() {
     editor.replace_range(0..8, "unsaved draft").unwrap();
     let blocked = directory.path().join("blocked");
     let mut tasks = ConversationSession::new(
-        Arc::new(LocalConversationRepository::new(blocked.join("tasks.json"))),
+        Arc::new(LocalConversationRepository::new(
+            blocked.join("conversations.json"),
+        )),
         editor.snapshot(),
     );
     let active = tasks.active_id().clone();
@@ -1018,7 +985,7 @@ fn failed_task_persistence_restores_the_previous_editor_and_task() {
     std::fs::write(blocked, "not a directory").unwrap();
     assert!(
         tasks
-            .create_task(&mut editor, &project, primary, None)
+            .create_conversation(&mut editor, &project, primary, None)
             .is_err()
     );
     assert_eq!(tasks.active_id(), &active);

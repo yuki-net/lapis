@@ -108,6 +108,15 @@ impl std::error::Error for DocumentCloseFailure {}
 /// identity を取得できなかった場合は `None` を返す。Remote の root は Host の
 /// 実ディレクトリではなく profile の label から作る仮想パスなので、取得失敗時に
 /// root から名前を推測すると接続先と無関係な名前を表示してしまう。
+fn unix_time_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis()
+        .try_into()
+        .unwrap_or(u64::MAX)
+}
+
 fn workspace_display_name(
     identity: Result<Option<WorkspaceIdentity>, WorkspaceError>,
     root: &Path,
@@ -648,7 +657,7 @@ impl EditorSession {
         let root = self
             .workspace_root()
             .ok_or_else(|| WorkspaceError::new("Workspace を開いてください"))?;
-        let timestamp = task::unix_time_ms();
+        let timestamp = unix_time_ms();
         self.repository
             .create_directory(root, &format!("new-folder-{timestamp}"))?;
         self.refresh_file_tree()

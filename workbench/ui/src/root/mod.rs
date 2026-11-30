@@ -15,7 +15,6 @@ use crate::{
         search::SearchFeature,
         settings::SettingsFeature,
         settings_sources::SettingsSources,
-        tasks::TasksFeature,
         terminal::TerminalContext,
         update::UpdateFeature,
     },
@@ -82,23 +81,6 @@ enum PathRequest {
     CloseSave(std::sync::mpsc::Sender<Result<String, String>>),
 }
 
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
-enum TaskContextResolution {
-    #[default]
-    Unavailable,
-    Pending,
-    Ready,
-}
-
-impl TaskContextResolution {
-    fn confirmed_task(
-        self,
-        task: Option<&editor_core::ConversationId>,
-    ) -> Option<&editor_core::ConversationId> {
-        (self == Self::Ready).then_some(task).flatten()
-    }
-}
-
 type PersistSignature = (
     Vec<(editor_core::DocumentId, document::Revision, bool)>,
     Option<(
@@ -109,7 +91,6 @@ type PersistSignature = (
         f32,
     )>,
     desktop_client::ConversationViewState,
-    Option<editor_core::ExecutionId>,
     Option<editor_core::ConversationId>,
     Vec<terminal_state::RestoredTerminal>,
 );
@@ -123,7 +104,6 @@ pub(crate) struct DesktopRoot {
     pub(crate) editor: Entity<Editor>,
     files: Entity<FilesFeature>,
     git: Entity<GitFeature>,
-    tasks: Entity<TasksFeature>,
     resources: Entity<ResourceManagerFeature>,
     search: Entity<SearchFeature>,
     conversation: Entity<ConversationFeature>,
@@ -164,27 +144,11 @@ pub(crate) struct DesktopRoot {
     workbench_watch: Option<desktop_client::WorkbenchWatch>,
     workbench_revision: u64,
     workbench: WorkbenchState,
-    task_context_gate: crate::client_adapter::ResponseGate,
-    task_context_resolution: TaskContextResolution,
-    task_context: Option<(editor_core::ConversationId, Option<std::path::PathBuf>)>,
     connection: Option<ConnectionIdentity>,
-    pending_initial_task: Option<editor_core::ConversationId>,
     window_title: Option<String>,
-    task_url_initialized: bool,
-    last_task_for_url: Option<editor_core::ConversationId>,
 }
 
 impl DesktopRoot {
-    #[cfg(target_os = "windows")]
-    pub(crate) fn smoke_workbench(&self) -> WorkbenchState {
-        self.workbench.clone()
-    }
-
-    #[cfg(target_os = "windows")]
-    pub(crate) fn restore_smoke_workbench(&mut self, workbench: WorkbenchState) {
-        self.workbench = workbench;
-    }
-
     /// Creates a root window's features, shared client worker, and window group.
     /// Installs command, snapshot, persistence, and close subscriptions and focuses the editor.
     pub(crate) fn new(
@@ -196,7 +160,6 @@ impl DesktopRoot {
     ) -> Self {
         let factory = crate::app::WindowFactory::new(&session, &services);
         let connection = services.connection.clone();
-        let pending_initial_task = services.initial_task.clone();
         let workbench_watch = services.workbench_watch.clone();
         let session_view = services.session_view.clone();
         let session_view_watch = session_view.as_ref().map(|handle| handle.watch().clone());
@@ -245,7 +208,6 @@ impl DesktopRoot {
         let files = cx.new(|_| FilesFeature::new());
         let git = cx.new(|cx| GitFeature::new(services.git, cx));
         let changes = cx.new(|cx| ChangesFeature::new(git.clone(), cx));
-        let tasks = cx.new(|cx| TasksFeature::new(services.task, cx));
         let resources =
             cx.new(|_| ResourceManagerFeature::new(process_worker, initial_workspace.clone()));
         let search = cx.new(|cx| SearchFeature::new(services.search, cx));
@@ -330,7 +292,6 @@ impl DesktopRoot {
             (id::VIEW_FILES.into(), files.clone().into()),
             (id::VIEW_GIT.into(), git.clone().into()),
             (id::VIEW_CHANGES.into(), changes.into()),
-            (id::VIEW_ASSISTANT.into(), tasks.clone().into()),
             (id::VIEW_RESOURCES.into(), resources.clone().into()),
             (id::VIEW_SEARCH.into(), search.clone().into()),
             (id::VIEW_PROJECT_TASKS.into(), conversation.clone().into()),
@@ -383,9 +344,6 @@ impl DesktopRoot {
             shell.register_content_renderer("lapis.content.terminal-grid.v1", terminal.clone(), cx);
             shell.configure_view_lifecycles(terminal.clone(), ViewId::new(id::VIEW_TERMINAL), cx);
             shell.open_view_in_zone(ZonePosition::Left, id::VIEW_PROJECT_TASKS.into(), cx);
-            if initial.show_tasks {
-                shell.open_view_in_zone(ZonePosition::Right, id::VIEW_ASSISTANT.into(), cx);
-            }
             if initial.show_terminal {
                 shell.open_view_in_zone(ZonePosition::Bottom, id::VIEW_TERMINAL.into(), cx);
             }
@@ -500,7 +458,7 @@ impl DesktopRoot {
                             move |client| {
                                 if client.editor.workspace_id() != Some(&workspace) {
                                     return Err(
-                                        "Taskの操作対象が変わっています。選び直してください".into(),
+                                        "会話の操作対象が変わっています。選び直してください".into(),
                                     );
                                 }
                                 client.persist_view(view)?;
@@ -579,9 +537,6 @@ impl DesktopRoot {
             cx.observe(&editor, |root, editor, cx| {
                 let editor = editor.read(cx);
                 let cursor = editor.cursor_line_column();
-                let selected = editor.selected_text();
-                root.tasks
-                    .update(cx, |tasks, _| tasks.set_selected_text(selected));
                 root.shell.update(cx, |shell, cx| {
                     if shell.session.cursor != cursor {
                         shell.session.cursor = cursor;
@@ -875,7 +830,6 @@ impl DesktopRoot {
             editor,
             files,
             git,
-            tasks,
             resources,
             search,
             conversation,
@@ -909,14 +863,8 @@ impl DesktopRoot {
             workbench_watch,
             workbench_revision,
             workbench: WorkbenchState::default(),
-            task_context: None,
-            task_context_gate: Default::default(),
-            task_context_resolution: Default::default(),
             connection,
-            pending_initial_task,
             window_title: None,
-            task_url_initialized: false,
-            last_task_for_url: None,
         }
     }
 }
@@ -997,14 +945,14 @@ impl Render for DesktopRoot {
 }
 
 struct TerminalContextTarget<'a> {
-    task: editor_core::ConversationId,
+    conversation: editor_core::ConversationId,
     record: Option<&'a desktop_client::ConversationRecord>,
 }
 
-/// Resourceの所有元が未確定なら、既存コンテキストへフォールバックしない。
+/// Resource固定のタブはそのResourceを所有する会話を使う。未確定なら既存コンテキストへ
+/// フォールバックしない。
 fn terminal_context_target<'a>(
     scope: Option<&ViewScope>,
-    selected: &editor_core::ConversationId,
     current: &editor_core::ConversationId,
     records: &'a [desktop_client::ConversationRecord],
 ) -> Option<TerminalContextTarget<'a>> {
@@ -1020,41 +968,21 @@ fn terminal_context_target<'a>(
                 })
             })
             .map(|record| TerminalContextTarget {
-                task: record.id.clone(),
+                conversation: record.id.clone(),
                 record: Some(record),
             });
     }
-    let task = match scope {
-        Some(ViewScope::Task(task)) => task,
-        Some(ViewScope::FollowSelectedTask) => selected,
-        _ => current,
-    };
-    let record = records.iter().find(|record| &record.id == task);
-    // 現在のTaskが一時的に見つからない間は保持する。別Taskへの明示変更は
-    // 表示先を変更して旧Taskへの入力を止め、参照の保存はレコード確定まで待つ。
-    (record.is_some() || task != current).then(|| TerminalContextTarget {
-        task: task.clone(),
-        record,
+    let record = records.iter().find(|record| &record.id == current);
+    // 現在の会話が一時的に見つからない間は保持する。
+    record.map(|record| TerminalContextTarget {
+        conversation: record.id.clone(),
+        record: Some(record),
     })
 }
 
-/// 表示中の選択を保存できるのは、そのViewが保存先Taskを参照している場合だけ。
 /// 共有状態として通知するWorkbench部分だけを取り出す。Cursorやdraftは保存経路に任せる。
 fn workbench_publish_view(
     layout: &desktop_client::ConversationViewState,
 ) -> desktop_client::ConversationViewState {
     layout.clone().for_shared_workbench()
-}
-
-fn execution_for_context(
-    view_task: Option<&editor_core::ConversationId>,
-    context_task: Option<&editor_core::ConversationId>,
-    view_selection: Option<editor_core::ExecutionId>,
-    saved_selection: Option<editor_core::ExecutionId>,
-) -> Option<editor_core::ExecutionId> {
-    if view_task.is_some() && view_task == context_task {
-        view_selection
-    } else {
-        saved_selection
-    }
 }
