@@ -386,6 +386,13 @@ impl TerminalBackend for ExtensionTerminalBackend {
     fn resize(&self, id: &TerminalId, columns: u16, rows: u16) -> Result<(), TerminalError> {
         send(id, UiCommand::Resize(TerminalSize::new(columns, rows)))
     }
+    fn caller_id(&self) -> Option<String> {
+        // 操作権の owner は Host 側でこの接続の Session ID になる。
+        connected()
+            .ok()
+            .and_then(|(connection, _)| connection.session_id())
+            .map(|session| session.as_str().to_owned())
+    }
     fn claim(&self, id: &TerminalId) -> Result<(), TerminalError> {
         send(id, UiCommand::Claim)
     }

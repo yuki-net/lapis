@@ -3,7 +3,7 @@ use super::canvas::{TerminalColors, TerminalElement};
 use gpui::{Context, Pixels, Render, ScrollHandle, Window, canvas, div, point, prelude::*, px};
 use terminal::{TerminalCursor, TerminalId};
 use ui_kit::{
-    components::{Menu, MenuEntry, MenuItemSpec, ScrollAxis, scroll_viewport},
+    components::{Menu, MenuEntry, MenuItemSpec, ScrollAxis, action_button, scroll_viewport},
     theme,
 };
 
@@ -123,11 +123,8 @@ impl Render for TerminalFeature {
         }
         let cell_width = metrics.cell_width;
         let row_height = metrics.row_height;
-        let owner = active
-            .as_ref()
-            .and_then(|id| self.owners.get(id.as_str()))
-            .cloned()
-            .flatten();
+        // 非 owner のときだけ操作権の案内を出す。自分が owner なら何も出さない。
+        let owner_notice = self.owner_notice();
         // タブは1セッションだけを持つ。複数セッションの一覧は出さない。
         let active_status = active.as_ref().and_then(|id| {
             self.terminals
@@ -165,12 +162,29 @@ impl Render for TerminalFeature {
                             }),
                     )
                     .child(div().flex_1())
-                    .when_some(owner, |el, owner| {
+                    .when_some(owner_notice, |el, (notice, paused, takeover)| {
                         el.child(
                             div()
-                                .text_size(px(10.0))
-                                .text_color(theme::colors(cx).text_warning)
-                                .child(format!("操作中: {owner}")),
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .child(
+                                    div()
+                                        .text_size(px(10.0))
+                                        .text_color(theme::colors(cx).text_warning)
+                                        .child(notice),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(px(10.0))
+                                        .text_color(theme::colors(cx).text_secondary)
+                                        .child(paused),
+                                )
+                                .child(
+                                    action_button(takeover, true, cx)
+                                        .debug_selector(|| "terminal-takeover".into())
+                                        .on_click(cx.listener(|this, _, _, cx| this.take_over(cx))),
+                                ),
                         )
                     })
                     .child(

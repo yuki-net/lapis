@@ -771,7 +771,6 @@ fn idle_notifications_build_no_projection_payloads() {
     );
 }
 
-#[derive(Default)]
 struct Backend {
     next: AtomicUsize,
     terminated: AtomicUsize,
@@ -794,6 +793,37 @@ struct Backend {
     /// Host が公開する profile 一覧。
     profiles: Mutex<terminal::TerminalProfiles>,
     fail_profiles: std::sync::atomic::AtomicBool,
+    /// この backend を使う Client 自身の caller id。
+    caller: String,
+    /// claim の記録。take over ボタンの検証に使う。
+    claims: Mutex<Vec<TerminalId>>,
+    /// claim を失敗させるか。
+    fail_claim: std::sync::atomic::AtomicBool,
+}
+
+impl Default for Backend {
+    fn default() -> Self {
+        Self {
+            next: AtomicUsize::new(0),
+            terminated: AtomicUsize::new(0),
+            events: Mutex::new(HashMap::new()),
+            inputs: Mutex::new(Vec::new()),
+            sent_inputs: Mutex::new(Vec::new()),
+            input_calls: AtomicUsize::new(0),
+            fail_input_calls: Mutex::new(Vec::new()),
+            polls: AtomicUsize::new(0),
+            fail_poll_for: Mutex::new(None),
+            started_profiles: Mutex::new(Vec::new()),
+            started_sizes: Mutex::new(Vec::new()),
+            attach_calls: AtomicUsize::new(0),
+            attach_succeeds: std::sync::atomic::AtomicBool::new(false),
+            profiles: Mutex::new(terminal::TerminalProfiles::default()),
+            fail_profiles: std::sync::atomic::AtomicBool::new(false),
+            caller: "test-client".to_owned(),
+            claims: Mutex::new(Vec::new()),
+            fail_claim: std::sync::atomic::AtomicBool::new(false),
+        }
+    }
 }
 
 impl TerminalBackend for Backend {
@@ -877,6 +907,25 @@ impl TerminalBackend for Backend {
     }
     fn terminate(&self, _: &TerminalId) -> Result<(), TerminalError> {
         self.terminated.fetch_add(1, Ordering::Relaxed);
+        Ok(())
+    }
+    fn caller_id(&self) -> Option<String> {
+        Some(self.caller.clone())
+    }
+    fn claim(&self, id: &TerminalId) -> Result<(), TerminalError> {
+        self.claims.lock().unwrap().push(id.clone());
+        if self.fail_claim.load(Ordering::Relaxed) {
+            return Err(TerminalError::new("claim failed"));
+        }
+        // claim が通ると Host は次の poll で自分を owner として通知する。
+        self.events
+            .lock()
+            .unwrap()
+            .entry(id.as_str().to_owned())
+            .or_default()
+            .push(TerminalEvent::Owner {
+                owner: Some(self.caller.clone()),
+            });
         Ok(())
     }
 }
@@ -2118,4 +2167,166 @@ fn long_session_list_menu_stays_within_the_window(cx: &mut gpui::TestAppContext)
         bounds.size.height < gpui::px(40. * 30.),
         "全項目を一度に描画せず、高さを制限してスクロールさせる"
     );
+}
+
+#[gpui::test]
+fn non_owner_notice_is_localized_and_hidden_for_the_owner(cx: &mut gpui::TestAppContext) {
+    use gpui::AppContext;
+    cx.update(|cx| {
+        let (_, backend) = feature();
+        let entity = cx.new(|cx| {
+            TerminalFeature::test_new(
+                TerminalSession::new(backend.clone()),
+                Some("workspace".into()),
+                ConversationId::new("task-a"),
+                cx,
+            )
+        });
+        entity.update(cx, |feature, cx| {
+            feature.terminals.push(terminal::TerminalSnapshot::empty(
+                terminal::TerminalId::new("terminal-0"),
+                "workspace".into(),
+                TerminalStatus::Running,
+                TerminalSize::new(80, 24),
+            ));
+            feature.selected = Some(terminal::TerminalId::new("terminal-0"));
+
+            // 別の Client が owner の間だけ案内が出る。
+            let owners =
+                HashMap::from([("terminal-0".to_owned(), Some("other-client".to_owned()))]);
+            feature.apply_projection(1, feature.terminals.clone(), owners);
+            assert_eq!(feature.foreign_owner().as_deref(), Some("other-client"));
+            // 既定ロケールは en-US。キーが両ロケールで解決される。
+            let (notice, paused, takeover) = feature.owner_notice().expect("notice");
+            assert_eq!(notice, "other-client is operating");
+            assert_eq!(paused, "Your input is paused; output keeps streaming");
+            assert_eq!(takeover, "Take over");
+            assert!(
+                feature
+                    .locale
+                    .set_active(&ui_kit::localization::LocaleId::new("ja-JP"))
+            );
+            let (notice, paused, takeover) = feature.owner_notice().expect("notice");
+            assert_eq!(notice, "other-client が操作中です");
+            assert_eq!(
+                paused,
+                "あなたの入力は一時停止されます。出力はストリーミングを続けます"
+            );
+            assert_eq!(takeover, "操作を取り戻す");
+            assert!(
+                feature
+                    .locale
+                    .set_active(&ui_kit::localization::LocaleId::new("en-US"))
+            );
+
+            // 非 owner の間は入力を backend へ送らない。
+            feature.send_input(TerminalInput::Text("ls".to_owned()), cx);
+            assert!(feature.inputs.is_empty());
+            assert!(backend.inputs.lock().unwrap().is_empty());
+
+            // 自分が owner なら案内は出ない。
+            let owners = HashMap::from([("terminal-0".to_owned(), Some("test-client".to_owned()))]);
+            feature.apply_projection(2, feature.terminals.clone(), owners);
+            assert!(feature.foreign_owner().is_none());
+            assert!(feature.owner_notice().is_none());
+
+            // owner がいなければ出ない。
+            let owners = HashMap::from([("terminal-0".to_owned(), None)]);
+            feature.apply_projection(3, feature.terminals.clone(), owners);
+            assert!(feature.foreign_owner().is_none());
+        });
+    });
+}
+
+#[gpui::test]
+fn takeover_button_claims_active_terminal_and_notice_disappears_after_owner_event(
+    cx: &mut gpui::TestAppContext,
+) {
+    cx.update(|cx| {
+        ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx);
+    });
+    let backend = Arc::new(Backend::default());
+    let (feature, visual) = cx.add_window_view(|_, cx| {
+        TerminalFeature::test_new(
+            TerminalSession::new(backend.clone()),
+            Some("workspace".into()),
+            ConversationId::new("task-a"),
+            cx,
+        )
+    });
+    feature.update(visual, |feature, cx| {
+        feature.terminals.push(terminal::TerminalSnapshot::empty(
+            terminal::TerminalId::new("terminal-0"),
+            "workspace".into(),
+            TerminalStatus::Running,
+            TerminalSize::new(80, 24),
+        ));
+        feature.selected = Some(terminal::TerminalId::new("terminal-0"));
+        let owners = HashMap::from([("terminal-0".to_owned(), Some("other-client".to_owned()))]);
+        feature.apply_projection(1, feature.terminals.clone(), owners);
+        feature.tab_visible = true;
+        cx.notify();
+    });
+    visual.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear();
+    });
+    // 非 owner の間は「操作を取り戻す」ボタンが描かれる。
+    let button = visual
+        .debug_bounds("terminal-takeover")
+        .expect("take over button must be drawn while a foreign client owns the terminal");
+    visual.simulate_click(button.center(), gpui::Modifiers::none());
+    visual.run_until_parked();
+    // ボタンはアクティブな Terminal へ claim を発行する。
+    assert_eq!(
+        backend.claims.lock().unwrap().as_slice(),
+        &[terminal::TerminalId::new("terminal-0")]
+    );
+    // claim 後の Owner 通知で自分が owner になると案内は消える。
+    feature.update(visual, |feature, cx| feature.note_change(cx));
+    visual.run_until_parked();
+    feature.update(visual, |feature, _| {
+        assert!(feature.foreign_owner().is_none());
+        assert!(feature.owner_notice().is_none());
+    });
+    // debug_bounds は過去の selector を保持するため、消えたことの確認は状態で行う。
+}
+
+#[gpui::test]
+fn failed_takeover_reports_the_error_as_status_message(cx: &mut gpui::TestAppContext) {
+    use gpui::AppContext;
+    let entity = cx.update(|cx| {
+        let (_, backend) = feature();
+        backend.fail_claim.store(true, Ordering::Relaxed);
+        let entity = cx.new(|cx| {
+            TerminalFeature::test_new(
+                TerminalSession::new(backend),
+                Some("workspace".into()),
+                ConversationId::new("task-a"),
+                cx,
+            )
+        });
+        entity.update(cx, |feature, cx| {
+            feature.terminals.push(terminal::TerminalSnapshot::empty(
+                terminal::TerminalId::new("terminal-0"),
+                "workspace".into(),
+                TerminalStatus::Running,
+                TerminalSize::new(80, 24),
+            ));
+            feature.selected = Some(terminal::TerminalId::new("terminal-0"));
+            let owners =
+                HashMap::from([("terminal-0".to_owned(), Some("other-client".to_owned()))]);
+            feature.apply_projection(1, feature.terminals.clone(), owners);
+            assert!(feature.foreign_owner().is_some());
+            feature.take_over(cx);
+        });
+        entity
+    });
+    cx.run_until_parked();
+    cx.update(|cx| {
+        entity.update(cx, |feature, _| {
+            // 失敗は既存の status message に出る。
+            assert_eq!(feature.message, "claim failed");
+        });
+    });
 }

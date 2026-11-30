@@ -1,8 +1,8 @@
 use crate::BackendClient;
 use crate::client::Client;
 use client_api::{
-    RequestBody, ResponseBody, WorkspaceOperation as Operation, WorkspaceOperationRequest,
-    WorkspaceOperationResponse as Outcome, WorkspaceRelativePath,
+    RequestBody, ResponseBody, SessionId, WorkspaceOperation as Operation,
+    WorkspaceOperationRequest, WorkspaceOperationResponse as Outcome, WorkspaceRelativePath,
 };
 use editor_core::{TaskId, WorkspaceId};
 use git::{GitConnection, GitDiffSnapshot, GitError, GitErrorKind, GitSnapshot, WorktreeSnapshot};
@@ -33,6 +33,11 @@ impl Connections {
             .map_err(|error| error.to_string())?;
         clients.insert(workspace, client.clone());
         Ok(client)
+    }
+
+    /// 接続済み Client の Session。リモート接続ではこの Session が操作権の caller になる。
+    pub(super) fn session_id(&self) -> Option<SessionId> {
+        self.clients.lock().ok()?.values().next()?.session_id()
     }
 }
 

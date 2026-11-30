@@ -69,6 +69,10 @@ pub struct TerminalFeature {
     pub(super) terminals: Vec<terminal::TerminalSnapshot>,
     /// 各 Terminal の操作権。表示に使う。
     pub(super) owners: HashMap<String, Option<String>>,
+    /// この Client 自身の caller id。owner と比較して非 owner かを判定する。
+    pub(super) caller_id: Option<String>,
+    /// 表示文言の解決に使うロケール。設定の locale 変更で切り替える。
+    pub(super) locale: ui_kit::localization::Localizer,
     /// `terminals` に適用した最後の版。古い結果で上書きしないために使う。
     projected: u64,
     pub(super) discovered: Vec<terminal::TerminalSnapshot>,
@@ -183,7 +187,9 @@ impl TerminalFeature {
         .unwrap_or_else(super::default_line_height_percent);
         let caret_shape = terminal_caret(values).unwrap_or_default();
         let default_profile = terminal_profile(values).map(terminal::TerminalProfileId::new);
-        if self.font_family == family
+        let locale_changed = self.locale.set_active(&values.locale());
+        if !locale_changed
+            && self.font_family == family
             && self.font_size == size
             && self.line_height_percent == line_height_percent
             && self.caret_shape == caret_shape
@@ -356,6 +362,12 @@ impl TerminalFeature {
             .as_ref()
             .and_then(terminal_profile)
             .map(terminal::TerminalProfileId::new);
+        // 操作権の owner と比較するため、この接続自身の caller id を覚える。
+        let caller_id = session.backend().caller_id();
+        let mut locale = ui_kit::localization::Localizer::bundled();
+        if let Some(values) = values.as_ref() {
+            locale.set_active(&values.locale());
+        }
         let sessions = TerminalSessions::new(session, root.clone(), conversation.clone());
         let live_sessions = Arc::clone(&sessions.live_sessions);
         let mut feature = Self {
@@ -364,6 +376,8 @@ impl TerminalFeature {
             extension_settings,
             terminals,
             owners: HashMap::new(),
+            caller_id,
+            locale,
             projected: 0,
             discovered: Vec::new(),
             selected: None,
@@ -919,6 +933,10 @@ impl TerminalFeature {
 
     pub(super) fn send_input(&mut self, input: TerminalInput, cx: &mut gpui::Context<Self>) {
         let Some(id) = self.active_id() else { return };
+        // 非 owner の間は入力しない（Host 側も拒否する）。案内の表示中に未送信入力を溜めない。
+        if self.foreign_owner().is_some() {
+            return;
+        }
         match input {
             TerminalInput::Text(text) => {
                 self.queue_mut(&id).enqueue_text(text);
@@ -1133,10 +1151,39 @@ impl TerminalFeature {
         }
     }
 
+    /// ローカライズされた文言を解決する。
+    pub(super) fn t(&self, key: &str) -> String {
+        self.locale
+            .resolve(&ui_kit::localization::MessageId::new(key))
+    }
+
+    /// アクティブな Terminal の操作権を持つ別の Client。自分が owner なら `None`。
+    pub(super) fn foreign_owner(&self) -> Option<String> {
+        let id = self.active_id()?;
+        let owner = self.owners.get(id.as_str()).cloned().flatten()?;
+        (self.caller_id.as_deref() != Some(owner.as_str())).then_some(owner)
+    }
+
+    /// 非 owner 時にヘッダへ出す案内。(本文, 補足, 取り戻すボタンの文言)。
+    pub(super) fn owner_notice(&self) -> Option<(String, String, String)> {
+        let owner = self.foreign_owner()?;
+        Some((
+            self.t("terminal.owner.notice").replace("{owner}", &owner),
+            self.t("terminal.owner.paused"),
+            self.t("terminal.owner.takeover"),
+        ))
+    }
+
     /// 他の Client が操作中でも、明示的に操作権を奪う。
     pub(super) fn claim(&mut self, cx: &mut gpui::Context<Self>) {
         let Some(id) = self.active_id() else { return };
         self.operate(move |session| session.claim(&id), cx);
+    }
+
+    /// 「操作を取り戻す」。アクティブな Terminal へ既存の claim を送る。
+    /// 失敗時は `operate` がエラーを status message に出す。
+    pub(super) fn take_over(&mut self, cx: &mut gpui::Context<Self>) {
+        self.claim(cx);
     }
 
     pub(super) fn release(&mut self, cx: &mut gpui::Context<Self>) {
