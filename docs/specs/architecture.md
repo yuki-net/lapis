@@ -2,7 +2,7 @@
 
 機能を追加・移行する開発者が、状態の所有者と配置先を判断するための正本。
 
-scripts/check_architecture.py は crate 間の依存方向に加え、Desktop Layout の旧識別子、Feature からの viewport / user-agent / file_dialog 参照、Feature のスクロール直書き、crate をまたぐ同名の公開型、crate 外への `#[path]` 直接参照、未登録の拡張サブディレクトリを検査する。同名型を新たに増やす場合は重複として拒否される。
+tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layout の旧識別子、Feature からの viewport / user-agent / file_dialog 参照、Feature のスクロール直書き、crate をまたぐ同名の公開型、crate 外への `#[path]` 直接参照、未登録の拡張サブディレクトリを検査する。同名型を新たに増やす場合は重複として拒否される。
 
 | 領域 | 所有するもの | 所有しないもの |
 | --- | --- | --- |
@@ -137,9 +137,9 @@ scripts/check_architecture.py は crate 間の依存方向に加え、Desktop La
 
 ## 依存の検査
 
-`python scripts/check_architecture.py` は `cargo metadata --locked --no-deps` の全 workspace member と全 dependency（dev/build/target 条件を含む）を検査する。
-許可行列は `scripts/check_architecture.py` が実行上の正本。models は models のみ、protocol は models、application は models、runtime は application/models/protocol、infrastructure は application/runtime/models、transport は runtime/protocol/models へ依存できる。各層内の依存も許可する。
+`python tools/check_architecture.py` は `cargo metadata --locked --no-deps` の全 workspace member と全 dependency（dev/build/target 条件を含む）を検査する。
+許可行列は `tools/check_architecture.py` が実行上の正本。models は models のみ、protocol は models、application は models、runtime は application/models/protocol、infrastructure は application/runtime/models、transport は runtime/protocol/models へ依存できる。各層内の依存も許可する。
 Desktop の Composition Root は `apps/desktop/app/` として具体実装を組み立てる。Client 側の crate（`workbench/state`・`workbench/ui` 等）は models/protocol への依存に限定し、Backend の実装に直接依存させない。Desktop UI は `workbench/state/` と models/protocol のみへ依存できる。`workbench/state/` は models/protocol、Desktop 表示状態を保存する persistence は state/models のみへ依存できる。Backend からこれらの Client 実装への依存は dev-dependency も禁止する。
 Backend と共通契約から GPUI/native dialog への依存は禁止。
 
-既存違反は `scripts/architecture-exceptions.json` の完全一致した crate 対と理由に限定する。未使用例外も失敗するため、削除した違反を再導入する余地を残さない。新規違反を「移行中」として追加しない。
+既存違反は `tools/architecture-exceptions.json` の完全一致した crate 対と理由に限定する。未使用例外も失敗するため、削除した違反を再導入する余地を残さない。新規違反を「移行中」として追加しない。

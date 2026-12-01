@@ -16,7 +16,7 @@ Wasm component の実行はこの crate の対象外で、別プロセスの `ex
 - `version.rs`：`ExtensionVersion`。表示と比較にだけ使い、semver の解釈はしない。
 - `compatibility.rs`：`ContractRequirement` / `HostContracts` / `Incompatibility`。
   manifest が要求する契約と版の範囲を Host の提供値と突き合わせる。
-- `signature.rs`：`TrustedKeys`。リリース署名（`scripts/release`、
+- `signature.rs`：`TrustedKeys`。リリース署名（`tools/release`、
   `apps/launcher`）と同じ Ed25519 の規則で manifest を検証する。
 - `package.rs`：`ExtensionLoader`。zip + manifest の読み込み、SHA-256 照合、展開、
   目録への登録、package の取り除き。
@@ -81,7 +81,7 @@ manifest の形は次のとおり。
 ```
 
 署名対象は `signature` を除いた manifest を key 順に並べ、区切りを詰めた UTF-8 の
-JSON bytes である。`scripts/release/manifest.py` の `canonical_bytes` と同じ。
+JSON bytes である。`tools/release/manifest.py` の `canonical_bytes` と同じ。
 
 `bundled` は省略可能な bool で、省略時は `false` として読む（旧 package もそのまま読める）。
 `true` は「Host に同梱される package」を宣言し、署名対象に含まれる。同梱経路
@@ -182,7 +182,7 @@ Client は宣言を設定画面と翻訳へ適用する。`lapis.core` を翻訳
 - バンドル拡張の `extension.json` / `views.json` / `contributions.json` は、他の拡張と
   同じスキーマ・同じ登録経路で扱う。宣言は Host 側の `host/bundled/<name>/` に置き（#462）、
   `host/bundled/terminal/extension.json` は `"bundled": true` を持ち、
-  `scripts/extensions/package.py` が署名対象の manifest へ写す。
+  `tools/extensions/package.py` が署名対象の manifest へ写す。
 
 ## 中断時の回復
 

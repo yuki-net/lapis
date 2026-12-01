@@ -1,7 +1,7 @@
 //! 署名付き manifest の検証。
 //!
-//! schema v1 と検証規則は `scripts/release/manifest.py` と同じものを使う。信頼の起点は
-//! repository の `release/trusted-keys.json` だけで、launcher には build 時にその内容を
+//! schema v1 と検証規則は `tools/release/manifest.py` と同じものを使う。信頼の起点は
+//! repository の `tools/release/trusted-keys.json` だけで、launcher には build 時にその内容を
 //! 埋め込む。未知・欠落 field はどちらも拒否する。
 
 use std::collections::BTreeMap;
@@ -33,7 +33,7 @@ const ASSET_FIELDS: [&str; 2] = ["source", "sha256"];
 const REGISTRY_FIELDS: [&str; 2] = ["schema", "keys"];
 
 /// launcher 自身に埋め込む信頼済み公開鍵 registry。鍵の追加・失効は launcher の再配布を伴う。
-const REPOSITORY_REGISTRY: &str = include_str!("../../../release/trusted-keys.json");
+const REPOSITORY_REGISTRY: &str = include_str!("../../../tools/release/trusted-keys.json");
 
 pub(crate) struct Asset {
     pub(crate) source: String,
@@ -250,7 +250,7 @@ pub(crate) fn verify_signature(raw: &[u8], keys: &TrustedKeys) -> Result<()> {
         .map_err(|_| Error::new("manifest の署名が一致しません"))
 }
 
-/// 署名対象の正規化 bytes。`scripts/release/manifest.py` の `canonical_bytes` と同じく、
+/// 署名対象の正規化 bytes。`tools/release/manifest.py` の `canonical_bytes` と同じく、
 /// key を sort して区切りを詰めた JSON を UTF-8 で返す。
 ///
 /// `serde_json` の map は feature によって key 順が変わるため、ここで明示的に sort する。
@@ -302,7 +302,7 @@ pub(crate) fn validate_version(version: &str) -> Result<()> {
     Ok(())
 }
 
-/// manifest schema v1 が許す version の形式。`scripts/release/manifest.py` の
+/// manifest schema v1 が許す version の形式。`tools/release/manifest.py` の
 /// `VERSION_PATTERN` と同じ形だけを受け付ける。
 fn valid_version(text: &str) -> bool {
     let bytes = text.as_bytes();
@@ -436,7 +436,7 @@ pub(crate) fn sha256_bytes(bytes: &[u8]) -> String {
 pub(crate) mod fixtures {
     use std::path::PathBuf;
 
-    /// 配布物の fixture。`scripts.release` が実際に生成・署名したものを使う。
+    /// 配布物の fixture。`tools.release` が実際に生成・署名したものを使う。
     pub(crate) fn directory(name: &str) -> PathBuf {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests")
@@ -499,7 +499,7 @@ mod tests {
     fn embedded_registry_matches_the_repository_file() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../..")
-            .join("release/trusted-keys.json");
+            .join("tools/release/trusted-keys.json");
         let raw = std::fs::read(path).expect("repository registry");
         let keys = TrustedKeys::parse(&raw).expect("repository registry parses");
         let embedded = TrustedKeys::repository().expect("embedded registry");

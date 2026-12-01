@@ -111,7 +111,7 @@ Pull requests: Write と Contents: Write は付けない。approve / request cha
 - AI キーは `%USERPROFILE%\.lapis\ai\worker.env` と `reviewer.env` に分ける
 - worker / coordinator は owner の `gh` / git 認証を使う
 - token をプロンプト、ログ、成果物、シェル履歴に出さない
-- `.gitignore` と `scripts/ci/test_no_tracked_secrets.py` で混入を防ぐ
+- `.gitignore` と `tools/ci/test_no_tracked_secrets.py` で混入を防ぐ
 - ローテーションは、AI キーを差し替える、reviewer App の鍵を差し替えて古い鍵を revoke する、次の dispatch / review で新しい鍵になることを確認する、の順で行う
 
 ## マージ
@@ -131,7 +131,7 @@ Pull requests: Write と Contents: Write は付けない。approve / request cha
 
 ## 保護パス
 
-保護パスの正本は `.github/CODEOWNERS` と `scripts/ci/policy.py`。この文書には一覧を複製しない。`docs/specs/automation.md` は保護パスに含まれる。
+保護パスの正本は `.github/CODEOWNERS` と `tools/ci/policy.py`。この文書には一覧を複製しない。`docs/specs/automation.md` は保護パスに含まれる。
 
 ## GitHub の設定
 
@@ -169,7 +169,7 @@ Pull requests: Write と Contents: Write は付けない。approve / request cha
 ## 参照
 
 - `.github/CODEOWNERS`
-- `scripts/ci/policy.py`
-- `scripts/ci/test_no_tracked_secrets.py`
+- `tools/ci/policy.py`
+- `tools/ci/test_no_tracked_secrets.py`
 - `~/.agents/skills/build-issue/SKILL.md`
 - `~/.agents/skills/review-pr/SKILL.md`

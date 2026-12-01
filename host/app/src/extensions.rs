@@ -1734,7 +1734,7 @@ mod tests {
         let mut command = std::process::Command::new("python");
         command
             .current_dir(&root)
-            .args(["-m", "scripts.extensions.package"])
+            .args(["-m", "tools.extensions.package"])
             .arg(root.join("extensions/language-ja"))
             .arg(bundled.path().join("language.lapis"))
             .arg("--seed-file")
@@ -1791,7 +1791,7 @@ mod tests {
         let mut command = std::process::Command::new("python");
         command
             .current_dir(root)
-            .args(["-m", "scripts.extensions.package"])
+            .args(["-m", "tools.extensions.package"])
             .arg(source.path())
             .arg(&archive)
             .arg("--development");
@@ -1990,7 +1990,7 @@ mod tests {
         let mut command = std::process::Command::new("python");
         command
             .current_dir(&root)
-            .args(["-m", "scripts.extensions.package"])
+            .args(["-m", "tools.extensions.package"])
             .arg(source.path())
             .arg(&archive)
             .arg("--development");

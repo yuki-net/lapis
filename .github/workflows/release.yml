@@ -67,7 +67,7 @@ jobs:
 
       - name: Build bundled extensions
         # extensions/（切り離し可能な拡張）と host/bundled/（バンドル拡張、#462）の宣言を対象にする。
-        run: python -m scripts.extensions.stage extensions host/bundled target/bundled-extension-input
+        run: python -m tools.extensions.stage extensions host/bundled target/bundled-extension-input
 
       - name: Assemble package input
         shell: pwsh
@@ -93,19 +93,19 @@ jobs:
       - name: Build package and signed manifest
         shell: pwsh
         run: |
-          python -m scripts.extensions.bundle target/bundled-extension-input target/package/lapis/bundled-extensions
+          python -m tools.extensions.bundle target/bundled-extension-input target/package/lapis/bundled-extensions
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $url = "https://github.com/${{ github.repository }}/releases/tag/${{ steps.version.outputs.tag }}"
-          python -m scripts.release build `
+          python -m tools.release build `
             --version "${{ steps.version.outputs.version }}" `
             --platform "windows-x86_64=target/package/lapis" `
             --out dist `
             --notes-url $url
-          python -m scripts.release verify --source dist
+          python -m tools.release verify --source dist
 
       - name: Verify repository registry rejects unknown keys
         shell: pwsh
-        run: python -m unittest scripts.release.test_release
+        run: python -m unittest tools.release.test_release
 
       - uses: actions/upload-artifact@v4
         with:
@@ -140,7 +140,7 @@ jobs:
           path: dist
 
       - name: Verify before upload
-        run: python -m scripts.release verify --source dist
+        run: python -m tools.release verify --source dist
 
       - name: Prepare release notes
         env:
@@ -157,7 +157,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python -m scripts.release publish \
+          python -m tools.release publish \
             --source dist \
             --github \
             --tag "${{ needs.build.outputs.tag }}" \

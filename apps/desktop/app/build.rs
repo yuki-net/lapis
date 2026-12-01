@@ -1,5 +1,5 @@
 //! Windows の exe に表示名とアイコンを埋め込む。
-//! dx（Hot Reload）は Dioxus.toml から独自に埋め込むため、その場合は何もしない。
+//! dx（Hot Reload）は `apps/desktop/app/Dioxus.toml` から独自に埋め込むため、その場合は何もしない。
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");

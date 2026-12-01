@@ -1,40 +1,40 @@
 # リリース手順
 
-配布 package と署名付き manifest の生成・配置・検証・手動復旧の手順。内部契約（manifest schema、layout、データ世代）は [配布と更新の内部契約](specs/release.md) を正とする。コマンドの詳細な引数は `python -m scripts.release --help`（各サブコマンドの `--help`）を正とする。
+配布 package と署名付き manifest の生成・配置・検証・手動復旧の手順。内部契約（manifest schema、layout、データ世代）は [配布と更新の内部契約](specs/release.md) を正とする。コマンドの詳細な引数は `python -m tools.release --help`（各サブコマンドの `--help`）を正とする。
 
 ## 前提
 
-- Python 3.10 以上。`scripts/release` は標準 library だけで動く。
+- Python 3.10 以上。`tools/release` は標準 library だけで動く。
 - 署名鍵 file は生成機だけに置く。repository へ commit しない。
 - tag は人の操作で作る。この tool は tag を新規作成しない。Release の作成も人が行い、tag push の CI だけが `--create` で作成を代行する。
 
 ## 1. 署名鍵
 
-初回だけ生成する。出力される `public` を `release/trusted-keys.json` へ追加し、秘密鍵 file は repository の外へ保管する。
+初回だけ生成する。出力される `public` を `tools/release/trusted-keys.json` へ追加し、秘密鍵 file は repository の外へ保管する。
 
 ```sh
-python -m scripts.release keygen --key-id lapis-release --out ~/.lapis/release-key.json
+python -m tools.release keygen --key-id lapis-release --out ~/.lapis/release-key.json
 ```
 
 以後の生成では鍵 file を `--key` で渡す。環境変数 `LAPIS_RELEASE_SIGNING_KEY` に鍵 file の path を設定してもよい。CI では secret `LAPIS_RELEASE_SIGNING_KEY` に鍵 file の中身を入れ、workflow が一時 file に復元する。secret が無い場合 workflow は失敗する（鍵なし署名に fallback しない）。
 
-`release/trusted-keys.json` に公開鍵が無い `key_id` の manifest は検証で拒否される。release workflow も同じ registry を使うため、公開鍵を登録するまで CI の Release job は意図的に失敗する。
+`tools/release/trusted-keys.json` に公開鍵が無い `key_id` の manifest は検証で拒否される。release workflow も同じ registry を使うため、公開鍵を登録するまで CI の Release job は意図的に失敗する。
 
 ## 2. 生成・配置・起動の入口
 
 ```sh
 # 生成（platform ごとの展開済み directory をまとめて dist/ へ）→ 検証
-python -m scripts.release build --version 0.2.0 --platform windows-x86_64=target/package/lapis --out dist --notes-url <notes URL>
-python -m scripts.release verify --source dist
+python -m tools.release build --version 0.2.0 --platform windows-x86_64=target/package/lapis --out dist --notes-url <notes URL>
+python -m tools.release verify --source dist
 
 # 配置: ローカル folder / 静的サーバー
-python -m scripts.release publish --source dist --local /path/to/public/releases/v0.2.0
+python -m tools.release publish --source dist --local /path/to/public/releases/v0.2.0
 # 配置: GitHub Releases（dry-run が既定。--execute で既存 tag の Release の asset を差し替える）
-python -m scripts.release publish --source dist --github --tag v0.2.0 [--execute]
+python -m tools.release publish --source dist --github --tag v0.2.0 [--execute]
 
 # インストール layout への配置（~/.lapis/versions/<version>/ へ展開し current.json を更新）
-python -m scripts.release install --source dist --root ~/.lapis --version 0.2.0 --platform windows-x86_64
-python -m scripts.release verify --source ~/.lapis
+python -m tools.release install --source dist --root ~/.lapis --version 0.2.0 --platform windows-x86_64
+python -m tools.release verify --source ~/.lapis
 
 # 起動
 lapis-launcher.exe [--install-root ~/.lapis]
@@ -59,10 +59,10 @@ lapis-launcher.exe [--install-root ~/.lapis]
 更新が壊れたときは、手元にある検証済み package で version を差し替える。
 
 1. アプリ・launcher・Host を終了し、`versions/<version>/` を掴んでいるプロセスが無いことを確認する。
-2. 現在の状態を控える: `python -m scripts.release verify --source ~/.lapis` と `cat ~/.lapis/current.json`。
+2. 現在の状態を控える: `python -m tools.release verify --source ~/.lapis` と `cat ~/.lapis/current.json`。
 3. 戻したい version の配置物（manifest + zip。手元の `dist/`・配置済みローカル folder・Release からの download のどれでもよい）を用意する。
 4. 戻す:
-   - 前版の `versions/<version>/` が無事に残っている場合: `python -m scripts.release activate --root ~/.lapis --version 0.2.0 --platform windows-x86_64`（pointer だけ戻す。対象の manifest・package・展開済み file が検証できる場合だけ成功する）
+   - 前版の `versions/<version>/` が無事に残っている場合: `python -m tools.release activate --root ~/.lapis --version 0.2.0 --platform windows-x86_64`（pointer だけ戻す。対象の manifest・package・展開済み file が検証できる場合だけ成功する）
    - 前版が無い・壊れている場合: 上の `install` で検証済みの配置物から入れ直す（`--replace` が必要な場合あり）。
 5. 復旧後に `verify --source ~/.lapis` と `cat ~/.lapis/current.json` で確認し、`lapis-launcher.exe` を起動して `current.json` の version で立ち上がることを確認する。
 6. 壊れた version の directory は、原因確認が済むまで `versions/` の外へ退避して残す（`0.3.0.broken` のような名前は保持数の自動削除の対象外）。`data/` と `credentials/` はこの操作では触らない。

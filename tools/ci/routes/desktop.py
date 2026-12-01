@@ -1,0 +1,44 @@
+"""Desktop route: GPUI クライアントの検証と patch の確認。"""
+
+import sys
+
+from tools.ci.model import PYTHON_VERSION, Route, Step
+
+
+def py(*args):
+    return [sys.executable, *args]
+
+
+ROUTE = Route(
+    key="desktop",
+    name="Desktop",
+    runs_on=("windows",),
+    # crate 移設で Cargo の path fingerprint が無効になり、cold build に
+    # なることがある。テスト本体は 40 分（cold で 20 分を超えた）、
+    # 事前ビルドは別枠で余裕を持たせる。
+    timeout_minutes=90,
+    python=PYTHON_VERSION,
+    rust=True,
+    rust_components="rustfmt, clippy",
+    rust_targets="wasm32-wasip2",
+    cache=True,
+    steps=(
+        Step("Check architecture", py("tools/check.py", "desktop", "architecture")),
+        # テストの前提になるビルド。2 step で合計 35 分を上限の目安にする。
+        Step(
+            "Build extension host",
+            ["cargo", "build", "--locked", "-p", "extension-runtime", "--bin", "lapis-extension-host"],
+            timeout_minutes=12,
+        ),
+        Step("Test Desktop", py("tools/check.py", "desktop", "test"), timeout_minutes=40),
+        # lapis（Desktop 全体）をビルドする必要があるテスト。Desktop の
+        # ビルド済み環境でだけ実行する。Host ジョブでは lapis のビルドが
+        # job の上限を超える。
+        Step(
+            "Test desktop terminal pty",
+            ["cargo", "test", "--locked", "-p", "lapis", "desktop_terminal_runs_internal_pty", "--", "--ignored"],
+        ),
+        Step("Build Desktop", py("tools/check.py", "desktop", "build")),
+        Step("Verify GPUI patches", py("-m", "tools.ci.patches")),
+    ),
+)

@@ -548,7 +548,7 @@ fn independent_source_directory_can_be_packaged_and_installed() {
     let mut command = std::process::Command::new("python");
     command
         .current_dir(root)
-        .args(["-m", "scripts.extensions.package"])
+        .args(["-m", "tools.extensions.package"])
         .arg(&source)
         .arg(&output)
         .arg("--seed-file")
@@ -612,7 +612,7 @@ fn independent_component_is_packaged_installed_and_activated() {
     assert!(
         Command::new("python")
             .current_dir(&root)
-            .args(["-m", "scripts.extensions.package"])
+            .args(["-m", "tools.extensions.package"])
             .arg(&source)
             .arg(&archive)
             .arg("--seed-file")

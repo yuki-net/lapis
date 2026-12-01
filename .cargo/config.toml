@@ -1,11 +1,11 @@
 [alias]
 # worktreeルートで実行する。製品起動と同じ実装に保存先だけを渡す。
-dev = "run --locked --manifest-path scripts/dev-session/Cargo.toml --target-dir target/dev-launcher -- --state-directory target/dev-state --local-host-directory target/dev-state/hosts"
+dev = "run --locked --manifest-path tools/dev-session/Cargo.toml --target-dir target/dev-launcher -- --state-directory target/dev-state --local-host-directory target/dev-state/hosts"
 ide-build = "build --locked --target-dir target/dev-build -p lapis -p host -p lapis-web -p extension-runtime --bins"
 # Web 用 Host のみ。Desktop のビルド失敗に巻き込まれないようにする。
 host-build = "build --locked --target-dir target/dev-build -p host -p extension-runtime --bins"
 # Hot Reload 付き開発起動。Windows x64 で Subsecond devserver を使用する。
-dev-hot-reload = "run --locked --manifest-path scripts/dev-session/Cargo.toml --target-dir target/dev-launcher -- --hot-reload --state-directory target/dev-state --local-host-directory target/dev-state/hosts"
+dev-hot-reload = "run --locked --manifest-path tools/dev-session/Cargo.toml --target-dir target/dev-launcher -- --hot-reload --state-directory target/dev-state --local-host-directory target/dev-state/hosts"
 
 # WebTransport の web-sys バインディングは unstable API として提供される。
 # ブラウザー向けの wasm ビルドだけに適用し、native ビルドへは影響させない。

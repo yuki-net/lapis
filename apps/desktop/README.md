@@ -37,7 +37,7 @@ UIの共通の意図は [Design](../../docs/DESIGN.md)、手動検証の扱い�
 
 - 更新の適用は `../launcher/` が行います。起動時に `staging/<version>/` の検証済み package を `versions/<version>/` へ入れ、`current.json` を進めてから本体を起動します。失敗しても起動を止めず、`current.json` の version で立ち上げます。`breaking: true` の適用（data 世代の切替）は同意を伴うためアプリ側の範囲です。
 - `../launcher/` は GPUI を読み込まず、署名検証・zip 展開・pointer の読み書きだけを持ちます。更新の検出・download・更新モードの設定を launcher に足さないでください（launcher 自身の更新は手動になるため）。
-- 信頼済み公開鍵は `release/trusted-keys.json` を build 時に埋め込みます。鍵の追加・失効は launcher の再配布を伴います。
+- 信頼済み公開鍵は `tools/release/trusted-keys.json` を build 時に埋め込みます。鍵の追加・失効は launcher の再配布を伴います。
 - 更新の検出・download・検証・staging は `app/` の `updater.rs` が行い、状態だけを UI へ流します。軸A は次回起動で無言適用し、軸B は同意画面を出してから新しい data 世代を並置します。失敗しても起動・編集・接続を止めません。
 
 ## OIDC ログイン
@@ -58,7 +58,7 @@ Desktop と Web の Terminal は Host の `lapis.terminal` 拡張を使用する
 
 `.run` の入口は `Run Host`（Host）・`Run Desktop`（Desktop）・`Run Web`（ページ配信）の3つです。`Run Desktop (Hot Reload)` は `Run Desktop` の起動方法だけを変えたものです。Desktop と Web は同じ Host に同時に繋げます。`Run Desktop` は Host を起動しないため、「1つだけ起動して Local Host も自動」の経路は `cargo dev` です。`cargo dev` も `Run Desktop` も Desktop と Host の両方をビルドするため、2段階ビルドはありません。Lapis 内で作成した worktree の Terminal からも、その worktree ルートで同じコマンドを実行できます。単体の回帰テストは `cargo test -p <package> <filter>` で実行します。
 
-WindowsのRustRoverでは `Run Host` と `Run Desktop`、`Run Desktop (Hot Reload)` のRun Configurationを使用できます。Run用のビルド先は `target/dev-build/` に分け、実行中の通常開発用binaryと競合しないようにします。Runごとに `target/dev-sessions/` に状態とbinaryを分け、WindowsのJob ObjectでそのRunが起動したprocessを管理します。StopはそのRunが起動したprocessを終了し、既存Hostへの接続や別Runには影響しません。`Run Host` は自分で Host を止めるまで動き続けます。Desktop の設定は `--state-directory target/dev-desktop/state` を共有するため Run を跨いで残り、同じ state を同時に使うと設定とレイアウトは後勝ち、会話は保存時に競合を検出します。残ったsessionのLocal Hostは、Desktopを終了後、ログの `Desktop session:` に表示された名前を指定して `powershell -NoProfile -File scripts/stop_dev_host.ps1 -Session <session名>` で停止できます。`--local-host-directory <directory>` を指定してそのRunがHostを起動した場合は、同じdirectoryを `-Session <session名> -LocalHostDirectory <directory>` に指定します。Hostを停止するとDocument・Terminalの実行状態は失われます。
+WindowsのRustRoverでは `Run Host` と `Run Desktop`、`Run Desktop (Hot Reload)` のRun Configurationを使用できます。Run用のビルド先は `target/dev-build/` に分け、実行中の通常開発用binaryと競合しないようにします。Runごとに `target/dev-sessions/` に状態とbinaryを分け、WindowsのJob ObjectでそのRunが起動したprocessを管理します。StopはそのRunが起動したprocessを終了し、既存Hostへの接続や別Runには影響しません。`Run Host` は自分で Host を止めるまで動き続けます。Desktop の設定は `--state-directory target/dev-desktop/state` を共有するため Run を跨いで残り、同じ state を同時に使うと設定とレイアウトは後勝ち、会話は保存時に競合を検出します。残ったsessionのLocal Hostは、Desktopを終了後、ログの `Desktop session:` に表示された名前を指定して `powershell -NoProfile -File tools/stop_dev_host.ps1 -Session <session名>` で停止できます。`--local-host-directory <directory>` を指定してそのRunがHostを起動した場合は、同じdirectoryを `-Session <session名> -LocalHostDirectory <directory>` に指定します。Hostを停止するとDocument・Terminalの実行状態は失われます。
 
 Web をブラウザーから使う手順は [開発時の起動](../../docs/dev.md) を参照してください。
 
@@ -68,9 +68,9 @@ Web ページは Host とは別プロセスの `lapis-web` が配信します。
 
 生成物と開発用状態はGit管理外の `target/` 内に置くため、worktreeのディレクトリ削除と一緒に消えます。`cargo clean`でも開発用状態ごと削除されるため、残したいファイルは先に保存してください。worktree削除前に起動中のプロセスを終了し、復元用の下書きも必要なら保存します。以前の `target/run/` は自動移動・削除しません。不要なら停止後に削除できます。Cargoのダウンロードキャッシュはユーザー共通で再利用します。
 
-`lapis.exe`（Desktop）と `lapis-host.exe`（Host）は明確に分離されています。Local Workspaceを開くと `lapis-host.exe` がlazy startされ、loopback QUICで接続します。Remote接続のみではLocal Hostは起動しません。Desktopを終了してもLocal Hostは製品仕様どおり存続し、Host上の未保存Document・Terminalは残ります。IDEの強制停止では未保存状態の確定を保証しないため、編集がある場合は先に保存して画面を閉じてください。Windowsで残ったHostを明示停止する場合は、画面と作業プロセスを終了してから、`cargo dev` のHostには引数なしの `powershell -NoProfile -File scripts/stop_dev_host.ps1`、それ以外で残ったHostには上記の `-Session <session名>` 付きコマンドを使います。`Run Host` はRustRoverのStopまたはコンソールの `quit` で停止します。この操作でHost上の実行状態は失われますが、他のworktreeのexeは停止しません。
+`lapis.exe`（Desktop）と `lapis-host.exe`（Host）は明確に分離されています。Local Workspaceを開くと `lapis-host.exe` がlazy startされ、loopback QUICで接続します。Remote接続のみではLocal Hostは起動しません。Desktopを終了してもLocal Hostは製品仕様どおり存続し、Host上の未保存Document・Terminalは残ります。IDEの強制停止では未保存状態の確定を保証しないため、編集がある場合は先に保存して画面を閉じてください。Windowsで残ったHostを明示停止する場合は、画面と作業プロセスを終了してから、`cargo dev` のHostには引数なしの `powershell -NoProfile -File tools/stop_dev_host.ps1`、それ以外で残ったHostには上記の `-Session <session名>` 付きコマンドを使います。`Run Host` はRustRoverのStopまたはコンソールの `quit` で停止します。この操作でHost上の実行状態は失われますが、他のworktreeのexeは停止しません。
 
-コミット時のhookはRustのfmtとworkspace全体の`cargo check`で、変更関連のテストは手元で実行します。全体の合否は `.github/workflows/ci.yml` のCIで確認します。Rustの検証内容は `scripts/check.py` をCIとローカルで共有し、既存の対象・警告の扱いを維持しています。実画面の確認はCIとは別に行います。
+コミット時のhookはRustのfmtとworkspace全体の`cargo check`で、変更関連のテストは手元で実行します。全体の合否は `.github/workflows/ci.yml` のCIで確認します。Rustの検証内容は `tools/check.py` をCIとローカルで共有し、既存の対象・警告の扱いを維持しています。実画面の確認はCIとは別に行います。
 
 ## Hot Reload（Windows 開発用）
 
@@ -97,7 +97,7 @@ Terminalはターミナルタブを開くと、設定で選んだ既定プロフ
 
 Root ごとに WindowGroup を作り、Detached は元の Client worker と Document を共有する。Shell の共通描画を使い、Focus・Active Tab・scroll は Window ごとに持つ。Tool の実行資源を複製して移動することはない。終了・移動の契約は `workbench/shell` の WindowGroup 実装とテストを正本とする。
 
-Windows では `cargo build -p lapis` 後に `./scripts/test_window_host.ps1` で隔離した Native Window のスモーク検証を実行できる。Release は `-Binary <release/lapis.exe>` を指定する。テストは一時 Workspace のみを編集し、利用者の設定は使用しない。
+Windows では `cargo build -p lapis` 後に `./tools/test_window_host.ps1` で隔離した Native Window のスモーク検証を実行できる。Release は `-Binary <target/release/lapis.exe>` を指定する。テストは一時 Workspace のみを編集し、利用者の設定は使用しない。
 
 Debugの独立Inspectorは既存のHelpメニュー/コマンドから開く。検査APIとの境界は
 `ui/src/devtools/inspection.rs`、Treeの表示状態とOverlayは同じdevtools内が所有する。
@@ -105,7 +105,7 @@ Debugの独立Inspectorは既存のHelpメニュー/コマンドから開く。�
 Target終了時は対応するInspectorだけを解放する。共通Window chromeを使うがタブ配置には含めない。
 Tree/Detailsは通常Panelと共通のアイランドで、Refresh/PickはDetails内のヘッダーに置く。
 Treeは表示範囲だけをUI化し、Pick/選択の確定時に該当行を表示する。
-`./scripts/test_inspector.ps1 -Binary <debug/lapis.exe>`で隔離したNative Windowの開閉・再開、
+`./tools/test_inspector.ps1 -Binary <target/debug/lapis.exe>`で隔離したNative Windowの開閉・再開、
 Tree選択・Hover・Detailsと通常時/表示時/Pick中のCPU・メモリ・CPU描画時間を採取する。
 短時間の環境依存サンプルであり、GPU時間・複数モニターの実操作・継続性能は別途確認する。
 

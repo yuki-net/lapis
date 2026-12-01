@@ -15,8 +15,8 @@
 CI と同じ検証をローカルで回せます。
 
 ```sh
-python -m scripts.ci.plan --selected --reason   # 変更から route を選ぶ
-python -m scripts.ci.watch --worktree           # 選ばれた route を並列実行
+python -m tools.ci.plan --selected --reason   # 変更から route を選ぶ
+python -m tools.ci.watch --worktree           # 選ばれた route を並列実行
 ```
 
 `cargo fmt` と `cargo clippy` は CI の `Format` / `Lint` と同じ設定です。
@@ -26,7 +26,7 @@ python -m scripts.ci.watch --worktree           # 選ばれた route を並列�
 - `.github/pull_request_template.md` に従う
 - CI を必ず通す
 - **保護パス**（`CODEOWNERS` に記載）を変更する場合は、maintainer のレビューが必要
-  - `lints/`、`AGENTS.md`、`.github/`、`scripts/ci/`、`scripts/check*.py`、`Cargo.toml`、`Cargo.lock`、`protocol/`、`release/` など
+  - `tools/lints/`、`AGENTS.md`、`.github/`、`tools/ci/`、`tools/check*.py`、`Cargo.toml`、`Cargo.lock`、`protocol/`、`tools/release/` など
 - AI を使って変更した場合は、PR にモデル名を書く
 
 ## ライセンス

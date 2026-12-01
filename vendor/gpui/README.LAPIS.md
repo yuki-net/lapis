@@ -37,7 +37,7 @@ Treeが同じFrameではsnapshotを複製せず、Style等を含む更新通知�
 ポーリングや全Windowの強制再描画は追加しません。
 
 監査はcrates.ioの`gpui-0.2.2`と`git diff --no-index --ignore-space-at-eol`で比較します。
-保存patchは`git apply --unidiff-zero --ignore-space-change --check --reverse --directory=vendor/gpui patches/<patch名>`で確認できます（Windowsの改行差を許容）。
+保存patchは`git apply --unidiff-zero --ignore-space-change --check --reverse --directory=vendor/gpui tools/patches/<patch名>`で確認できます（Windowsの改行差を許容）。
 
 Inspector APIは `inspector` featureまたはdebug assertionが有効な場合だけコンパイルされます。
 Lapisはfeatureを有効化しないため、releaseビルドではInspectorコードは除外されます。

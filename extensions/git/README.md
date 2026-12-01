@@ -8,7 +8,7 @@ Git の wire 契約、拡張プロセスの実装、Client の画面と状態を
 
 - `native/`（crate `git-extension-native`、cdylib）: native ABI v1（`protocol/extension-api/native`）の実装。`git.v1.*` dispatch 操作を `adapter/` の CLI 実装で実行し、結果を Host の橋渡し層へ返す。監視は broker 呼び出し `workspace.watch.v1.subscribe` で受け取り、変化時に自分で status を再計算して `extension.event.v1.publish` で `git.status_changed` / `git.repositories_changed` / `git.worktrees_changed` を発行する（Host が既存の `git.*` event へ再配信する）。
 - `native/extension.json`: package の入力 manifest。id `lapis.git`、`lapis.extension` / lifecycle / dispatch / `lapis.git` 契約を要求し、能力 `workspace.git.read` / `workspace.git.write` を宣言する（schema 2）。`files` の `extension.wasm` は stage 時に `native/windows-x86_64.dll` へ再掲名される。
-- `native-build.json`: native image のビルド定義（`{"manifest": "native/Cargo.toml"}`）。`scripts/extensions/stage.py` がこの定義を見つけると、win32/amd64 では cdylib をその platform の image としてビルドし、`lapis.extension.native-abi` 契約を requires へ追加する。他 platform では native-only 拡張として staging を skip する（image は platform ごとにビルドする）。
+- `native-build.json`: native image のビルド定義（`{"manifest": "native/Cargo.toml"}`）。`tools/extensions/stage.py` がこの定義を見つけると、win32/amd64 では cdylib をその platform の image としてビルドし、`lapis.extension.native-abi` 契約を requires へ追加する。他 platform では native-only 拡張として staging を skip する（image は platform ごとにビルドする）。
 
 ## native / wasm の判断（#446 の未決定事項）
 
@@ -34,7 +34,7 @@ wire の `workspace.git.read` / `workspace.git.write` は拡張単位の能力�
 
 役割ディレクトリで分けます。契約・OS に触れる実装・Client 状態のどれが正本か読み取れなくなるためです。
 
-- `contract/` は `protocol/types/` と同じ「models」層、`adapter/` と `native/` は `host/adapters/*` と同じ「infrastructure」層として `scripts/check_architecture.py` が依存を検査する。
+- `contract/` は `protocol/types/` と同じ「models」層、`adapter/` と `native/` は `host/adapters/*` と同じ「infrastructure」層として `tools/check_architecture.py` が依存を検査する。
 - `ui/` は「ui」層、`state/` は `workbench/state` と同じ「desktop_client」層として扱う。
 - `ui/` は `desktop-ui` の内部パスを参照せず、`ui_kit::*` / `ui_runtime::*` / `workbench_shell::*` を直接使う。他 crate のソースを `#[path]` で読み込まない。
 
@@ -42,5 +42,5 @@ wire の `workspace.git.read` / `workspace.git.write` は拡張単位の能力�
 
 - `cargo test -p git-ui -p git-state -p git-extension-native -p local-git`
 - `cargo check -p web --target wasm32-unknown-unknown`
-- `python scripts/check_architecture.py`
+- `python tools/check_architecture.py`
 - Host + git 拡張の end-to-end と実 git worktree の統合テストは extensions route で実行する（`host/app/tests/git_extension_e2e.rs`、`apps/desktop/app/tests/git_extension_worktrees.rs`。環境変数 `LAPIS_GIT_EXTENSION_DLL` / `LAPIS_DEV_EXTENSION_HOST` で fixture を渡す）

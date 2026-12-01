@@ -1,7 +1,7 @@
 //! `.lapis` package の manifest 署名検証。
 //!
-//! リリース署名（`scripts/release/manifest.py`、`apps/launcher`）と
-//! 同じ規則を使う。Ed25519、`release/trusted-keys.json` の信頼済み公開鍵、
+//! リリース署名（`tools/release/manifest.py`、`apps/launcher`）と
+//! 同じ規則を使う。Ed25519、`tools/release/trusted-keys.json` の信頼済み公開鍵、
 //! `signature` を除いた JSON を key 順に並べて区切りを詰めた UTF-8 bytes への署名。
 //! 拡張 package は別の manifest schema だが、鍵と正規化・検証の規則は同じである。
 
@@ -17,14 +17,14 @@ const REGISTRY_FIELDS: [&str; 2] = ["schema", "keys"];
 /// launcher と同じ repository の registry を build 時に埋め込む。
 ///
 /// 信頼の起点はこの file だけであり、package に含めた公開鍵を信頼しない。
-const REPOSITORY_REGISTRY: &str = include_str!("../../../release/trusted-keys.json");
+const REPOSITORY_REGISTRY: &str = include_str!("../../../tools/release/trusted-keys.json");
 
 /// 署名鍵の識別子から検証鍵を引く registry。
 #[derive(Clone)]
 pub struct TrustedKeys(BTreeMap<String, VerifyingKey>);
 
 impl TrustedKeys {
-    /// repository の `release/trusted-keys.json` を使う。Host はこれだけを使う。
+    /// repository の `tools/release/trusted-keys.json` を使う。Host はこれだけを使う。
     pub fn repository() -> Result<Self, SignatureError> {
         Self::parse(REPOSITORY_REGISTRY.as_bytes())
     }
@@ -207,7 +207,7 @@ mod tests {
 
     #[test]
     fn canonical_bytes_match_the_release_normalization() {
-        // `scripts/release/manifest.py` の `canonical_bytes`（sort_keys=True,
+        // `tools/release/manifest.py` の `canonical_bytes`（sort_keys=True,
         // separators=(",", ":")）が同じ入力に対して返す bytes。
         let value = serde_json::json!({
             "schema": 1,
@@ -228,7 +228,7 @@ mod tests {
         );
     }
 
-    /// `scripts/release` が署名した配布物の manifest と、同じ payload から Python が
+    /// `tools/release` が署名した配布物の manifest と、同じ payload から Python が
     /// 作った正規化 bytes を使い、拡張 manifest の正規化がリリース署名と同一であることを
     /// 固定する。schema が違っても署名対象の組み立てが食い違えば落ちる。
     #[test]

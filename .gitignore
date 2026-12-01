@@ -4,7 +4,7 @@
 /apps/web/src/generated/
 *.tsbuildinfo
 *.log
-# scripts.ci.run のローカルログ
+# tools.ci.run のローカルログ
 /.ci/
 .idea/libraries
 .idea/modules
