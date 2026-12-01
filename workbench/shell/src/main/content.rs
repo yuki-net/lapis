@@ -70,9 +70,12 @@ impl Shell {
     /// Renders a no-tabs placeholder for detached windows, or workspace actions and recent roots.
     pub(super) fn render_main_empty_panel(&self, cx: &mut Context<Self>) -> gpui::Div {
         if self.detached {
-            return div()
-                .size_full()
-                .child(panel_empty_state("", "Lapis", "タブはありません", cx));
+            return div().size_full().child(panel_empty_state(
+                "",
+                app_identity::DESKTOP.display_name,
+                "タブはありません",
+                cx,
+            ));
         }
         let current_workspace = if self.session.workspace_root().is_some() {
             self.session.workspace_root().map(ToOwned::to_owned)

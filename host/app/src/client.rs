@@ -17,7 +17,7 @@ fn host_executable(current: &Path) -> std::io::Result<PathBuf> {
     {
         dir = parent;
     }
-    Ok(dir.join(format!("lapis-host{}", std::env::consts::EXE_SUFFIX)))
+    Ok(app_identity::HOST.executable_path(dir))
 }
 
 /// Desktop向けportの変換を共有し、資源の所有者と接続先を分離する。
@@ -165,7 +165,7 @@ impl BackendClient {
                 std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/state"))
             })
             .ok_or(BackendServiceError::Unavailable)?;
-        Ok(base.join("Lapis"))
+        Ok(base.join(app_identity::HOST.data_directory_name()))
     }
     pub(crate) fn default_root(&self) -> Result<PathBuf, BackendServiceError> {
         match &self.source {

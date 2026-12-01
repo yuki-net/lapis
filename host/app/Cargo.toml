@@ -10,6 +10,7 @@ name = "lapis-host"
 path = "src/main.rs"
 
 [dependencies]
+app-identity = { path = "../../protocol/types/app-identity" }
 workspace = { path = "../../protocol/types/workspace" }
 workbench = { path = "../../protocol/types/workbench" }
 document = { path = "../../protocol/types/document" }
@@ -58,4 +59,5 @@ tokio-tungstenite = { version = "0.29", features = ["rustls-tls-webpki-roots"] }
 zip = { version = "9.5.1", default-features = false, features = ["deflate-flate2"] }
 
 [build-dependencies]
+app-identity = { path = "../../protocol/types/app-identity" }
 winresource.workspace = true

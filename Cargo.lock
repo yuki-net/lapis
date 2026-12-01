@@ -160,6 +160,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2a4385e2e34eb35d6b3efe798b9eb88096925d87726c0798709bf56d9ed84af3"
 
 [[package]]
+name = "app-identity"
+version = "0.1.0"
+
+[[package]]
 name = "ar_archive_writer"
 version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2067,6 +2071,7 @@ dependencies = [
 name = "desktop-client"
 version = "0.1.0"
 dependencies = [
+ "app-identity",
  "client-api",
  "client-core",
  "document",
@@ -2100,6 +2105,7 @@ dependencies = [
 name = "desktop-ui"
 version = "0.1.0"
 dependencies = [
+ "app-identity",
  "async-channel 2.5.0",
  "chrono",
  "client-api",
@@ -4271,6 +4277,7 @@ dependencies = [
 name = "host"
 version = "0.1.0"
 dependencies = [
+ "app-identity",
  "backend-state",
  "base64",
  "client-api",
@@ -4987,6 +4994,7 @@ version = "0.1.0"
 name = "lapis"
 version = "0.1.0"
 dependencies = [
+ "app-identity",
  "base64",
  "client-api",
  "desktop-client",
@@ -5025,6 +5033,7 @@ dependencies = [
 name = "lapis-launcher"
 version = "0.1.0"
 dependencies = [
+ "app-identity",
  "base64",
  "ed25519-dalek",
  "flate2",
@@ -5040,6 +5049,7 @@ dependencies = [
 name = "lapis-web"
 version = "0.1.0"
 dependencies = [
+ "app-identity",
  "axum",
  "client-core",
  "futures-util",
@@ -5232,6 +5242,7 @@ dependencies = [
 name = "local-git"
 version = "0.1.0"
 dependencies = [
+ "app-identity",
  "editor-core",
  "git",
  "local-fs",
@@ -6524,6 +6535,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 name = "persistence"
 version = "0.1.0"
 dependencies = [
+ "app-identity",
  "desktop-client",
  "editor-core",
  "localization",
@@ -11908,6 +11920,7 @@ dependencies = [
 name = "workbench-shell"
 version = "0.1.0"
 dependencies = [
+ "app-identity",
  "desktop-client",
  "document",
  "editor-core",

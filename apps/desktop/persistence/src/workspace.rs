@@ -1,5 +1,5 @@
 use std::{
-    env, fs,
+    fs,
     io::{Read, Write},
     path::{Path, PathBuf},
 };
@@ -18,10 +18,7 @@ impl LocalWorkspaceStateRepository {
     }
 
     pub fn user_default() -> Self {
-        let base = env::var_os("LOCALAPPDATA")
-            .map(PathBuf::from)
-            .unwrap_or_else(env::temp_dir);
-        Self::new(base.join("Lapis").join("session-v1.txt"))
+        Self::new(crate::user_data_directory().join("session-v1.txt"))
     }
 }
 

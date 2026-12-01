@@ -10,6 +10,7 @@ name = "lapis-web"
 path = "src/main.rs"
 
 [dependencies]
+app-identity = { path = "../../../protocol/types/app-identity" }
 axum.workspace = true
 client-core = { path = "../../../protocol/wire-client" }
 futures-util.workspace = true
@@ -24,4 +25,5 @@ url = "2"
 tower-http.workspace = true
 
 [build-dependencies]
+app-identity = { path = "../../../protocol/types/app-identity" }
 winresource.workspace = true

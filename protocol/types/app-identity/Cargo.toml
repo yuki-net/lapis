@@ -1,0 +1,6 @@
+[package]
+name = "app-identity"
+version.workspace = true
+edition.workspace = true
+description.workspace = true
+license.workspace = true

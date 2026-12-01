@@ -6,6 +6,7 @@ description.workspace = true
 license.workspace = true
 
 [dependencies]
+app-identity = { path = "../../protocol/types/app-identity" }
 desktop-client = { path = "../state" }
 editor-core = { path = "../../protocol/types/editor-core" }
 extension-ui-contract = { path = "../../protocol/types/extension-ui" }

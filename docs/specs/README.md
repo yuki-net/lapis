@@ -11,6 +11,7 @@
 このリポジトリは公開されています。内部仕様であっても機密情報は書かないでください。
 
 - [責務と依存方向](architecture.md): 機能追加時の状態所有・配置判断と依存検査。
+- [アプリの同一性と名称定義](app-identity.md): アプリごとの表示名・実行ファイル名・package 名・保存先・アプリ ID の定義元と、固定の内部識別子の境界。
 - [設定のスコープと所有者](settings.md): 設定値の所有者・保存先・解決順と、設定 UI が定義データから画面を作る規則。
 - [認証とセッション](auth.md): Host/Client の認証方式、OIDC 検証、Session の所有と失効。
 - [配布と更新の内部契約](release.md): package・署名付き manifest の schema、インストール layout、データ世代と署名鍵の扱い。
@@ -23,6 +24,7 @@
 | タスク種別 | まず読む | 必要なら読む | 備考 |
 | --- | --- | --- | --- |
 | アーキテクチャ・層・配置 | [全体アーキテクチャ](../ARCHITECTURE.md)、[責務と依存方向](architecture.md) | [Desktop](../../apps/desktop/README.md)、`scripts/check_architecture.py` | 配置と依存方向の正本は architecture.md。Desktop Layout は `workbench/shell/src/layout.rs` の共通 API を使う |
+| アプリ名・配布メタデータ | [アプリの同一性と名称定義](app-identity.md) | `protocol/types/app-identity/`、[配布と更新の内部契約](release.md) | 表示名・実行ファイル名・保存先・アプリ ID は app-identity、内部スラッグは固定 |
 | protocol / wire 契約 | [protocol](../../protocol/README.md) | `protocol/wire/client-api/`、`protocol/wire/dto/`、[リモート接続の wire](remote.md) | 公開する request/response/event は `wire/client-api`、transport 固有 DTO は `wire/dto` |
 | Host runtime・正規状態 | [host](../../host/README.md) | [責務と依存方向](architecture.md) | 正規状態と実行資源の寿命は `host/runtime` が持つ |
 | transport / QUIC / WebTransport | [リモート接続](remote.md) | `host/transport/`、[protocol](../../protocol/README.md) | ALPN は `lapis.v0`、TLS 1.3 のみ。ブラウザーからの直接接続の制約も remote.md |

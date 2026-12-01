@@ -120,7 +120,8 @@ ALLOWED = {
     "desktop_client": {"desktop_client", "models", "protocol", "client_core"},
     "desktop_persistence": {"desktop_persistence", "desktop_client", "models"},
     "desktop_entry": {"desktop_entry", "ui", "desktop_client", "desktop_persistence", "desktop_launcher", "host", "runtime", "application", "infrastructure", "transport", "models", "protocol"},
-    "desktop_launcher": {"desktop_launcher"},
+    # launcher は更新対象の Desktop の実行ファイル名など、共有のアプリ同一性（models）だけを参照する。
+    "desktop_launcher": {"desktop_launcher", "models"},
     "web_entry": {"web_entry", "ui", "desktop_client", "models", "protocol", "client_core"},
     "client": {"client", "models", "protocol", "client_core"},
     "client_core": {"client_core", "models", "protocol"},
