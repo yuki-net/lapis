@@ -247,17 +247,17 @@ impl RemoteRequestHandler for HostRemoteHandler {
                         }
                     }
                     RequestBody::HostWorktree(worktree) => {
-                        // worktree の解決も git 拡張へのディスパッチ経由 (#446 part 2)。
-                        let session = BackendSession::new(
-                            grant.session_id().clone(),
-                            grant.workspace_id().clone(),
-                        );
-                        match host.service().worktree_path(&session, worktree) {
+                        // worktree の解決は git 拡張への汎用 dispatch 経由。
+                        match host.worktree_path(
+                            grant.session_id(),
+                            grant.workspace_id(),
+                            &worktree,
+                        ) {
                             Ok(path) => match path.to_str() {
                                 Some(path) => ResponseBody::HostWorktree(path.to_owned()),
                                 None => error(INVALID_PATH),
                             },
-                            Err(problem) => service_error(problem),
+                            Err(_) => error(NOT_FOUND),
                         }
                     }
                     RequestBody::HostRegister(input) => {

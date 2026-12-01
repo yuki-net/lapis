@@ -1,0 +1,86 @@
+//! Git 拡張への接続。Desktop の Composition Root として、汎用の拡張 dispatch と
+//! Workspace event 購読を Git 拡張の client 実装へ渡す。
+
+use std::time::Duration;
+
+use client_api::{HostExtensionDispatchRequest, WorkspaceId};
+use git_state::{GitEventStream, GitHost};
+use host::BackendClient;
+
+/// 本体の wire 契約を使わず、Git 拡張の v1 操作だけを呼ぶ。
+pub(crate) struct DesktopGitHost {
+    client: BackendClient,
+    extension_id: String,
+    allow_worktree_paths: bool,
+}
+
+impl DesktopGitHost {
+    pub(crate) fn new(client: BackendClient, allow_worktree_paths: bool) -> Self {
+        Self {
+            client,
+            extension_id: "lapis.git".to_owned(),
+            allow_worktree_paths,
+        }
+    }
+}
+
+fn api_workspace(workspace: &editor_core::WorkspaceId) -> Result<WorkspaceId, String> {
+    WorkspaceId::try_from(workspace).map_err(|error| error.to_string())
+}
+
+impl GitHost for DesktopGitHost {
+    fn dispatch(
+        &self,
+        workspace: &editor_core::WorkspaceId,
+        operation: &str,
+        payload: String,
+    ) -> Result<String, String> {
+        let workspace = api_workspace(workspace)?;
+        self.client
+            .dispatch_extension(
+                workspace,
+                HostExtensionDispatchRequest {
+                    id: self.extension_id.clone(),
+                    operation: operation.to_owned(),
+                    payload,
+                },
+            )
+            .map(|response| response.result)
+            .map_err(|error| error.to_string())
+    }
+
+    fn subscribe(
+        &self,
+        workspace: &editor_core::WorkspaceId,
+    ) -> Result<Box<dyn GitEventStream>, String> {
+        let workspace = api_workspace(workspace)?;
+        let receiver = self
+            .client
+            .subscribe_workspace(workspace)
+            .map_err(|error| error.to_string())?;
+        Ok(Box::new(DesktopGitEvents { receiver }))
+    }
+
+    fn allows_worktree_paths(&self) -> bool {
+        self.allow_worktree_paths
+    }
+}
+
+struct DesktopGitEvents {
+    receiver: backend_state::BackendEventReceiver,
+}
+
+impl GitEventStream for DesktopGitEvents {
+    fn recv_timeout(
+        &mut self,
+        timeout: Duration,
+    ) -> Result<Option<client_api::EventEnvelope>, String> {
+        match self.receiver.recv_timeout(timeout) {
+            Ok(event) => Ok(Some(event)),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Ok(None),
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                Err("Git event stream disconnected".to_owned())
+            }
+        }
+    }
+}

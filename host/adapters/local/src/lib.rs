@@ -1,5 +1,5 @@
-use std::{
-    path::{Path, PathBuf},
+﻿use std::{
+    path::Path,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -7,7 +7,6 @@ use std::{
 };
 
 use document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
-use git::{FileDiff, GitBackend, GitError, GitErrorKind, RepositoryStatus, TaskWorktree};
 pub use local_credentials::{CredentialStore, CredentialStoreError};
 pub use local_search::LocalWorkspaceSearchBackend;
 pub use local_workbench::LocalWorkbenchStore;
@@ -115,107 +114,6 @@ impl<T: WorkspaceSearchBackend> WorkspaceSearchBackend for LoopbackBackend<T> {
             return Err(SearchError::new("loopback workspace is disconnected"));
         }
         self.inner.search(root, query, cancelled)
-    }
-}
-
-impl<T: GitBackend> GitBackend for LoopbackBackend<T> {
-    fn watch_repository(
-        &self,
-        repository: &Path,
-        notify: Arc<dyn Fn() + Send + Sync>,
-    ) -> Result<Box<dyn git::GitWatch>, GitError> {
-        if !self.gate.is_connected() {
-            return Err(GitError::new(
-                GitErrorKind::Io,
-                "loopback workspace is disconnected",
-            ));
-        }
-        self.inner.watch_repository(repository, notify)
-    }
-    fn discover_repositories(&self, workspace: &Path) -> Result<Vec<PathBuf>, GitError> {
-        if !self.gate.is_connected() {
-            return Err(GitError::new(
-                GitErrorKind::Io,
-                "loopback workspace is disconnected",
-            ));
-        }
-        self.inner.discover_repositories(workspace)
-    }
-    fn execute(
-        &self,
-        repository: &Path,
-        request: git::GitActionRequest,
-    ) -> Result<git::GitActionResult, GitError> {
-        if !self.gate.is_connected() {
-            return Err(GitError::new(
-                GitErrorKind::Io,
-                "loopback workspace is disconnected",
-            ));
-        }
-        self.inner.execute(repository, request)
-    }
-    fn status(&self, repository: &Path) -> Result<RepositoryStatus, GitError> {
-        if !self.gate.is_connected() {
-            return Err(GitError::new(
-                GitErrorKind::Io,
-                "loopback workspace is disconnected",
-            ));
-        }
-        self.inner.status(repository)
-    }
-
-    fn diff(&self, repository: &Path, path: &Path) -> Result<FileDiff, GitError> {
-        if !self.gate.is_connected() {
-            return Err(GitError::new(
-                GitErrorKind::Io,
-                "loopback workspace is disconnected",
-            ));
-        }
-        self.inner.diff(repository, path)
-    }
-
-    fn create_worktree(
-        &self,
-        repository: &Path,
-        task_id: &editor_core::TaskId,
-    ) -> Result<TaskWorktree, GitError> {
-        if !self.gate.is_connected() {
-            return Err(GitError::new(
-                GitErrorKind::Io,
-                "loopback workspace is disconnected",
-            ));
-        }
-        self.inner.create_worktree(repository, task_id)
-    }
-
-    fn worktrees(&self, repository: &Path) -> Result<Vec<TaskWorktree>, GitError> {
-        if !self.gate.is_connected() {
-            return Err(GitError::new(
-                GitErrorKind::Io,
-                "loopback workspace is disconnected",
-            ));
-        }
-        self.inner.worktrees(repository)
-    }
-
-    fn import_file(&self, worktree: &TaskWorktree, path: &Path) -> Result<TaskWorktree, GitError> {
-        if !self.gate.is_connected() {
-            return Err(GitError::new(
-                GitErrorKind::Io,
-                "loopback workspace is disconnected",
-            ));
-        }
-        self.inner.import_file(worktree, path)
-    }
-
-    fn discard_worktree(&self, worktree: &TaskWorktree) -> Result<TaskWorktree, GitError> {
-        if !self.gate.is_connected() {
-            return Err(GitError::new(
-                GitErrorKind::Io,
-                "loopback workspace is disconnected",
-            ));
-        }
-        self.inner.discard_worktree(worktree)
     }
 }
 

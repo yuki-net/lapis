@@ -28,15 +28,6 @@ pub enum EventBody {
     WorkspaceChanged { workspace_id: WorkspaceId },
     #[serde(rename = "files.changed")]
     FilesChanged { workspace_id: WorkspaceId },
-    #[serde(rename = "git.status_changed")]
-    GitStatusChanged {
-        workspace_id: WorkspaceId,
-        repository: crate::git::GitRepositoryStatus,
-    },
-    #[serde(rename = "git.repositories_changed")]
-    GitRepositoriesChanged { workspace_id: WorkspaceId },
-    #[serde(rename = "git.worktrees_changed")]
-    GitWorktreesChanged { workspace_id: WorkspaceId },
     #[serde(rename = "document.edited")]
     DocumentEdited {
         document_id: DocumentId,

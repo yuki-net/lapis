@@ -19,8 +19,6 @@ pub struct WorkspaceSnapshot {
     pub event_watermark: EventSequence,
     pub workspace: WorkspaceSummary,
     pub documents: Vec<DocumentSnapshot>,
-    #[serde(default)]
-    pub git_repositories: Vec<crate::git::GitRepositoryStatus>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -49,7 +47,6 @@ mod tests {
                 name: "Snowfairy".to_owned(),
             },
             documents: Vec::new(),
-            git_repositories: Vec::new(),
         };
 
         let restored =

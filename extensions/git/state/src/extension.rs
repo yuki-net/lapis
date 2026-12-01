@@ -1,0 +1,295 @@
+//! 拡張ディスパッチ経由の Git 接続。
+//!
+//! 本体の wire 契約は Git を知らない。Git 拡張の v1 操作を汎用
+//! `host.extensions.dispatch` で呼び、状態変化は拡張の `extension.event` を
+//! 購読して反映する。workspace root と workspace_id は Host が dispatch payload に
+//! 付与するため、Client は相対 path と worktree ID だけを送る。
+
+use std::time::Duration;
+
+use editor_core::{TaskId, WorkspaceId};
+use git::{GitDiffSnapshot, GitError, GitErrorKind, GitSnapshot, WorktreeSnapshot};
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+
+/// 状態変化を購読するストリーム。実装はアプリの接続が持つ。
+pub trait GitEventStream: Send {
+    fn recv_timeout(
+        &mut self,
+        timeout: Duration,
+    ) -> Result<Option<client_api::EventEnvelope>, String>;
+}
+
+/// Git 拡張を呼ぶための接続。workspace ごとの dispatch と event 購読を提供する。
+pub trait GitHost: Send + Sync {
+    fn dispatch(
+        &self,
+        workspace: &WorkspaceId,
+        operation: &str,
+        payload: String,
+    ) -> Result<String, String>;
+    fn subscribe(&self, workspace: &WorkspaceId) -> Result<Box<dyn GitEventStream>, String>;
+    /// Host の絶対 path を Client に返してよいか。Remote は許可しない。
+    fn allows_worktree_paths(&self) -> bool {
+        true
+    }
+}
+
+/// 拡張が公開する operation 名。
+const OP_REPOSITORIES: &str = "git.v1.repositories";
+const OP_STATUS: &str = "git.v1.status";
+const OP_DIFF: &str = "git.v1.diff";
+const OP_ACTION: &str = "git.v1.action";
+const OP_WORKTREES: &str = "git.v1.worktrees";
+const OP_WORKTREE: &str = "git.v1.worktree";
+const OP_CREATE_WORKTREE: &str = "git.v1.create_worktree";
+const OP_IMPORT_FILE: &str = "git.v1.import_file";
+const OP_DISCARD_WORKTREE: &str = "git.v1.discard_worktree";
+
+const TOPIC_STATUS_CHANGED: &str = "git.status_changed";
+const TOPIC_REPOSITORIES_CHANGED: &str = "git.repositories_changed";
+const TOPIC_WORKTREES_CHANGED: &str = "git.worktrees_changed";
+
+fn error(message: impl Into<String>) -> GitError {
+    GitError::new(GitErrorKind::Io, message)
+}
+
+fn parse<T: DeserializeOwned>(value: &Value, field: &str) -> Result<T, GitError> {
+    let value = value
+        .get(field)
+        .ok_or_else(|| error("Git 拡張の応答が不正です"))?;
+    serde_json::from_value(value.clone()).map_err(|error| self::error(error.to_string()))
+}
+
+pub struct ExtensionGit {
+    extension_id: String,
+    host: std::sync::Arc<dyn GitHost>,
+}
+
+impl ExtensionGit {
+    pub fn new(extension_id: impl Into<String>, host: std::sync::Arc<dyn GitHost>) -> Self {
+        Self {
+            extension_id: extension_id.into(),
+            host,
+        }
+    }
+
+    fn call(
+        &self,
+        workspace: &WorkspaceId,
+        operation: &str,
+        payload: Value,
+    ) -> Result<Value, GitError> {
+        let result = self
+            .host
+            .dispatch(workspace, operation, payload.to_string())
+            .map_err(error)?;
+        serde_json::from_str(&result).map_err(|_| error("Git 拡張の応答が不正です"))
+    }
+}
+
+impl git::GitConnection for ExtensionGit {
+    fn subscribe(
+        &self,
+        workspace: &WorkspaceId,
+    ) -> Result<Box<dyn git::GitSubscription>, GitError> {
+        let stream = self.host.subscribe(workspace).map_err(error)?;
+        Ok(Box::new(ExtensionGitSubscription {
+            stream,
+            extension_id: self.extension_id.clone(),
+            initial: true,
+            watermark: None,
+        }))
+    }
+
+    fn repositories(
+        &self,
+        workspace: &WorkspaceId,
+    ) -> Result<Vec<git::GitRepositorySnapshot>, GitError> {
+        let value = self.call(workspace, OP_REPOSITORIES, json!({}))?;
+        parse(&value, "repositories")
+    }
+
+    fn repository_status(
+        &self,
+        workspace: &WorkspaceId,
+        repository_id: &str,
+    ) -> Result<GitSnapshot, GitError> {
+        let value = self.call(
+            workspace,
+            OP_STATUS,
+            json!({ "repository_id": repository_id }),
+        )?;
+        parse(&value, "snapshot")
+    }
+
+    fn repository_action(
+        &self,
+        workspace: &WorkspaceId,
+        repository_id: &str,
+        request: git::GitActionRequest,
+    ) -> Result<git::GitActionResult, GitError> {
+        let value = self.call(
+            workspace,
+            OP_ACTION,
+            json!({ "repository_id": repository_id, "request": request }),
+        )?;
+        parse(&value, "result")
+    }
+
+    fn open_worktree(
+        &self,
+        workspace: &WorkspaceId,
+        worktree: &TaskId,
+    ) -> Result<std::path::PathBuf, GitError> {
+        if !self.host.allows_worktree_paths() {
+            return Err(error("Worktreeの作業環境切替に対応していません"));
+        }
+        let value = self.call(
+            workspace,
+            OP_WORKTREE,
+            json!({ "worktree_id": worktree.as_str() }),
+        )?;
+        let tree: git::TaskWorktree = parse(&value, "worktree")?;
+        if tree.state == git::WorktreeState::Discarded {
+            return Err(error("Worktreeは削除されています"));
+        }
+        Ok(tree.path)
+    }
+
+    fn execute(
+        &self,
+        workspace: &WorkspaceId,
+        worktree: Option<&TaskId>,
+        request: git::GitActionRequest,
+    ) -> Result<git::GitActionResult, GitError> {
+        let value = self.call(
+            workspace,
+            OP_ACTION,
+            json!({ "worktree_id": worktree.map(TaskId::as_str), "request": request }),
+        )?;
+        parse(&value, "result")
+    }
+
+    fn status(
+        &self,
+        workspace: &WorkspaceId,
+        worktree: Option<&TaskId>,
+    ) -> Result<GitSnapshot, GitError> {
+        let value = self.call(
+            workspace,
+            OP_STATUS,
+            json!({ "worktree_id": worktree.map(TaskId::as_str) }),
+        )?;
+        parse(&value, "snapshot")
+    }
+
+    fn diff(
+        &self,
+        workspace: &WorkspaceId,
+        worktree: Option<&TaskId>,
+        path: &str,
+    ) -> Result<GitDiffSnapshot, GitError> {
+        let value = self.call(
+            workspace,
+            OP_DIFF,
+            json!({ "worktree_id": worktree.map(TaskId::as_str), "path": path }),
+        )?;
+        parse(&value, "diff")
+    }
+
+    fn worktrees(&self, workspace: &WorkspaceId) -> Result<Vec<WorktreeSnapshot>, GitError> {
+        let value = self.call(workspace, OP_WORKTREES, json!({}))?;
+        parse(&value, "worktrees")
+    }
+
+    fn create_worktree(&self, workspace: &WorkspaceId) -> Result<WorktreeSnapshot, GitError> {
+        let value = self.call(workspace, OP_CREATE_WORKTREE, json!({}))?;
+        parse(&value, "worktree")
+    }
+
+    fn import_file(
+        &self,
+        workspace: &WorkspaceId,
+        worktree: &TaskId,
+        path: &str,
+    ) -> Result<WorktreeSnapshot, GitError> {
+        let value = self.call(
+            workspace,
+            OP_IMPORT_FILE,
+            json!({ "worktree_id": worktree.as_str(), "path": path }),
+        )?;
+        parse(&value, "worktree")
+    }
+
+    fn discard_worktree(
+        &self,
+        workspace: &WorkspaceId,
+        worktree: &TaskId,
+    ) -> Result<WorktreeSnapshot, GitError> {
+        let value = self.call(
+            workspace,
+            OP_DISCARD_WORKTREE,
+            json!({ "worktree_id": worktree.as_str() }),
+        )?;
+        parse(&value, "worktree")
+    }
+}
+
+struct ExtensionGitSubscription {
+    stream: Box<dyn GitEventStream>,
+    extension_id: String,
+    initial: bool,
+    watermark: Option<u64>,
+}
+
+impl git::GitSubscription for ExtensionGitSubscription {
+    fn recv_timeout(&mut self, timeout: Duration) -> Result<Option<git::GitUpdate>, GitError> {
+        if self.initial {
+            self.initial = false;
+            return Ok(Some(git::GitUpdate::RepositoriesChanged));
+        }
+        let deadline = std::time::Instant::now() + timeout;
+        loop {
+            let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+            let event = match self.stream.recv_timeout(remaining).map_err(error)? {
+                Some(event) => event,
+                None => return Ok(None),
+            };
+            let sequence = event.event_sequence.value();
+            if self.watermark.is_some_and(|current| sequence <= current) {
+                continue;
+            }
+            if let Some(current) = self.watermark
+                && sequence != current.saturating_add(1)
+            {
+                return Err(error("Git event gap"));
+            }
+            self.watermark = Some(sequence);
+            match event.body {
+                client_api::EventBody::ExtensionEvent {
+                    extension_id,
+                    topic,
+                    payload,
+                } if extension_id == self.extension_id => match topic.as_str() {
+                    TOPIC_STATUS_CHANGED => {
+                        let repository = serde_json::from_value(payload.into_value())
+                            .map_err(|_| error("Git 拡張の status が不正です"))?;
+                        return Ok(Some(git::GitUpdate::Changed(repository)));
+                    }
+                    TOPIC_REPOSITORIES_CHANGED => {
+                        return Ok(Some(git::GitUpdate::RepositoriesChanged));
+                    }
+                    TOPIC_WORKTREES_CHANGED => {
+                        return Ok(Some(git::GitUpdate::WorktreesChanged));
+                    }
+                    _ => {}
+                },
+                client_api::EventBody::SnapshotRequired { .. } => {
+                    return Err(error("Git snapshot required"));
+                }
+                _ => {}
+            }
+        }
+    }
+}

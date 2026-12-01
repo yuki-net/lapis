@@ -189,47 +189,17 @@ impl ConversationRepository for Fixture {
             .push(workspace.cloned());
     }
 }
-impl git::GitConnection for Fixture {
-    fn status(
-        &self,
-        _: &WorkspaceId,
-        _: Option<&editor_core::TaskId>,
-    ) -> Result<git::GitSnapshot, git::GitError> {
-        Err(git::GitError::new(git::GitErrorKind::Io, "git unavailable"))
-    }
-
-    fn diff(
-        &self,
-        _: &WorkspaceId,
-        _: Option<&editor_core::TaskId>,
-        _: &str,
-    ) -> Result<git::GitDiffSnapshot, git::GitError> {
-        Err(git::GitError::new(git::GitErrorKind::Io, "git unavailable"))
-    }
-
-    fn worktrees(&self, _: &WorkspaceId) -> Result<Vec<git::WorktreeSnapshot>, git::GitError> {
-        Err(git::GitError::new(git::GitErrorKind::Io, "git unavailable"))
-    }
-
-    fn create_worktree(&self, _: &WorkspaceId) -> Result<git::WorktreeSnapshot, git::GitError> {
-        Err(git::GitError::new(git::GitErrorKind::Io, "git unavailable"))
-    }
-
-    fn import_file(
+impl desktop_client::WorktreeEnvironments for Fixture {
+    fn open_worktree(
         &self,
         _: &WorkspaceId,
         _: &editor_core::TaskId,
-        _: &str,
-    ) -> Result<git::WorktreeSnapshot, git::GitError> {
-        Err(git::GitError::new(git::GitErrorKind::Io, "git unavailable"))
+    ) -> Result<std::path::PathBuf, String> {
+        Err("git unavailable".to_owned())
     }
 
-    fn discard_worktree(
-        &self,
-        _: &WorkspaceId,
-        _: &editor_core::TaskId,
-    ) -> Result<git::WorktreeSnapshot, git::GitError> {
-        Err(git::GitError::new(git::GitErrorKind::Io, "git unavailable"))
+    fn discard_worktree(&self, _: &WorkspaceId, _: &editor_core::TaskId) -> Result<(), String> {
+        Err("git unavailable".to_owned())
     }
 }
 

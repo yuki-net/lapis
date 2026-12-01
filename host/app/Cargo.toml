@@ -14,7 +14,6 @@ app-identity = { path = "../../protocol/types/app-identity" }
 workspace = { path = "../../protocol/types/workspace" }
 workbench = { path = "../../protocol/types/workbench" }
 document = { path = "../../protocol/types/document" }
-git = { path = "../../protocol/types/git" }
 futures-channel = "0.3"
 process = { path = "../../protocol/types/process" }
 editor-core = { path = "../../protocol/types/editor-core" }

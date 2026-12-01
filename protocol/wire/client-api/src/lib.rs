@@ -36,7 +36,6 @@ mod workbench;
 mod workspace;
 
 pub mod capability;
-pub mod git;
 
 pub use ::workbench::{WorkspaceDocumentView, WorkspaceView};
 pub use ::workspace::{InvalidWorkspacePath, WorkspaceRelativePath};

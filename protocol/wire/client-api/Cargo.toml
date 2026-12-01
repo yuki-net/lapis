@@ -6,7 +6,6 @@ description.workspace = true
 license.workspace = true
 
 [dependencies]
-git = { path = "../../types/git" }
 terminal = { package = "terminal-types", path = "../../types/terminal" }
 process = { path = "../../../protocol/types/process" }
 extension-ui-contract = { path = "../../../protocol/types/extension-ui" }

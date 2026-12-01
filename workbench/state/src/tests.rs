@@ -4,8 +4,6 @@ use document::{
     DocumentRepository, FileData, FileFingerprint, Revision,
 };
 use editor_core::{ConversationId, DocumentId, WorkspaceId};
-use git::GitError;
-use git_state::GitSession;
 use settings::{SettingsError, SettingsRepository, SettingsScope};
 use std::{
     collections::HashMap,
@@ -21,7 +19,6 @@ use terminal_state::{RestoredTerminal, TerminalSession};
 use workspace::{FileEntry, FileEntryKind, WorkspaceError, WorkspaceIdentity};
 
 include!("document_tests.rs");
-include!("git_tests.rs");
 
 #[test]
 fn old_conversation_view_defaults_workbench_state() {

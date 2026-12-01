@@ -185,73 +185,60 @@ Terminal とワークスペース検索は対象外で、Host 内部の実装の
 - 以後は既存の `files.changed` / `workspace.changed` / `document.saved` をそのままの種類で、購読した Workspace のものだけ転送する。新しい file watcher は作らず、外部変更の debounce（coalescing）は従来どおり Host の `poll_external_changes` に置く。
 - 拡張へは supervisor から `lapis.system.workspace_event` の dispatch 通知として届ける（payload は `{"workspace_id": ..., "event": {"type": ..., "payload": ...}}`）。`lapis.system.` 名は Host 専用で Client からは送れない。通知の queue は上限付きで、超過分は古いものから捨てる。
 
-## Git 操作の拡張ディスパッチ橋渡し (#446 part 2)
+## Git の拡張境界 (#491)
 
-Host は git を実行しない。Client が従来どおり送る `workspace.execute` の git 操作と
-`git.*` event は Host の橋渡し層が汎用拡張ディスパッチ / 汎用イベントへ翻訳し、
-実行と監視は git 拡張（`lapis.git` 契約と dispatch 契約を宣言した導入済み・有効化済みの拡張）が担う。
-Client から見える wire（`git.*` の操作名・DTO・event 名）は変えない。
+Host は git を実行せず、Git の型・状態・UI を知らない。Git は切り離し可能な native 拡張
+（id `lapis.git`）が所有し、本体との境界は汎用の `host.extensions.dispatch` と
+`extension.event` だけとする。`protocol/wire/client-api` に `git.*` の操作・DTO・event は無い。
 
-### 要求の変換（Client → git 拡張）
+### 要求（Client → Git 拡張）
 
-- `workspace.execute` の git 操作は、Host の runtime が `host.extensions.dispatch` と同じ
-  supervisor 呼び出しで git 拡張へ `git.v1.*` 操作として渡す。呼び出しの文脈
-  （`InvocationContext` の session / workspace）は要求元 Session のものを使う。
-- payload は JSON で、`workspace_id` と Host が解決した `root` / `directory`（絶対 path）を含む。
-  絶対 path は client wire には出さず、署名済みの拡張プロセスへの host 内部チャネルにだけ載せる。
+- Git UI の client 実装（`extensions/git/state`）は `host.extensions.dispatch` に
+  `id: "lapis.git"` と `git.v1.*` 操作を送る。呼び出しには `extensions.execute` を要する。
+- Host は dispatch payload の JSON object に、Session の Workspace から解決した `root` と
+  `workspace_id` を補う。Client は相対 path と worktree ID だけを送り、Host の絶対 path は
+  Client wire に出さない。絶対 path は署名済みの拡張プロセスへの host 内部チャネルにだけ載せる。
 - 操作の対応表:
 
-  | wire 操作 (`WorkspaceOperation`) | dispatch 操作 | 応答の検証 |
-  | --- | --- | --- |
-  | `git_repositories` | `git.v1.repositories` | 各 repository id が Workspace 内へ解決できること |
-  | `repository_git_status` | `git.v1.status` | `repository_root` が要求 directory と一致すること、file path が相対であること |
-  | `repository_git_action` / `git_action` | `git.v1.action` | 同上 + action の path が Workspace 内に解決できること |
-  | `git_status` | `git.v1.status` | 同上 |
-  | `git_diff` | `git.v1.diff` | 同上 + diff path が相対であること |
-  | `worktrees` | `git.v1.worktrees` | `repository_root` と各 worktree の root が Workspace root と一致すること |
-  | `create_worktree` | `git.v1.create_worktree` | 同上 + Host が発行した worktree_id がそのまま返ること |
-  | `import_file` | `git.v1.import_file` | worktree の検証 + path が worktree / Workspace 双方の内側であること |
-  | `discard_worktree` | `git.v1.discard_worktree` | worktree の検証 |
-  | `host.worktree_path` | `git.v1.worktree` | 返った worktree の repository_root が Workspace root と一致すること |
+  | dispatch 操作 | 内容 |
+  | --- | --- |
+  | `git.v1.repositories` | Workspace 内の repository 一覧 |
+  | `git.v1.status` | root または `worktree_id` の status |
+  | `git.v1.diff` | 相対 `path` の diff |
+  | `git.v1.action` | Git action（読み取り / mutation） |
+  | `git.v1.worktrees` | Workspace の worktree 一覧 |
+  | `git.v1.worktree` | `worktree_id` の作業ディレクトリ |
+  | `git.v1.create_worktree` | worktree を作成し ID を発行する |
+  | `git.v1.import_file` | worktree へ相対 `path` を取り込む |
+  | `git.v1.discard_worktree` | worktree を破棄する |
 
-- 拡張の error はその文字列を client へそのまま返さず、契約の `{"kind": ...}` だけを
-  固定文言（"Git repository not found" 等）へ写す。絶対 path を含む詳細は漏らさない。
-- git I/O は正規状態 worker の外（要求元スレッド）で実行し、他の Workspace や Document の
-  処理を待たせない。worktree 破棄の実行資源ガード（使用中拒否・予約）は従来どおり Host が
-  dispatch 前に行う。
+- 相対 path の Workspace 内解決、worktree ID の検証、repository の範囲確認は拡張が行う。
+  Host は Session と Workspace の対応だけを検証する。
+- `host.worktree_path` は互換のため残す。Host は `git.v1.worktree` を dispatch して
+  worktree の絶対 path を返し、worktree の登録は従来どおり Host が行う。
 
-### イベントの再配信（git 拡張 → Client）
+### イベント（Git 拡張 → Client）
 
-- git 拡張は `extension.event.v1.publish`（または `host.extensions.event`）で topic
-  `git.status_changed`（payload は `GitRepositoryStatus`）、`git.repositories_changed`
-  （`{"repositories": [...]}`）、`git.worktrees_changed`（`{"worktree": ...}`）を発行する。
-- Host は git 拡張（起動時に `lapis.git` 契約で特定した拡張 ID）のこれらの topic を、
-  既存の `git.status_changed` / `git.repositories_changed` / `git.worktrees_changed`
-  event body へ翻訳して購読 Session へ配信する（後方互換）。他の topic は従来どおり
-  `extension.event` として配信する。
-- `snapshot.resync` の `git_repositories` は、これらのイベントで蓄えた Host の cache から応答する。
-  status の重複排除（revision）と削除済み worktree の追跡も従来どおり Host が持つ。
-- 監視（ファイル変化の検知）は git 拡張が `workspace.watch.v1.subscribe` で受け取り、
-  変化時に自分で status を再計算して上記 topic を発行する。Host は repository 監視を持たない。
+- Git 拡張は `extension.event.v1.publish` で topic `git.status_changed`
+  （payload は `GitRepositoryStatus`）、`git.repositories_changed`、`git.worktrees_changed` を
+  発行する。Host は内容を解釈せず、`extension.event` として購読 Session へ配信する。
+- Git UI の client 実装は `extension.event` のうち `lapis.git` の既知 topic だけを状態へ反映する。
+  本体の Workspace snapshot に Git の cache は無く、`snapshot.resync` も Git を返さない。
+- 監視（ファイル変化の検知）は Git 拡張が `workspace.watch.v1.subscribe` で受け取り、
+  変化時に自分で status を再計算して上記 topic を発行する。
+- 汎用 `extension.event` は capability による内容の絞り込みを行わない。Git の読み取り権限を
+  持たない Session への内容制限が必要になった場合は、拡張イベントの購読契約として別途設計する。
 
 ### capability の対応
 
-- `workspace.git.read` は読み取り操作（status / repositories / diff / worktrees / 読み取り action）と
-  `git.*` event の内容を許可し、`workspace.git.write` は書き込み操作（mutation action /
-  worktree 作成・取込・破棄）を許可する。この対応は変えない。
-- これらの capability は拡張単位の承認へ写像される (#446 part 3 で実装): git 操作は Host が内部で
-  git 拡張へ dispatch するため、Client に `extensions.execute` を与えなくても従来どおり動く。
-  - git 拡張の package（`extensions/git/native/extension.json`、id `lapis.git`）は能力
-    `workspace.git.read` / `workspace.git.write` を宣言し、承認は `host/extensions-entry` の
-    `CapabilityApprovals` に保存される（既定は未承認。package が変われば再承認が必要）。
-  - `host` の `dispatch_extension` は git 拡張への `git.v1.*` 操作ごとに承認を確認する。
-    読み取り操作は `workspace.git.read`、書き込み操作は `workspace.git.write` を要し、未承認なら
-    `{"kind":"forbidden"}` で拒否する（client には「Git operation is not approved」だけを返す）。
-    書き込み操作の承認は「承認済みコマンド実行」の意味を持つ。
-  - git 拡張自体の実行は「導入済み・有効化済みで `lapis.git` 契約を宣言していること」が承認であり、
-    取り外し・無効化すれば Host の git 機能は止まる（操作は UNSUPPORTED で失敗する）。
-- `git.*` event の内容は `workspace.git.read` を持たない Session には従来どおり
-  連番を保ったまま伏せる（`backend_handler.rs` の event sink）。
+- Git 拡張の package（`extensions/git/native/extension.json`、id `lapis.git`）は能力
+  `workspace.git.read` / `workspace.git.write` を宣言し、承認は `host/extensions-entry` の
+  `CapabilityApprovals` に保存される（既定は未承認。package が変われば再承認が必要）。
+- Host の `dispatch_extension` は `git.v1.*` 操作ごとに承認を確認する。読み取り操作は
+  `workspace.git.read`、書き込み操作は `workspace.git.write` を要し、未承認なら拒否する。
+  書き込み操作の承認は「承認済みコマンド実行」の意味を持つ。
+- 承認の変更は `host.extensions.set_capability` で行い、宣言していない能力は承認できない。
+  取り外し・無効化すれば Git の操作は失敗する。
 
 ## Terminal の同期契約
 
