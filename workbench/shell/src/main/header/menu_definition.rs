@@ -204,14 +204,14 @@ const WINDOW_MENU: &[MenuItemDefinition] = &[
 const HELP_MENU: &[MenuItemDefinition] = &[
     MenuItemDefinition::action(
         "toggle-devtool",
-        "Toggle Lapis DevTool",
+        "Toggle Snowfairy DevTool",
         Some("F12"),
         MenuAction::ToggleInspector,
     ),
     MenuItemDefinition::disabled("keyboard-shortcuts", "Keyboard Shortcuts")
         .with_separator_before(),
     MenuItemDefinition::disabled("documentation", "Documentation"),
-    MenuItemDefinition::disabled("about", "About Lapis"),
+    MenuItemDefinition::disabled("about", "About Snowfairy"),
 ];
 
 pub fn items(menu: MenuId) -> &'static [MenuItemDefinition] {

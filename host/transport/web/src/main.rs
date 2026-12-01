@@ -114,7 +114,7 @@ impl Options {
 }
 
 fn usage() -> String {
-    "usage: lapis-web [--dev] [--host] [--listen <addr>] [--dist <directory>] [--root <directory>]"
+    "usage: snowfairy-web [--dev] [--host] [--listen <addr>] [--dist <directory>] [--root <directory>]"
         .to_owned()
 }
 
@@ -425,7 +425,7 @@ mod tests {
         assert!(is_relevant(Path::new("workbench/ui/src/lib.rs")));
         assert!(is_relevant(Path::new("apps/web/wasm/src/lib.rs")));
         assert!(!is_relevant(Path::new(
-            "apps/web/src/generated/wasm/lapis_ui.js"
+            "apps/web/src/generated/wasm/snowfairy_ui.js"
         )));
         assert!(!is_relevant(Path::new("apps/web/dist/main.js")));
         assert!(!is_relevant(Path::new(

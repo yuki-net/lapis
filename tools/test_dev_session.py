@@ -38,25 +38,25 @@ class DevSessionProcessTests(unittest.TestCase):
             sessions = root / "target" / "dev-sessions"
             for scenario in ("session", "missing_host", "copy", "spawn"):
                 with self.subTest(scenario=scenario):
-                    shutil.copyfile(valid, build_dir / "lapis.exe")
-                    shutil.copyfile(valid, build_dir / "lapis-host.exe")
+                    shutil.copyfile(valid, build_dir / "snowfairy.exe")
+                    shutil.copyfile(valid, build_dir / "snowfairy-host.exe")
                     shutil.copyfile(valid, build_dir / "lapis-extension-host.exe")
                     if scenario == "session":
                         sessions.write_text("not a directory")
                     elif scenario == "missing_host":
-                        (build_dir / "lapis-host.exe").unlink()
+                        (build_dir / "snowfairy-host.exe").unlink()
                     elif scenario == "copy":
-                        (build_dir / "lapis-host.exe").unlink()
-                        (build_dir / "lapis-host.exe").mkdir()
+                        (build_dir / "snowfairy-host.exe").unlink()
+                        (build_dir / "snowfairy-host.exe").mkdir()
                     elif scenario == "spawn":
-                        (build_dir / "lapis.exe").write_bytes(b"invalid executable")
+                        (build_dir / "snowfairy.exe").write_bytes(b"invalid executable")
                     result = subprocess.run([str(executable)], cwd=root, capture_output=True, timeout=20)
                     self.assertEqual(result.returncode, 1, result.stderr.decode("utf-8", errors="replace"))
                     self.assertIn("開発sessionを開始できません", result.stderr.decode("utf-8", errors="replace"))
                     if scenario == "session":
                         sessions.unlink()
                     if scenario == "copy":
-                        (build_dir / "lapis-host.exe").rmdir()
+                        (build_dir / "snowfairy-host.exe").rmdir()
 
     def test_normal_close_and_stop_do_not_cross_session_boundaries(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -79,7 +79,7 @@ fn main() {
         thread::sleep(Duration::from_secs(120));
         return;
     }
-    if env::current_exe().unwrap().file_name().unwrap() == "lapis-host.exe" {
+    if env::current_exe().unwrap().file_name().unwrap() == "snowfairy-host.exe" {
         let certificate = PathBuf::from(args[args.iter().position(|v| v == "--certificate").unwrap()+1].clone());
         fs::write(certificate.parent().unwrap().join("standalone.pid"), std::process::id().to_string()).unwrap();
         thread::sleep(Duration::from_secs(120));
@@ -89,14 +89,14 @@ fn main() {
     if hosts.join("existing").exists() {
         fs::write(hosts.join("connected"), b"yes").unwrap();
     } else {
-        let host = Command::new(env::current_exe().unwrap().with_file_name("lapis-host.exe"))
+        let host = Command::new(env::current_exe().unwrap().with_file_name("snowfairy-host.exe"))
             .arg("--fixture-host").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();
         fs::write(hosts.join("host.pid"), host.id().to_string()).unwrap();
     }
     while !hosts.join("finish").exists() { thread::sleep(Duration::from_millis(50)); }
 }
 ''', encoding="utf-8")
-            for name in ("lapis.exe", "lapis-host.exe", "lapis-extension-host.exe"):
+            for name in ("snowfairy.exe", "snowfairy-host.exe", "lapis-extension-host.exe"):
                 subprocess.run(["rustc", str(source), "-o", str(binary_dir / name)], check=True, capture_output=True)
             # 起動待ちの期限には初回buildや依存取得を含めない。
             subprocess.run(
@@ -136,9 +136,9 @@ fn main() {
                 self.assertTrue(kernel.TerminateProcess(handle, 1))
                 self.assertEqual(kernel.WaitForSingleObject(handle, 10000), 0)
 
-            other_binary = root / "other-worktree" / "target" / "debug" / "lapis-host.exe"
+            other_binary = root / "other-worktree" / "target" / "debug" / "snowfairy-host.exe"
             other_binary.parent.mkdir(parents=True)
-            shutil.copyfile(binary_dir / "lapis-host.exe", other_binary)
+            shutil.copyfile(binary_dir / "snowfairy-host.exe", other_binary)
             remote = subprocess.Popen(
                 [str(other_binary), "--fixture-host"],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -165,7 +165,7 @@ fn main() {
                             if handle:
                                 image = ctypes.create_unicode_buffer(32768)
                                 size = ctypes.c_uint32(len(image))
-                                if not kernel.QueryFullProcessImageNameW(handle, 0, image, ctypes.byref(size)) or Path(image.value).resolve() != (hosts.parent / "bin" / "lapis-host.exe").resolve():
+                                if not kernel.QueryFullProcessImageNameW(handle, 0, image, ctypes.byref(size)) or Path(image.value).resolve() != (hosts.parent / "bin" / "snowfairy-host.exe").resolve():
                                     kernel.CloseHandle(handle)
                                     self.fail("unexpected host process identity")
                                 handles.append(handle)
@@ -222,7 +222,7 @@ fn main() {
                             if standalone_handle:
                                 image = ctypes.create_unicode_buffer(32768)
                                 size = ctypes.c_uint32(len(image))
-                                if not kernel.QueryFullProcessImageNameW(standalone_handle, 0, image, ctypes.byref(size)) or Path(image.value).resolve() != (session / "bin" / "lapis-host.exe").resolve():
+                                if not kernel.QueryFullProcessImageNameW(standalone_handle, 0, image, ctypes.byref(size)) or Path(image.value).resolve() != (session / "bin" / "snowfairy-host.exe").resolve():
                                     kernel.CloseHandle(standalone_handle)
                                     self.fail("unexpected standalone host identity")
                                 handles.append(standalone_handle)
@@ -319,7 +319,7 @@ fn main() {
             "x86_64-pc-windows-msvc", "--profile", "hot-reload", "--package", "host",
             "--package", "extension-runtime", "--bins"]);
         if env::var("LAPIS_TEST_SCENARIO").unwrap() == "build-failure" { process::exit(23); }
-        let host = Path::new("target/x86_64-pc-windows-msvc/hot-reload/lapis-host.exe");
+        let host = Path::new("target/x86_64-pc-windows-msvc/hot-reload/snowfairy-host.exe");
         fs::create_dir_all(host.parent().unwrap()).unwrap();
         fs::write(host, "fresh-host").unwrap();
         fs::write(host.with_file_name("lapis-extension-host.exe"), "fresh-extension-host").unwrap();
@@ -327,9 +327,9 @@ fn main() {
     }
     assert_eq!(&args[..5], ["serve", "--platform", "windows", "--target", "x86_64-pc-windows-msvc"]);
     // dx 0.7.10と同様に、app出力を削除してから起動引数を解釈する。
-    let app = Path::new("target/dx/lapis/debug/windows/app");
+    let app = Path::new("target/dx/snowfairy/debug/windows/app");
     fs::create_dir_all(app).unwrap();
-    fs::write(app.join("lapis-host.exe"), "stale-copy").unwrap();
+    fs::write(app.join("snowfairy-host.exe"), "stale-copy").unwrap();
     fs::remove_dir_all(app).unwrap();
     let app_args = args.iter().find_map(|arg| arg.strip_prefix("--args=")).unwrap();
     // dxは空白で引数を分割するため、launcherが渡すパスはworktreeルートからの相対でなければならない。
@@ -364,7 +364,7 @@ fn main() {
         )
 
     def test_clean_and_repeated_launch_build_host_before_dx_clears_app_output(self):
-        host = self.root / "target/x86_64-pc-windows-msvc/hot-reload/lapis-host.exe"
+        host = self.root / "target/x86_64-pc-windows-msvc/hot-reload/snowfairy-host.exe"
         host.unlink(missing_ok=True)
         for _ in range(2):
             result = self.run_launcher()
@@ -498,7 +498,7 @@ fn main() {
     fs::write("desktop-started", host.unwrap_or_default()).unwrap();
 }
 ''', encoding="utf-8")
-        for name in ("lapis.exe", "lapis-host.exe", "lapis-extension-host.exe"):
+        for name in ("snowfairy.exe", "snowfairy-host.exe", "lapis-extension-host.exe"):
             subprocess.run(["rustc", str(source), "-o", str(binary_dir / name)], check=True, capture_output=True)
         subprocess.run([
             "cargo", "build", "--locked", "--manifest-path", str(launcher / "Cargo.toml"),
@@ -565,7 +565,7 @@ class HostOnlyBuildTests(unittest.TestCase):
         binary_dir.mkdir(parents=True)
         source = cls.root / "fixture.rs"
         source.write_text("fn main() {}\n", encoding="utf-8")
-        for name in ("lapis.exe", "lapis-host.exe", "lapis-extension-host.exe"):
+        for name in ("snowfairy.exe", "snowfairy-host.exe", "lapis-extension-host.exe"):
             subprocess.run(["rustc", str(source), "-o", str(binary_dir / name)], check=True, capture_output=True)
         subprocess.run([
             "cargo", "build", "--locked", "--manifest-path", str(launcher / "Cargo.toml"),

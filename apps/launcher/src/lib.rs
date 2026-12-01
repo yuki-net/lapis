@@ -1,6 +1,6 @@
 //! インストール layout の契約と、staging 済み package の適用。
 //!
-//! launcher の実体（`lapis-launcher`）とアプリ側の更新処理が同じ検証・適用規則を
+//! launcher の実体（`snowfairy-launcher`）とアプリ側の更新処理が同じ検証・適用規則を
 //! 使うための library。ネットワーク・manifest の取得・更新の同意は持たない
 //! （`docs/specs/release.md`）。
 //!
@@ -219,7 +219,7 @@ pub fn is_newer(candidate: &str, current: &str) -> bool {
 
 /// per-user の install root。`--install-root` を除いた既定値。
 ///
-/// 環境変数 `LAPIS_INSTALL_ROOT`、`<home>/.lapis` の順に決める。
+/// 環境変数 `LAPIS_INSTALL_ROOT`、`<home>/.snowfairy` の順に決める。
 pub fn install_root() -> PathBuf {
     if let Some(explicit) = std::env::var_os(INSTALL_ROOT_ENV) {
         return PathBuf::from(explicit);
@@ -269,7 +269,7 @@ pub fn launch(root: &Path, arguments: &[OsString]) -> Result<u8> {
     let executable = layout::app_executable(root, &version)?;
     if !executable.is_file() {
         return Err(Error::new(format!(
-            "起動する本体がありません: {}。docs/releases.md の復旧手順を確認してください",
+            "起動する本体がありません: {}。改名前の version は起動できません。docs/releases.md を確認してください",
             executable.display()
         )));
     }
@@ -473,8 +473,8 @@ mod tests {
     /// root を一致させる。
     #[test]
     fn the_child_process_receives_the_selected_install_root() {
-        let install_root = std::env::temp_dir().join("lapis-install-root-fixture");
-        let command = app_command(Path::new("lapis.exe"), &install_root, &[]);
+        let install_root = std::env::temp_dir().join("snowfairy-install-root-fixture");
+        let command = app_command(Path::new("snowfairy.exe"), &install_root, &[]);
         let received = command
             .get_envs()
             .find(|(name, _)| *name == std::ffi::OsStr::new(INSTALL_ROOT_ENV))

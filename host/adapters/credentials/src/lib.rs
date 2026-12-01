@@ -490,7 +490,7 @@ mod tests {
         StoredDevice {
             id: id.to_owned(),
             client_id: client_id.to_owned(),
-            name: "Lapis Web".to_owned(),
+            name: "Snowfairy Web".to_owned(),
             kind: "web".to_owned(),
             status,
             created_at: 10,

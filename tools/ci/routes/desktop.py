@@ -36,7 +36,7 @@ ROUTE = Route(
         # job の上限を超える。
         Step(
             "Test desktop terminal pty",
-            ["cargo", "test", "--locked", "-p", "lapis", "desktop_terminal_runs_internal_pty", "--", "--ignored"],
+            ["cargo", "test", "--locked", "-p", "snowfairy", "desktop_terminal_runs_internal_pty", "--", "--ignored"],
         ),
         Step("Build Desktop", py("tools/check.py", "desktop", "build")),
         Step("Verify GPUI patches", py("-m", "tools.ci.patches")),

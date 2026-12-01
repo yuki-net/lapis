@@ -1,4 +1,4 @@
-//! Lapis が spawn したプロセスの所有関係と、ローカル計測結果の共通モデル。
+//! Snowfairy が spawn したプロセスの所有関係と、ローカル計測結果の共通モデル。
 //!
 //! この crate は OS プロセスの一覧を扱わない。登録された root PID とその子孫だけが
 //! `ProcessRoot` として表現される。実際の計測・終了は Host / Desktop のローカル実装が行う。
@@ -102,7 +102,7 @@ pub struct ProcessSample {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-/// Lapis が所有する root とその子孫。
+/// Snowfairy が所有する root とその子孫。
 pub struct ProcessRoot {
     pub root_id: ProcessRootId,
     pub origin: ProcessOrigin,
@@ -160,7 +160,7 @@ pub struct ProcessRootSpec {
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
-/// Lapis のレジストリが発行する root の識別子。PID は再利用されるため ID に使わない。
+/// Snowfairy のレジストリが発行する root の識別子。PID は再利用されるため ID に使わない。
 pub struct ProcessRootId(String);
 
 impl ProcessRootId {

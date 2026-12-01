@@ -1,12 +1,12 @@
 [package]
-name = "lapis-web"
+name = "snowfairy-web"
 version.workspace = true
 edition.workspace = true
 description.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "lapis-web"
+name = "snowfairy-web"
 path = "src/main.rs"
 
 [dependencies]

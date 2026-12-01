@@ -42,7 +42,7 @@ class CheckTests(unittest.TestCase):
                     if surface == "backend":
                         self.assertIn("--workspace", command)
                         self.assertEqual(command.count("--exclude"), 7)
-                        self.assertIn("lapis", command)
+                        self.assertIn("snowfairy", command)
                         self.assertIn("desktop-ui", command)
                         self.assertIn("git-ui", command)
                         self.assertIn("ui-kit", command)
@@ -51,7 +51,7 @@ class CheckTests(unittest.TestCase):
                         self.assertIn("workbench-shell", command)
                     else:
                         self.assertNotIn("--exclude", command)
-                        self.assertIn("lapis", command)
+                        self.assertIn("snowfairy", command)
                         self.assertIn("git-ui", command)
                         self.assertIn("ui-kit", command)
                         self.assertIn("ui-runtime", command)

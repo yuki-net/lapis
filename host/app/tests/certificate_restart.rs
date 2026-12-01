@@ -7,7 +7,7 @@ use std::{
 fn failed_restart_does_not_replace_running_hosts_certificate() {
     let directory = tempfile::tempdir().unwrap();
     let certificate = directory.path().join("host.der");
-    let mut first = Command::new(env!("CARGO_BIN_EXE_lapis-host"))
+    let mut first = Command::new(env!("CARGO_BIN_EXE_snowfairy-host"))
         .arg("--workspace")
         .arg(directory.path())
         .arg("--certificate")
@@ -26,7 +26,7 @@ fn failed_restart_does_not_replace_running_hosts_certificate() {
         .find_map(|part| part.strip_prefix("address="))
         .expect("Hostの待受アドレス");
     let original = std::fs::read(&certificate).unwrap();
-    let second = Command::new(env!("CARGO_BIN_EXE_lapis-host"))
+    let second = Command::new(env!("CARGO_BIN_EXE_snowfairy-host"))
         .arg("--workspace")
         .arg(directory.path())
         .arg("--certificate")

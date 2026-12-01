@@ -227,7 +227,7 @@ mod tests {
 
     #[test]
     fn extraction_and_comparison_detect_changes() {
-        let (directory, package) = zip_with("lapis.exe");
+        let (directory, package) = zip_with("snowfairy.exe");
         let destination = directory.path().join("out");
         std::fs::create_dir(&destination).expect("mkdir");
         extract(&package, &destination, &[]).expect("extract");
@@ -236,7 +236,7 @@ mod tests {
                 .expect("compare")
                 .is_empty()
         );
-        std::fs::write(destination.join("lapis.exe"), b"tampered").expect("tamper");
+        std::fs::write(destination.join("snowfairy.exe"), b"tampered").expect("tamper");
         assert!(
             !mismatches(&destination, &package, &[])
                 .expect("compare")
@@ -265,7 +265,7 @@ mod tests {
 
     #[test]
     fn skipped_names_are_not_compared() {
-        let (directory, package) = zip_with("lapis.exe");
+        let (directory, package) = zip_with("snowfairy.exe");
         let destination = directory.path().join("out");
         std::fs::create_dir(&destination).expect("mkdir");
         extract(&package, &destination, &[]).expect("extract");

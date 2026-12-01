@@ -112,7 +112,7 @@ fn main() {
     if let Err(error) = run() {
         eprintln!("Host: {error}");
         eprintln!(
-            "Usage: lapis-host --workspace <directory> --certificate <public.der> [--replace-certificate] [--listen <ip:port>] [--advertise <ip:port>] [--state-directory <directory>] [--invitation <file>] [--development-extensions]"
+            "Usage: snowfairy-host --workspace <directory> --certificate <public.der> [--replace-certificate] [--listen <ip:port>] [--advertise <ip:port>] [--state-directory <directory>] [--invitation <file>] [--development-extensions]"
         );
         std::process::exit(1);
     }
@@ -458,7 +458,7 @@ fn auto_approve_oidc_devices() -> bool {
 /// `ext-install` の引数を `(path, enabled)` にする。パスが空なら `None`。
 ///
 /// 末尾の独立した `--disabled` だけを option として分離し、残りは空白を含めてそのまま
-/// パスとして扱う。`split_whitespace` で分割すると `/tmp/Lapis Packages/a.lapis` の
+/// パスとして扱う。`split_whitespace` で分割すると `/tmp/Snowfairy Packages/a.lapis` の
 /// パスが途中で切れる。`a--disabled.lapis` のような語を含むパスを切り落とさないよう、
 /// `--disabled` の直前が空白か先頭のときだけ option とみなす。
 fn parse_ext_install(input: &str) -> Option<(String, bool)> {
@@ -588,21 +588,21 @@ mod tests {
     fn ext_install_keeps_spaces_in_the_package_path() {
         // 空白を含むパスを分割しない。
         assert_eq!(
-            parse_ext_install("/tmp/Lapis Packages/a.lapis"),
-            Some(("/tmp/Lapis Packages/a.lapis".to_owned(), true))
+            parse_ext_install("/tmp/Snowfairy Packages/a.lapis"),
+            Some(("/tmp/Snowfairy Packages/a.lapis".to_owned(), true))
         );
         assert_eq!(
-            parse_ext_install("/tmp/Lapis Packages/a.lapis --disabled"),
-            Some(("/tmp/Lapis Packages/a.lapis".to_owned(), false))
+            parse_ext_install("/tmp/Snowfairy Packages/a.lapis --disabled"),
+            Some(("/tmp/Snowfairy Packages/a.lapis".to_owned(), false))
         );
         // 引用符付きでも同じ。
         assert_eq!(
-            parse_ext_install("\"/tmp/Lapis Packages/a.lapis\""),
-            Some(("/tmp/Lapis Packages/a.lapis".to_owned(), true))
+            parse_ext_install("\"/tmp/Snowfairy Packages/a.lapis\""),
+            Some(("/tmp/Snowfairy Packages/a.lapis".to_owned(), true))
         );
         assert_eq!(
-            parse_ext_install("\"/tmp/Lapis Packages/a.lapis\" --disabled"),
-            Some(("/tmp/Lapis Packages/a.lapis".to_owned(), false))
+            parse_ext_install("\"/tmp/Snowfairy Packages/a.lapis\" --disabled"),
+            Some(("/tmp/Snowfairy Packages/a.lapis".to_owned(), false))
         );
         // `--disabled` を語の一部に含むパスは option とみなさない。
         assert_eq!(
@@ -611,8 +611,8 @@ mod tests {
         );
         // Windows のパスもそのまま。
         assert_eq!(
-            parse_ext_install(r"C:\Users\me\Lapis Ext\a.lapis --disabled"),
-            Some((r"C:\Users\me\Lapis Ext\a.lapis".to_owned(), false))
+            parse_ext_install(r"C:\Users\me\Snowfairy Ext\a.lapis --disabled"),
+            Some((r"C:\Users\me\Snowfairy Ext\a.lapis".to_owned(), false))
         );
         // パスが無ければ usage。
         assert_eq!(parse_ext_install("   "), None);

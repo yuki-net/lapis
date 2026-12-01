@@ -1,16 +1,16 @@
 [package]
-name = "lapis-launcher"
+name = "snowfairy-launcher"
 version.workspace = true
 edition.workspace = true
 description.workspace = true
 license.workspace = true
 publish = false
 [lib]
-name = "lapis_launcher"
+name = "snowfairy_launcher"
 path = "src/lib.rs"
 
 [[bin]]
-name = "lapis-launcher"
+name = "snowfairy-launcher"
 path = "src/main.rs"
 
 [dependencies]

@@ -1,4 +1,4 @@
-param([string]$Binary = (Join-Path $PSScriptRoot '../target/debug/lapis.exe'))
+param([string]$Binary = (Join-Path $PSScriptRoot '../target/debug/snowfairy.exe'))
 $ErrorActionPreference = 'Stop'
 $resolvedBinary = (Resolve-Path -LiteralPath $Binary).Path
 $fixture = Join-Path ([IO.Path]::GetTempPath()) ('lapis-inspector-' + [guid]::NewGuid().ToString('N'))

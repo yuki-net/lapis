@@ -148,7 +148,7 @@ impl BackendClient {
             ))),
         }
     }
-    /// 現在のbinaryと同じディレクトリから `lapis-host` を解決し、Local Host を作成する。
+    /// 現在のbinaryと同じディレクトリから `snowfairy-host` を解決し、Local Host を作成する。
     pub fn local_default() -> Result<Self, BackendServiceError> {
         Self::local_in(Self::user_directory()?.join("hosts"))
     }
@@ -702,13 +702,13 @@ mod executable_tests {
     fn host_is_resolved_from_debug_release_and_test_directories() {
         for profile in ["debug", "release"] {
             let output = PathBuf::from("target").join(profile);
-            let expected = output.join(format!("lapis-host{}", std::env::consts::EXE_SUFFIX));
+            let expected = output.join(format!("snowfairy-host{}", std::env::consts::EXE_SUFFIX));
             assert_eq!(
-                host_executable(&output.join("lapis.exe")).unwrap(),
+                host_executable(&output.join("snowfairy.exe")).unwrap(),
                 expected
             );
             assert_eq!(
-                host_executable(&output.join("deps").join("lapis-test.exe")).unwrap(),
+                host_executable(&output.join("deps").join("snowfairy-test.exe")).unwrap(),
                 expected
             );
         }

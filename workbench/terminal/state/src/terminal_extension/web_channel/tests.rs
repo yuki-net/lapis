@@ -133,7 +133,7 @@ impl Harness {
             wire,
             driver: self.driver(),
             workspace_id: ApiWorkspaceId::try_new("workspace-1").unwrap(),
-            display_root: PathBuf::from("/Lapis Host"),
+            display_root: PathBuf::from("/Snowfairy Host"),
             validate_sessions: |sessions| {
                 if sessions.len() > 64 {
                     return Err("Terminal session 一覧が不正です".into());
@@ -413,7 +413,7 @@ fn discovery_publishes_profiles_and_sessions_under_display_root() {
     let discovered = channel.discovered();
     assert_eq!(discovered.len(), 1);
     assert_eq!(discovered[0].id.as_str(), "host-x");
-    assert_eq!(discovered[0].cwd, PathBuf::from("/Lapis Host"));
+    assert_eq!(discovered[0].cwd, PathBuf::from("/Snowfairy Host"));
     assert_eq!(
         wire.count(|r| matches!(r, TerminalRequest::Profiles { .. })),
         1

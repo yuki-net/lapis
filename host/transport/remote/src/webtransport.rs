@@ -1,7 +1,7 @@
 //! WebTransport (HTTP/3 over QUIC) のセッション確立。
 //!
 //! HTTP/3 のハンドシェイク（ALPN `h3`、SETTINGS、CONNECT の QPACK ヘッダー）は
-//! `web-transport-quinn` に任せ、Lapis 固有のメッセージ経路だけを持つ。
+//! `web-transport-quinn` に任せ、Snowfairy 固有のメッセージ経路だけを持つ。
 //! ALPN・QPACK・stream 種別の細部はブラウザーの実装に強く依存し、自作すると
 //! ブラウザーの更新ごとに差分を追うことになるため、確立部分は実績のある実装を使う。
 //!

@@ -1,6 +1,6 @@
 # Host
 
-Lapisの状態・実行・外部環境への接続を扱う実装領域です。現在のcrate境界は検討中の構成であり、変更可能です。
+Snowfairyの状態・実行・外部環境への接続を扱う実装領域です。現在のcrate境界は検討中の構成であり、変更可能です。
 
 ## 役割と理由
 
@@ -33,7 +33,7 @@ Lapisの状態・実行・外部環境への接続を扱う実装領域です。
 
 Hostの標準入力で `invite <Clientから到達可能なip:port> <新規の招待.json>` を実行すると、公開証明書・Workspace・1時間で一回限りの招待をファイルにまとめます。信頼できる経路でClientごとに渡してください。`pair` はWorkspace限定の招待token、`pair-user` はWorkspaceの一覧・切替・登録を許可するユーザー用tokenをconsoleへ表示する低水準の操作です。ユーザー用tokenにはその他のHost管理権限はありません。Host所有者は `register <directory>` で別のWorkspaceを登録できます。`devices` は接続済みDeviceの一覧、`approve <device-id>` は承認待ちDeviceの許可、`revoke-device <device-id>` はDeviceとそのcredential / OIDC Sessionの失効、`revoke <credential-id>` は資格情報の失効、`quit` またはCtrl+CはHost自体を終了します。Client切断や標準入力のEOFではHostを終了しません。
 
-`--state-directory` を指定したHostは、秘密鍵と証明書を `<state>/identity` に保存して再利用するため、再起動しても同じ証明書で接続できます。未指定の場合はメモリ内だけで保持するため、再起動後は新しい公開証明書とペアリングが必要です。保存済みの同一性を読めない場合は作り直し、その場合だけ証明書が変わります。credentialは状態ディレクトリの `credentials.sqlite3` に保存し、Host再起動後に復元します。単独起動 Host の credential の期限は100年です。状態ディレクトリを指定したHostは登録済みWorkspaceを再起動後に復元します。見つからないフォルダの登録情報は削除しません。旧形式には登録一覧がないため、既存Workspaceは次に開いたとき一覧へ記録し、従来のWorkbench状態を引き続き使います。Desktopは「ファイル → Hostに接続…」または `cargo run -p lapis -- --host <招待.jsonまたは保存済みprofile.host>` で接続します。取り込んだ証明書とcredentialはWindowsのユーザー単位DPAPIで保護して保存し、以後はprofileから接続します。同じHostへ接続済みなら、使用済みの招待を開いても保存済みprofileを使います。別のHost（証明書が違う）の招待は流用せず、認証・証明書の不一致時に自動で信頼し直しません。
+`--state-directory` を指定したHostは、秘密鍵と証明書を `<state>/identity` に保存して再利用するため、再起動しても同じ証明書で接続できます。未指定の場合はメモリ内だけで保持するため、再起動後は新しい公開証明書とペアリングが必要です。保存済みの同一性を読めない場合は作り直し、その場合だけ証明書が変わります。credentialは状態ディレクトリの `credentials.sqlite3` に保存し、Host再起動後に復元します。単独起動 Host の credential の期限は100年です。状態ディレクトリを指定したHostは登録済みWorkspaceを再起動後に復元します。見つからないフォルダの登録情報は削除しません。旧形式には登録一覧がないため、既存Workspaceは次に開いたとき一覧へ記録し、従来のWorkbench状態を引き続き使います。Desktopは「ファイル → Hostに接続…」または `cargo run -p snowfairy -- --host <招待.jsonまたは保存済みprofile.host>` で接続します。取り込んだ証明書とcredentialはWindowsのユーザー単位DPAPIで保護して保存し、以後はprofileから接続します。同じHostへ接続済みなら、使用済みの招待を開いても保存済みprofileを使います。別のHost（証明書が違う）の招待は流用せず、認証・証明書の不一致時に自動で信頼し直しません。
 
 Terminal の PTY とセッションサービスは `adapters/terminal/` が Host の組み込みとして持ち、profile とセッションを管理します。Host は承認された拡張に汎用 PTY 能力を提供します。
 
@@ -43,9 +43,9 @@ Git は Host の組み込みではなく、切り離し可能な拡張です（#
 
 Host は自分が spawn したプロセスとその子孫だけを Resource Manager 用に計測します。Terminal は起動時の PID を root として登録し、子孫は PID の親子関係から解決します。（Task Run worker の登録は #443 part 2 で削除済み）計測は1秒間隔・60サンプル保持、終了した root は60秒後に一覧から削除します。終了操作は root とその子孫だけを対象とし、Host 自身は終了できません。Desktop 側の Resource Manager は Host のレジストリと Desktop 自身のローカル計測を別の所有元として表示します。
 
-Desktopの通常起動は `lapis-host.exe` の `--managed-host` modeを独立processで起動し、loopback QUICで接続します。同じユーザーのstate directoryで一つのHostを共有し、複数のフォルダを登録できます。所有者credentialは匿名pipeで渡し、DPAPIで保護した `hosts/local-v1.host` に保存します。Local所有者の鍵はHostの寿命に紐付き、Remoteの招待には配布しません。通信失敗だけで既存Hostを終了・置換しません。Desktopを閉じてもHostのDocument・Terminalは残ります。Host自体の終了後は実行状態を復元しません。
+Desktopの通常起動は `snowfairy-host.exe` の `--managed-host` modeを独立processで起動し、loopback QUICで接続します。同じユーザーのstate directoryで一つのHostを共有し、複数のフォルダを登録できます。所有者credentialは匿名pipeで渡し、DPAPIで保護した `hosts/local-v1.host` に保存します。Local所有者の鍵はHostの寿命に紐付き、Remoteの招待には配布しません。通信失敗だけで既存Hostを終了・置換しません。Desktopを閉じてもHostのDocument・Terminalは残ります。Host自体の終了後は実行状態を復元しません。
 
-`lapis.exe`（Desktop Client）と `lapis-host.exe`（Host）は明確に分離されたbinaryです。Desktopは自身をHostとして起動せず、既定では同じ出力ディレクトリから `lapis-host.exe` を解決して起動します。`--local-host-executable <path>` を指定した場合はDesktopのComposition Rootがそのファイルを解決してLocal接続へ注入します。Hot Reload launcherはこの指定でdxの一時出力先とHostを分離します。
+`snowfairy.exe`（Desktop Client）と `snowfairy-host.exe`（Host）は明確に分離されたbinaryです。Desktopは自身をHostとして起動せず、既定では同じ出力ディレクトリから `snowfairy-host.exe` を解決して起動します。`--local-host-executable <path>` を指定した場合はDesktopのComposition Rootがそのファイルを解決してLocal接続へ注入します。Hot Reload launcherはこの指定でdxの一時出力先とHostを分離します。
 
 実通信と別processの回帰検証は `cargo test -p host --test quic --test standalone --test managed_client` で実行します。QUIC/WebSocket の transport 検証（TLS検証・失効時のevent遮断・shutdown cleanup・再接続）は `cargo test -p remote --test quic_live` に置き、認可・失効・セッション境界の純粋ロジックは `remote` crate の単体テストと `host/app/tests/remote_auth.rs` が socket 無しで持ちます。Unixの開発・CI環境ではDPAPIの代わりにdirectory 0700・file 0600を使用します。
 
@@ -62,7 +62,7 @@ Desktopの通常起動は `lapis-host.exe` の `--managed-host` modeを独立pro
 
 `LAPIS_OIDC_ISSUER` と `LAPIS_OIDC_CLIENT_ID`、`LAPIS_OIDC_SCOPES` は `AuthRequired.oidc` としてネイティブ Client へ提示します。ネイティブ Client は issuer の OIDC discovery で endpoint を解決します。OIDC 認証に成功すると、Host は `HelloResponse.subject` に検証済み `sub` を返します。
 
-Host の標準入力で `invite-oidc <Clientから到達可能なip:port> <新規の招待.json>` を実行すると、pairing token を含まない OIDC 用の招待を作成します。Desktop は `lapis --host <招待.json>` でこの招待を開き、システムブラウザーでログインします。
+Host の標準入力で `invite-oidc <Clientから到達可能なip:port> <新規の招待.json>` を実行すると、pairing token を含まない OIDC 用の招待を作成します。Desktop は `snowfairy --host <招待.json>` でこの招待を開き、システムブラウザーでログインします。
 
 OIDC で初めて接続した Device は既定で承認待ちになります。Host の標準入力で `devices` を実行して device ID を確認し、`approve <device-id>` で許可します。`revoke-device <device-id>` は Device とその credential / OIDC Session を失効させます。managed Host は OS ユーザーが所有するローカル実行環境のため自動承認します。独立 Host で自動承認する場合は `LAPIS_AUTO_APPROVE_OIDC_DEVICES=1` を設定します。承認待ちの Device は `UNAUTHORIZED` で接続を拒否され、Host のログに device ID が表示されます。
 

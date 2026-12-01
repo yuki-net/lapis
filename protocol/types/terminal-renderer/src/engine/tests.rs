@@ -5,7 +5,7 @@ use super::*;
 fn engine_keeps_split_utf8_and_combining_cells_in_the_model() {
     // wezterm-termの既知制限:
     // base characterとcombining markが別advance_bytes chunkに分割された場合、
-    // combining markが失われる。P0では許容し、Lapis独自補正は行わない。
+    // combining markが失われる。P0では許容し、Snowfairy独自補正は行わない。
     // https://github.com/wezterm/wezterm/issues/
     // 将来revision更新時に修正確認できる状態にする。
     let (mut engine, _replies) = engine();

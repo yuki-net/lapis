@@ -280,7 +280,7 @@ mod tests {
         };
         git(&["init", "-q", "-b", "main"]);
         git(&["config", "user.email", "lapis@example.invalid"]);
-        git(&["config", "user.name", "Lapis Test"]);
+        git(&["config", "user.name", "Snowfairy Test"]);
         std::fs::write(repo.join("note.txt"), "base\n").unwrap();
         git(&["add", "note.txt"]);
         git(&["commit", "-q", "-m", "initial"]);

@@ -2054,7 +2054,7 @@ fn a_catalog_written_before_the_incompatible_state_is_readable() {
 #[test]
 fn contract_ids_and_ranges_are_validated() {
     assert!(ContractId::try_new(EXTENSION_CONTRACT).is_ok());
-    assert!(ContractId::try_new("Lapis.Extension").is_err());
+    assert!(ContractId::try_new("Snowfairy.Extension").is_err());
     // 範囲の逆転は manifest の読み込みで拒否する。
     let workspace = tempfile::tempdir().unwrap();
     let mut catalog = ExtensionCatalog::open(workspace.path().join("extensions")).unwrap();

@@ -47,7 +47,7 @@ impl Render for ResourceManagerFeature {
                 div()
                     .text_size(px(11.0))
                     .text_color(theme::colors(cx).text_secondary)
-                    .child("Only processes spawned by Lapis and their descendants are shown."),
+                    .child("Only processes spawned by Snowfairy and their descendants are shown."),
             );
         let (refresh_status, terminate_status) = self.state.status_lines();
         if let Some(message) = refresh_status {

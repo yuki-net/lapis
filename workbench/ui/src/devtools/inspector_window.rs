@@ -90,7 +90,7 @@ pub(super) fn render_inspector(
                 .flex()
                 .items_center()
                 .px_3()
-                .child("Lapis DevTool"),
+                .child("Snowfairy DevTool"),
             |_, window, _| window.remove_window(),
             cx,
         ))

@@ -1,6 +1,6 @@
 //! Network 診断ログの読み取り用形式。
 //!
-//! Lapis の論理的な通信操作（Request/Response/Event）を観測し、
+//! Snowfairy の論理的な通信操作（Request/Response/Event）を観測し、
 //! Network UI がこの型を直接表示する。
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]

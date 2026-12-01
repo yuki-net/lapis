@@ -507,13 +507,13 @@ mod tests {
     #[test]
     fn revision_changes_for_edit_undo_and_redo() {
         let mut document = Document::new();
-        document.replace_char_range(0..0, "# Lapis").unwrap();
+        document.replace_char_range(0..0, "# Snowfairy").unwrap();
         assert_eq!(document.revision().number(), 1);
         assert!(document.undo());
         assert_eq!(document.revision().number(), 2);
         assert!(document.redo());
         assert_eq!(document.revision().number(), 3);
-        assert_eq!(document.content_for_save(), "# Lapis");
+        assert_eq!(document.content_for_save(), "# Snowfairy");
     }
 
     #[test]

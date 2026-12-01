@@ -4991,81 +4991,6 @@ name = "language"
 version = "0.1.0"
 
 [[package]]
-name = "lapis"
-version = "0.1.0"
-dependencies = [
- "app-identity",
- "base64",
- "client-api",
- "desktop-client",
- "desktop-ui",
- "ed25519-dalek",
- "editor-core",
- "extension-runtime",
- "futures-channel",
- "getrandom 0.3.4",
- "git-state",
- "host",
- "lapis-launcher",
- "local-process",
- "persistence",
- "platform",
- "process",
- "remote",
- "reqwest",
- "rfd",
- "serde_json",
- "settings",
- "sha2 0.10.9",
- "sysinfo",
- "tempfile",
- "terminal-state",
- "terminal-types",
- "winresource",
- "wire",
- "workbench",
- "workspace",
- "zeroize",
- "zip",
-]
-
-[[package]]
-name = "lapis-launcher"
-version = "0.1.0"
-dependencies = [
- "app-identity",
- "base64",
- "ed25519-dalek",
- "flate2",
- "semver",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "winresource",
- "zip",
-]
-
-[[package]]
-name = "lapis-web"
-version = "0.1.0"
-dependencies = [
- "app-identity",
- "axum",
- "client-core",
- "futures-util",
- "getrandom 0.3.4",
- "notify",
- "reqwest",
- "serde",
- "serde_json",
- "sysinfo",
- "tokio",
- "tower-http 0.7.1",
- "url",
- "winresource",
-]
-
-[[package]]
 name = "lazy_static"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8452,6 +8377,81 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "eeb7109d23f319619d4cc0de5464613c8b7b1a09db2774a58101459cf6be2f10"
 dependencies = [
  "serde_core",
+]
+
+[[package]]
+name = "snowfairy"
+version = "0.1.0"
+dependencies = [
+ "app-identity",
+ "base64",
+ "client-api",
+ "desktop-client",
+ "desktop-ui",
+ "ed25519-dalek",
+ "editor-core",
+ "extension-runtime",
+ "futures-channel",
+ "getrandom 0.3.4",
+ "git-state",
+ "host",
+ "local-process",
+ "persistence",
+ "platform",
+ "process",
+ "remote",
+ "reqwest",
+ "rfd",
+ "serde_json",
+ "settings",
+ "sha2 0.10.9",
+ "snowfairy-launcher",
+ "sysinfo",
+ "tempfile",
+ "terminal-state",
+ "terminal-types",
+ "winresource",
+ "wire",
+ "workbench",
+ "workspace",
+ "zeroize",
+ "zip",
+]
+
+[[package]]
+name = "snowfairy-launcher"
+version = "0.1.0"
+dependencies = [
+ "app-identity",
+ "base64",
+ "ed25519-dalek",
+ "flate2",
+ "semver",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "winresource",
+ "zip",
+]
+
+[[package]]
+name = "snowfairy-web"
+version = "0.1.0"
+dependencies = [
+ "app-identity",
+ "axum",
+ "client-core",
+ "futures-util",
+ "getrandom 0.3.4",
+ "notify",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sysinfo",
+ "tokio",
+ "tower-http 0.7.1",
+ "url",
+ "winresource",
 ]
 
 [[package]]

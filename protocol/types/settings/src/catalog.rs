@@ -311,7 +311,7 @@ fn update_source_options() -> Vec<SettingOption> {
 
 fn syntax_options() -> Vec<SettingOption> {
     [
-        (SyntaxTheme::Lapis, "Lapis"),
+        (SyntaxTheme::Lapis, "Snowfairy"),
         (SyntaxTheme::VsCode, "VS Code"),
         (SyntaxTheme::Zed, "Zed"),
         (SyntaxTheme::Intellij, "IntelliJ (New)"),

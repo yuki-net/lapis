@@ -1,10 +1,10 @@
-# Lapis vendored GPUI
+# Snowfairy vendored GPUI
 
 このディレクトリは crates.io の `gpui 0.2.2` を基準とするローカルforkです。
 元のZed commitは `.cargo_vcs_info.json` に記録された
 `69e2130295c2649963eb639fc70b4f2ee8ea1624` です。
 
-GitHub認証を利用できない開発環境でも同じソースをビルドできるよう、Lapisはこのcrateを
+GitHub認証を利用できない開発環境でも同じソースをビルドできるよう、Snowfairyはこのcrateを
 path依存で参照します。保守担当者が更新時に残す差分と削除条件を判断するため、
 公式crateとの差分を次の四系統で管理します（patchの適用先はこのディレクトリ）。
 
@@ -18,7 +18,7 @@ path依存で参照します。保守担当者が更新時に残す差分と削�
 - 対象ウィンドウ内へInspectorを描画しない外部表示モード
 - 共有するInspector Entityの取得
 - 外部Inspectorは待機状態で開き、Pick操作時だけ入力を捕捉
-- 検査対象のFrame完了をInspector Entityへ通知（Windowの保持や更新はLapisの購読側）
+- 検査対象のFrame完了をInspector Entityへ通知（Windowの保持や更新はSnowfairyの購読側）
 - Inspectorの明示的な無効化
 - 既存の同一ウィンドウInspectorとの互換性維持
 
@@ -28,8 +28,8 @@ path依存で参照します。保守担当者が更新時に残す差分と削�
 Treeはsource locationを取得できる描画要素のsnapshotです。未描画の仮想要素は含みません。
 
 GPUIは要素ID、親子/Bounds、検査状態、Pick、任意選択とHoverを扱います。
-Lapisの`devtools/inspection.rs`が境界を持ち、Treeの開閉・表示行cache、色分けOverlay、
-独立Windowとその購読はLapisが所有します。Overlay callbackがfalseなら公式の単色表示へ委譲します。
+Snowfairyの`devtools/inspection.rs`が境界を持ち、Treeの開閉・表示行cache、色分けOverlay、
+独立Windowとその購読はSnowfairyが所有します。Overlay callbackがfalseなら公式の単色表示へ委譲します。
 Inspector未起動時は要素ID/Treeを収集せず、終了時はFrameの検査用容量を解放します。
 検査中はcached viewの収集省略を止め、Treeの欠落を防ぎます。通常時のcacheは変更しません。
 外部Inspectorは読み取り用として現在のDiv Styleを取得し、保存したStyleを対象へ再適用しません。
@@ -40,4 +40,4 @@ Treeが同じFrameではsnapshotを複製せず、Style等を含む更新通知�
 保存patchは`git apply --unidiff-zero --ignore-space-change --check --reverse --directory=vendor/gpui tools/patches/<patch名>`で確認できます（Windowsの改行差を許容）。
 
 Inspector APIは `inspector` featureまたはdebug assertionが有効な場合だけコンパイルされます。
-Lapisはfeatureを有効化しないため、releaseビルドではInspectorコードは除外されます。
+Snowfairyはfeatureを有効化しないため、releaseビルドではInspectorコードは除外されます。

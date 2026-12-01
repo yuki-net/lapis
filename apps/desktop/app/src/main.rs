@@ -24,7 +24,7 @@ use platform::{ConnectionGate, LocalWorkspaceSearchBackend, LoopbackBackend};
 use terminal_state::TerminalSession;
 
 /// Starts the Desktop Client. Host関連のモード (--managed-host / --task-worker) は
-/// `lapis-host.exe` が担当するため、このbinaryでは処理しない。
+/// `snowfairy-host.exe` が担当するため、このbinaryでは処理しない。
 fn main() {
     let arguments = std::env::args_os().collect::<Vec<_>>();
     let Some(startup) = connection::Startup::open(&arguments).unwrap_or_else(|error| {
@@ -92,7 +92,10 @@ fn main() {
     };
     if let Some(index) = option_index(&arguments, "--workspace") {
         let Some(root) = arguments.get(index + 1).map(std::path::PathBuf::from) else {
-            eprintln!("Usage: lapis --workspace <directory>");
+            eprintln!(
+                "Usage: {} --workspace <directory>",
+                app_identity::DESKTOP.binary_name
+            );
             std::process::exit(2);
         };
         let should_open = session
@@ -150,7 +153,10 @@ fn main() {
     }
     if let Some(index) = option_index(&arguments, "--open-file") {
         let Some(path) = arguments.get(index + 1).map(std::path::PathBuf::from) else {
-            eprintln!("Usage: lapis --open-file <path>");
+            eprintln!(
+                "Usage: {} --open-file <path>",
+                app_identity::DESKTOP.binary_name
+            );
             std::process::exit(2);
         };
         let path = if path.is_absolute() {
@@ -268,7 +274,7 @@ fn main() {
     }))
     .with_host_connector(move || connection::open_picker(startup.connector_directory.clone()))
     // 設定の接続ページは Web ページの URL だけを表示する。ページ自体は別プロセスの
-    // `lapis-web` が配信し、その URL は設定値（未設定なら既定ポートの loopback）を使う。
+    // `snowfairy-web` が配信し、その URL は設定値（未設定なら既定ポートの loopback）を使う。
     .with_web_access(|| Some(web_access::local_web_access()));
     if !is_remote {
         desktop_services = desktop_services

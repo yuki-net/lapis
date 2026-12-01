@@ -46,7 +46,7 @@ mod tests {
             event_watermark: EventSequence::new(42),
             workspace: WorkspaceSummary {
                 workspace_id: WorkspaceId::try_new("workspace-1").unwrap(),
-                name: "Lapis".to_owned(),
+                name: "Snowfairy".to_owned(),
             },
             documents: Vec::new(),
             git_repositories: Vec::new(),

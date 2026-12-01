@@ -1,6 +1,6 @@
 # Documentation site
 
-Lapis の利用者向けドキュメントサイトです。Astro Starlight を使い、本文は移行しやすい通常の Markdown (`.md`) を標準とします。
+Snowfairy の利用者向けドキュメントサイトです。Astro Starlight を使い、本文は移行しやすい通常の Markdown (`.md`) を標準とします。
 
 ## ローカルで実行
 

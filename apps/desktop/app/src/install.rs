@@ -1,10 +1,10 @@
 //! per-user install layout の検出と、version ごとの data 世代の解決。
 //!
-//! launcher は `versions/<version>/lapis.exe` を起動する。Desktop は自分の実行 path から
+//! launcher は `versions/<version>/snowfairy.exe` を起動する。Desktop は自分の実行 path から
 //! install root を求め、`data/<generation>/` と `credentials/` を使う。layout の契約は
-//! [`lapis_launcher`] と `docs/specs/release.md` を正とする。
+//! [`snowfairy_launcher`] と `docs/specs/release.md` を正とする。
 //!
-//! install root を検出できない場合（開発用の `target/debug/lapis.exe` など）は `None` を
+//! install root を検出できない場合（開発用の `target/debug/snowfairy.exe` など）は `None` を
 //! 返し、従来の state directory をそのまま使う。
 
 use std::path::{Component, Path, PathBuf};
@@ -16,7 +16,7 @@ pub(crate) struct InstallLayout {
 }
 
 impl InstallLayout {
-    /// `<install root>/versions/<version>/lapis.exe` の配置から layout を求める。
+    /// `<install root>/versions/<version>/snowfairy.exe` の配置から layout を求める。
     ///
     /// 環境変数 `LAPIS_INSTALL_ROOT` があればそれを優先する。version は実行 path の
     /// 親 directory 名から決め、`current.json` とは独立に読む（旧版の起動でも正しい
@@ -53,10 +53,10 @@ impl InstallLayout {
         // 新版の世代で開かないため）。
         let recorded = version
             .as_deref()
-            .map(|version| lapis_launcher::generation_for(&root, version));
+            .map(|version| snowfairy_launcher::generation_for(&root, version));
         let generation = match recorded {
             Some(Ok(Some(generation))) => generation,
-            Some(Ok(None)) | None => lapis_launcher::read_generation(&root).ok()?,
+            Some(Ok(None)) | None => snowfairy_launcher::read_generation(&root).ok()?,
             Some(Err(error)) => {
                 eprintln!("data 世代の記録を読めません: {error}");
                 return None;
@@ -75,12 +75,12 @@ impl InstallLayout {
 
     /// この version が使う data 世代の directory。
     pub(crate) fn data_directory(&self) -> PathBuf {
-        lapis_launcher::data_dir(&self.root).join(self.generation.to_string())
+        snowfairy_launcher::data_dir(&self.root).join(self.generation.to_string())
     }
 
     /// data 世代の外に置く credential の directory。
     pub(crate) fn credentials_directory(&self) -> PathBuf {
-        lapis_launcher::credentials_dir(&self.root)
+        snowfairy_launcher::credentials_dir(&self.root)
     }
 
     /// 現在の世代の data directory をこの version のものとして確定する。
@@ -91,7 +91,8 @@ impl InstallLayout {
         let Some(version) = self.version.as_deref() else {
             return;
         };
-        if let Err(error) = lapis_launcher::record_generation(&self.root, version, self.generation)
+        if let Err(error) =
+            snowfairy_launcher::record_generation(&self.root, version, self.generation)
         {
             eprintln!("data 世代を記録できません: {error}");
         }
@@ -99,10 +100,13 @@ impl InstallLayout {
 
     /// 世代の切り替えを確定する。起動中の version と世代の対応も残す。
     #[allow(dead_code)] // 同意後の再起動で launcher が参照する値をテストから確かめる。
-    pub(crate) fn apply_generation(&self, generation: u32) -> Result<(), lapis_launcher::Error> {
-        lapis_launcher::write_generation(&self.root, generation)?;
+    pub(crate) fn apply_generation(
+        &self,
+        generation: u32,
+    ) -> Result<(), snowfairy_launcher::Error> {
+        snowfairy_launcher::write_generation(&self.root, generation)?;
         if let Some(version) = self.version.as_deref() {
-            lapis_launcher::record_generation(&self.root, version, generation)?;
+            snowfairy_launcher::record_generation(&self.root, version, generation)?;
         }
         Ok(())
     }
@@ -143,10 +147,10 @@ mod tests {
     fn the_generation_comes_from_the_version_record() {
         let root = tempfile::tempdir().expect("temp");
         std::fs::create_dir_all(root.path().join("versions/0.1.0")).expect("versions");
-        std::fs::create_dir_all(lapis_launcher::data_dir(root.path()).join("1")).expect("data");
-        std::fs::create_dir_all(lapis_launcher::data_dir(root.path()).join("2")).expect("data");
-        lapis_launcher::write_generation(root.path(), 2).expect("pointer");
-        lapis_launcher::record_generation(root.path(), "0.1.0", 1).expect("record");
+        std::fs::create_dir_all(snowfairy_launcher::data_dir(root.path()).join("1")).expect("data");
+        std::fs::create_dir_all(snowfairy_launcher::data_dir(root.path()).join("2")).expect("data");
+        snowfairy_launcher::write_generation(root.path(), 2).expect("pointer");
+        snowfairy_launcher::record_generation(root.path(), "0.1.0", 1).expect("record");
 
         let old =
             InstallLayout::open(root.path().to_owned(), Some("0.1.0".into())).expect("layout");
@@ -169,19 +173,19 @@ mod tests {
         assert!(
             !layout
                 .credentials_directory()
-                .starts_with(lapis_launcher::data_dir(root.path()))
+                .starts_with(snowfairy_launcher::data_dir(root.path()))
         );
     }
 
     #[test]
     fn recording_keeps_the_version_bound_to_its_generation() {
         let root = tempfile::tempdir().expect("temp");
-        std::fs::create_dir_all(lapis_launcher::data_dir(root.path()).join("1")).expect("data");
+        std::fs::create_dir_all(snowfairy_launcher::data_dir(root.path()).join("1")).expect("data");
         let layout =
             InstallLayout::open(root.path().to_owned(), Some("0.1.0".into())).expect("layout");
         layout.record();
         assert_eq!(
-            lapis_launcher::generation_for(root.path(), "0.1.0").expect("read"),
+            snowfairy_launcher::generation_for(root.path(), "0.1.0").expect("read"),
             Some(1)
         );
     }
@@ -189,16 +193,16 @@ mod tests {
     #[test]
     fn switching_the_generation_keeps_the_old_one_usable() {
         let root = tempfile::tempdir().expect("temp");
-        let old = lapis_launcher::data_dir(root.path()).join("1");
+        let old = snowfairy_launcher::data_dir(root.path()).join("1");
         std::fs::create_dir_all(&old).expect("data");
         std::fs::write(old.join("session"), "old data").expect("data");
-        std::fs::create_dir_all(lapis_launcher::data_dir(root.path()).join("2")).expect("data");
+        std::fs::create_dir_all(snowfairy_launcher::data_dir(root.path()).join("2")).expect("data");
         let layout =
             InstallLayout::open(root.path().to_owned(), Some("0.3.0".into())).expect("layout");
         layout.apply_generation(2).expect("switch");
 
         assert_eq!(
-            lapis_launcher::read_generation(root.path()).expect("read"),
+            snowfairy_launcher::read_generation(root.path()).expect("read"),
             2
         );
         // 旧世代の data は残り、旧 version は旧世代で再開できる。
@@ -207,7 +211,7 @@ mod tests {
             "old data"
         );
         assert_eq!(
-            lapis_launcher::generation_for(root.path(), "0.3.0").expect("read"),
+            snowfairy_launcher::generation_for(root.path(), "0.3.0").expect("read"),
             Some(2)
         );
     }

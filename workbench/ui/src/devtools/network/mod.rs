@@ -1,6 +1,6 @@
 //! Network 診断ログ機能。
 //!
-//! Lapis の論理的な通信操作（Request/Response/Event）を観測し、
+//! Snowfairy の論理的な通信操作（Request/Response/Event）を観測し、
 //! DevTool Network タブで表示する。
 
 pub(crate) mod entry;

@@ -27,7 +27,7 @@ impl DesktopRoot {
     /// Resolves a drag release at a physical screen point.
     /// On Windows, moves eligible tabs into a panel in this group or detaches over
     /// external windows and desktop space. Releases over the source, another group,
-    /// or a non-panel Lapis region leave placement unchanged. Other platforms
+    /// or a non-panel Snowfairy region leave placement unchanged. Other platforms
     /// cannot resolve native targets and detach eligible tabs if called directly.
     pub(super) fn release_tab(
         &mut self,
@@ -43,8 +43,8 @@ impl DesktopRoot {
         {
             return;
         }
-        // WindowFromPoint を使い、背後の Lapis や別グループへ落とさない。
-        // 外部アプリ上は新 Window、別 Lapis Window の非 Panel 領域は取消。
+        // WindowFromPoint を使い、背後の Snowfairy や別グループへ落とさない。
+        // 外部アプリ上は新 Window、別 Snowfairy Window の非 Panel 領域は取消。
         let mut lapis_target = false;
         let mut target = None;
         for handle in cx.windows() {

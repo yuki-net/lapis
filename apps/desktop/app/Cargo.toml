@@ -1,5 +1,5 @@
 [package]
-name = "lapis"
+name = "snowfairy"
 version.workspace = true
 edition.workspace = true
 description.workspace = true
@@ -19,7 +19,7 @@ git-state = { path = "../../../extensions/git/state" }
 terminal = { package = "terminal-types", path = "../../../protocol/types/terminal" }
 terminal-state = { path = "../../../workbench/terminal/state" }
 futures-channel = "0.3"
-lapis-launcher = { path = "../../launcher" }
+snowfairy-launcher = { path = "../../launcher" }
 platform = { path = "../../../host/adapters/local" }
 local-process = { path = "../../../host/adapters/process" }
 process = { path = "../../../protocol/types/process" }

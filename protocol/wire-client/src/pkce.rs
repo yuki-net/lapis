@@ -174,14 +174,14 @@ mod tests {
             Pkce::from_verifier("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk", "state 1").unwrap();
         let url = authorization_url(
             "https://idp.example/authorize",
-            "lapis-web",
+            "snowfairy-web",
             "https://host.example/auth/callback",
             &["openid", "profile"],
             &pkce,
         )
         .unwrap();
         assert!(url.starts_with("https://idp.example/authorize?response_type=code&"));
-        assert!(url.contains("client_id=lapis-web"));
+        assert!(url.contains("client_id=snowfairy-web"));
         assert!(url.contains("redirect_uri=https%3A%2F%2Fhost.example%2Fauth%2Fcallback"));
         assert!(url.contains("scope=openid%20profile"));
         assert!(url.contains("state=state%201"));

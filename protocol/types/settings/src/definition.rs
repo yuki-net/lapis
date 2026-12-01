@@ -28,7 +28,7 @@ pub const TERMINAL_DEFAULT_PROFILE: SettingKey = SettingKey::new("terminal.defau
 pub const UPDATE_MODE: SettingKey = SettingKey::new("update.mode");
 pub const UPDATE_SOURCE: SettingKey = SettingKey::new("update.source");
 pub const UPDATE_SOURCE_LOCATION: SettingKey = SettingKey::new("update.source-location");
-/// 別プロセスで起動した Web ページ（`lapis-web`）の URL。未設定なら既定ポートの loopback。
+/// 別プロセスで起動した Web ページ（`snowfairy-web`）の URL。未設定なら既定ポートの loopback。
 pub const WEB_PAGE_URL: SettingKey = SettingKey::new("web.page-url");
 
 /// 選択候補の供給元。値そのものではなく、UI が所有する一覧を指す。

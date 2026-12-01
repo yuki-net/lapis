@@ -93,7 +93,7 @@ fn decrypt(bytes: &[u8]) -> Option<Zeroizing<Vec<u8>>> {
 
 fn backend(directory: &Path) -> BackendClient {
     BackendClient::local(
-        PathBuf::from(env!("CARGO_BIN_EXE_lapis-host")),
+        PathBuf::from(env!("CARGO_BIN_EXE_snowfairy-host")),
         directory.to_owned(),
     )
 }

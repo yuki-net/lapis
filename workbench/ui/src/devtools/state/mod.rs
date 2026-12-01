@@ -1,6 +1,6 @@
 //! State 診断機能。
 //!
-//! Lapis 内部の現在状態を DevTool State タブで読み取り専用で確認する。
+//! Snowfairy 内部の現在状態を DevTool State タブで読み取り専用で確認する。
 
 pub(crate) mod snapshot;
 pub(crate) mod store;

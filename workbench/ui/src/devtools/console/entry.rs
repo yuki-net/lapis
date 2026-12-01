@@ -54,7 +54,7 @@ impl DiagnosticLevel {
 }
 
 ///
-/// `tracing::Event` を Lapis 側の読み取り用形式に変換したもので、
+/// `tracing::Event` を Snowfairy 側の読み取り用形式に変換したもので、
 /// Console UI がこの型を直接表示する。
 #[derive(Clone, Debug)]
 pub(crate) struct DiagnosticLogEntry {

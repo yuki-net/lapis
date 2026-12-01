@@ -37,7 +37,7 @@ class WorktreeCleanupTests(unittest.TestCase):
             git("commit", "-m", "fixture")
             worktree = root / "worktree with spaces"
             git("worktree", "add", "--detach", str(worktree))
-            for relative in ("target/debug/lapis.exe", "target/dev-state/settings-v1.json"):
+            for relative in ("target/debug/snowfairy.exe", "target/dev-state/settings-v1.json"):
                 generated = worktree / relative
                 generated.parent.mkdir(parents=True, exist_ok=True)
                 generated.write_text("fixture", encoding="utf-8")
@@ -54,14 +54,14 @@ class StopDevHostTests(unittest.TestCase):
 param([string]$Target, [string]$Scenario)
 $ErrorActionPreference = 'Stop'
 $global:devTestkilled = 0
-$binary = [IO.Path]::GetFullPath((Join-Path (Split-Path $Target) '../target/debug/lapis-host.exe'))
-$desktop = [IO.Path]::GetFullPath((Join-Path (Split-Path $Target) '../target/debug/lapis.exe'))
+$binary = [IO.Path]::GetFullPath((Join-Path (Split-Path $Target) '../target/debug/snowfairy-host.exe'))
+$desktop = [IO.Path]::GetFullPath((Join-Path (Split-Path $Target) '../target/debug/snowfairy.exe'))
 $session = '123-456-0'
 if ($Scenario -like 'session*') {
     $sessionDir = Join-Path (Split-Path $Target) "../target/dev-sessions/$session"
     New-Item -ItemType Directory -Force -Path (Join-Path $sessionDir 'bin'), (Join-Path $sessionDir 'hosts') | Out-Null
-    $binary = [IO.Path]::GetFullPath((Join-Path $sessionDir 'bin/lapis-host.exe'))
-    $desktop = [IO.Path]::GetFullPath((Join-Path $sessionDir 'bin/lapis.exe'))
+    $binary = [IO.Path]::GetFullPath((Join-Path $sessionDir 'bin/snowfairy-host.exe'))
+    $desktop = [IO.Path]::GetFullPath((Join-Path $sessionDir 'bin/snowfairy.exe'))
 }
 $custom = Join-Path (Split-Path $Target) '../custom-hosts'
 if ($Scenario -like 'session_custom*') { New-Item -ItemType Directory -Force -Path $custom | Out-Null }
@@ -69,21 +69,21 @@ $global:devTestdesktop = @()
 $started = [datetime]'2026-01-01T00:00:00Z'
 $global:devTestitem = [pscustomobject]@{
     ExecutablePath = $binary; ProcessId = 123; CreationDate = $started
-    CommandLine = 'lapis-host.exe --managed-host "a workspace"'
+    CommandLine = 'snowfairy-host.exe --managed-host "a workspace"'
 }
 $global:devTestfake = [pscustomobject]@{Handle = 1; StartTime = $started; Path = $binary}
 $global:devTestfake | Add-Member ScriptMethod Kill { $global:devTestkilled++ }
 $global:devTestfake | Add-Member ScriptMethod WaitForExit {}
 $global:devTestfake | Add-Member ScriptMethod Dispose {}
 switch ($Scenario) {
-    'other' { $global:devTestitem.ExecutablePath = 'C:\other-worktree\target\debug\lapis-host.exe' }
-    'other_and_host' { $global:devTestitem = @($global:devTestitem, [pscustomobject]@{ExecutablePath = 'C:\other-worktree\target\debug\lapis-host.exe'; ProcessId = 456; CreationDate = $started; CommandLine = 'lapis-host.exe --managed-host other'}) }
+    'other' { $global:devTestitem.ExecutablePath = 'C:\other-worktree\target\debug\snowfairy-host.exe' }
+    'other_and_host' { $global:devTestitem = @($global:devTestitem, [pscustomobject]@{ExecutablePath = 'C:\other-worktree\target\debug\snowfairy-host.exe'; ProcessId = 456; CreationDate = $started; CommandLine = 'snowfairy-host.exe --managed-host other'}) }
     'ui' { $global:devTestitem = @(); $global:devTestdesktop = @([pscustomobject]@{ExecutablePath = $desktop}) }
     'session_mixed' { $global:devTestdesktop = @([pscustomobject]@{ExecutablePath = $desktop}) }
     'session_reused' { $global:devTestfake.StartTime = $started.AddSeconds(1) }
     'session_custom_ui' { $global:devTestdesktop = @([pscustomobject]@{ExecutablePath = $desktop}) }
     'session_custom_reused' { $global:devTestfake.StartTime = $started.AddSeconds(1) }
-    'session_custom_other' { $global:devTestitem.ExecutablePath = 'C:\other-worktree\target\debug\lapis-host.exe' }
+    'session_custom_other' { $global:devTestitem.ExecutablePath = 'C:\other-worktree\target\debug\snowfairy-host.exe' }
     'mixed' { $global:devTestdesktop = @([pscustomobject]@{ExecutablePath = $desktop}) }
     'reused' { $global:devTestfake.StartTime = $started.AddSeconds(1) }
     'gone' { $global:devTestfake = $null }
@@ -127,8 +127,8 @@ if ($Scenario -eq 'session_custom_root_relative') {
 if ($Scenario -eq 'session_custom_drive_relative') { $custom = 'C:custom-hosts' }
 function Get-CimInstance {
     param($ClassName, $Filter)
-    if ($Filter -eq "Name = 'lapis-host.exe'") { return $global:devTestitem }
-    if ($Filter -eq "Name = 'lapis.exe'") { return $global:devTestdesktop }
+    if ($Filter -eq "Name = 'snowfairy-host.exe'") { return $global:devTestitem }
+    if ($Filter -eq "Name = 'snowfairy.exe'") { return $global:devTestdesktop }
     throw "unexpected process filter: $Filter"
 }
 function Get-Process { param($Id, $ErrorAction) return $global:devTestfake }

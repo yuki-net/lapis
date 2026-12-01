@@ -634,7 +634,8 @@ mod tests {
             Some("0.1.0-alpha.1".to_owned())
         );
         let installed = version_dir(root.path(), "0.1.0-alpha.1").expect("dir");
-        // fixture の `lapis.exe` は text file。改行の有無は環境に依存する。
+        // fixture は改名前に署名・公開した履歴 package なので、中の `lapis.exe` は
+        // 当時の名前のまま固定する。改行の有無は環境に依存する。
         let exe = std::fs::read_to_string(installed.join("lapis.exe")).expect("exe");
         assert!(exe.starts_with("fixture"), "{exe:?}");
         assert!(installed.join(MANIFEST_NAME).is_file());

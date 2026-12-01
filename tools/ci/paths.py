@@ -40,6 +40,10 @@ PATH_RULES = [
     # 独立に読む。表示名との一致は app-identity の test が検査するため、Dioxus.toml
     # だけの変更でも rust_core を起こす。apps/desktop/ の汎用規則より先に置く。
     (["apps/desktop/app/Dioxus.toml"], {"desktop", "rust_core"}),
+    # app-identity の test は Cargo manifest と Web の表示名の直書きも include して
+    # 検査する。単独の変更でも rust_core を起こさないと、改名の drift が CI 緑のまま残る。
+    (["apps/desktop/app/Cargo.toml"], {"desktop", "rust_core"}),
+    (["apps/web/index.html"], {"web", "rust_core"}),
     (["apps/desktop/"], {"desktop"}),
     (["clients/ui/"], {"desktop", "web"}),
     # Terminal の client 側 crate は workbench/terminal/ へ移した（#461）。renderer は
@@ -59,7 +63,8 @@ PATH_RULES = [
     # （未分類のままだと全 job が走る）。
     (["host/README.md"], {"repository"}),
     # Desktop が直接利用する公開境界は両 surface を検証する。
-    (["host/app/Cargo.toml", "host/app/src/lib.rs", "host/app/src/client.rs", "host/app/src/profile.rs"],
+    (["host/app/Cargo.toml"], {"host", "desktop", "rust_core"}),
+    (["host/app/src/lib.rs", "host/app/src/client.rs", "host/app/src/profile.rs"],
      {"host", "desktop"}),
     # git 拡張の e2e（#446 part 3）。host route と extensions route の両方で実行する。
     (["host/app/tests/git_extension_e2e.rs"], {"host", "extensions"}),

@@ -1,4 +1,4 @@
-//! 対象上のBox Model表示。検査データはGPUIから取得し、配色と描画方針はLapisが所有する。
+//! 対象上のBox Model表示。検査データはGPUIから取得し、配色と描画方針はSnowfairyが所有する。
 use gpui::{Bounds, Inspector, IsZero, Pixels, Point, Size, Window};
 
 pub(super) fn paint_overlay(inspector: &Inspector, window: &mut Window) -> bool {

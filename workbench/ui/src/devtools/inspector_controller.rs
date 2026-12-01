@@ -234,7 +234,7 @@ impl InspectorController {
         )));
         options.window_min_size = Some(size(px(640.), px(360.)));
         if let Some(titlebar) = options.titlebar.as_mut() {
-            titlebar.title = Some("Lapis DevTool".into());
+            titlebar.title = Some("Snowfairy DevTool".into());
         }
         let viewer = match cx.open_window(options, move |_, _| inspector) {
             Ok(viewer) => AnyWindowHandle::from(viewer),

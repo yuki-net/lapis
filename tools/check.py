@@ -16,10 +16,10 @@ STAGES = ("architecture", "format", "check", "test", "lint", "build")
 # surface → cargo scopeのマップ
 SURFACE_SCOPES = {
     "repository": [],  # repositoryはcargoコマンドを使わない
-    "rust_core": ["--workspace", "--all-targets", "--exclude", "lapis", "--exclude", "desktop-ui", "--exclude", "git-ui", "--exclude", "host", "--exclude", "ui-kit", "--exclude", "ui-runtime", "--exclude", "workbench-shell", "--exclude", "terminal-ui"],
+    "rust_core": ["--workspace", "--all-targets", "--exclude", "snowfairy", "--exclude", "desktop-ui", "--exclude", "git-ui", "--exclude", "host", "--exclude", "ui-kit", "--exclude", "ui-runtime", "--exclude", "workbench-shell", "--exclude", "terminal-ui"],
     "host": ["-p", "host", "--all-targets"],
-    "desktop": ["-p", "lapis", "--all-targets", "-p", "desktop-ui", "-p", "git-ui", "-p", "lapis-launcher", "-p", "ui-kit", "-p", "ui-runtime", "-p", "workbench-shell", "-p", "terminal-ui"],
-    "backend": ["--workspace", "--all-targets", "--exclude", "lapis", "--exclude", "desktop-ui", "--exclude", "git-ui", "--exclude", "ui-kit", "--exclude", "ui-runtime", "--exclude", "workbench-shell", "--exclude", "terminal-ui"],
+    "desktop": ["-p", "snowfairy", "--all-targets", "-p", "desktop-ui", "-p", "git-ui", "-p", "snowfairy-launcher", "-p", "ui-kit", "-p", "ui-runtime", "-p", "workbench-shell", "-p", "terminal-ui"],
+    "backend": ["--workspace", "--all-targets", "--exclude", "snowfairy", "--exclude", "desktop-ui", "--exclude", "git-ui", "--exclude", "ui-kit", "--exclude", "ui-runtime", "--exclude", "workbench-shell", "--exclude", "terminal-ui"],
 }
 
 

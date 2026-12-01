@@ -9,7 +9,7 @@ use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use lapis_launcher::{ManifestInfo, StageOptions, Staged, Verifier};
+use snowfairy_launcher::{ManifestInfo, StageOptions, Staged, Verifier};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ManifestSource {
@@ -32,8 +32,9 @@ impl ManifestSource {
     pub fn from_setting(
         source: &str,
         location: Option<&str>,
-    ) -> Result<Self, lapis_launcher::Error> {
-        let error = |message: String| lapis_launcher::Error::from(std::io::Error::other(message));
+    ) -> Result<Self, snowfairy_launcher::Error> {
+        let error =
+            |message: String| snowfairy_launcher::Error::from(std::io::Error::other(message));
         match source {
             "github" => Ok(Self::Github {
                 base: Self::GITHUB_BASE.to_owned(),
@@ -76,8 +77,8 @@ impl std::fmt::Display for FetchError {
     }
 }
 
-impl From<lapis_launcher::Error> for FetchError {
-    fn from(error: lapis_launcher::Error) -> Self {
+impl From<snowfairy_launcher::Error> for FetchError {
+    fn from(error: snowfairy_launcher::Error) -> Self {
         Self {
             message: error.to_string(),
         }

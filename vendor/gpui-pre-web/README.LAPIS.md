@@ -1,4 +1,4 @@
-# Lapis vendored gpui-pre-web
+# Snowfairy vendored gpui-pre-web
 
 このディレクトリは crates.io の `gpui-pre-web 0.3.9`（Zed `gpui_web` の
 スナップショット `zed@93d7456`）を基準とするローカル版です。

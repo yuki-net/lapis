@@ -28,7 +28,7 @@ Windows で Desktop と Web を起動して確認する手順の正本です。�
 
 | ファイル | 中身 | 読む側 |
 | --- | --- | --- |
-| `target/dev-web/connection.json` | 待受アドレス・サーバー名・Workspace ID・公開証明書 | `lapis-web` が接続先として配信 |
+| `target/dev-web/connection.json` | 待受アドレス・サーバー名・Workspace ID・公開証明書 | `snowfairy-web` が接続先として配信 |
 | `target/dev-desktop/desktop.json` | 上記に加えて1時間・1回限りの token | Desktop |
 
 どちらも token の扱いが違うだけで、指す Host は同じです。Host を正常終了すると自分が書いたファイルを削除します。
@@ -75,13 +75,13 @@ Hot Reload は次を守ります。
 通常の初回接続は、Desktop が管理する Local Host を使います。別起動 Host の Web 招待管理は対象外です。
 
 1. `apps/web` で `npm ci` と `npm run build` を実行します。Node.js 24、`wasm32-unknown-unknown`、`wasm-bindgen-cli` 0.2.129 が必要です。
- 2. Web ページサーバーを別プロセスで起動します。`Run Web`（`lapis-web --listen 127.0.0.1:4747 --dist apps/web/dist`）が既定で `http://127.0.0.1:4747/` を配信します。
+ 2. Web ページサーバーを別プロセスで起動します。`Run Web`（`snowfairy-web --listen 127.0.0.1:4747 --dist apps/web/dist`）が既定で `http://127.0.0.1:4747/` を配信します。
  3. `cargo dev` で Desktop と Local Host を起動し、設定の「接続 → Web 接続」を開きます。ページ URL が既定の `http://localhost:4747/` と違う場合は「Web ページの URL」にその URL を入力して保存します。
  4. 設定の「Web 接続」ページで「招待リンクをコピー」を押します。コピーされる接続 URL はページ URL に `#/connect?...` の fragment を付けたものです。
  5. 同じ PC またはページへ到達できる端末のブラウザーで接続 URL を開きます。リンクは5分間有効で一回限りです。
  6. 接続後は `/<host>/<workspace>` を使用し、同じブラウザーでは保存済み credential で再接続します。
 
-ページ配信は `lapis-web` が独立したプロセスとして行い、Host や Desktop とは寿命が分かれます。既定のページ URL は `http://localhost:4747/` です。別のポートや別端末で配信している場合は、Desktop の設定でページ URL をその URL へ変えてください。Tailscale ACL と OS ファイアウォールで到達可能な端末を制限してください。端末の失効は Desktop の Web 接続ページから行います。
+ページ配信は `snowfairy-web` が独立したプロセスとして行い、Host や Desktop とは寿命が分かれます。既定のページ URL は `http://localhost:4747/` です。別のポートや別端末で配信している場合は、Desktop の設定でページ URL をその URL へ変えてください。Tailscale ACL と OS ファイアウォールで到達可能な端末を制限してください。端末の失効は Desktop の Web 接続ページから行います。
 
 Tailscale アドレスの `http://` はブラウザー上では secure context ではなく、Clipboard API や WebGPU などが利用できない場合があります。WebGPU が使えない場合は `?backend=webgl` を指定してください（例: `http://<host>/?backend=webgl#/connect?...`）。`#` より後ろに足すと接続情報が壊れるため、必ず `#` の前のクエリ部分へ追加します。通信は Tailscale の経路で保護されますが、Web サーバー自体は TLS を提供しません。localhost はブラウザー上の扱いが異なります。
 
@@ -98,7 +98,7 @@ Desktop からは設定 → 接続 → Web 接続でページ URL を確認・�
 
 ブラウザーは Host の QUIC エンドポイントへ WebTransport (HTTP/3) で直接接続します。中継プロセスはありません。
 
-- ページ配信は `lapis-web`（TCP `4747`）が行います。接続先と証明書ハッシュはページへ配信せず、Desktop が発行する invite v2 の fragment が持ちます。
+- ページ配信は `snowfairy-web`（TCP `4747`）が行います。接続先と証明書ハッシュはページへ配信せず、Desktop が発行する invite v2 の fragment が持ちます。
 - 接続は同じ Host の UDP ポートへ直接張ります。証明書は ECDSA・13 日で、`serverCertificateHashes` により配信されたハッシュだけを信頼します。
 - 遠隔接続は Tailscale の telnet 内に限定します。`http://100.x` は secure context ではないため、WebTransport を使う遠隔接続は `https` 配信が必要です。
 
@@ -111,7 +111,7 @@ Desktop からは設定 → 接続 → Web 接続でページ URL を確認・�
 
 外部公開は `--host`（ページ）で行います。
 
-- `lapis-web --host` は `0.0.0.0:4747` で待ち受けます。
+- `snowfairy-web --host` は `0.0.0.0:4747` で待ち受けます。
 - WebTransport の接続先は Host の UDP 待受で、ページと同じ端末から到達できる必要があります。
 
 外部公開時は起動ログに接続候補が出ます。
@@ -130,12 +130,12 @@ loopback で待ち受けているときは `open` の 1 行だけです。
 
 ## Web の UI を確認する
 
-デモ用の `Run Web (Page)`（`lapis-web --dev --dist apps/web/dist`）では変更時に Web が再ビルドされ、ブラウザーが再読み込みします。Host に接続する場合は `npm run build` を実行し、`lapis-web` を別プロセスで起動してから、Desktop の設定でページ URL を確認して招待リンクをコピーします。
+デモ用の `Run Web (Page)`（`snowfairy-web --dev --dist apps/web/dist`）では変更時に Web が再ビルドされ、ブラウザーが再読み込みします。Host に接続する場合は `npm run build` を実行し、`snowfairy-web` を別プロセスで起動してから、Desktop の設定でページ URL を確認して招待リンクをコピーします。
 
 - 反映は再読み込みで行います。Desktop の Hot Reload のように State を保ったまま差し替えるものではありません。
 - 初回と依存 crate を変えたときは数十秒かかります。2回目以降は cargo の増分ビルドで数秒です。
 - 250ms 以内の連続保存は1回にまとまり、ビルド中に保存した分は終わってから1回だけ追加で走ります。ビルドは常に1本です。
-- 失敗すると `lapis-web` のコンソールに `web: build failed` と出力の末尾20行が出て、古い `dist` を配り続けます。画面は壊れず、修正して保存すれば再試行します。
+- 失敗すると `snowfairy-web` のコンソールに `web: build failed` と出力の末尾20行が出て、古い `dist` を配り続けます。画面は壊れず、修正して保存すれば再試行します。
 - 監視するのは `workbench/ui`・`workbench/state`・`protocol`・`extensions` の `.rs` と `apps/web` のページ一式です。`vendor/`（patched GPUI）や `apps/web/src/generated` 配下は監視しません。必要なら `npm run wasm` を手で実行してください。
 - 再ビルドは開発サーバーだけの機能です。`npm run build` と CI は起動時に1回だけ生成します。
 
@@ -145,16 +145,16 @@ Task Manager などの表示名には exe に埋め込んだ Windows リソー�
 
 | 表示する exe | 表示名 |
 | --- | --- |
-| `lapis.exe` | `Lapis` |
-| `lapis-host.exe` | `Lapis Host` |
-| `lapis-launcher.exe` | `Lapis Launcher` |
+| `snowfairy.exe` | `Snowfairy` |
+| `snowfairy-host.exe` | `Snowfairy Host` |
+| `snowfairy-launcher.exe` | `Snowfairy Launcher` |
 
 埋め込む経路は2つある。
 
 | ビルド | 設定場所 |
 | --- | --- |
 | dx（Hot Reload） | `apps/desktop/app/Dioxus.toml` |
-| cargo（`Run Desktop`、Host、`lapis-web`） | `protocol/types/app-identity` の定義を各 crate の `build.rs` が読む |
+| cargo（`Run Desktop`、Host、`snowfairy-web`） | `protocol/types/app-identity` の定義を各 crate の `build.rs` が読む |
 
 表示名・実行ファイル名の定義元は `protocol/types/app-identity` である（[アプリの同一性と名称定義](specs/app-identity.md)）。dx は自前でリソースをリンクするため、`build.rs` は `DX_RUSTC` があるときは何もしない。アイコンは `apps/desktop/app/Dioxus.toml` と同じ crate の `build.rs` の両方で指定する。dx は `apps/desktop/app/Dioxus.toml` から独立して表示名を埋め込むため、`cargo test -p app-identity` が `apps/desktop/app/Dioxus.toml` と Desktop の表示名の一致を検査する。Host の表示名は静的で、インスタンスごとの名前は Task Manager では表現できない。
 
@@ -166,7 +166,7 @@ Task Manager などの表示名には exe に埋め込んだ Windows リソー�
 | Host | `python tools/check.py host` |
 | 全体とアーキテクチャ | `python tools/check.py repository architecture` |
 | Web のビルド | `cd apps\web; npm run build` |
-| Host と Web の結合 | `cargo build -p host -p lapis-web` → `cargo test -p host --test quic` |
+| Host と Web の結合 | `cargo build -p host -p snowfairy-web` → `cargo test -p host --test quic` |
 | launcher と Hot Reload | `python -m unittest discover -s tools -p test_dev_session.py` |
-| 更新 launcher の適用と起動 | `cargo test -p lapis-launcher` |
-| アプリ側の更新（download・検証・staging・同意） | `cargo test -p lapis` |
+| 更新 launcher の適用と起動 | `cargo test -p snowfairy-launcher` |
+| アプリ側の更新（download・検証・staging・同意） | `cargo test -p snowfairy` |

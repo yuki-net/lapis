@@ -95,6 +95,7 @@ Pull requests: Write と Contents: Write は付けない。approve / request cha
 ### 鍵と token
 
 - 鍵は `C:\Users\yukid\.lapis\secrets\reviewer\app.pem` に置く。ACL はオーナーだけ、パーミッションは 600
+- この `.lapis` は運用者の既存 secrets の置き場所であり、アプリ名の変更では移さない（アプリの保存先 `.snowfairy` とは別）
 - App ID と Installation ID は `C:\Users\yukid\.lapis\secrets\reviewer\env` に置く。600
 - ブローカーが App JWT から installation token を発行し、reviewer の `gh` にだけ渡す。owner の keyring とは別名義
 - token はプロンプト、ログ、環境、ファイルに残さない。残り 5 分で再発行する

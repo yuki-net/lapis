@@ -99,7 +99,7 @@ def publish_command(args) -> int:
         remote=publish.GhRemote(args.repo),
         execute=args.execute,
         allow_create=args.create,
-        title=args.title or f"Lapis {args.tag}",
+        title=args.title or f"Snowfairy {args.tag}",
         notes_file=Path(args.notes) if args.notes else None,
     )
     print(" ".join(command))
@@ -167,7 +167,7 @@ def main(argv: list[str] | None = None) -> int:
     build_parser.add_argument(
         "--platform", action="append", default=[], help="<name>=<dir>"
     )
-    build_parser.add_argument("--name", default="lapis", help="package 名の接頭辞")
+    build_parser.add_argument("--name", default="snowfairy", help="package 名の接頭辞")
     build_parser.add_argument("--out", required=True)
     build_parser.add_argument("--notes-url", required=True)
     build_parser.add_argument("--breaking", action="store_true")
