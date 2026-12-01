@@ -31,7 +31,6 @@ use editor_core::{DocumentId, SessionId, WorkspaceId};
 use futures_channel::{mpsc, oneshot};
 use git::{GitConnection, GitDiffSnapshot, GitError, GitErrorKind, GitSnapshot, WorktreeSnapshot};
 use settings::{SettingsDocument, SettingsError, SettingsRepository, SettingsScope};
-use terminal::{TerminalEvent, TerminalRevision, TerminalScreen, TerminalSnapshot};
 use workbench::ConversationViewState;
 use workspace::{
     FileEntry, SearchError, SearchHit, WorkspaceError, WorkspaceIdentity, WorkspaceRepository,
@@ -42,7 +41,6 @@ mod extension_terminal;
 mod transport;
 
 pub use extension_terminal::ExtensionTerminalBackend;
-pub use extension_terminal::{ExtensionTerminal, ExtensionTerminalUpdate};
 
 pub use crate::web_replica::ROOT;
 
@@ -920,100 +918,6 @@ pub async fn dispatch_extension(
         })
     });
     crate::extension_management::validate_dispatch_response(response, current, &input)
-}
-
-/// Host が送る TerminalEvent を revision 順に画面へ適用する。
-///
-/// Wire は Client の読み取り位置を Host が保持する。差分が飛んだ場合は `apply` が
-/// `false` を返し、呼び出し元が attach で snapshot を取り直す。
-pub struct TerminalOutputStream {
-    id: String,
-    screen: TerminalScreen,
-    revision: TerminalRevision,
-    owner: Option<String>,
-    exit: Option<Option<i32>>,
-    failure: Option<String>,
-}
-
-impl TerminalOutputStream {
-    pub fn new(snapshot: TerminalSnapshot) -> Self {
-        Self {
-            id: snapshot.id.as_str().to_owned(),
-            screen: snapshot.screen,
-            revision: snapshot.revision,
-            owner: None,
-            exit: None,
-            failure: None,
-        }
-    }
-
-    pub fn id(&self) -> &str {
-        &self.id
-    }
-
-    pub fn screen(&self) -> &TerminalScreen {
-        &self.screen
-    }
-
-    pub fn offset(&self) -> TerminalRevision {
-        self.revision
-    }
-
-    pub fn owner(&self) -> Option<&str> {
-        self.owner.as_deref()
-    }
-
-    pub fn set_owner(&mut self, owner: Option<String>) {
-        self.owner = owner;
-    }
-
-    /// 画面を作り直す。新しい snapshot が古い revision なら捨てる。
-    pub fn reset(&mut self, snapshot: TerminalSnapshot) {
-        if snapshot.revision < self.revision {
-            return;
-        }
-        self.id = snapshot.id.as_str().to_owned();
-        self.screen = snapshot.screen;
-        self.revision = snapshot.revision;
-    }
-
-    /// 差分を順番に適用できたら `true`。revision の飛びを検出したら `false`。
-    pub fn apply(&mut self, events: Vec<TerminalEvent>) -> Result<bool, String> {
-        let mut contiguous = true;
-        for event in events {
-            match event {
-                TerminalEvent::Delta(delta) => {
-                    if delta.revision == self.revision + 1 {
-                        self.screen
-                            .apply_delta(&delta)
-                            .map_err(|error| error.to_string())?;
-                        self.revision = delta.revision;
-                    } else if delta.revision > self.revision {
-                        contiguous = false;
-                    }
-                }
-                TerminalEvent::Snapshot(snapshot) => {
-                    if snapshot.revision >= self.revision {
-                        self.screen = snapshot.screen;
-                        self.revision = snapshot.revision;
-                        contiguous = true;
-                    }
-                }
-                TerminalEvent::Owner { owner } => self.owner = owner,
-                TerminalEvent::Exited { code } => self.exit = Some(code),
-                TerminalEvent::Failed(error) => self.failure = Some(error),
-            }
-        }
-        Ok(contiguous)
-    }
-
-    pub fn take_exit(&mut self) -> Option<Option<i32>> {
-        self.exit.take()
-    }
-
-    pub fn take_failure(&mut self) -> Option<String> {
-        self.failure.take()
-    }
 }
 
 /// 古い接続の終了通知で新しい接続を解除しない。

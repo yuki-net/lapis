@@ -10,6 +10,9 @@ license.workspace = true
 testing = []
 
 [dependencies]
+client-api = { path = "../../../protocol/wire/client-api" }
+futures-channel = "0.3"
+futures-util.workspace = true
 serde.workspace = true
 terminal = { package = "terminal-types", path = "../../../protocol/types/terminal" }
 # セッション操作 DTO の契約 crate。host 側（terminal-host）も同じ crate を参照する（#462 で移動）。
@@ -18,3 +21,6 @@ terminal-portable-renderer = { path = "../portable-renderer" }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 terminal-renderer = { path = "../renderer" }
+
+[dev-dependencies]
+futures = { workspace = true }
