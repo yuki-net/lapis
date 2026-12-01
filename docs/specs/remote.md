@@ -258,7 +258,9 @@ Host は git を実行せず、Git の型・状態・UI を知らない。Git �
   Client wire に出さない。詳細は Host のログだけに残す。
 - Git 拡張の identity は package id `lapis.git` に固定する。Host は起動時にこの package を
   worktree 解決の宛先として確定する。`workspace.git.read` を宣言する package が複数ある場合は
-  警告して `lapis.git` を選び、起動は止めない。`lapis.git` が無ければ worktree 解決を無効にする。
+  警告して `lapis.git` を選び、起動は止めない。イベント redaction は宣言した全 package を
+  対象にし、`workspace.git.read` を持たない Session にはどの package の `git.*` イベントも
+  内容を渡さない。`lapis.git` が無ければ worktree 解決を無効にする。
   Client 側も同じ id を固定で使う。
 - 承認の変更は `host.extensions.set_capability` で行い、宣言していない能力は承認できない。
   承認は package が宣言した version に結び付き、dispatch の照合も実行中 manifest の宣言

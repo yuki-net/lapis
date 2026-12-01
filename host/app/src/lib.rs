@@ -85,6 +85,8 @@ pub(crate) struct HostInner {
     extensions: Arc<crate::extensions::HostExtensions>,
     /// 起動時に検証した git 拡張の ID。worktree の path 解決にだけ使う。
     git_extension: Option<String>,
+    /// `workspace.git.read` を宣言した全 package。イベント redaction の対象。
+    git_extension_ids: Vec<String>,
     /// 拡張の有効状態と実行中のプロセスは Host 起動時に固定する。
     extension_host: Option<extension_runtime::supervisor::ExtensionSupervisor>,
     #[cfg(windows)]
@@ -244,9 +246,11 @@ impl BackendHost {
         }
         // 拡張イベントの発行を許すのは、起動時に検証した導入済み・有効化済みの拡張だけ。
         state.set_extension_publishers(extension_runtime_ids.iter().cloned());
-        let git_extension = extensions.git_extension_id().map_err(|message| {
+        let git_extensions = extensions.git_extensions().map_err(|message| {
             BackendServiceError::State(backend_state::BackendStateError::Operation(message))
         })?;
+        let git_extension = git_extensions.primary;
+        let git_extension_ids = git_extensions.declared;
         let terminals = Arc::new(local_terminal::TerminalService::new(
             local_terminal::LocalTerminalHost::new(Arc::new(
                 local_process::pty::LocalPtyService::default(),
@@ -328,6 +332,7 @@ impl BackendHost {
                 store,
                 extensions,
                 git_extension,
+                git_extension_ids,
                 extension_host,
                 #[cfg(windows)]
                 extension_pty,
@@ -464,9 +469,9 @@ impl BackendHost {
         store.host_id().ok()
     }
 
-    /// 起動時に確定した Git 拡張の package id。イベント redaction の対象を決める。
-    pub(crate) fn git_extension_id(&self) -> Option<String> {
-        self.inner.git_extension.clone()
+    /// `workspace.git.read` を宣言した全 package id。イベント redaction の対象。
+    pub(crate) fn git_extension_ids(&self) -> Vec<String> {
+        self.inner.git_extension_ids.clone()
     }
 
     /// Workspace ID が Host に登録されているか。

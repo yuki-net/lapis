@@ -4,36 +4,45 @@ use std::collections::BTreeMap;
 
 use extensions_entry::VerifiedPackage;
 
-/// `workspace.git.read` を宣言する package から Git 拡張を 1 つに定める。
-///
+/// `workspace.git.read` を宣言する package 群から、worktree 解決の宛先と
+/// イベント redaction の対象を決める。
+pub(crate) struct GitExtensions {
+    /// worktree 解決に使う `lapis.git`。宣言が無ければ `None`。
+    pub(crate) primary: Option<String>,
+    /// `workspace.git.read` を宣言する全 package。イベント redaction はこの全てを対象にする。
+    pub(crate) declared: Vec<String>,
+}
+
 /// package id は `lapis.git` に固定する。宣言する package が複数あっても Host は
-/// 起動を止めず、`lapis.git` を選んで警告する。別の package が同じ能力を宣言して
-/// いるだけで Host 全体が起動しなくなる方が困るため。
-pub(crate) fn git_extension_id(packages: &BTreeMap<String, VerifiedPackage>) -> Option<String> {
-    let declaring = packages
+/// 起動を止めず、`lapis.git` を worktree 解決に選ぶ。redaction は宣言した全 package を
+/// 対象にするため、別 package が同じ能力を宣言しても Git イベントは漏れない。
+pub(crate) fn git_extensions(packages: &BTreeMap<String, VerifiedPackage>) -> GitExtensions {
+    let declared = packages
         .iter()
         .filter(|(_, package)| {
             package.manifest.capabilities.iter().any(|capability| {
                 capability.id.as_str() == crate::extension_capabilities::READ_CAPABILITY
             })
         })
-        .map(|(id, _)| id.as_str())
+        .map(|(id, _)| id.clone())
         .collect::<Vec<_>>();
-    choose_git_extension(declaring)
+    GitExtensions::new(declared)
 }
 
-/// 宣言した package 群から `lapis.git` を選ぶ。複数宣言時は警告だけ出す。
-fn choose_git_extension(declaring: Vec<&str>) -> Option<String> {
-    let chosen = declaring
-        .iter()
-        .find(|id| **id == crate::extension_capabilities::GIT_EXTENSION_ID)?;
-    if declaring.len() > 1 {
-        eprintln!(
-            "workspace.git.read を宣言する拡張が複数あります。{} を使います: {declaring:?}",
-            crate::extension_capabilities::GIT_EXTENSION_ID
-        );
+impl GitExtensions {
+    fn new(declared: Vec<String>) -> Self {
+        let primary = declared
+            .iter()
+            .find(|id| id.as_str() == crate::extension_capabilities::GIT_EXTENSION_ID)
+            .cloned();
+        if declared.len() > 1 {
+            eprintln!(
+                "workspace.git.read を宣言する拡張が複数あります。worktree 解決には {} を使い、イベント redaction は宣言した全 package を対象にします: {declared:?}",
+                crate::extension_capabilities::GIT_EXTENSION_ID
+            );
+        }
+        Self { primary, declared }
     }
-    Some((*chosen).to_owned())
 }
 
 #[cfg(test)]
@@ -41,17 +50,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn multiple_declarations_prefer_the_fixed_git_id() {
-        assert_eq!(
-            choose_git_extension(vec!["other.git", "lapis.git"]),
-            Some("lapis.git".to_owned())
-        );
-        assert_eq!(
-            choose_git_extension(vec!["lapis.git"]),
-            Some("lapis.git".to_owned())
-        );
-        // 固定 id が宣言していなければ、別 id を Git 拡張として扱わない。
-        assert_eq!(choose_git_extension(vec!["other.git"]), None);
-        assert_eq!(choose_git_extension(vec![]), None);
+    fn multiple_declarations_keep_every_id_for_redaction() {
+        let extensions = GitExtensions::new(vec!["lapis.git".to_owned(), "other.git".to_owned()]);
+        assert_eq!(extensions.primary.as_deref(), Some("lapis.git"));
+        assert_eq!(extensions.declared, ["lapis.git", "other.git"]);
+
+        let extensions = GitExtensions::new(vec!["other.git".to_owned()]);
+        assert_eq!(extensions.primary, None);
+        assert_eq!(extensions.declared, ["other.git"]);
+
+        let extensions = GitExtensions::new(Vec::new());
+        assert_eq!(extensions.primary, None);
+        assert!(extensions.declared.is_empty());
     }
 }

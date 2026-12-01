@@ -146,7 +146,7 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
         sender,
         can_read_git: false,
         can_read_view: true,
-        git_extension: Some("resolved.git".into()),
+        git_extensions: vec!["resolved.git".into()],
     };
     assert!(sink.try_send(event));
     let received = receiver.try_recv().unwrap();
@@ -155,13 +155,13 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
         matches!(received.body, EventBody::WorkspaceChanged { workspace_id: id } if id == workspace_id)
     );
 
-    // 解決した id 以外の拡張イベントは伏せない（id を変えた package でも動く）。
+    // workspace.git.read を宣言していない id の拡張イベントは伏せない。
     let (sender, mut receiver) = tokio::sync::mpsc::channel(1);
     let sink = TokioEventSink {
         sender,
         can_read_git: false,
         can_read_view: true,
-        git_extension: Some("resolved.git".into()),
+        git_extensions: vec!["resolved.git".into()],
     };
     assert!(
         sink.try_send(EventEnvelope {
@@ -182,13 +182,40 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
         EventBody::ExtensionEvent { .. }
     ));
 
+    // workspace.git.read を宣言した package が複数あれば、どの id の git event も伏せる。
+    let (sender, mut receiver) = tokio::sync::mpsc::channel(1);
+    let sink = TokioEventSink {
+        sender,
+        can_read_git: false,
+        can_read_view: true,
+        git_extensions: vec!["lapis.git".into(), "other.git".into()],
+    };
+    assert!(
+        sink.try_send(EventEnvelope {
+            event_sequence: client_api::EventSequence::new(11),
+            body: EventBody::ExtensionEvent {
+                workspace_id: workspace_id.clone(),
+                extension_id: "other.git".into(),
+                topic: "git.status_changed".into(),
+                payload: client_api::ExtensionEventPayload::try_new(
+                    serde_json::json!({"branch": "secret"}),
+                )
+                .unwrap(),
+            },
+        })
+    );
+    assert!(matches!(
+        receiver.try_recv().unwrap().body,
+        EventBody::WorkspaceChanged { .. }
+    ));
+
     // Git 拡張の id を解決できなかった場合は fail-closed で git.* topic を伏せる。
     let (sender, mut receiver) = tokio::sync::mpsc::channel(1);
     let sink = TokioEventSink {
         sender,
         can_read_git: false,
         can_read_view: true,
-        git_extension: None,
+        git_extensions: Vec::new(),
     };
     assert!(
         sink.try_send(EventEnvelope {
@@ -217,7 +244,7 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
         sender,
         can_read_git: false,
         can_read_view: true,
-        git_extension: None,
+        git_extensions: Vec::new(),
     };
     assert!(
         sink.try_send(EventEnvelope {
@@ -256,7 +283,7 @@ fn view_events_are_redacted_without_workspace_sync_capability() {
         sender: sender.clone(),
         can_read_git: true,
         can_read_view: false,
-        git_extension: None,
+        git_extensions: Vec::new(),
     };
     assert!(redacting.try_send(event.clone()));
     let received = receiver.try_recv().unwrap();
@@ -277,7 +304,7 @@ fn view_events_are_redacted_without_workspace_sync_capability() {
         sender,
         can_read_git: true,
         can_read_view: true,
-        git_extension: None,
+        git_extensions: Vec::new(),
     };
     assert!(passing.try_send(event));
     let received = receiver.try_recv().unwrap();

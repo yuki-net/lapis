@@ -15,7 +15,7 @@ pub struct HostRemoteHandler {
 impl HostRemoteHandler {
     pub fn new(host: BackendHost) -> Self {
         let inner =
-            BackendRemoteHandler::new(host.service()).with_git_extension(host.git_extension_id());
+            BackendRemoteHandler::new(host.service()).with_git_extensions(host.git_extension_ids());
         Self {
             host,
             inner,
