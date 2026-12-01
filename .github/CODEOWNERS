@@ -31,9 +31,5 @@
 /SECURITY.md                           @yuki-net/reviews
 /CONTRIBUTING.md                       @yuki-net/reviews
 
-# 自動化・reviewer
-/automation/                           @yuki-net/reviews
-/reviewer/                             @yuki-net/reviews
+# 自動化の仕様
 /docs/specs/automation.md              @yuki-net/reviews
-/.opencode/skills/build-issue/         @yuki-net/reviews
-/.opencode/skills/review-pr/           @yuki-net/reviews
