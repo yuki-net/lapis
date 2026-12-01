@@ -207,19 +207,26 @@ impl ViewLifecycle for TerminalLifecycle {
         std::mem::take(&mut *self.requests.borrow_mut())
     }
 
-    fn persisted_resources(
-        &self,
-        cx: &gpui::App,
-    ) -> Vec<workbench_shell::extension_ui::PersistedResource> {
+    fn persisted_resources(&self, cx: &gpui::App) -> Vec<extension_ui_contract::PersistedResource> {
         self.instances
             .values()
             .flat_map(|tab| tab.read(cx).persistence_summaries())
             .filter_map(|summary| {
-                workbench_shell::extension_ui::PersistedResource::new(
+                match extension_ui_contract::PersistedResource::new(
                     crate::PERSISTED_RESOURCE_KIND,
                     &summary,
-                )
-                .ok()
+                ) {
+                    Ok(resource) => Some(resource),
+                    Err(error) => {
+                        // 保存できない Terminal を黙って落とすと、次回起動でタブが消える。
+                        tracing::warn!(
+                            error = %error,
+                            kind = crate::PERSISTED_RESOURCE_KIND,
+                            "Terminal の保存データを作成できません"
+                        );
+                        None
+                    }
+                }
             })
             .collect()
     }

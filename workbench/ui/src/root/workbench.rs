@@ -6,6 +6,28 @@ use crate::workbench::{ViewInstanceKey, ViewScope};
 use extension_ui_contract::ViewId;
 use gpui::{Context, Window};
 
+/// 保存された Resource のうち Terminal 種別のものだけをサマリーへ戻す。
+///
+/// 他機能の Resource は中身を解釈せずに飛ばす。Terminal 種別の payload を読めない
+/// ときだけエラーを返し、種別と破損を取り違えない。
+pub(super) fn terminal_summaries(
+    resources: Vec<extension_ui_contract::PersistedResource>,
+) -> Result<Vec<terminal_state::RestoredTerminal>, String> {
+    let kind = crate::features::terminal::PERSISTED_RESOURCE_KIND;
+    let mut summaries = Vec::new();
+    for resource in resources {
+        if resource.kind != kind {
+            continue;
+        }
+        summaries.push(
+            resource
+                .decode(kind)
+                .ok_or_else(|| "Terminal の保存データを復元できません".to_owned())?,
+        );
+    }
+    Ok(summaries)
+}
+
 impl DesktopRoot {
     /// 外部 Resource を参照するタブを開く。Resource の意味は View の宣言が決める。
     pub(super) fn activate_view_resource(
@@ -123,19 +145,33 @@ impl DesktopRoot {
     }
 
     /// 外部 Resource の永続化用サマリー。Resource の意味は所有する機能が決める。
+    ///
+    /// 保存済み Terminal の payload を読めないときは `None` を返す。呼び出し側は
+    /// 空の一覧を保存せず、保存済みの値をそのまま残す。
     fn terminal_persistence_summaries(
         &self,
         cx: &gpui::App,
-    ) -> Vec<terminal_state::RestoredTerminal> {
+    ) -> Option<Vec<terminal_state::RestoredTerminal>> {
         // Shell は Resource の意味を知らない。Terminal の種別だけを自分で読み戻す。
-        self.shell
+        let resources = self
+            .shell
             .read(cx)
-            .persisted_view_resources(&self.terminal_view, cx)
-            .into_iter()
-            .filter_map(|resource| {
-                resource.decode(crate::features::terminal::PERSISTED_RESOURCE_KIND)
-            })
-            .collect()
+            .persisted_view_resources(&self.terminal_view, cx);
+        match terminal_summaries(resources) {
+            Ok(summaries) => {
+                self.persist_resource_error.replace(None);
+                Some(summaries)
+            }
+            Err(error) => {
+                // 同じ破損を保存のたびに通知しない。直れば次回の成功で消える。
+                let message = format!("保存済みTerminalを読み戻せません: {error}");
+                let previous = self.persist_resource_error.replace(Some(message.clone()));
+                if previous.as_deref() != Some(message.as_str()) {
+                    tracing::warn!(%message);
+                }
+                None
+            }
+        }
     }
 
     /// Captures this root's editor, layout, terminal, and draft state for later persistence.
@@ -144,6 +180,7 @@ impl DesktopRoot {
         self.workbench.persisted_view(&mut layout);
         // 保存に必要なのは id / cwd / status / columns / rows だけ。
         // 画面全体の snapshot を UI thread で複製しない。
+        // 読み戻せない Terminal があるときは None のまま渡し、保存済みの値を上書きしない。
         let terminals = self.terminal_persistence_summaries(cx);
         PersistedView {
             document: self.editor.read(cx).view_state(),
@@ -214,7 +251,7 @@ impl DesktopRoot {
         let summaries = if owner.is_some() {
             self.terminal_persistence_summaries(cx)
         } else {
-            Vec::new()
+            Some(Vec::new())
         };
         let signature = (
             versions,

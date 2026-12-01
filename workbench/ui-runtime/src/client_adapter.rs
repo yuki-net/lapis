@@ -310,7 +310,9 @@ impl DocumentClient {
 pub struct PersistedView {
     pub document: Option<(DocumentId, std::ops::Range<usize>, usize, f32, f32)>,
     pub layout: ConversationViewState,
-    pub terminals: Vec<terminal_state::RestoredTerminal>,
+    /// 復元できた Terminal のサマリー。`None` は「読み戻せなかった」を表し、
+    /// 保存済みの一覧を空で上書きしない。
+    pub terminals: Option<Vec<terminal_state::RestoredTerminal>>,
     pub terminal_owner: Option<editor_core::ConversationId>,
     pub input: Option<String>,
 }
@@ -347,10 +349,12 @@ impl DocumentClient {
         if self.editor.workspace_root().is_none() && self.editor.tabs().is_empty() {
             return Ok(());
         }
-        let terminals = view
-            .terminal_owner
-            .is_some()
-            .then_some(view.terminals.as_slice());
+        // 読み戻せなかった Terminal は `None` のまま渡し、保存済みの一覧を保つ。
+        let terminals = if view.terminal_owner.is_some() {
+            view.terminals.as_deref()
+        } else {
+            None
+        };
         self.conversation
             .capture_bound(
                 &mut self.editor,

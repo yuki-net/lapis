@@ -306,7 +306,7 @@ impl Shell {
         &self,
         view: &ViewId,
         cx: &gpui::App,
-    ) -> Vec<crate::extension_ui::PersistedResource> {
+    ) -> Vec<extension_ui_contract::PersistedResource> {
         self.with_lifecycle(view, |lifecycle| lifecycle.persisted_resources(cx))
             .unwrap_or_default()
     }

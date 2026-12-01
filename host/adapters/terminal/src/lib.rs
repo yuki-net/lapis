@@ -3,13 +3,9 @@
 //! Terminal の PTY 実装の正本はこの crate（`host/adapters/terminal`）だけ。
 //! 参照側は crate 名 `local_terminal`（package `local-terminal`）で依存し、
 //! この crate の複製を置かない。
-//!
-//! `session` は実行方式に依存しないセッション判断、`service` は Workspace ごとの
-//! 正規状態と差分、`host` は `ProcessPty` port への配線を持つ。
-
 mod host;
 mod service;
-pub mod session;
+mod session;
 
 pub use host::LocalTerminalHost;
 pub use service::TerminalService;

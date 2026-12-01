@@ -1,13 +1,17 @@
 //! 実行方式に依存しない Terminal セッションの判断。
 
+#[cfg(test)]
 use std::{
     collections::BTreeMap,
     time::{Duration, Instant},
 };
 
+#[cfg(test)]
 use serde_json::Value;
+#[cfg(test)]
 use sessions::{EnvironmentEntry, Size, SpawnRequest};
 use terminal::{TerminalError, TerminalProfile, TerminalProfileId, TerminalProfiles};
+#[cfg(test)]
 use terminal_session_api::v1::{
     self, Exit, IdRequest, ListRequest, ListResponse, ReadRequest, ReadResponse, ResizeRequest,
     Session as SessionInfo, StartRequest, StartResponse, WriteRequest,
@@ -97,6 +101,8 @@ pub fn resolve_profile<'a>(
     }
 }
 
+/// 旧 Terminal 拡張のディスパッチ経路。現在の Host は `TerminalService` を使う。
+#[cfg(test)]
 struct Session {
     pty_id: String,
     attached: bool,
@@ -108,20 +114,24 @@ struct Session {
     last_activity: Instant,
 }
 
-/// 拡張インスタンスごとにセッションと Host 能力を所有する。
+/// 旧 Terminal 拡張のディスパッチ経路。現在の Host は `TerminalService` を使う。
+#[cfg(test)]
 pub struct TerminalLogic {
     host: Box<dyn TerminalHost>,
     sessions: BTreeMap<String, Session>,
 }
 
+#[cfg(test)]
 fn decode<T: serde::de::DeserializeOwned>(payload: &str) -> Result<T, String> {
     serde_json::from_str(payload).map_err(|_| "invalid terminal request".to_owned())
 }
 
+#[cfg(test)]
 fn encode<T: serde::Serialize>(value: T) -> Result<Value, String> {
     serde_json::to_value(value).map_err(|error| error.to_string())
 }
 
+#[cfg(test)]
 impl TerminalLogic {
     pub fn new(host: Box<dyn TerminalHost>) -> Self {
         Self {

@@ -5,11 +5,11 @@ use std::rc::Rc;
 
 use extension_ui_contract::{
     ActivationCondition, CommandId, ContributedView, FeatureDescriptor, FeatureId, FeatureKind,
-    ToolInstancePolicy, UiContribution, UiSlot, ViewId, ViewInstanceId, ViewVisibility,
-    WorkspaceCapabilityId, ZonePosition,
+    PersistedResource, ToolInstancePolicy, UiContribution, UiSlot, ViewId, ViewInstanceId,
+    ViewVisibility, WorkspaceCapabilityId, ZonePosition,
 };
 
-use super::{ActivationEvent, PersistedResource};
+use super::ActivationEvent;
 
 /// タブの表示状態と Resource を扱う機能からの要求。
 ///
