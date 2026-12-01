@@ -13,7 +13,7 @@ FILE_LENGTH_SKIP = {"target", "vendor", "node_modules", ".git"}
 # extensions/<機能>/<役割>/ の役割ディレクトリとその層。
 # 未登録のサブディレクトリは layer() がエラーにする（暗黙に models へ倒さない）。
 EXTENSION_ROLES = {
-    "contract": "models", "renderer": "models", "portable-renderer": "models",
+    "contract": "extension_contract", "renderer": "models", "portable-renderer": "models",
     "logic": "runtime", "host": "runtime",
     "adapter": "infrastructure", "native": "infrastructure",
     "ui": "ui", "state": "desktop_client",
@@ -110,22 +110,25 @@ def check_desktop_layout(root=ROOT):
     return errors
 ALLOWED = {
     "models": {"models"},
+    # 拡張の契約は、その拡張を使う層（Host 実装・Client 状態・UI）だけが参照できる。
+    # protocol/wire のような共有契約からは参照できない（#491 の境界）。
+    "extension_contract": {"extension_contract", "models"},
     "protocol": {"protocol", "models"},
     "application": {"application", "models"},
     "runtime": {"runtime", "application", "models", "protocol"},
-    "infrastructure": {"infrastructure", "application", "runtime", "models"},
+    "infrastructure": {"infrastructure", "application", "runtime", "models", "extension_contract"},
     "transport": {"transport", "runtime", "protocol", "models", "client_core"},
     "host": {"host", "runtime", "application", "infrastructure", "transport", "models", "protocol"},
-    "ui": {"ui", "workbench_shell", "workbench_ui", "desktop_client", "models", "protocol"},
-    "desktop_client": {"desktop_client", "models", "protocol", "client_core"},
+    "ui": {"ui", "workbench_shell", "workbench_ui", "desktop_client", "models", "protocol", "extension_contract"},
+    "desktop_client": {"desktop_client", "models", "protocol", "client_core", "extension_contract"},
     "desktop_persistence": {"desktop_persistence", "desktop_client", "models"},
-    "desktop_entry": {"desktop_entry", "ui", "desktop_client", "desktop_persistence", "desktop_launcher", "host", "runtime", "application", "infrastructure", "transport", "models", "protocol"},
+    "desktop_entry": {"desktop_entry", "ui", "desktop_client", "desktop_persistence", "desktop_launcher", "host", "runtime", "application", "infrastructure", "transport", "models", "protocol", "extension_contract"},
     "desktop_launcher": {"desktop_launcher"},
-    "web_entry": {"web_entry", "ui", "desktop_client", "models", "protocol", "client_core"},
+    "web_entry": {"web_entry", "ui", "desktop_client", "models", "protocol", "client_core", "extension_contract"},
     "client": {"client", "models", "protocol", "client_core"},
     "client_core": {"client_core", "models", "protocol"},
     "workbench_ui": {"workbench_ui", "models", "protocol"},
-    "workbench_shell": {"workbench_shell", "workbench_ui", "desktop_client", "models", "protocol"},
+    "workbench_shell": {"workbench_shell", "workbench_ui", "desktop_client", "models", "protocol", "extension_contract"},
     "tools": {"tools", "desktop_client", "models", "protocol"},
 }
 

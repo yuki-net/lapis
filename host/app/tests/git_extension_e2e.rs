@@ -400,7 +400,10 @@ fn discard_worktree_needs_only_write_capability() {
     };
     let created = dispatch("git.v1.create_worktree", json!({})).unwrap();
     let created: Value = serde_json::from_str(&created.result).unwrap();
-    let worktree_id = created["worktree"]["task_id"].as_str().unwrap().to_owned();
+    let worktree_id = created["worktree"]["worktree_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
 
     assert!(
         dispatch(

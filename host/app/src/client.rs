@@ -125,10 +125,13 @@ impl Client {
         }
     }
     pub(crate) fn subscribe(&self) -> Result<BackendEventReceiver, BackendServiceError> {
-        match self {
-            Self::Embedded(client) => client.subscribe(),
-            Self::Quic(client) => client.subscribe(),
-        }
+        let receiver = match self {
+            Self::Embedded(client) => client.subscribe()?,
+            Self::Quic(client) => client.subscribe()?,
+        };
+        // 購読を作った接続を receiver と一緒に保持する。Embedded の Client は Drop で
+        // Session を切断するため、ここで手放すと receiver が最初から切断済みになる。
+        Ok(receiver.keep_alive(self.clone()))
     }
 }
 

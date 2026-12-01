@@ -18,6 +18,9 @@ pub(crate) const WORKTREE_OPERATION: &str = "git.v1.worktree";
 pub(crate) const DISCARD_WORKTREE_OPERATION: &str = "git.v1.discard_worktree";
 
 /// dispatch 操作が必要とする能力。読み取りと書き込みを分ける。
+///
+/// 未知の `git.v1.*` は書き込みとして扱う（fail-open にしない）。拡張が新しい操作を
+/// 足しても、Host が未分類のまま承認なしで実行することはない。
 pub(crate) fn required_capability(operation: &str) -> Option<&'static str> {
     match operation {
         "git.v1.repositories"
@@ -29,6 +32,7 @@ pub(crate) fn required_capability(operation: &str) -> Option<&'static str> {
         | "git.v1.create_worktree"
         | "git.v1.import_file"
         | "git.v1.discard_worktree" => Some(WRITE_CAPABILITY),
+        operation if operation.starts_with("git.v1.") => Some(WRITE_CAPABILITY),
         _ => None,
     }
 }
@@ -58,5 +62,10 @@ mod tests {
         }
         assert_eq!(required_capability("lapis.system.workspace_event"), None);
         assert_eq!(required_capability("echo.v1.echo"), None);
+        // 未知の git.v1.* は読み取りに倒さず、書き込みとして扱う。
+        assert_eq!(
+            required_capability("git.v1.unknown"),
+            Some(WRITE_CAPABILITY)
+        );
     }
 }

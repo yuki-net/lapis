@@ -321,6 +321,17 @@ mod tests {
         }
     }
 
+    /// 拡張が返す WorktreeSnapshot。Client は TaskWorktree ではなくこちらを読む。
+    fn worktree_json() -> serde_json::Value {
+        serde_json::json!({
+            "workspace_id": "workspace-1",
+            "worktree_id": "task-1",
+            "base_commit": "abc",
+            "state": "active",
+            "conflict": null,
+        })
+    }
+
     impl GitHost for FakeHost {
         fn dispatch(
             &self,
@@ -344,7 +355,10 @@ mod tests {
                     "head": "abc",
                     "files": [],
                 }}),
-                OP_WORKTREES => serde_json::json!({"worktrees": []}),
+                OP_WORKTREES => serde_json::json!({"worktrees": [worktree_json()]}),
+                OP_CREATE_WORKTREE | OP_IMPORT_FILE | OP_DISCARD_WORKTREE => {
+                    serde_json::json!({"worktree": worktree_json()})
+                }
                 _ => serde_json::json!({}),
             };
             Ok(result.to_string())
@@ -409,6 +423,42 @@ mod tests {
         assert_eq!(calls[1].0, OP_STATUS);
         assert!(calls[1].1.contains("task-1"));
         assert!(!calls[1].1.contains("root"));
+    }
+
+    #[test]
+    fn worktree_operations_parse_client_snapshots() {
+        let workspace = editor_core::WorkspaceId::new("workspace-1");
+        let host = Arc::new(FakeHost::new(Vec::new()));
+        let git = ExtensionGit::new("lapis.git", host.clone());
+        let listed = git.worktrees(&workspace).unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].worktree_id, TaskId::new("task-1"));
+        assert_eq!(
+            git.create_worktree(&workspace).unwrap().worktree_id,
+            TaskId::new("task-1")
+        );
+        assert_eq!(
+            git.import_file(&workspace, &TaskId::new("task-1"), "note.txt")
+                .unwrap()
+                .worktree_id,
+            TaskId::new("task-1")
+        );
+        assert_eq!(
+            git.discard_worktree(&workspace, &TaskId::new("task-1"))
+                .unwrap()
+                .worktree_id,
+            TaskId::new("task-1")
+        );
+        // create/import/discard の payload に Host の root は含めない。
+        let calls = host.calls.lock().unwrap();
+        for (operation, payload) in calls.iter() {
+            if matches!(
+                operation.as_str(),
+                OP_WORKTREES | OP_CREATE_WORKTREE | OP_IMPORT_FILE | OP_DISCARD_WORKTREE
+            ) {
+                assert!(!payload.contains("root"), "{operation}: {payload}");
+            }
+        }
     }
 
     #[test]

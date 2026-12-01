@@ -661,7 +661,7 @@ fn run_worker(mut state: BackendState, receiver: mpsc::Receiver<Command>) {
                         sink: Arc::new(ChannelEventSink { sender }),
                     },
                 );
-                let _ = respond.send(Ok(BackendEventReceiver { receiver }));
+                let _ = respond.send(Ok(BackendEventReceiver::from_receiver(receiver)));
             }
             Ok(Command::PublishExtensionEvent {
                 workspace_id,
@@ -707,7 +707,7 @@ fn run_worker(mut state: BackendState, receiver: mpsc::Receiver<Command>) {
                             });
                         }
                         watchers.insert(extension_id, Subscriber { workspace_id, sink });
-                        let _ = respond.send(Ok(BackendEventReceiver { receiver }));
+                        let _ = respond.send(Ok(BackendEventReceiver::from_receiver(receiver)));
                     }
                     Err(error) => {
                         let _ = respond.send(Err(error));

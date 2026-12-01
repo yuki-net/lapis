@@ -20,6 +20,8 @@ const REMOTE_EVENT_QUEUE_CAPACITY: usize = 64;
 pub struct BackendRemoteHandler {
     backend: BackendService,
     pending_subscriptions: Arc<Mutex<HashMap<SessionId, RemoteEventReceiver>>>,
+    /// 起動時に確定した Git 拡張の package id。イベントの伏せ字をこの id で判定する。
+    git_extension: Option<Arc<str>>,
 }
 
 impl BackendRemoteHandler {
@@ -27,7 +29,15 @@ impl BackendRemoteHandler {
         Self {
             backend,
             pending_subscriptions: Arc::new(Mutex::new(HashMap::new())),
+            git_extension: None,
         }
+    }
+
+    /// Git 拡張の package id を渡す。Host は起動時に `workspace.git.read` を宣言する
+    /// package から id を解決する。イベント redaction はこの id だけを対象にする。
+    pub fn with_git_extension(mut self, id: Option<String>) -> Self {
+        self.git_extension = id.map(Arc::from);
+        self
     }
 }
 
@@ -59,6 +69,7 @@ impl RemoteRequestHandler for BackendRemoteHandler {
                 .expect("valid capability"),
         );
         let pending_subscriptions = self.pending_subscriptions.clone();
+        let git_extension = self.git_extension.clone();
         Box::pin(async move {
             let receiver = opens_workspace.then(|| {
                 let (sender, receiver) = tokio::sync::mpsc::channel(REMOTE_EVENT_QUEUE_CAPACITY);
@@ -67,6 +78,7 @@ impl RemoteRequestHandler for BackendRemoteHandler {
                         sender,
                         can_read_git,
                         can_read_view,
+                        git_extension,
                     }) as Arc<dyn BackendEventSink>,
                     receiver,
                 )
@@ -122,6 +134,7 @@ struct TokioEventSink {
     sender: tokio::sync::mpsc::Sender<EventEnvelope>,
     can_read_git: bool,
     can_read_view: bool,
+    git_extension: Option<Arc<str>>,
 }
 
 impl BackendEventSink for TokioEventSink {
@@ -134,7 +147,10 @@ impl BackendEventSink for TokioEventSink {
                 extension_id,
                 ..
             } = &event.body
-            && extension_id == "lapis.git"
+            && self
+                .git_extension
+                .as_deref()
+                .is_some_and(|git| git == extension_id.as_str())
         {
             event.body = client_api::EventBody::WorkspaceChanged {
                 workspace_id: workspace_id.clone(),
@@ -308,7 +324,7 @@ mod tests {
             event_sequence: client_api::EventSequence::new(7),
             body: EventBody::ExtensionEvent {
                 workspace_id: workspace_id.clone(),
-                extension_id: "lapis.git".into(),
+                extension_id: "resolved.git".into(),
                 topic: "git.status_changed".into(),
                 payload: client_api::ExtensionEventPayload::try_new(
                     serde_json::json!({"branch": "secret"}),
@@ -320,6 +336,7 @@ mod tests {
             sender,
             can_read_git: false,
             can_read_view: true,
+            git_extension: Some("resolved.git".into()),
         };
         assert!(sink.try_send(event));
         let received = receiver.try_recv().unwrap();
@@ -327,6 +344,33 @@ mod tests {
         assert!(
             matches!(received.body, EventBody::WorkspaceChanged { workspace_id: id } if id == workspace_id)
         );
+
+        // 解決した id 以外の拡張イベントは伏せない（id を変えた package でも動く）。
+        let (sender, mut receiver) = tokio::sync::mpsc::channel(1);
+        let sink = TokioEventSink {
+            sender,
+            can_read_git: false,
+            can_read_view: true,
+            git_extension: Some("resolved.git".into()),
+        };
+        assert!(
+            sink.try_send(EventEnvelope {
+                event_sequence: client_api::EventSequence::new(8),
+                body: EventBody::ExtensionEvent {
+                    workspace_id: workspace_id.clone(),
+                    extension_id: "other.git".into(),
+                    topic: "git.status_changed".into(),
+                    payload: client_api::ExtensionEventPayload::try_new(
+                        serde_json::json!({"branch": "secret"}),
+                    )
+                    .unwrap(),
+                },
+            })
+        );
+        assert!(matches!(
+            receiver.try_recv().unwrap().body,
+            EventBody::ExtensionEvent { .. }
+        ));
     }
 
     #[test]
@@ -346,6 +390,7 @@ mod tests {
             sender: sender.clone(),
             can_read_git: true,
             can_read_view: false,
+            git_extension: None,
         };
         assert!(redacting.try_send(event.clone()));
         let received = receiver.try_recv().unwrap();
@@ -366,6 +411,7 @@ mod tests {
             sender,
             can_read_git: true,
             can_read_view: true,
+            git_extension: None,
         };
         assert!(passing.try_send(event));
         let received = receiver.try_recv().unwrap();
