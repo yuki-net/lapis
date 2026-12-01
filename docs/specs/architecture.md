@@ -47,8 +47,8 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 - バンドル拡張は拡張ストア（目録）に表示されるが、取り外し（uninstall）はできない。更新は同梱 package の規則（`InstallPolicy::BundledUpgrade` による版の更新のみ）に限る。
 - バンドル拡張の UI 宣言（`extension.json` / `views.json` / `contributions.json`）は `host/bundled/<name>/` に置き、他の拡張と同じ拡張スキーマ・同じ登録経路で扱う。スキーマは変えない。
 - 対して Git のような切り離し可能な拡張は Host 非依存であり、Host はその拡張なしでも成立する（#446）。同梱（bundled）にはせず、`extensions/git/native/` の package（id `lapis.git`）として導入する。
-- #446 part 1 の暫定だった `host/adapters/git-host/`（crate `local-git-host`）と `host::git_port` の glue は part 2 で削除済み。さらに #491 で Host の橋渡し層と Host 側の Git 状態を削除した。Host は Git の型・状態・操作を知らず、Git UI の client 実装が `host.extensions.dispatch` と `extension.event` だけを使って Git 拡張（id `lapis.git`）と通信する（`docs/specs/remote.md` 参照）。`protocol/wire/client-api` に `git.*` の操作・DTO・event は無い。
-- #446 part 3 で git 拡張は native 拡張として package 化された（`extensions/git/native/`。git は fs / process を要するため wasm ではなく native とし、platform ごとの image をビルドする）。#491 で `workspace.git.read` / `workspace.git.write` は拡張 package の能力承認として扱い、`host` の `dispatch_extension` が `git.v1.*` 操作ごとに承認を確認する。実 git を使う統合テストは extensions route に置き、Host / Desktop の CI では実 git を実行しない。
+- #446 part 1 の暫定だった `host/adapters/git-host/`（crate `local-git-host`）と `host::git_port` の glue は part 2 で削除済み。さらに #491 で Host の橋渡し層と Host 側の Git 状態を削除した。Host は Git の型・状態・実行を持たず、Git UI の client 実装が `host.extensions.dispatch` と `extension.event` だけを使って Git 拡張（id `lapis.git`）と通信する（`docs/specs/remote.md` 参照）。`protocol/wire/client-api` に `git.*` の操作・DTO・event は無い。Host が知るのは、dispatch の capability 対応と、互換の `host.worktree_path` が使う worktree 応答の形だけである。
+- #446 part 3 で git 拡張は native 拡張として package 化された（`extensions/git/native/`。git は fs / process を要するため wasm ではなく native とし、platform ごとの image をビルドする）。#491 で `workspace.git.read` / `workspace.git.write` は拡張 package の能力承認と Session の capability の両方で確認し、`host` の `dispatch_extension` が `git.v1.*` 操作ごとに承認を確認する。`git.v1.action` は payload の action が read-only かで read / write を分ける。実 git を使う統合テストは extensions route に置き、Host / Desktop の CI では実 git を実行しない。
 - 理由: リモート接続において Terminal のセッション・PTY の寿命は Host の責務であるため、Terminal はコア機能として Host 内部に残す（#456）。
 
 ## 配置の判断

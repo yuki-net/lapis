@@ -251,6 +251,16 @@ fn git_dispatch_requires_the_session_capability() {
             payload: "{}".into(),
         })
     };
+    let dispatch_action = |action: &str| {
+        RequestBody::HostExtensionDispatch(HostExtensionDispatchRequest {
+            id: "lapis.git".into(),
+            operation: "git.v1.action".into(),
+            payload: serde_json::json!({
+                "request": { "action": { "action": action, "path": "note.txt" } },
+            })
+            .to_string(),
+        })
+    };
 
     // extensions.execute だけでは git の読み取りはできない。
     let (_executor_credential, executor) = grant(
@@ -284,6 +294,21 @@ fn git_dispatch_requires_the_session_capability() {
         matches!(passed, ResponseBody::Error(ref error)
             if error.detail.as_deref().is_some_and(|detail| !detail.contains("workspace.git.read"))),
         "能力を持つ Session は Session の関門を通過する: {passed:?}"
+    );
+
+    // read-only の action は read 承認だけで通る。
+    let diff = handle(&rt, &env, &reader, 4, dispatch_action("diff"));
+    assert!(
+        matches!(diff, ResponseBody::Error(ref error)
+            if error.detail.as_deref().is_some_and(|detail| !detail.contains("workspace.git.read"))),
+        "read-only action は read 承認で通過する: {diff:?}"
+    );
+    // 変更する action は write 承認を要求する。
+    let stage = handle(&rt, &env, &reader, 5, dispatch_action("stage"));
+    assert!(
+        matches!(stage, ResponseBody::Error(ref error)
+            if error.detail.as_deref().is_some_and(|detail| detail.contains("workspace.git.write"))),
+        "write 能力の無い Session は変更 action を dispatch できない: {stage:?}"
     );
 }
 

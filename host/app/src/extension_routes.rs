@@ -137,8 +137,7 @@ impl crate::HostInner {
         // git 拡張への git.v1.* 操作は拡張単位の能力承認を要する (#446 part 3)。
         // 承認済みの書き込み操作だけを「承認済みコマンド実行」として扱う。
         if enforce_approval
-            && let Some(capability) =
-                crate::extension_capabilities::required_capability(&request.operation)
+            && let Some(capability) = crate::extension_capabilities::required_capability(&request)
             && !self
                 .extensions
                 .operation_capability_granted(&request.id, capability)?
@@ -160,12 +159,11 @@ impl crate::HostInner {
             session: session.as_str().to_owned(),
             workspace: workspace.as_str().to_owned(),
         };
-        let result = host.dispatch_with_context(
-            &request.id,
-            &request.operation,
-            &request.payload,
-            &context,
-        )?;
+        let result = host
+            .dispatch_with_context(&request.id, &request.operation, &request.payload, &context)
+            .map_err(|message| public_git_error(&request, message))?;
+        // Client の open_worktree を含む全経路で、拡張が返した path を Host が検証する。
+        let result = self.validate_worktree_dispatch(&request, workspace, result)?;
         Ok(client_api::HostExtensionDispatchResponse {
             id: request.id.clone(),
             operation: request.operation.clone(),
@@ -206,6 +204,32 @@ impl crate::HostInner {
             .map(|(root, _)| root.clone())
     }
 
+    /// `git.v1.worktree` の応答を、呼び出し元を問わず Host で検証する。
+    fn validate_worktree_dispatch(
+        &self,
+        request: &client_api::HostExtensionDispatchRequest,
+        workspace: &client_api::WorkspaceId,
+        result: String,
+    ) -> Result<String, String> {
+        if request.operation != crate::extension_capabilities::WORKTREE_OPERATION {
+            return Ok(result);
+        }
+        let worktree_id = serde_json::from_str::<serde_json::Value>(&request.payload)
+            .ok()
+            .and_then(|value| value.get("worktree_id")?.as_str().map(str::to_owned))
+            .ok_or_else(|| "invalid worktree payload".to_owned())?;
+        let reply = serde_json::from_str::<serde_json::Value>(&result)
+            .ok()
+            .and_then(|value| value.get("worktree").cloned())
+            .and_then(|worktree| serde_json::from_value::<WorktreeReply>(worktree).ok())
+            .ok_or_else(|| "Git 拡張の応答が不正です".to_owned())?;
+        let workspace_root = self
+            .workspace_root(workspace)
+            .ok_or_else(|| "workspace not registered".to_owned())?;
+        validate_worktree(reply, &worktree_id, &workspace_root)?;
+        Ok(result)
+    }
+
     /// worktree 破棄の前に、対象 path が使われていないことを Host が確認する。
     /// path の解決は Host 内部で行い、拡張の read 承認には依存させない。
     fn reserve_worktree_discard(
@@ -230,6 +254,27 @@ impl crate::HostInner {
             root,
         }))
     }
+}
+
+/// Git 拡張のエラー詳細を Client へ出さず、kind から固定文言へ写す。
+///
+/// 詳細（絶対 path や git の出力）は Host のログだけに残す。
+fn public_git_error(request: &client_api::HostExtensionDispatchRequest, message: String) -> String {
+    if !request.operation.starts_with("git.v1.") {
+        return message;
+    }
+    eprintln!("Git 拡張のエラー ({}): {message}", request.operation);
+    let kind = serde_json::from_str::<serde_json::Value>(&message)
+        .ok()
+        .and_then(|value| value.get("kind")?.as_str().map(str::to_owned));
+    match kind.as_deref() {
+        Some("not_repository") => "Git リポジトリではありません",
+        Some("conflict") => "Git の操作が競合しています",
+        Some("invalid_output") => "Git 拡張の応答が不正です",
+        Some("forbidden") => "Git 操作が許可されていません",
+        _ => "Git 操作に失敗しました",
+    }
+    .to_owned()
 }
 
 impl BackendHost {
@@ -295,5 +340,29 @@ mod tests {
         let mut same = reply(&root, WorktreeState::Active);
         same.path = root.clone();
         assert!(validate_worktree(same, "task-1", &root).is_err());
+    }
+
+    #[test]
+    fn git_errors_are_reduced_to_fixed_messages() {
+        let request = client_api::HostExtensionDispatchRequest {
+            id: "lapis.git".to_owned(),
+            operation: "git.v1.status".to_owned(),
+            payload: "{}".to_owned(),
+        };
+        let message =
+            serde_json::json!({"kind": "io", "message": "fatal: /secret/repo"}).to_string();
+        let public = public_git_error(&request, message);
+        assert_eq!(public, "Git 操作に失敗しました");
+        assert!(!public.contains("/secret"));
+
+        let other = client_api::HostExtensionDispatchRequest {
+            id: "dev.example".to_owned(),
+            operation: "inspect".to_owned(),
+            payload: "{}".to_owned(),
+        };
+        assert_eq!(
+            public_git_error(&other, "other detail".to_owned()),
+            "other detail"
+        );
     }
 }
