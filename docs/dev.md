@@ -156,7 +156,7 @@ Task Manager などの表示名には exe に埋め込んだ Windows リソー�
 | dx（Hot Reload） | `apps/desktop/app/Dioxus.toml` |
 | cargo（`Run Desktop`、Host、`lapis-web`） | `protocol/types/app-identity` の定義を各 crate の `build.rs` が読む |
 
-表示名・実行ファイル名の定義元は `protocol/types/app-identity` である（[アプリの同一性と名称定義](specs/app-identity.md)）。dx は自前でリソースをリンクするため、`build.rs` は `DX_RUSTC` があるときは何もしない。dx は `apps/desktop/app/Dioxus.toml` から独立して表示名を埋め込むため、`cargo test -p app-identity` が `apps/desktop/app/Dioxus.toml` と Desktop の表示名の一致を検査する。Host の表示名は静的で、インスタンスごとの名前は Task Manager では表現できない。
+表示名・実行ファイル名の定義元は `protocol/types/app-identity` である（[アプリの同一性と名称定義](specs/app-identity.md)）。dx は自前でリソースをリンクするため、`build.rs` は `DX_RUSTC` があるときは何もしない。アイコンは `apps/desktop/app/Dioxus.toml` と同じ crate の `build.rs` の両方で指定する。dx は `apps/desktop/app/Dioxus.toml` から独立して表示名を埋め込むため、`cargo test -p app-identity` が `apps/desktop/app/Dioxus.toml` と Desktop の表示名の一致を検査する。Host の表示名は静的で、インスタンスごとの名前は Task Manager では表現できない。
 
 ## 検証
 

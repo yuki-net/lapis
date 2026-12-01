@@ -10,10 +10,10 @@ path依存で参照します。保守担当者が更新時に残す差分と削�
 
 | 差分 | 対象 | 必要性・削除条件 |
 | --- | --- | --- |
-| `tools/patches/gpui-0.2.2-external-inspector.patch` | element.rs / elements/div.rs / inspector.rs / view.rs / window.rs | 公式に外部表示、Tree取得、任意選択、Tree Hover、描画完了通知、Overlay差し替えが揃えば削除できる |
-| `tools/patches/gpui-0.2.2-windows.patch` | platform/windows/events.rs / directx_devices.rs | 移動・リサイズ中の描画/foreground処理と非client入力、DX Debug Layer opt-in。公式で同等動作を実機検証できるまで維持する |
-| `tools/patches/gpui-0.2.2-drag.patch` | app.rs / elements/div.rs / window.rs | 開始したボタンと別のMouseUpでactive dragを終了しない。公式で同等のドラッグ動作が保証されれば削除できる |
-| `tools/patches/gpui-0.2.2-zero-size-svg.patch` | elements/svg.rs / window.rs | 0 サイズの SVG でレンダラーを呼ばずログを出さない。公式で同等のガードが入れば削除できる |
+| `../../tools/patches/gpui-0.2.2-external-inspector.patch` | element.rs / elements/div.rs / inspector.rs / view.rs / window.rs | 公式に外部表示、Tree取得、任意選択、Tree Hover、描画完了通知、Overlay差し替えが揃えば削除できる |
+| `../../tools/patches/gpui-0.2.2-windows.patch` | platform/windows/events.rs / directx_devices.rs | 移動・リサイズ中の描画/foreground処理と非client入力、DX Debug Layer opt-in。公式で同等動作を実機検証できるまで維持する |
+| `../../tools/patches/gpui-0.2.2-drag.patch` | app.rs / elements/div.rs / window.rs | 開始したボタンと別のMouseUpでactive dragを終了しない。公式で同等のドラッグ動作が保証されれば削除できる |
+| `../../tools/patches/gpui-0.2.2-zero-size-svg.patch` | elements/svg.rs / window.rs | 0 サイズの SVG でレンダラーを呼ばずログを出さない。公式で同等のガードが入れば削除できる |
 
 - 対象ウィンドウ内へInspectorを描画しない外部表示モード
 - 共有するInspector Entityの取得
