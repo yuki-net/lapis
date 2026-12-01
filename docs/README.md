@@ -13,12 +13,28 @@
 | `docs/ci.md` | CI の検証一覧・ローカルでの回し方・検証の追加手順 |
 | `docs/releases.md` | 配布 package・署名付き manifest の生成／配置／検証と手動復旧手順 |
 | `sites/docs/` | 利用者が観測できる操作・設定・仕様。将来の公開サイト |
+| `tools/` | CI・lint・リリース・開発起動・vendor パッチなど、複数領域を支える運用ツール |
+| `assets/` | 複数の実行ファイルが共有する実行時アセット（Windows アイコン・翻訳） |
 | `docs/specs/` | 内部実装の契約・技術的制約・設計理由（タスク別の索引は [specs/README.md](specs/README.md)） |
 | 各領域の `README.md` | その領域だけの責務・背景・参照先 |
 | Issue・PR | 進行中の仕事、議論、時限的な設計判断 |
 | 必要になったときだけの検証資料 | 複雑な不具合の再現スクリプト・測定結果など |
 
 `docs/specs/` の「内部」は**サイトに掲載しない**という分類で、機密保管場所ではありません。このリポジトリは公開されているため、秘密情報や認証情報を置かないでください。
+
+## トップレベルの配置
+
+ルート直下は製品の領域と、複数領域で共有する資産だけに絞ります。開発・CI・リリースの道具は `tools/` に集約し、特定アプリ専用の設定はそのアプリの下へ置きます。
+
+| 場所 | 所有するもの |
+| --- | --- |
+| `apps/` / `workbench/` / `host/` / `protocol/` / `extensions/` | 製品の実装。状態の所有と依存方向は [architecture.md](specs/architecture.md) に従う |
+| `tools/` | 運用ツール。`ci/`（path routing・route・検査）、`lints/`（カタログ・baseline・fixture）、`release/`（配布 CLI と信頼鍵）、`patches/`（vendor パッチ）、`dev-session/`（開発起動ランチャー）、拡張の packaging |
+| `assets/` | 複数の実行ファイルが共有する実行時アセット。Windows アイコン（`lapis.ico`）と翻訳（`assets/locales/`） |
+| `docs/` | 内部向けの文書。`sites/docs/` の公開サイトとは読者と所有が異なるため統合しない（同じ仕様を複製しない） |
+| `sites/` | 公開できる静的サイト。サイトごとに `sites/<name>/` と CI route を持つ |
+
+アイコンと翻訳を `assets/` に残すのは、アイコンを Desktop・Host・Web・launcher が、翻訳を `protocol/types/localization` が埋め込み、どちらも単一アプリの所有物ではないためです。アプリ専用の設定（例: Desktop の Hot Reload 用 `apps/desktop/app/Dioxus.toml`）はアプリ側へ置きます。
 
 ## 文書に残すかの判断
 

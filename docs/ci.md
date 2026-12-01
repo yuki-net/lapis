@@ -4,16 +4,16 @@ CI で走る検証は、ローカルでも同じものが同じコマンドで�
 
 ## 何が正本か
 
-- `scripts/ci/routes/<route>.py`（1 route 1 ファイル）が route の検証内容の正本。OS ごとの差分 step は `scripts/ci/routes/platforms/<route>_<os>.py` に置くだけで効く。
-- `scripts/ci/paths.py` が変更 path → route の対応の正本。`scripts/ci/plan.py` が両者を route × OS の matrix にし、`scripts/ci/run.py` が 1 route をローカル / GitHub 共通で実行する。
+- `tools/ci/routes/<route>.py`（1 route 1 ファイル）が route の検証内容の正本。OS ごとの差分 step は `tools/ci/routes/platforms/<route>_<os>.py` に置くだけで効く。
+- `tools/ci/paths.py` が変更 path → route の対応の正本。`tools/ci/plan.py` が両者を route × OS の matrix にし、`tools/ci/run.py` が 1 route をローカル / GitHub 共通で実行する。
 - `.github/workflows/ci.yml` は `plan` / `ci`（matrix）/ `policy` / `gate` の 4 job だけを持ち、step は書かない。検証を追加するときは route ファイルを、path の振り分けを変えるときは `paths.py` を編集する（`plan.py` のテストが YAML への直書きを検出して落とす）。
-- `lints/` はルールのカタログ・baseline・fixture（1 ルール = 1 ファイル）。`scripts/ci/test_catalog.py` が三者一致と fixture の発火を検査する。
+- `tools/lints/` はルールのカタログ・baseline・fixture（1 ルール = 1 ファイル）。`tools/ci/test_catalog.py` が三者一致と fixture の発火を検査する。
 
 ## route と OS の決め方
 
 - ファイル名・route key・`name` に OS は書かない。走らせる OS は `Route.runs_on` が持ち、GitHub の job 名はそこから組み立てる。`runs_on` に無い OS では job 自体が生まれず、**skip で緑にならない**。
-- `runs_on` に無い OS の step が要るときは `platforms/<route>_<os>.py` に `STEPS` を置くだけ（route ファイルは編集しない）。`python -m scripts.ci.run --list` の `platform` 列で読み込みを確認できる。
-- runner を絞るときは `python -m scripts.ci.plan --only-os linux`。route 定義も ci.yml も変えずに済む。
+- `runs_on` に無い OS の step が要るときは `platforms/<route>_<os>.py` に `STEPS` を置くだけ（route ファイルは編集しない）。`python -m tools.ci.run --list` の `platform` 列で読み込みを確認できる。
+- runner を絞るときは `python -m tools.ci.plan --only-os linux`。route 定義も ci.yml も変えずに済む。
 - `format` と `lint` は path 規則ではなく、Rust を含む route が選ばれたら自動で足す（`plan.py`）。領域ごとに重複させない。
 
 ## どの範囲を見るか（plan / watch のモード）
@@ -28,7 +28,7 @@ CI で走る検証は、ローカルでも同じものが同じコマンドで�
 
 - three-dot なのは、base 側にしか無いコミットを「削除」と誤認しないため。未コミットには `git diff HEAD` に加えて `ls-files --others` を含める。
 - `--reason` で選択理由を出せる。base が解決できない（浅い clone、CI 外）場合は全 route に倒す。**取りこぼすより回しすぎる方を選ぶ**。
-- **CI 定義（`scripts/ci/`、`scripts/check.py`、`.github/workflows/`）の変更は全 route**。どの route が壊れたか分からないため。
+- **CI 定義（`tools/ci/`、`tools/check.py`、`.github/workflows/`）の変更は全 route**。どの route が壊れたか分からないため。
 
 ## step 単位の skip（`Step.paths`）
 
@@ -46,8 +46,8 @@ route が選ばれても、その中の step が変更 path に無関係なこ�
 
 ## 保護パス（policy）
 
-`lints/`・`AGENTS.md`・`.github/`・`scripts/check*.py`・`scripts/ci/`・`clippy.toml` などの**保護パス**を PR が変更したら、`Policy` チェックが **notice と job summary で通知**する。
-このチェックは失敗しない。**マージのゲートは CODEOWNERS**（`@yuki-net/reviews`）で、保護パスを変更する PR は `reviews` の承認が必要。ラベル・コメントによる免除は無い（AI と人間が同じアカウントのため）。`Gate` は policy に依存しない。ローカルでは `python -m scripts.ci.policy --base origin/develop` で確認できる（notice を出しても終了コードは 0）。
+`tools/lints/`・`AGENTS.md`・`.github/`・`tools/check*.py`・`tools/ci/`・`clippy.toml` などの**保護パス**を PR が変更したら、`Policy` チェックが **notice と job summary で通知**する。
+このチェックは失敗しない。**マージのゲートは CODEOWNERS**（`@yuki-net/reviews`）で、保護パスを変更する PR は `reviews` の承認が必要。ラベル・コメントによる免除は無い（AI と人間が同じアカウントのため）。`Gate` は policy に依存しない。ローカルでは `python -m tools.ci.policy --base origin/develop` で確認できる（notice を出しても終了コードは 0）。
 
 ## サイト（sites/）
 
@@ -56,12 +56,12 @@ route が選ばれても、その中の step が変更 path に無関係なこ�
 ## ローカルで回す（入口）
 
 ```powershell
-python -m scripts.ci.run --list                  # route / runs_on / 前提を確認
-python -m scripts.ci.run <route>                # route 全体（--step / --os / --json / --base も使える）
-python -m scripts.ci.watch                      # PR の差分 + 未コミットを GitHub と同じ並列で
-python -m scripts.ci.plan --selected --reason    # 選択 route と理由だけ表示
-python -m scripts.ci.measure <route>             # step 別の所要時間
-python scripts/check.py <surface> [stage]        # repository / rust_core / host / desktop の検証（CI と同じ入口）
+python -m tools.ci.run --list                  # route / runs_on / 前提を確認
+python -m tools.ci.run <route>                # route 全体（--step / --os / --json / --base も使える）
+python -m tools.ci.watch                      # PR の差分 + 未コミットを GitHub と同じ並列で
+python -m tools.ci.plan --selected --reason    # 選択 route と理由だけ表示
+python -m tools.ci.measure <route>             # step 別の所要時間
+python tools/check.py <surface> [stage]        # repository / rust_core / host / desktop の検証（CI と同じ入口）
 ```
 
 - 成功した step の出力は捨て、失敗した step だけ末尾 40 行を表示する。全文は `.ci/logs/<route>/<step>.log`、状態は `.ci/state/<job>.json` に残る。`--json` は成否だけの機械向け出力。
@@ -74,9 +74,9 @@ job 名は matrix の `name`、失敗の注釈は `::error file=...,line=...`、
 
 ## 検証を追加するとき
 
-1. `scripts/ci/routes/<route>.py` の `Route.steps` に `Step` を足す（step は shell 文字列ではなく argv で書く。`&&` に頼ると失敗検出が抜ける）
+1. `tools/ci/routes/<route>.py` の `Route.steps` に `Step` を足す（step は shell 文字列ではなく argv で書く。`&&` に頼ると失敗検出が抜ける）
 2. 必要なら `Route` の前提（`rust` / `node` / ...）を埋める。OS 固有なら `platforms/<route>_<os>.py` に `STEPS` を置く
-3. 新しい path を検証対象にするなら `scripts/ci/paths.py` の `PATH_RULES` も更新する
-4. `python -m scripts.ci.run <route> --step <新しい step 名>` でローカル確認
+3. 新しい path を検証対象にするなら `tools/ci/paths.py` の `PATH_RULES` も更新する
+4. `python -m tools.ci.run <route> --step <新しい step 名>` でローカル確認
 
 route 自体を追加するときは、`routes/<new>.py` に `Route`（`runs_on` 必須）を書き、`routes/__init__.py` の import と `ORDER`、`paths.py` の `PATH_RULES` に足す。

@@ -59,7 +59,7 @@ $env:LAPIS_HOST_FILE = "target/dev-desktop/desktop.json"; cargo dev
 
 `cargo dev` と Hot Reload は、ローカル Host 用の同梱拡張をビルドし、開発専用鍵で署名します。公開鍵は指定した Host の信頼済み鍵一覧に追加し、既存の鍵は保持します。既に稼働中の Host はそのまま再利用するため、同梱拡張の変更は Host の再起動後に読み込まれます。開発時は同じ署名者の同一版も内容が変われば更新し、有効・無効の設定を維持します。Terminal が要求するプロセス権限は拡張の設定から許可します。
 
-Run は Windows の Job Object で、その Run が起動した process をまとめて管理します。Stop は Run が起動した process だけを終了し、他の Run や既存の Host には影響しません。`cargo dev` や製品の通常起動では Desktop を閉じても Local Host は残るため、残した場合はログの `Desktop session:` の名前を使って `powershell -NoProfile -File scripts/stop_dev_host.ps1 -Session <session名>` で停止します。
+Run は Windows の Job Object で、その Run が起動した process をまとめて管理します。Stop は Run が起動した process だけを終了し、他の Run や既存の Host には影響しません。`cargo dev` や製品の通常起動では Desktop を閉じても Local Host は残るため、残した場合はログの `Desktop session:` の名前を使って `powershell -NoProfile -File tools/stop_dev_host.ps1 -Session <session名>` で停止します。
 
 Hot Reload は次を守ります。
 
@@ -153,20 +153,20 @@ Task Manager などの表示名には exe に埋め込んだ Windows リソー�
 
 | ビルド | 設定場所 |
 | --- | --- |
-| dx（Hot Reload） | `Dioxus.toml` |
+| dx（Hot Reload） | `apps/desktop/app/Dioxus.toml` |
 | cargo（`Run Desktop`、Host、`lapis-web`） | `protocol/types/app-identity` の定義を各 crate の `build.rs` が読む |
 
-表示名・実行ファイル名の定義元は `protocol/types/app-identity` である（[アプリの同一性と名称定義](specs/app-identity.md)）。dx は自前でリソースをリンクするため、`build.rs` は `DX_RUSTC` があるときは何もしない。dx は `Dioxus.toml` から独立して表示名を埋め込むため、`cargo test -p app-identity` が `Dioxus.toml` と Desktop の表示名の一致を検査する。Host の表示名は静的で、インスタンスごとの名前は Task Manager では表現できない。
+表示名・実行ファイル名の定義元は `protocol/types/app-identity` である（[アプリの同一性と名称定義](specs/app-identity.md)）。dx は自前でリソースをリンクするため、`build.rs` は `DX_RUSTC` があるときは何もしない。アイコンは `apps/desktop/app/Dioxus.toml` と同じ crate の `build.rs` の両方で指定する。dx は `apps/desktop/app/Dioxus.toml` から独立して表示名を埋め込むため、`cargo test -p app-identity` が `apps/desktop/app/Dioxus.toml` と Desktop の表示名の一致を検査する。Host の表示名は静的で、インスタンスごとの名前は Task Manager では表現できない。
 
 ## 検証
 
 | 対象 | コマンド |
 | --- | --- |
-| Desktop | `python scripts/check.py desktop` |
-| Host | `python scripts/check.py host` |
-| 全体とアーキテクチャ | `python scripts/check.py repository architecture` |
+| Desktop | `python tools/check.py desktop` |
+| Host | `python tools/check.py host` |
+| 全体とアーキテクチャ | `python tools/check.py repository architecture` |
 | Web のビルド | `cd apps\web; npm run build` |
 | Host と Web の結合 | `cargo build -p host -p lapis-web` → `cargo test -p host --test quic` |
-| launcher と Hot Reload | `python -m unittest discover -s scripts -p test_dev_session.py` |
+| launcher と Hot Reload | `python -m unittest discover -s tools -p test_dev_session.py` |
 | 更新 launcher の適用と起動 | `cargo test -p lapis-launcher` |
 | アプリ側の更新（download・検証・staging・同意） | `cargo test -p lapis` |

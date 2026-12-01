@@ -94,7 +94,7 @@ pub struct ApplyOptions {
 
 /// 信頼済み公開鍵 registry を持つ検証器。
 ///
-/// 信頼の起点は repository の `release/trusted-keys.json` だけである。配布物に含めた
+/// 信頼の起点は repository の `tools/release/trusted-keys.json` だけである。配布物に含めた
 /// 公開鍵を信頼の起点にしない。launcher は build 時に registry を埋め込む。
 pub struct Verifier {
     keys: manifest::TrustedKeys,
@@ -201,7 +201,7 @@ pub struct ManifestInfo {
     pub assets: Vec<(String, String)>,
 }
 
-/// 配布物の platform 名。`scripts/release` の platform 名と揃える。
+/// 配布物の platform 名。`tools/release` の platform 名と揃える。
 pub fn platform_name() -> Option<String> {
     let os = match std::env::consts::OS {
         "windows" => "windows",

@@ -6,14 +6,14 @@
 # AI だけでは保護パスをマージできない。
 
 # lint 基盤・規約
-/lints/                                @yuki-net/reviews
+/tools/lints/                          @yuki-net/reviews
 /AGENTS.md                             @yuki-net/reviews
 
 # CI・検査
 /.github/                              @yuki-net/reviews
-/scripts/ci/                           @yuki-net/reviews
-/scripts/check*.py                     @yuki-net/reviews
-/scripts/architecture-exceptions.json  @yuki-net/reviews
+/tools/ci/                             @yuki-net/reviews
+/tools/check*.py                       @yuki-net/reviews
+/tools/architecture-exceptions.json    @yuki-net/reviews
 
 # 依存・toolchain
 /Cargo.toml                            @yuki-net/reviews
@@ -24,7 +24,7 @@
 
 # 公開契約・リリース
 /protocol/                             @yuki-net/reviews
-/release/                              @yuki-net/reviews
+/tools/release/                        @yuki-net/reviews
 
 # OSS ポリシー
 /LICENSE                               @yuki-net/reviews

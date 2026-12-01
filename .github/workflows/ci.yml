@@ -21,12 +21,12 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # job 定義は scripts/ci/routes/ が正本。ここは実行の器だけ。
+  # job 定義は tools/ci/routes/ が正本。ここは実行の器だけ。
   PYTHON_VERSION: "3.12"
 
 jobs:
   # 変更 path から実行すべき route を決める。routing の判定は
-  # scripts/ci/plan.py -> scripts/ci/paths.py。
+  # tools/ci/plan.py -> tools/ci/paths.py。
   plan:
     name: Plan
     runs-on: ubuntu-latest
@@ -57,12 +57,12 @@ jobs:
             scope=(--prefer-os linux)
           fi
           # base が解決できない場合 plan.py が全 route を選び、理由を stderr に出す。
-          python -m scripts.ci.plan --github-outputs --reason \
+          python -m tools.ci.plan --github-outputs --reason \
             --base "${BASE_SHA:-invalid}" "${scope[@]}" >> "$GITHUB_OUTPUT"
           echo "### Selected routes" >> "$GITHUB_STEP_SUMMARY"
-          echo '`'"$(python -m scripts.ci.plan --selected --base "${BASE_SHA:-invalid}" "${scope[@]}")"'`' >> "$GITHUB_STEP_SUMMARY"
+          echo '`'"$(python -m tools.ci.plan --selected --base "${BASE_SHA:-invalid}" "${scope[@]}")"'`' >> "$GITHUB_STEP_SUMMARY"
 
-  # 実際の検証。step 列は scripts/ci/routes/ が持ち、ここは matrix を
+  # 実際の検証。step 列は tools/ci/routes/ が持ち、ここは matrix を
   # 展開して run.py に委譲するだけ。
   ci:
     name: ${{ matrix.route.name }}
@@ -131,9 +131,9 @@ jobs:
           # run.py の Step.paths 判定に使う。workflow_dispatch では空になり、
           # 全 step を実行する（full と同じ挙動）。
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: python -m scripts.ci.run ${{ matrix.route.job }} --no-prerequisite-check --os ${{ matrix.route.os }}
+        run: python -m tools.ci.run ${{ matrix.route.job }} --no-prerequisite-check --os ${{ matrix.route.os }}
 
-  # 保護パス（lints/・CI 定義）の変更を検出する。path routing ではなく PR 全体の
+  # 保護パス（tools/lints/・CI 定義）の変更を検出する。path routing ではなく PR 全体の
   # 性質なので route にせず、PR のときだけ独立した job として走らせる。
   # 変更があれば無条件で失敗し、人間が admin でマージする（ラベル免除は無い）。
   policy:
@@ -151,7 +151,7 @@ jobs:
       - name: Check protected paths
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: python -m scripts.ci.policy --base "$BASE_SHA"
+        run: python -m tools.ci.policy --base "$BASE_SHA"
 
   gate:
     name: Gate
@@ -168,4 +168,4 @@ jobs:
           SELECTED_ROUTES: ${{ needs.plan.outputs.selected }}
           SELECTED_COUNT: ${{ needs.plan.outputs.count }}
           NEEDS_JSON: ${{ toJSON(needs) }}
-        run: python -m scripts.ci.gate
+        run: python -m tools.ci.gate

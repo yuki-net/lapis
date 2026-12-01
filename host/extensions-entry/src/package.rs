@@ -287,7 +287,7 @@ impl From<crate::InvalidExtensionPackageId> for PackageError {
 ///
 /// 信頼済み公開鍵と、Host が提供する契約の版を所有する。Host は
 /// [`ExtensionLoader::repository`] を使い、信頼の起点を repository の
-/// `release/trusted-keys.json` だけに保つ。
+/// `tools/release/trusted-keys.json` だけに保つ。
 pub struct ExtensionLoader {
     keys: TrustedKeys,
     contracts: HostContracts,

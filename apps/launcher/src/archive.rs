@@ -1,6 +1,6 @@
 //! package (zip) の展開と、展開済み file の照合。
 //!
-//! layout の規則は `scripts/release/layout.py` と同じものを使う。zip member の絶対パス、
+//! layout の規則は `tools/release/layout.py` と同じものを使う。zip member の絶対パス、
 //! `..`、drive 指定、`\`、layout の予約名を拒否する。
 
 use std::collections::BTreeMap;

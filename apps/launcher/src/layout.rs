@@ -1,6 +1,6 @@
 //! インストール layout と、staging 済み package の適用。
 //!
-//! 定数と規則は `scripts/release/layout.py` と同じものを使う。launcher は version の
+//! 定数と規則は `tools/release/layout.py` と同じものを使う。launcher は version の
 //! 探索や保持数を独自に決めない。pointer が壊れている場合は何も展開せずに停止し、
 //! 勝手に作り直さない。
 
@@ -511,7 +511,7 @@ pub(crate) fn app_executable(root: &Path, version: &str) -> Result<PathBuf> {
 
 /// `versions/<version>/` の manifest が pointer の version と一致するか。
 ///
-/// 起動のたびに全 package を hash しない。展開内容の照合は `python -m scripts.release
+/// 起動のたびに全 package を hash しない。展開内容の照合は `python -m tools.release
 /// verify --source <install root>` が行う。
 pub(crate) fn installed_version_matches(root: &Path, version: &str) -> Result<bool> {
     let directory = version_dir(root, version)?;
