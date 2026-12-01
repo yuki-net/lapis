@@ -178,11 +178,15 @@ impl DesktopRoot {
         let initial_locale = services.settings.settings().locale();
         let document_connection = Some(session.document_connection());
         let initial_workspace = session.workspace_id().cloned();
+        let git_session = features::git::GitSession::new(std::sync::Arc::new(
+            features::git::ExtensionGit::new("lapis.git", services.git.clone()),
+        ));
+        let worktree_environments = git_session.worktree_environments();
         #[cfg_attr(target_family = "wasm", allow(unused_mut))]
         let mut document_client = DocumentClient::new(
             session,
             services.conversation,
-            services.git.backend(),
+            worktree_environments,
             session_view.clone(),
         );
         #[cfg(not(target_family = "wasm"))]
@@ -208,7 +212,7 @@ impl DesktopRoot {
         let editor =
             cx.new(|cx| Editor::new_with_subscription(worker.clone(), document_connection, cx));
         let files = cx.new(|_| FilesFeature::new());
-        let git = cx.new(|cx| GitFeature::new(services.git, cx));
+        let git = cx.new(|cx| GitFeature::new(git_session, cx));
         let changes = cx.new(|cx| ChangesFeature::new(git.clone(), cx));
         let resources =
             cx.new(|_| ResourceManagerFeature::new(process_worker, initial_workspace.clone()));

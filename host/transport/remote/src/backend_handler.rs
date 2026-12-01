@@ -50,9 +50,6 @@ impl RemoteRequestHandler for BackendRemoteHandler {
         let session = BackendSession::new(grant.session_id().clone(), session_workspace)
             .with_user_workspace_listing(may_switch);
         let opens_workspace = matches!(&request.body, RequestBody::WorkspaceConnect(_));
-        let can_read_git = grant.capabilities().contains(
-            &client_api::CapabilityId::try_new("workspace.git.read").expect("valid capability"),
-        );
         // view state 共有の購読と同じく、読取りには workspace.sync を要求する。
         let can_read_view = grant.capabilities().contains(
             &client_api::CapabilityId::try_new(client_api::capability::WORKSPACE_SYNC)
@@ -65,7 +62,6 @@ impl RemoteRequestHandler for BackendRemoteHandler {
                 (
                     Arc::new(TokioEventSink {
                         sender,
-                        can_read_git,
                         can_read_view,
                     }) as Arc<dyn BackendEventSink>,
                     receiver,
@@ -78,12 +74,7 @@ impl RemoteRequestHandler for BackendRemoteHandler {
             })
             .await;
             match dispatched {
-                Ok(Ok(mut response)) => {
-                    if !can_read_git
-                        && let ResponseBody::SnapshotResync(snapshot) = &mut response.body
-                    {
-                        snapshot.snapshot.git_repositories.clear();
-                    }
+                Ok(Ok(response)) => {
                     if matches!(&response.body, ResponseBody::WorkspaceConnect(_))
                         && let Some((_, receiver)) = receiver
                     {
@@ -125,21 +116,11 @@ impl RemoteRequestHandler for BackendRemoteHandler {
 
 struct TokioEventSink {
     sender: tokio::sync::mpsc::Sender<EventEnvelope>,
-    can_read_git: bool,
     can_read_view: bool,
 }
 
 impl BackendEventSink for TokioEventSink {
     fn try_send(&self, mut event: EventEnvelope) -> bool {
-        if !self.can_read_git
-            && let client_api::EventBody::GitStatusChanged { workspace_id, .. }
-            | client_api::EventBody::GitRepositoriesChanged { workspace_id }
-            | client_api::EventBody::GitWorktreesChanged { workspace_id } = &event.body
-        {
-            event.body = client_api::EventBody::WorkspaceChanged {
-                workspace_id: workspace_id.clone(),
-            };
-        }
         // 配信自体を止めると event 連番が欠番になり Client が切断するため、
         // 権限が無い Session にも連番を保ったまま内容だけを伏せた event を送る。
         if !self.can_read_view
@@ -175,7 +156,7 @@ mod tests {
     use backend_state::{
         BackendState, WorkspaceEntry, WorkspaceFileBackend, WorkspaceRegistration,
     };
-    use client_api::{CapabilityId, WorkspaceOperation as Operation, WorkspaceOperationRequest};
+    use client_api::CapabilityId;
     use client_api::{
         CapabilitySet, DocumentCreateRequest, DocumentEncoding, EventBody, RequestBody, RequestId,
         ResponseBody, SessionId, SnapshotReason, SnapshotRequest, WorkspaceConnectRequest,
@@ -183,7 +164,6 @@ mod tests {
         WorkspaceViewSubscribeRequest, WorkspaceViewUpdateRequest,
     };
     use document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
-    use editor_core::TaskId;
 
     use super::*;
 
@@ -301,111 +281,6 @@ mod tests {
         assert!(matches!(disconnected.body, ResponseBody::Error(_)));
     }
 
-    fn operation(workspace_id: &WorkspaceId, operation: Operation) -> RequestBody {
-        RequestBody::WorkspaceExecute(WorkspaceOperationRequest {
-            workspace_id: workspace_id.clone(),
-            operation,
-        })
-    }
-
-    fn grant(capabilities: &[&str]) -> SessionGrant {
-        SessionGrant::from_authenticated(
-            SessionId::try_new("remote-1").unwrap(),
-            WorkspaceId::try_new("workspace-1").unwrap(),
-            CapabilitySet::try_new(
-                capabilities
-                    .iter()
-                    .map(|value| CapabilityId::try_new(*value).unwrap()),
-            )
-            .unwrap(),
-        )
-    }
-
-    #[test]
-    fn workspace_execute_grants_separate_git_capabilities() {
-        let workspace_id = WorkspaceId::try_new("workspace-1").unwrap();
-        let task_id = TaskId::new("task-1");
-        let path = WorkspaceRelativePath::parse("note.txt").unwrap();
-        let capabilities = ["workspace.git.read", "workspace.git.write"];
-        let operations = [
-            (Operation::GitStatus { worktree: None }, capabilities[0]),
-            (
-                Operation::GitDiff {
-                    path: path.clone(),
-                    worktree: None,
-                },
-                capabilities[0],
-            ),
-            (Operation::Worktrees, capabilities[0]),
-            (Operation::CreateWorktree, capabilities[1]),
-            (
-                Operation::ImportFile {
-                    worktree_id: task_id.clone(),
-                    path,
-                },
-                capabilities[1],
-            ),
-            (
-                Operation::DiscardWorktree {
-                    worktree_id: task_id,
-                },
-                capabilities[1],
-            ),
-        ];
-        for (command, expected) in operations {
-            let request = operation(&workspace_id, command);
-            assert_eq!(
-                grant(&[]).require_request(&request),
-                Err(crate::AuthorizationError::CapabilityDenied(expected.into()))
-            );
-            for capability in capabilities {
-                let result = grant(&[capability]).require_request(&request);
-                if capability == expected {
-                    assert_eq!(result, Ok(()));
-                } else {
-                    assert_eq!(
-                        result,
-                        Err(crate::AuthorizationError::CapabilityDenied(expected.into()))
-                    );
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn git_events_are_redacted_without_git_read_capability() {
-        let (sender, mut receiver) = tokio::sync::mpsc::channel(1);
-        let sink = TokioEventSink {
-            sender,
-            can_read_git: false,
-            can_read_view: true,
-        };
-        let workspace_id = WorkspaceId::try_new("workspace").unwrap();
-        let event = EventEnvelope {
-            event_sequence: client_api::EventSequence::new(7),
-            body: EventBody::GitStatusChanged {
-                workspace_id: workspace_id.clone(),
-                repository: client_api::git::GitRepositoryStatus {
-                    repository_id: "path:private".into(),
-                    status: client_api::git::GitSnapshot {
-                        workspace_id: editor_core::WorkspaceId::new("workspace"),
-                        worktree_id: None,
-                        revision: 1,
-                        branch: "secret".into(),
-                        head: String::new(),
-                        files: vec![],
-                    },
-                },
-            },
-        };
-        assert!(sink.try_send(event));
-        let received = receiver.try_recv().unwrap();
-        assert_eq!(received.event_sequence.value(), 7);
-        assert!(
-            matches!(received.body, EventBody::WorkspaceChanged { workspace_id: id } if id == workspace_id)
-        );
-    }
-
     #[test]
     fn view_events_are_redacted_without_workspace_sync_capability() {
         let (sender, mut receiver) = tokio::sync::mpsc::channel(2);
@@ -421,7 +296,6 @@ mod tests {
 
         let redacting = TokioEventSink {
             sender: sender.clone(),
-            can_read_git: true,
             can_read_view: false,
         };
         assert!(redacting.try_send(event.clone()));
@@ -441,7 +315,6 @@ mod tests {
 
         let passing = TokioEventSink {
             sender,
-            can_read_git: true,
             can_read_view: true,
         };
         assert!(passing.try_send(event));

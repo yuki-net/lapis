@@ -8,7 +8,7 @@ license.workspace = true
 [dependencies]
 app-identity = { path = "../../../protocol/types/app-identity" }
 editor-core = { path = "../../../protocol/types/editor-core" }
-git = { path = "../../../protocol/types/git" }
+git = { package = "git-contract", path = "../contract" }
 local-fs = { path = "../../../host/adapters/fs" }
 notify = "8.2.0"
 serde_json.workspace = true

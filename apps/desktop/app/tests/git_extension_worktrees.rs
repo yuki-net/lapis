@@ -16,6 +16,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use terminal_state::TerminalSession;
 
+mod git_host_support;
+
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use ed25519_dalek::{Signer as _, SigningKey};
 use sha2::Digest as _;
@@ -67,7 +69,6 @@ fn write_git_package(directory: &Path, image: &[u8], key: &SigningKey) -> PathBu
             {"contract": "lapis.extension.lifecycle", "minimum": "1.0.0", "maximum": "1.0.0"},
             {"contract": "lapis.extension.dispatch", "minimum": "1.0.0", "maximum": "1.0.0"},
             {"contract": "lapis.extension.native-abi", "minimum": "1.0.0", "maximum": "1.0.0"},
-            {"contract": "lapis.git", "minimum": "1.0.0", "maximum": "1.0.0"},
         ],
         "capabilities": [
             {"id": "workspace.git.read", "version": "1.0.0"},
@@ -107,7 +108,13 @@ fn write_git_package(directory: &Path, image: &[u8], key: &SigningKey) -> PathBu
 
 /// git 拡張を導入・有効化し、両方の git 能力を承認した状態で起動した Host を返す。
 fn git_extension_host() -> Option<(tempfile::TempDir, BackendHost)> {
-    let (dll, _worker) = fixture()?;
+    let (dll, _worker) = match fixture() {
+        Some(fixture) => fixture,
+        None => {
+            eprintln!("skip: git extension fixture is not available");
+            return None;
+        }
+    };
     let image = std::fs::read(&dll).ok()?;
     let state = tempfile::tempdir().ok()?;
     let key = SigningKey::from_bytes(&[42; 32]);
@@ -125,11 +132,8 @@ fn git_extension_host() -> Option<(tempfile::TempDir, BackendHost)> {
     let package = write_git_package(state.path(), &image, &key);
     let installer =
         BackendHost::start_development_with_state_directory(state.path().to_owned()).ok()?;
-    installer
-        .install_extension(&package, true)
-        .ok()?
-        .is_installed()
-        .then_some(())?;
+    let outcome = installer.install_extension(&package, true).ok()?;
+    assert!(outcome.is_installed(), "install outcome: {outcome:?}");
     drop(installer);
 
     let host = BackendHost::start_development_with_state_directory(state.path().to_owned()).ok()?;
@@ -231,15 +235,17 @@ fn unused_worktree_can_be_removed_after_switching_back_and_catalog_save_must_suc
         fail: Default::default(),
     });
     let mut tasks = ConversationSession::new(repository.clone(), editor.snapshot());
-    let connection = host.git();
+    let session = git_host_support::git_session(&host);
+    let connection = session.backend();
+    let environments = session.worktree_environments();
     let workspace = editor.workspace_id().unwrap().clone();
     let tree = connection.create_worktree(&workspace).unwrap().worktree_id;
     let path = connection.open_worktree(&workspace, &tree).unwrap();
     tasks
-        .set_worktree(&mut editor, connection.as_ref(), Some(&tree))
+        .set_worktree(&mut editor, environments.as_ref(), Some(&tree))
         .unwrap();
     tasks
-        .set_worktree(&mut editor, connection.as_ref(), None)
+        .set_worktree(&mut editor, environments.as_ref(), None)
         .unwrap();
     assert_eq!(tasks.active_record().unwrap().parked_sources.len(), 1);
     repository
@@ -247,7 +253,7 @@ fn unused_worktree_can_be_removed_after_switching_back_and_catalog_save_must_suc
         .store(true, std::sync::atomic::Ordering::SeqCst);
     assert!(
         tasks
-            .discard_worktree(&mut editor, connection.as_ref(), &tree)
+            .discard_worktree(&mut editor, environments.as_ref(), &tree)
             .is_err()
     );
     assert!(path.is_dir());
@@ -258,7 +264,7 @@ fn unused_worktree_can_be_removed_after_switching_back_and_catalog_save_must_suc
     std::fs::write(path.join("untracked.txt"), "keep").unwrap();
     assert!(
         tasks
-            .discard_worktree(&mut editor, connection.as_ref(), &tree)
+            .discard_worktree(&mut editor, environments.as_ref(), &tree)
             .is_err()
     );
     assert!(path.is_dir());
@@ -267,7 +273,7 @@ fn unused_worktree_can_be_removed_after_switching_back_and_catalog_save_must_suc
     assert_eq!(restored.active_record().unwrap().parked_sources.len(), 1);
     std::fs::remove_file(path.join("untracked.txt")).unwrap();
     tasks
-        .discard_worktree(&mut editor, connection.as_ref(), &tree)
+        .discard_worktree(&mut editor, environments.as_ref(), &tree)
         .unwrap();
     assert!(!path.exists());
     assert!(tasks.active_record().unwrap().parked_sources.is_empty());
@@ -361,7 +367,9 @@ fn conversation_worktree_roundtrip_preserves_drafts_terminals_and_source_identit
     let task = tasks
         .create_conversation(&mut editor, &project, primary.clone(), Some(sub.clone()))
         .unwrap();
-    let connection = host.git();
+    let session = git_host_support::git_session(&host);
+    let connection = session.backend();
+    let environments = session.worktree_environments();
     let trees = connection
         .worktrees(editor.workspace_id().unwrap())
         .unwrap();
@@ -376,7 +384,7 @@ fn conversation_worktree_roundtrip_preserves_drafts_terminals_and_source_identit
         .capture(&mut editor, Default::default(), terminal.terminals())
         .unwrap();
     tasks
-        .set_worktree(&mut editor, connection.as_ref(), Some(&tree))
+        .set_worktree(&mut editor, environments.as_ref(), Some(&tree))
         .unwrap();
     assert_eq!(editor.workspace_root(), Some(tree_path.as_path()));
     assert_eq!(tasks.active_id(), &task);
@@ -389,7 +397,7 @@ fn conversation_worktree_roundtrip_preserves_drafts_terminals_and_source_identit
     tasks.switch_source(&mut editor, SourceRole::Sub).unwrap();
     assert!(
         tasks
-            .set_worktree(&mut editor, connection.as_ref(), Some(&tree))
+            .set_worktree(&mut editor, environments.as_ref(), Some(&tree))
             .is_err()
     );
     assert_eq!(editor.workspace_root(), Some(sub.as_path()));
@@ -398,7 +406,7 @@ fn conversation_worktree_roundtrip_preserves_drafts_terminals_and_source_identit
         .unwrap();
     assert_eq!(editor.active_text().unwrap(), "worktree draft");
     tasks
-        .set_worktree(&mut editor, connection.as_ref(), None)
+        .set_worktree(&mut editor, environments.as_ref(), None)
         .unwrap();
     assert_eq!(editor.active_document_id(), primary_document.as_ref());
     assert_eq!(editor.active_text().unwrap(), "primary draft");
@@ -406,7 +414,7 @@ fn conversation_worktree_roundtrip_preserves_drafts_terminals_and_source_identit
     let saved = tasks.active_record().unwrap().clone();
     assert!(
         tasks
-            .discard_worktree(&mut editor, connection.as_ref(), &tree)
+            .discard_worktree(&mut editor, environments.as_ref(), &tree)
             .is_err()
     );
     assert!(tree_path.is_dir());
@@ -438,11 +446,11 @@ fn conversation_worktree_roundtrip_preserves_drafts_terminals_and_source_identit
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     tasks
-        .set_worktree(&mut editor, connection.as_ref(), Some(&tree))
+        .set_worktree(&mut editor, environments.as_ref(), Some(&tree))
         .unwrap();
     assert_eq!(editor.active_document_id(), tree_document.as_ref());
     tasks
-        .set_worktree(&mut editor, connection.as_ref(), Some(&tree))
+        .set_worktree(&mut editor, environments.as_ref(), Some(&tree))
         .unwrap();
     let original_tree = connection
         .worktrees(editor.workspace_id().unwrap())
@@ -450,12 +458,12 @@ fn conversation_worktree_roundtrip_preserves_drafts_terminals_and_source_identit
         .remove(0)
         .worktree_id;
     tasks
-        .set_worktree(&mut editor, connection.as_ref(), Some(&original_tree))
+        .set_worktree(&mut editor, environments.as_ref(), Some(&original_tree))
         .unwrap();
     assert_eq!(editor.workspace_root(), Some(primary.as_path()));
     assert_eq!(editor.active_text().unwrap(), "primary draft");
     tasks
-        .set_worktree(&mut editor, connection.as_ref(), Some(&tree))
+        .set_worktree(&mut editor, environments.as_ref(), Some(&tree))
         .unwrap();
     let reloaded = ConversationSession::new(repository, Default::default());
     assert!(reloaded.load_error().is_none());

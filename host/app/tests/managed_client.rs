@@ -182,9 +182,8 @@ fn desktop_ports_reuse_one_independent_host_and_preserve_unsaved_documents_acros
 }
 
 #[test]
-fn git_wire_operations_fail_cleanly_without_an_installed_git_extension() {
-    // #446 part 2: Host は git を実行せず、git 拡張なしでは操作が静かに失敗する。
-    // 実 git を使う worktree の end-to-end 検証は拡張側の route へ移す（part 3）。
+fn git_extension_dispatch_fails_cleanly_without_an_installed_git_extension() {
+    // Host は git を実行せず、git 拡張なしでは dispatch が静かに失敗する。
     let state = tempfile::tempdir().unwrap();
     let root = tempfile::tempdir().unwrap();
     let _cleanup = ManagedCleanup(state.path().to_owned());
@@ -192,11 +191,17 @@ fn git_wire_operations_fail_cleanly_without_an_installed_git_extension() {
     let client = backend(state.path());
     let documents = client.documents();
     let workspace = documents.workspace(root.path()).unwrap();
-    let git = client.git();
-    assert!(git.worktrees(&workspace).is_err());
-    assert!(git.status(&workspace, None).is_err());
+    let workspace = client_api::WorkspaceId::try_from(&workspace).unwrap();
     assert!(
-        git.open_worktree(&workspace, &editor_core::TaskId::new("unknown"))
+        client
+            .dispatch_extension(
+                workspace,
+                client_api::HostExtensionDispatchRequest {
+                    id: "lapis.git".to_owned(),
+                    operation: "git.v1.status".to_owned(),
+                    payload: "{}".to_owned(),
+                },
+            )
             .is_err()
     );
     // git 以外の資源は従来どおり動く。

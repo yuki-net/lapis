@@ -1,9 +1,12 @@
 //! `git.v1.*` dispatch 操作と Host 専用通知の実装。
 //!
-//! payload / result は Host の橋渡し層（host/runtime/src/operations/git.rs）が定める JSON。
-//! 絶対 path は Host と拡張の間だけでやり取りし、wire の結果へは相対 path しか出さない。
+//! payload の `root` と `workspace_id` は Host が dispatch 時に付与する。Client は
+//! 相対 path と worktree ID だけを送り、絶対 path は拡張の中だけで扱う。
 
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
+};
 
 use git::{GitActionRequest, GitBackend, TaskWorktree, WorktreeSnapshot};
 use serde::Deserialize;
@@ -13,7 +16,7 @@ use crate::state::{
     ExtensionState, error_json, git_error, project_status, relative_path, repository_snapshot,
 };
 
-/// dispatch の操作名。host/runtime/src/operations/git.rs の OP_* と同じ。
+/// dispatch の操作名。
 pub(crate) const OP_REPOSITORIES: &str = "git.v1.repositories";
 pub(crate) const OP_STATUS: &str = "git.v1.status";
 pub(crate) const OP_DIFF: &str = "git.v1.diff";
@@ -30,6 +33,8 @@ pub(crate) const WORKSPACE_EVENT_OPERATION: &str = "lapis.system.workspace_event
 pub(crate) const SESSION_DETACHED_OPERATION: &str = "lapis.system.session-detached";
 pub(crate) const RELEASE_CLAIMS_OPERATION: &str = "lapis.system.release-claims";
 
+static NEXT_WORKTREE: AtomicU64 = AtomicU64::new(1);
+
 #[derive(Deserialize)]
 struct Common {
     workspace_id: String,
@@ -40,7 +45,7 @@ struct Common {
 struct StatusRequest {
     #[serde(flatten)]
     common: Common,
-    directory: String,
+    repository_id: Option<String>,
     worktree_id: Option<String>,
 }
 
@@ -48,7 +53,8 @@ struct StatusRequest {
 struct DiffRequest {
     #[serde(flatten)]
     common: Common,
-    directory: String,
+    repository_id: Option<String>,
+    worktree_id: Option<String>,
     path: String,
 }
 
@@ -56,7 +62,8 @@ struct DiffRequest {
 struct ActionRequest {
     #[serde(flatten)]
     common: Common,
-    directory: String,
+    repository_id: Option<String>,
+    worktree_id: Option<String>,
     request: GitActionRequest,
 }
 
@@ -71,7 +78,7 @@ struct WorktreeRequest {
 struct WorktreeMutationRequest {
     #[serde(flatten)]
     common: Common,
-    worktree: TaskWorktree,
+    worktree_id: String,
     path: Option<String>,
 }
 
@@ -83,14 +90,6 @@ fn root_of(common: &Common) -> Result<PathBuf, String> {
     let path = PathBuf::from(&common.root);
     if !path.is_absolute() {
         return Err("root must be absolute".to_owned());
-    }
-    Ok(path)
-}
-
-fn directory_of(text: &str) -> Result<PathBuf, String> {
-    let path = PathBuf::from(text);
-    if !path.is_absolute() {
-        return Err("directory must be absolute".to_owned());
     }
     Ok(path)
 }
@@ -112,6 +111,56 @@ fn repository_root(directory: &Path) -> Value {
         .to_string_lossy()
         .into_owned()
         .into()
+}
+
+fn worktree(
+    state: &ExtensionState,
+    root: &Path,
+    worktree_id: &str,
+) -> Result<TaskWorktree, String> {
+    let task = editor_core::TaskId::new(worktree_id);
+    state
+        .backend()
+        .worktrees(root)
+        .map_err(git_error)?
+        .into_iter()
+        .find(|tree| tree.task_id == task && same_root(&tree.repository_root, root))
+        .ok_or_else(|| error_json("invalid_output", "worktree not found"))
+}
+
+fn directory(
+    state: &ExtensionState,
+    root: &Path,
+    repository_id: Option<&str>,
+    worktree_id: Option<&str>,
+) -> Result<PathBuf, String> {
+    if let Some(worktree_id) = worktree_id {
+        return Ok(worktree(state, root, worktree_id)?.path);
+    }
+    match repository_id {
+        None | Some("root") => Ok(root.to_owned()),
+        Some(id) => {
+            let relative = id
+                .strip_prefix("path:")
+                .ok_or_else(|| "invalid repository id".to_owned())?;
+            Ok(root.join(relative))
+        }
+    }
+}
+
+fn allocate_worktree_id(trees: &[TaskWorktree]) -> editor_core::TaskId {
+    loop {
+        let sequence = NEXT_WORKTREE.fetch_add(1, Ordering::Relaxed);
+        let millis = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis();
+        let id =
+            editor_core::TaskId::new(format!("task-{millis}-{}-{sequence}", std::process::id()));
+        if !trees.iter().any(|tree| tree.task_id == id) {
+            return id;
+        }
+    }
 }
 
 /// git.v1.* と Host 専用通知を処理する。
@@ -141,8 +190,13 @@ pub(crate) fn handle(
             let request: StatusRequest =
                 serde_json::from_value(payload.clone()).map_err(|_| "invalid payload")?;
             let root = root_of(&request.common)?;
-            let directory = directory_of(&request.directory)?;
             state.watch_workspace(&request.common.workspace_id, &root);
+            let directory = directory(
+                state,
+                &root,
+                request.repository_id.as_deref(),
+                request.worktree_id.as_deref(),
+            )?;
             let status = state.backend().status(&directory).map_err(git_error)?;
             let worktree = request.worktree_id.as_deref().map(editor_core::TaskId::new);
             let mut snapshot =
@@ -164,8 +218,13 @@ pub(crate) fn handle(
             let request: DiffRequest =
                 serde_json::from_value(payload.clone()).map_err(|_| "invalid payload")?;
             let root = root_of(&request.common)?;
-            let directory = directory_of(&request.directory)?;
             state.watch_workspace(&request.common.workspace_id, &root);
+            let directory = directory(
+                state,
+                &root,
+                request.repository_id.as_deref(),
+                request.worktree_id.as_deref(),
+            )?;
             let diff = state
                 .backend()
                 .diff(&directory, Path::new(&request.path))
@@ -185,8 +244,13 @@ pub(crate) fn handle(
             let request: ActionRequest =
                 serde_json::from_value(payload.clone()).map_err(|_| "invalid payload")?;
             let root = root_of(&request.common)?;
-            let directory = directory_of(&request.directory)?;
             state.watch_workspace(&request.common.workspace_id, &root);
+            let directory = directory(
+                state,
+                &root,
+                request.repository_id.as_deref(),
+                request.worktree_id.as_deref(),
+            )?;
             let mutation = request.request.action.is_mutation();
             let result = state
                 .backend()
@@ -224,34 +288,33 @@ pub(crate) fn handle(
             let request: WorktreeRequest =
                 serde_json::from_value(payload.clone()).map_err(|_| "invalid payload")?;
             let root = root_of(&request.common)?;
-            let task = editor_core::TaskId::new(&request.worktree_id);
-            let tree = state
-                .backend()
-                .worktrees(&root)
-                .map_err(git_error)?
-                .into_iter()
-                .find(|tree| tree.task_id == task && same_root(&tree.repository_root, &root))
-                .ok_or_else(|| error_json("invalid_output", "worktree not found"))?;
+            let tree = worktree(state, &root, &request.worktree_id)?;
             Ok(json!({
                 "worktree": tree,
                 "repository_root": request.common.root,
             }))
         }
         OP_CREATE_WORKTREE => {
-            let request: WorktreeRequest =
-                serde_json::from_value(payload.clone()).map_err(|_| "invalid payload")?;
-            let root = root_of(&request.common)?;
-            state.watch_workspace(&request.common.workspace_id, &root);
-            let task = editor_core::TaskId::new(&request.worktree_id);
+            let request = common(payload)?;
+            let root = root_of(&request)?;
+            state.watch_workspace(&request.workspace_id, &root);
+            let trees = state
+                .backend()
+                .worktrees(&root)
+                .map_err(git_error)?
+                .into_iter()
+                .filter(|tree| same_root(&tree.repository_root, &root))
+                .collect::<Vec<_>>();
+            let task = allocate_worktree_id(&trees);
             let tree = state
                 .backend()
                 .create_worktree(&root, &task)
                 .map_err(git_error)?;
-            let snapshot = worktree_snapshot(&tree, &request.common.workspace_id);
-            state.publish_worktree(&request.common.workspace_id, snapshot);
+            let snapshot = worktree_snapshot(&tree, &request.workspace_id);
+            state.publish_worktree(&request.workspace_id, snapshot);
             Ok(json!({
                 "worktree": tree,
-                "repository_root": request.common.root,
+                "repository_root": request.root,
             }))
         }
         OP_IMPORT_FILE => {
@@ -263,9 +326,10 @@ pub(crate) fn handle(
                 .path
                 .as_deref()
                 .ok_or_else(|| "invalid payload".to_owned())?;
+            let tree = worktree(state, &root, &request.worktree_id)?;
             let tree = state
                 .backend()
-                .import_file(&request.worktree, Path::new(path))
+                .import_file(&tree, Path::new(path))
                 .map_err(git_error)?;
             let snapshot = worktree_snapshot(&tree, &request.common.workspace_id);
             state.publish_worktree(&request.common.workspace_id, snapshot);
@@ -279,10 +343,8 @@ pub(crate) fn handle(
                 serde_json::from_value(payload.clone()).map_err(|_| "invalid payload")?;
             let root = root_of(&request.common)?;
             state.watch_workspace(&request.common.workspace_id, &root);
-            let tree = state
-                .backend()
-                .discard_worktree(&request.worktree)
-                .map_err(git_error)?;
+            let tree = worktree(state, &root, &request.worktree_id)?;
+            let tree = state.backend().discard_worktree(&tree).map_err(git_error)?;
             let snapshot = worktree_snapshot(&tree, &request.common.workspace_id);
             state.publish_worktree(&request.common.workspace_id, snapshot);
             Ok(json!({

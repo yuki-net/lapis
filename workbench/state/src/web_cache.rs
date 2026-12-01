@@ -270,7 +270,6 @@ mod tests {
                 name: "Workspace A".to_owned(),
             },
             documents,
-            git_repositories: Vec::new(),
         }
     }
 

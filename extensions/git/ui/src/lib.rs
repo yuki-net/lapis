@@ -20,6 +20,7 @@ mod view;
 
 pub use branch_picker::BranchPicker;
 pub use changes::ChangesFeature;
+pub use git_state::{ExtensionGit, GitHost, GitSession};
 pub use state::{GitEvent, GitFeature, GitInputRequest};
 
 pub fn descriptor() -> FeatureDescriptor {

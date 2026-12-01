@@ -77,7 +77,7 @@ STEPS = (
         timeout_minutes=15,
         paths=(
             "extensions/git/",
-            "protocol/types/git/", "protocol/types/editor-core/",
+            "protocol/types/editor-core/",
             "protocol/extension-api/native/",
             "host/adapters/fs/",
             "Cargo.toml", "Cargo.lock", ".cargo/",

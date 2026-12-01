@@ -39,6 +39,7 @@ impl ResourceGuard {
         start()
     }
 
+    #[allow(dead_code)]
     pub(crate) fn reserve(&self, root: &Path) -> Result<(), String> {
         let mut state = self.0.lock().map_err(|error| error.to_string())?;
         if state
@@ -57,6 +58,7 @@ impl ResourceGuard {
         Ok(())
     }
 
+    #[allow(dead_code)]
     pub(crate) fn release(&self, root: &Path) {
         if let Ok(mut state) = self.0.lock() {
             state.removing.retain(|candidate| candidate != root);

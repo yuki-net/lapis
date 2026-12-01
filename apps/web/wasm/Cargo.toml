@@ -13,7 +13,6 @@ app-identity = { path = "../../../protocol/types/app-identity" }
 desktop-client = { path = "../../../workbench/state" }
 document = { path = "../../../protocol/types/document" }
 editor-core = { path = "../../../protocol/types/editor-core" }
-git = { package = "git-contract", path = "../../../extensions/git/contract" }
 git-state = { path = "../../../extensions/git/state" }
 settings = { path = "../../../protocol/types/settings" }
 terminal = { package = "terminal-types", path = "../../../protocol/types/terminal" }

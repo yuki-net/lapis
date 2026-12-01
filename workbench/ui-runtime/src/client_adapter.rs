@@ -12,7 +12,7 @@ pub struct DocumentClient {
     pub editor: EditorSession,
     pub conversation: ConversationSession,
     pub edit_chain: EditChain,
-    pub git: std::sync::Arc<dyn git::GitConnection>,
+    pub git: std::sync::Arc<dyn desktop_client::WorktreeEnvironments>,
     pub snapshot_sequence: u64,
     pub document_owners: std::collections::HashMap<DocumentId, u64>,
     /// Workspace の view state 共有。未対応の構成では `None`。
@@ -35,7 +35,7 @@ impl DocumentClient {
     pub fn new(
         editor: EditorSession,
         conversation: ConversationSession,
-        git: std::sync::Arc<dyn git::GitConnection>,
+        git: std::sync::Arc<dyn desktop_client::WorktreeEnvironments>,
         session_view: Option<SessionViewHandle>,
     ) -> Self {
         Self {

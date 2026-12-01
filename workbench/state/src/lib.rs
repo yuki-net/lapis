@@ -10,7 +10,6 @@ mod connection_display;
 mod extension_contributions;
 #[cfg(any(target_arch = "wasm32", test))]
 mod extension_management;
-mod extensions;
 mod notifications;
 mod process;
 mod settings_resolve;
@@ -27,7 +26,6 @@ pub use connection_display::{
     short_workspace_label, window_title, workspace_label,
 };
 pub use extension_contributions::{ExtensionContributionSession, ExtensionContributionSnapshot};
-pub use extensions::{ExtensionDescriptor, ExtensionId, ExtensionRegistry, git_extension};
 pub use notifications::{SessionViewHandle, SyncEvent, SyncNotifications};
 pub use process::ProcessSession;
 pub use session_view::{SessionViewCursor, SessionViewReplica, SessionViewWatch};
@@ -82,6 +80,23 @@ pub trait WorkspaceDialog: Send + Sync {
         None
     }
     fn choose_save_path(&self, suggested_name: &str) -> Option<PathBuf>;
+}
+
+/// Worktree の作業環境を解決する Client 側の port。
+///
+/// 実装は Git 拡張が持つ。本体は Git の型や状態を知らず、検証済みの
+/// Worktree ID から作業ディレクトリを得るだけ。
+pub trait WorktreeEnvironments: Send + Sync {
+    fn open_worktree(
+        &self,
+        workspace: &editor_core::WorkspaceId,
+        worktree: &editor_core::TaskId,
+    ) -> Result<PathBuf, String>;
+    fn discard_worktree(
+        &self,
+        workspace: &editor_core::WorkspaceId,
+        worktree: &editor_core::TaskId,
+    ) -> Result<(), String>;
 }
 
 pub use workspace::WorkspaceRepository;

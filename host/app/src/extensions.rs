@@ -70,17 +70,6 @@ fn declares_pty_contract(package: &extensions_entry::VerifiedPackage) -> bool {
     })
 }
 
-/// git 拡張（`lapis.git` 契約を宣言した package）かを判定する (#446 part 3)。
-fn declares_git_contract(package: &extensions_entry::VerifiedPackage) -> bool {
-    let version = semver::Version::parse(crate::git_bridge::GIT_CONTRACT_VERSION)
-        .expect("valid contract version");
-    package.manifest.requires.iter().any(|requirement| {
-        requirement.contract.as_str() == crate::git_bridge::GIT_CONTRACT
-            && requirement.minimum.cmp_precedence(&version).is_le()
-            && requirement.maximum.cmp_precedence(&version).is_ge()
-    })
-}
-
 impl StartupContribution {
     pub(crate) fn available(&self, active: &[String]) -> bool {
         !self.requires_runtime || active.contains(&self.payload.extension_id)
@@ -539,13 +528,6 @@ impl HostExtensions {
                     semver::Version::parse(extension_runtime::DISPATCH_VERSION)
                         .expect("valid contract version"),
                 );
-                // git 拡張の契約 (#446 part 2)。wire の git 操作はこの拡張へ dispatch する。
-                contracts.add_version(
-                    ContractId::try_new(crate::git_bridge::GIT_CONTRACT)
-                        .expect("valid contract id"),
-                    semver::Version::parse(crate::git_bridge::GIT_CONTRACT_VERSION)
-                        .expect("valid contract version"),
-                );
             }
             #[cfg(windows)]
             if supports_pty {
@@ -655,20 +637,31 @@ impl HostExtensions {
         }))
     }
 
-    /// 実行中の拡張のうち git 契約を宣言したものの ID を返す (#446 part 2)。
+    /// 起動時に検証した package のうち git 拡張の ID。worktree の path 解決だけに使う。
     pub(crate) fn git_extension_id(&self) -> Option<String> {
         let packages = self.runtime_packages.lock().ok()?;
-        let version = semver::Version::parse(crate::git_bridge::GIT_CONTRACT_VERSION).ok()?;
         packages
             .iter()
             .find(|(_, package)| {
-                package.manifest.requires.iter().any(|requirement| {
-                    requirement.contract.as_str() == crate::git_bridge::GIT_CONTRACT
-                        && requirement.minimum.cmp_precedence(&version).is_le()
-                        && requirement.maximum.cmp_precedence(&version).is_ge()
+                package.manifest.capabilities.iter().any(|capability| {
+                    capability.id.as_str() == crate::extension_capabilities::READ_CAPABILITY
                 })
             })
             .map(|(id, _)| id.clone())
+    }
+
+    /// 拡張 dispatch 操作の能力承認を照合する。既定では一切承認しない。
+    pub(crate) fn operation_capability_granted(
+        &self,
+        id: &str,
+        capability: &str,
+    ) -> Result<bool, String> {
+        let capability = extensions_entry::PackageCapability {
+            id: ContractId::try_new(capability).map_err(|error| error.to_string())?,
+            version: semver::Version::parse(crate::extension_capabilities::CAPABILITY_VERSION)
+                .expect("valid capability version"),
+        };
+        self.capability_granted(id, &capability)
     }
 
     /// 起動時に検証した package の能力承認を毎回照合する。既定では一切承認しない。
@@ -689,20 +682,6 @@ impl HostExtensions {
         extensions_entry::CapabilityApprovals::new(directory.clone())
             .is_granted(package, capability)
             .map_err(|error| error.to_string())
-    }
-
-    /// git 拡張の能力承認。wire の `workspace.git.read` / `workspace.git.write` に対応する (#446 part 3)。
-    pub(crate) fn git_capability_granted(
-        &self,
-        id: &str,
-        capability: &str,
-    ) -> Result<bool, String> {
-        let capability = extensions_entry::PackageCapability {
-            id: ContractId::try_new(capability).map_err(|error| error.to_string())?,
-            version: semver::Version::parse(crate::git_bridge::GIT_CAPABILITY_VERSION)
-                .expect("valid capability version"),
-        };
-        self.capability_granted(id, &capability)
     }
 
     /// 起動時に検証した package の能力承認を毎回照合する。
@@ -857,8 +836,8 @@ impl HostExtensions {
         let pty_supported = false;
         let mut capabilities = Vec::new();
         for capability in &package.manifest.capabilities {
-            // この Host が提供できる能力だけ supported になる。git 能力は git 拡張
-            // （lapis.git 契約を宣言した package）に対して OS に依らず提供する (#446 part 3)。
+            // この Host が提供できる能力だけ supported になる。process.pty だけは
+            // OS と PTY 実装の対応が要るので別に判定する。
             let supported = match capability.id.as_str() {
                 "process.pty" => {
                     pty_supported
@@ -866,15 +845,7 @@ impl HostExtensions {
                         && capability.version == semver::Version::new(1, 0, 0)
                         && declares_pty_contract(&package)
                 }
-                crate::git_bridge::GIT_READ_CAPABILITY
-                | crate::git_bridge::GIT_WRITE_CAPABILITY => {
-                    loader.is_compatible(&package)
-                        && capability.version
-                            == semver::Version::parse(crate::git_bridge::GIT_CAPABILITY_VERSION)
-                                .expect("valid capability version")
-                        && declares_git_contract(&package)
-                }
-                _ => false,
+                _ => loader.is_compatible(&package),
             };
             capabilities.push(client_api::HostExtensionCapability {
                 id: capability.id.as_str().to_owned(),
@@ -1018,166 +989,6 @@ mod tests {
     use std::sync::Mutex;
 
     static PTY_TEST_LOCK: Mutex<()> = Mutex::new(());
-
-    #[test]
-    fn detached_pty_keeps_real_worktree_from_being_removed() {
-        use backend_state::{
-            BackendService, BackendState, BackendStateError, EmbeddedClient, GitDispatchContext,
-            GitOperationExecutor, WorkspaceRegistration,
-        };
-        use client_api::git::{TaskWorktree, WorktreeState};
-        use client_api::{
-            RequestBody, ResponseBody, SessionId, WorkspaceId, WorkspaceOperation,
-            WorkspaceOperationRequest, WorkspaceOperationResponse,
-        };
-        use editor_core::TaskId;
-        use process::pty::{PtyAttachmentId, PtyOwnerId, PtyService, PtySize, PtySpawn};
-        use std::sync::{Arc, Mutex};
-
-        // Host は git を実行しないため、worktree 操作は fake の拡張ディスパッチで応える。
-        #[derive(Default)]
-        struct FakeGitExecutor {
-            trees: Mutex<Vec<TaskWorktree>>,
-        }
-        impl GitOperationExecutor for FakeGitExecutor {
-            fn dispatch(
-                &self,
-                _context: &GitDispatchContext,
-                operation: &str,
-                payload: serde_json::Value,
-            ) -> Result<serde_json::Value, BackendStateError> {
-                match operation {
-                    "git.v1.worktrees" => Ok(serde_json::json!({
-                        "worktrees": self.trees.lock().unwrap().clone(),
-                        "repository_root": payload["root"],
-                    })),
-                    "git.v1.worktree" => {
-                        let id = payload["worktree_id"]
-                            .as_str()
-                            .ok_or(BackendStateError::WorkspaceDenied)?;
-                        let tree = self
-                            .trees
-                            .lock()
-                            .unwrap()
-                            .iter()
-                            .find(|tree| tree.task_id.as_str() == id)
-                            .cloned()
-                            .ok_or(BackendStateError::WorkspaceDenied)?;
-                        Ok(serde_json::json!({ "worktree": tree }))
-                    }
-                    "git.v1.discard_worktree" => {
-                        let mut tree: TaskWorktree =
-                            serde_json::from_value(payload["worktree"].clone())
-                                .map_err(|_| BackendStateError::Operation("bad worktree".into()))?;
-                        tree.state = WorktreeState::Discarded;
-                        let _ = std::fs::remove_dir_all(&tree.path);
-                        Ok(serde_json::json!({
-                            "worktree": tree,
-                            "repository_root": payload["root"],
-                        }))
-                    }
-                    _ => Err(BackendStateError::Unsupported),
-                }
-            }
-        }
-
-        let _test_lock = PTY_TEST_LOCK
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let root = tempfile::tempdir().unwrap();
-        let outside = tempfile::tempdir().unwrap();
-        let tree = outside.path().join("worktree");
-        std::fs::create_dir_all(&tree).unwrap();
-        let tree = tree.canonicalize().unwrap();
-        let root = root.path().canonicalize().unwrap();
-        let executor = Arc::new(FakeGitExecutor::default());
-        *executor.trees.lock().unwrap() = vec![TaskWorktree {
-            task_id: TaskId::new("task-test"),
-            repository_root: root.clone(),
-            path: tree.clone(),
-            base_commit: "abc".into(),
-            state: WorktreeState::Active,
-            conflict: None,
-        }];
-        let workspace = WorkspaceId::try_new("workspace").unwrap();
-        let registration = WorkspaceRegistration::new(
-            workspace.clone(),
-            "workspace",
-            root.clone(),
-            Arc::new(platform::LocalWorkspaceRepository::new(root.clone())),
-        )
-        .with_git_executor(executor);
-        let state = BackendState::new([registration]).unwrap();
-        let guard = state.resource_guard();
-        let pty = Arc::new(local_process::pty::LocalPtyService::default());
-        let observed = pty.clone();
-        guard
-            .add_check(Arc::new(move |path| {
-                observed.active_in(path).map_err(|error| error.to_string())
-            }))
-            .unwrap();
-        let service = BackendService::start(state).unwrap();
-        let client = EmbeddedClient::connect(
-            service,
-            SessionId::try_new("session").unwrap(),
-            workspace.clone(),
-        )
-        .unwrap();
-        let request = |operation| {
-            client
-                .request(RequestBody::WorkspaceExecute(WorkspaceOperationRequest {
-                    workspace_id: workspace.clone(),
-                    operation,
-                }))
-                .unwrap()
-        };
-        let ResponseBody::WorkspaceExecute(WorkspaceOperationResponse::Worktrees(trees)) =
-            request(WorkspaceOperation::Worktrees)
-        else {
-            panic!("worktrees unavailable")
-        };
-        assert_eq!(trees.len(), 1);
-        let id = trees.into_iter().next().unwrap().worktree_id;
-        let owner = PtyOwnerId("extension.test".into());
-        let attachment = PtyAttachmentId("connection".into());
-        let (program, args) = if cfg!(windows) {
-            ("cmd.exe", vec!["/D", "/C", "ping -n 30 127.0.0.1 >nul"])
-        } else {
-            ("sh", vec!["-c", "sleep 30"])
-        };
-        let canonical = tree.canonicalize().unwrap();
-        let session = guard
-            .with_path(&canonical, || {
-                pty.spawn(
-                    &owner,
-                    PtySpawn {
-                        program: program.into(),
-                        args: args.into_iter().map(str::to_owned).collect(),
-                        env: Default::default(),
-                        cwd: canonical.to_string_lossy().into_owned(),
-                        size: PtySize {
-                            columns: 80,
-                            rows: 24,
-                        },
-                    },
-                )
-                .map_err(|error| error.to_string())
-            })
-            .unwrap();
-        pty.attach(&owner, &session, attachment.clone()).unwrap();
-        pty.detach(&owner, &session, &attachment).unwrap();
-        let discard = || WorkspaceOperation::DiscardWorktree {
-            worktree_id: id.clone(),
-        };
-        assert!(matches!(request(discard()), ResponseBody::Error(_)));
-        assert!(tree.exists());
-        pty.close_owner(&owner).unwrap();
-        assert!(matches!(
-            request(discard()),
-            ResponseBody::WorkspaceExecute(_)
-        ));
-        assert!(!tree.exists());
-    }
 
     #[cfg(all(windows, target_arch = "x86_64"))]
     #[test]
@@ -1422,7 +1233,6 @@ mod tests {
         for name in [
             extension_runtime::LIFECYCLE_CONTRACT,
             extension_runtime::DISPATCH_CONTRACT,
-            crate::git_bridge::GIT_CONTRACT,
         ] {
             contracts.add_version(
                 ContractId::try_new(name).unwrap(),
@@ -1442,11 +1252,10 @@ mod tests {
                 {"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"},
                 {"contract": extension_runtime::LIFECYCLE_CONTRACT, "minimum": "1.0.0", "maximum": "1.0.0"},
                 {"contract": extension_runtime::DISPATCH_CONTRACT, "minimum": "1.0.0", "maximum": "1.0.0"},
-                {"contract": crate::git_bridge::GIT_CONTRACT, "minimum": "1.0.0", "maximum": "1.0.0"},
             ],
             "capabilities": [
-                {"id": crate::git_bridge::GIT_READ_CAPABILITY, "version": "1.0.0"},
-                {"id": crate::git_bridge::GIT_WRITE_CAPABILITY, "version": "1.0.0"},
+                {"id": crate::extension_capabilities::READ_CAPABILITY, "version": "1.0.0"},
+                {"id": crate::extension_capabilities::WRITE_CAPABILITY, "version": "1.0.0"},
             ],
             "files": [{"path": "extension.wasm", "sha256": format!("{:x}", sha2::Sha256::digest(component))}],
         });
@@ -1465,15 +1274,21 @@ mod tests {
         assert_eq!(runtime_ids, ["lapis.git"]);
         assert_eq!(extensions.git_extension_id().as_deref(), Some("lapis.git"));
 
-        // 未承認が既定。wire の workspace.git.read / write は拡張の能力承認へ写像される。
+        // 未承認が既定。workspace.git.read / write は拡張 package の能力承認として扱う。
         assert!(
             !extensions
-                .git_capability_granted("lapis.git", crate::git_bridge::GIT_READ_CAPABILITY)
+                .operation_capability_granted(
+                    "lapis.git",
+                    crate::extension_capabilities::READ_CAPABILITY
+                )
                 .unwrap()
         );
         assert!(
             !extensions
-                .git_capability_granted("lapis.git", crate::git_bridge::GIT_WRITE_CAPABILITY)
+                .operation_capability_granted(
+                    "lapis.git",
+                    crate::extension_capabilities::WRITE_CAPABILITY
+                )
                 .unwrap()
         );
         let listed = extensions.capabilities("lapis.git").unwrap();
@@ -1492,8 +1307,8 @@ mod tests {
             extensions
                 .set_capability_approval(
                     "lapis.git",
-                    crate::git_bridge::GIT_READ_CAPABILITY,
-                    crate::git_bridge::GIT_CAPABILITY_VERSION,
+                    crate::extension_capabilities::READ_CAPABILITY,
+                    crate::extension_capabilities::CAPABILITY_VERSION,
                     true,
                     "0".repeat(64).as_str(),
                 )
@@ -1502,20 +1317,26 @@ mod tests {
         extensions
             .set_capability_approval(
                 "lapis.git",
-                crate::git_bridge::GIT_READ_CAPABILITY,
-                crate::git_bridge::GIT_CAPABILITY_VERSION,
+                crate::extension_capabilities::READ_CAPABILITY,
+                crate::extension_capabilities::CAPABILITY_VERSION,
                 true,
                 &digest,
             )
             .unwrap();
         assert!(
             extensions
-                .git_capability_granted("lapis.git", crate::git_bridge::GIT_READ_CAPABILITY)
+                .operation_capability_granted(
+                    "lapis.git",
+                    crate::extension_capabilities::READ_CAPABILITY
+                )
                 .unwrap()
         );
         assert!(
             !extensions
-                .git_capability_granted("lapis.git", crate::git_bridge::GIT_WRITE_CAPABILITY)
+                .operation_capability_granted(
+                    "lapis.git",
+                    crate::extension_capabilities::WRITE_CAPABILITY
+                )
                 .unwrap(),
             "承認は能力ごとに独立する"
         );
@@ -1523,7 +1344,7 @@ mod tests {
         let read = listed
             .capabilities
             .iter()
-            .find(|capability| capability.id == crate::git_bridge::GIT_READ_CAPABILITY)
+            .find(|capability| capability.id == crate::extension_capabilities::READ_CAPABILITY)
             .unwrap();
         assert!(read.approved);
 
@@ -1531,15 +1352,18 @@ mod tests {
         extensions
             .set_capability_approval(
                 "lapis.git",
-                crate::git_bridge::GIT_READ_CAPABILITY,
-                crate::git_bridge::GIT_CAPABILITY_VERSION,
+                crate::extension_capabilities::READ_CAPABILITY,
+                crate::extension_capabilities::CAPABILITY_VERSION,
                 false,
                 &digest,
             )
             .unwrap();
         assert!(
             !extensions
-                .git_capability_granted("lapis.git", crate::git_bridge::GIT_READ_CAPABILITY)
+                .operation_capability_granted(
+                    "lapis.git",
+                    crate::extension_capabilities::READ_CAPABILITY
+                )
                 .unwrap()
         );
         // 宣言していない能力は承認できない。

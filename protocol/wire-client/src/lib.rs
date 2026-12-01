@@ -461,7 +461,6 @@ mod tests {
                             name: "test".into(),
                         },
                         documents: vec![],
-                        git_repositories: vec![],
                     },
                 }),
             }))
@@ -563,7 +562,6 @@ mod tests {
                         name: "other".into(),
                     },
                     documents: vec![],
-                    git_repositories: vec![],
                 },
             }),
         }));

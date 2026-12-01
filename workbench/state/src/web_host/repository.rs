@@ -3,7 +3,6 @@
 use std::path::{Path, PathBuf};
 
 use editor_core::WorkspaceId;
-use git::{GitConnection, GitDiffSnapshot, GitError, GitErrorKind, GitSnapshot, WorktreeSnapshot};
 use settings::{SettingsDocument, SettingsError, SettingsRepository, SettingsScope};
 use workspace::{
     FileEntry, SearchError, SearchHit, WorkspaceError, WorkspaceIdentity, WorkspaceRepository,
@@ -71,44 +70,5 @@ impl WorkspaceSearchBackend for WebBackend {
         _: &std::sync::atomic::AtomicBool,
     ) -> Result<Vec<SearchHit>, SearchError> {
         Err(SearchError::new(UNAVAILABLE))
-    }
-}
-
-impl GitConnection for WebBackend {
-    fn status(
-        &self,
-        _: &WorkspaceId,
-        _: Option<&editor_core::TaskId>,
-    ) -> Result<GitSnapshot, GitError> {
-        Err(GitError::new(GitErrorKind::Io, UNAVAILABLE))
-    }
-    fn diff(
-        &self,
-        _: &WorkspaceId,
-        _: Option<&editor_core::TaskId>,
-        _: &str,
-    ) -> Result<GitDiffSnapshot, GitError> {
-        Err(GitError::new(GitErrorKind::Io, UNAVAILABLE))
-    }
-    fn worktrees(&self, _: &WorkspaceId) -> Result<Vec<WorktreeSnapshot>, GitError> {
-        Err(GitError::new(GitErrorKind::Io, UNAVAILABLE))
-    }
-    fn create_worktree(&self, _: &WorkspaceId) -> Result<WorktreeSnapshot, GitError> {
-        Err(GitError::new(GitErrorKind::Io, UNAVAILABLE))
-    }
-    fn import_file(
-        &self,
-        _: &WorkspaceId,
-        _: &editor_core::TaskId,
-        _: &str,
-    ) -> Result<WorktreeSnapshot, GitError> {
-        Err(GitError::new(GitErrorKind::Io, UNAVAILABLE))
-    }
-    fn discard_worktree(
-        &self,
-        _: &WorkspaceId,
-        _: &editor_core::TaskId,
-    ) -> Result<WorktreeSnapshot, GitError> {
-        Err(GitError::new(GitErrorKind::Io, UNAVAILABLE))
     }
 }

@@ -19,7 +19,7 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 | `protocol/types/extension-ui/` | 拡張が公開する UI 宣言の語彙（配置・表示名・アイコン・表示条件、`UiContribution` / `FeatureDescriptor`） | GPUI の View・Entity 生成、表示状態の解決、Feature の実装 |
 | `protocol/wire/client-api/` | request/response/event、revision、認可可能な操作契約 | OS 実装、Client の画面構成 |
 | `protocol/wire/dto/` | Transport 固有の wire DTO | domain の規則、Client の画面構成 |
-| `extensions/git/` | Git 拡張の `contract/` は wire 契約（`protocol/types/git` の DTO を再エクスポート）、`adapter/` は git CLI 実装（`local-git`）、`native/` は native 拡張プロセスの実行コードと package 宣言（id `lapis.git`、#446 part 3）、`ui/` は crate `git-ui`（`desktop-ui` は内部で `features::git` として参照する）、`state/` は crate `git-state`（利用側が直接参照する） | 拡張の実装判断、Client の画面構成 |
+| `extensions/git/` | Git 拡張の `contract/` は Git の値・操作・状態 DTO と `GitConnection` port の正本（crate `git-contract`）、`adapter/` は git CLI 実装（`local-git`）、`native/` は native 拡張プロセスの実行コードと package 宣言（id `lapis.git`）、`ui/` は crate `git-ui`（`desktop-ui` は内部で `features::git` として参照する）、`state/` は crate `git-state`（拡張ディスパッチの client adapter と `GitSession` を持つ） | 拡張の実装判断、Client の画面構成 |
 | `protocol/types/terminal/` | Terminal の値・wire DTO（状態・delta・入力・snapshot）と `TerminalBackend` port の正本 | PTY 実装、Client の Window・Panel・Tab の正規状態 |
 | `protocol/types/terminal-renderer/` | Host と Client が共有する画面モデル（crate `terminal-renderer`）。PTY bytes を画面へ反映するネイティブエンジンと、wasm でもビルドできる portable エンジンを cfg で分ける。PTY・セッションは所有しない | PTY 実装、Host のセッション判断、Client の画面構成 |
 | `protocol/types/terminal-session-api/` | Terminal 拡張が公開するセッション操作の v1 DTO（`terminal.v1.*` の操作名と要求・応答。#462 で `extensions/terminal/api` から移動） | Host 内部型、PTY 実装、Client の画面モデル |
@@ -47,8 +47,8 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 - バンドル拡張は拡張ストア（目録）に表示されるが、取り外し（uninstall）はできない。更新は同梱 package の規則（`InstallPolicy::BundledUpgrade` による版の更新のみ）に限る。
 - バンドル拡張の UI 宣言（`extension.json` / `views.json` / `contributions.json`）は `host/bundled/<name>/` に置き、他の拡張と同じ拡張スキーマ・同じ登録経路で扱う。スキーマは変えない。
 - 対して Git のような切り離し可能な拡張は Host 非依存であり、Host はその拡張なしでも成立する（#446）。同梱（bundled）にはせず、`extensions/git/native/` の package（id `lapis.git`）として導入する。
-- #446 part 1 の暫定だった `host/adapters/git-host/`（crate `local-git-host`）と `host::git_port` の glue は part 2 で削除済み。Host は git を実行せず、wire の git 操作は `host/runtime` の橋渡し層から git 拡張（`lapis.git` 契約を宣言した拡張）への汎用ディスパッチへ変換され、`git.*` event は拡張の `extension.event` を再配信したものになる（`docs/specs/remote.md` 参照）。
-- #446 part 3 で git 拡張は native 拡張として package 化された（`extensions/git/native/`。git は fs / process を要するため wasm ではなく native とし、platform ごとの image をビルドする）。`workspace.git.read` / `workspace.git.write` は拡張の能力承認へ写像され、`host` の `dispatch_extension` が git.v1.* 操作ごとに承認を確認する。実 git を使う統合テストは extensions route に置き、Host / Desktop の CI では実 git を実行しない。
+- #446 part 1 の暫定だった `host/adapters/git-host/`（crate `local-git-host`）と `host::git_port` の glue は part 2 で削除済み。さらに #491 で Host の橋渡し層と Host 側の Git 状態を削除した。Host は Git の型・状態・操作を知らず、Git UI の client 実装が `host.extensions.dispatch` と `extension.event` だけを使って Git 拡張（id `lapis.git`）と通信する（`docs/specs/remote.md` 参照）。`protocol/wire/client-api` に `git.*` の操作・DTO・event は無い。
+- #446 part 3 で git 拡張は native 拡張として package 化された（`extensions/git/native/`。git は fs / process を要するため wasm ではなく native とし、platform ごとの image をビルドする）。#491 で `workspace.git.read` / `workspace.git.write` は拡張 package の能力承認として扱い、`host` の `dispatch_extension` が `git.v1.*` 操作ごとに承認を確認する。実 git を使う統合テストは extensions route に置き、Host / Desktop の CI では実 git を実行しない。
 - 理由: リモート接続において Terminal のセッション・PTY の寿命は Host の責務であるため、Terminal はコア機能として Host 内部に残す（#456）。
 
 ## 配置の判断
@@ -63,11 +63,11 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 
 - ID は `protocol/types/editor-core` に集約する（`ProjectId` / `WorkspaceId` / `ConversationId` / `DocumentId` / `TaskId` / `ExecutionId`）。複数機能が同じ ID を参照するため、機能別 crate へ分散させない。（`TaskId` / `ExecutionId` は現状 Git Worktree の ID として残る。Task 機能は #443/#444 で削除済み）
 - アプリの表示名・実行ファイル名・package 名・保存先・クライアント名は `protocol/types/app-identity` を正本とする。Desktop と Host は別アプリとして別の定数を持つ。拡張コントラクト ID・環境変数名・テーマ ID・プロトコル識別子は固定の内部識別子であり、アプリ名変更に追従させない（[アプリの同一性と名称定義](app-identity.md)）。
-- 状態・値・エラーは各機能の domain crate（`document` / `git` / `workspace` / `workbench` / `settings` など）が所有する。機能をまたぐ移動は、複数 crate が同じ型を必要とする場合だけ行う。
+- 状態・値・エラーは各機能の domain crate（`document` / `workspace` / `workbench` / `settings` など）が所有する。Git は `extensions/git/contract` が正本を持つ。機能をまたぐ移動は、複数 crate が同じ型を必要とする場合だけ行う。
 - 拡張へ自己完結させる機能は、型・port を自分の contract crate が正本として持つ。Terminal は値・wire DTO と `TerminalBackend` port を `protocol/types/terminal` が正本として持つ。正本が二重にならないよう、移動は正本の移送と同じ PR で完結させる。
 - Host と Client の双方が参照する画面モデルは、値の crate に実装を混ぜず、`protocol/types/terminal-renderer` のように分離した crate に置く。Terminal はバイト列を画面へ反映するエンジンだけを共有し、PTY・セッション・画面構成は Host または Client の実装が持つ。
 - 自己完結した拡張は `extensions/<機能>/` の下を役割ディレクトリで分ける。`contract/` は契約、`host/` は Host 側の正規状態、`adapter/` は OS に触れる具体実装、`assets/` は拡張が配布する固定データを置く。役割を追加するときは、その領域の README に「誰が何を判断するために置くか」を書いてから増やす。層の意味は拡張の中でも変えない（`host/` は runtime、`adapter/` は infrastructure として依存検査する）。役割ディレクトリに未登録のサブディレクトリへ crate を置くと依存検査がエラーになる。
-- port（`WorkspaceRepository` / `TerminalBackend` / `GitBackend` / `WorkspaceSearchBackend` / `DocumentRepository` / `WorkbenchConnection` / `SettingsRepository`）は、実装ではなく利用側が正本を持つ crate に置く。`TerminalBackend` は `protocol/types/terminal`、それ以外は各機能の domain crate が持つ。実装は `host/adapters/*`（Terminal は `host/adapters/terminal/`）、および自己完結した拡張の `extensions/<機能>/host` / `extensions/<機能>/adapter` が持つ。（Task の port・値型は #443 part 2 と #444 で削除済み）
+- port（`WorkspaceRepository` / `TerminalBackend` / `WorkspaceSearchBackend` / `DocumentRepository` / `WorkbenchConnection` / `SettingsRepository`）は、実装ではなく利用側が正本を持つ crate に置く。`TerminalBackend` は `protocol/types/terminal`、それ以外は各機能の domain crate が持つ。Git の port（`GitBackend` / `GitConnection`）は `extensions/git/contract` が持ち、Client 側の worktree 切替は `workbench/state` の `WorktreeEnvironments` を経由する。実装は `host/adapters/*`（Terminal は `host/adapters/terminal/`）、および自己完結した拡張の `extensions/<機能>/host` / `extensions/<機能>/adapter` が持つ。（Task の port・値型は #443 part 2 と #444 で削除済み）
 - 追加の集約は行わない。現状の配置で「どの crate が正本か」が一意になっており、統合すると domain 間の依存が増えるだけで判断材料が増えない。
 
 ### `host/application` を独立させない
@@ -90,11 +90,11 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 ## Runtime と接続の契約
 
 - Local Host実行ファイルの選択はDesktopのComposition Rootが行う。既定はDesktopと同じ出力先とし、`--local-host-executable` の明示指定はLocal接続へ注入する。開発launcherがビルドを準備し、UIやBackendに開発ツールの出力先探索を持ち込まない。
-- Host が登録した Workspace ごとに Runtime が Document の内容・revision・undo/redo、Terminal の出力・状態、Git の操作範囲を所有する。Client の Document は表示 cache であり、編集は revision を指定して正本へ送る。（Task の操作範囲は #443 part 2 で削除済み・再設計待ち）
+- Host が登録した Workspace ごとに Runtime が Document の内容・revision・undo/redo、Terminal の出力・状態を所有する。Client の Document は表示 cache であり、編集は revision を指定して正本へ送る。Git の状態は拡張が所有し、Runtime は持たない。（Task の操作範囲は #443 part 2 で削除済み・再設計待ち）
 - 埋め込み接続と Remote は同じ request/response/event と Runtime を使う。Transport は認可と配送を担い、別の正規状態を作らない。
-- Git Repository の status cache・event 連番・worktree 削除追跡はHost Runtimeが所有するが、git の実行と監視は git 拡張が担う（#446 part 2）。拡張の `extension.event` を既存の `git.*` event へ再配信し、snapshot の `git_repositories` はその cache から返す。Client への公開は引き続き Workspace event と snapshot 経由とする。
-- Git の外部 I/O は正規状態 worker の外で実行する。Runtime 内で接続・Workspace を検証し、Workspace ごとの実行資源を直列化したうえで、結果とイベントを worker に戻す。他 Workspace の操作や Document・Terminal の更新を Git の完了待ちにしない。
-- Git/Worktree の公開操作は Workspace・Worktree の ID を指定する。実行ディレクトリや OS の絶対パスを wire に公開せず、Worktree ID は Runtime が生成する。
+- Git の実行・監視・状態 cache は Git 拡張が所有する（#491）。Runtime は Git の操作・状態・型を持たず、Workspace snapshot にも Git を含めない。Client の Git UI は `host.extensions.dispatch` を呼び、状態は拡張の `extension.event` から更新する。
+- Git の外部 I/O は拡張プロセスで実行する。Host は dispatch 前に Session と Workspace の対応だけを検証し、payload に Workspace の `root` と `workspace_id` を補う。他 Workspace や Document・Terminal の更新を Git の完了待ちにしない。
+- Worktree の公開操作は Workspace・Worktree の ID を指定する。Client は Host の絶対 path を知らず、`host.worktree_path` が必要な場合だけ Host が `git.v1.worktree` の結果から path を解決して返す。Worktree ID は Git 拡張が発行する。
 - Document の close や接続切断は attachment の解除であり、未保存内容・履歴・Terminal・Agent の終了ではない。実行終了には明示的な終了操作が必要。
 - Document の古い revision は拒否する。保存済みの Client 表示状態を復元しても、すでに存在する正規 Document の新しい内容を上書きしない。正規内容と復旧用 draft が異なる場合は、draft を別の未保存文書として保持する。
 - Workspaceの共有Workbench表示状態はHostのRuntimeが所有する。更新時は取得済みrevisionを指定し、不一致なら現在値を返して変更しない。更新通知は同じWorkspaceの購読者へ、Clientのローカル保存完了を待たずに配信する。未登録状態と既定表示を区別し、書き込みには専用capabilityを要求する。管理Hostと保存先を指定した独立Hostでは状態を永続化する。

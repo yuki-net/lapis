@@ -14,7 +14,6 @@ desktop-client = { path = "../state" }
 document = { path = "../../protocol/types/document" }
 editor-core = { path = "../../protocol/types/editor-core" }
 extension-ui-contract = { path = "../../protocol/types/extension-ui" }
-git = { package = "git-contract", path = "../../extensions/git/contract" }
 settings = { path = "../../protocol/types/settings" }
 terminal = { package = "terminal-types", path = "../../protocol/types/terminal" }
 terminal-state = { path = "../terminal/state" }

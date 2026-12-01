@@ -16,11 +16,6 @@
       "contract": "lapis.extension.dispatch",
       "minimum": "1.0.0",
       "maximum": "1.0.0"
-    },
-    {
-      "contract": "lapis.git",
-      "minimum": "1.0.0",
-      "maximum": "1.0.0"
     }
   ],
   "capabilities": [
