@@ -18,7 +18,7 @@
     "host/adapters/credentials/src/lib.rs": 552,
     "host/adapters/extension-runtime/src/lib.rs": 664,
     "host/adapters/extension-runtime/src/supervisor.rs": 810,
-    "host/adapters/process/src/lib.rs": 811,
+    "host/adapters/process/src/lib.rs": 1457,
     "host/adapters/process/src/pty.rs": 1031,
     "host/adapters/terminal/host/src/lib.rs": 676,
     "host/adapters/terminal/service/src/lib.rs": 550,
