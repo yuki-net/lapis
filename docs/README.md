@@ -30,7 +30,7 @@
 | --- | --- |
 | `apps/` / `workbench/` / `host/` / `protocol/` / `extensions/` | 製品の実装。状態の所有と依存方向は [architecture.md](specs/architecture.md) に従う |
 | `tools/` | 運用ツール。`ci/`（path routing・route・検査）、`lints/`（カタログ・baseline・fixture）、`release/`（配布 CLI と信頼鍵）、`patches/`（vendor パッチ）、`dev-session/`（開発起動ランチャー）、拡張の packaging |
-| `assets/` | 複数の実行ファイルが共有する実行時アセット。Windows アイコン（`lapis.ico`）と翻訳（`locales/`） |
+| `assets/` | 複数の実行ファイルが共有する実行時アセット。Windows アイコン（`lapis.ico`）と翻訳（`assets/locales/`） |
 | `docs/` | 内部向けの文書。`sites/docs/` の公開サイトとは読者と所有が異なるため統合しない（同じ仕様を複製しない） |
 | `sites/` | 公開できる静的サイト。サイトごとに `sites/<name>/` と CI route を持つ |
 

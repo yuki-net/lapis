@@ -129,6 +129,10 @@ PATH_RULES = [
     (["tools/extensions/"], {"repository", "rust_core", "host", "extensions"}),
     # launcher は tools/release/trusted-keys.json を build 時に埋め込む。
     (["tools/release/trusted-keys.json"], {"repository", "desktop"}),
+    # manifest / layout / package は apps/launcher の Rust 実装の正本で、
+    # launcher の整合テストは rust_core でも走る（tools/check.py）。
+    (["tools/release/manifest.py", "tools/release/layout.py", "tools/release/package.py"],
+     {"repository", "rust_core"}),
     (["tools/release/"], {"repository"}),
     # lint 基盤。カタログ・fixture・baseline の検査は repository が持つ。
     (["tools/lints/"], {"repository"}),

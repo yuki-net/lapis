@@ -6,5 +6,5 @@ name = "Lapis"
 [bundle]
 short_description = "Lapis"
 long_description = "Desktop と Mobile のための軽量な開発ワークスペース"
-# 共有アイコンはワークスペースルートからの相対パスで解決される。
-icon = ["assets/lapis.ico"]
+# dx はアイコンをこの crate のディレクトリから解決する。
+icon = ["../../../assets/lapis.ico"]
