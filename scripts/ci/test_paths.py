@@ -293,10 +293,6 @@ class TestPathRouting(unittest.TestCase):
         jobs = jobs_for_paths(["protocol/types/workspace/src/lib.rs"])
         self.assertIn("rust_core", jobs)
 
-    def test_mobile_path_runs_mobile(self):
-        self.assertIn("mobile", jobs_for_paths(["apps/mobile/sharedUi/src/main.kt"]))
-        self.assertIn("mobile", jobs_for_paths(["clients/mobile/sharedUi/src/main.kt"]))
-
     def test_host_domain_path_runs_rust_surfaces(self):
         self.assertEqual(
             jobs_for_paths(["host/domains/documents/src/lib.rs"]),

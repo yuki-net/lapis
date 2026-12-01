@@ -65,8 +65,8 @@ python scripts/check.py <surface> [stage]        # repository / rust_core / host
 ```
 
 - 成功した step の出力は捨て、失敗した step だけ末尾 40 行を表示する。全文は `.ci/logs/<route>/<step>.log`、状態は `.ci/state/<job>.json` に残る。`--json` は成否だけの機械向け出力。
-- 前提（cargo / node / wasm-bindgen / java / gradle）が無い route は実行せず理由を表示する（`--strict` で失敗扱い）。手元では手元の OS の step を実行し、`--os` は「その OS の variant として実行する」の意味でローカルでも使える。
-- `{npm}` / `{gradlew}` / `{runner_temp}` は対象 OS のコマンド名・一時ディレクトリに展開する。step の上限は `Step.timeout_minutes`（無指定なら `Route.timeout_minutes` − 10 分）。
+- 前提（cargo / node / wasm-bindgen）が無い route は実行せず理由を表示する（`--strict` で失敗扱い）。手元では手元の OS の step を実行し、`--os` は「その OS の variant として実行する」の意味でローカルでも使える。
+- `{npm}` / `{runner_temp}` は対象 OS のコマンド名・一時ディレクトリに展開する。step の上限は `Step.timeout_minutes`（無指定なら `Route.timeout_minutes` − 10 分）。
 
 ## GitHub での見え方
 

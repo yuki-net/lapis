@@ -37,7 +37,7 @@ python -m scripts.ci.policy --base origin/develop
 
 - 成功 step の出力は既定で捨てられる。情報が要るなら `--step` で絞るか、ログファイルを開く
 - `--json` は成否だけを返す。まずこれで当たりを付け、失敗した route だけ通常実行する
-- 前提（cargo / node / wasm-bindgen / java / gradle）が無い route は実行されず理由が出る。`--strict` で失敗扱いにできる
+- 前提（cargo / node / wasm-bindgen）が無い route は実行されず理由が出る。`--strict` で失敗扱いにできる
 - CI の runner OS と違っても同じ step を回す。差はログの装飾とキャッシュだけ
 - `runs_on` に無い OS の route は門で止まる。`--os` を明示したときだけ実行できる
 - 検証を足すときは `scripts/ci/routes/<route>.py` の `Route.steps` に `Step` を足す。`ci.yml` と `jobs.py` は触らない

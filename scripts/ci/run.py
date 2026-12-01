@@ -38,8 +38,6 @@ PREREQUISITES = {
     "node": ("node", "--version"),
     "npm": ("npm", "--version"),
     "wasm-bindgen": ("wasm-bindgen", "--version"),
-    "java": ("java", "-version"),
-    "gradle": ("gradle", "--version"),
 }
 
 # job の後処理（target/ のキャッシュ保存）に使う時間。step の既定上限は
@@ -69,19 +67,17 @@ def substitute(value: str, os_name: str | None = None, temp: Path | None = None)
     cargo が crate ディレクトリにするため、リポジトリ相対で解決させたい値は
     絶対パスに展開しておく。
 
-    `{npm}` と `{gradlew}` は対象 OS のコマンド名に展開する。OS で名前が
-    変わるものだけをここに集め、route 側は 1 つの step 列で済ませる。
+    `{npm}` は対象 OS のコマンド名に展開する。OS で名前が変わるものだけを
+    ここに集め、route 側は 1 つの step 列で済ませる。
     """
     os_name = os_name or local_os()
     exe = ".exe" if os.name == "nt" else ""
     npm = "npm.cmd" if os_name == "windows" else "npm"
-    gradlew = "gradlew.bat" if os_name == "windows" else "./gradlew"
     return (
         value.replace("{root}", str(ROOT))
         .replace("{runner_temp}", str(runner_temp(temp)))
         .replace("{exe}", exe)
         .replace("{npm}", npm)
-        .replace("{gradlew}", gradlew)
     )
 
 
@@ -89,7 +85,7 @@ def host_command(command: list[str]) -> list[str]:
     """この機械で実行できる形に直す。
 
     Windows の `CreateProcess` は `.cmd` / `.bat` を直接実行できない
-    （`npm.cmd` や `gradlew.bat` がこれに当たる）。`cmd /c` を挟む。
+    （`npm.cmd` がこれに当たる）。`cmd /c` を挟む。
     """
     if os.name == "nt" and command and command[0].lower().endswith((".cmd", ".bat")):
         return ["cmd", "/c", *command]
@@ -103,9 +99,7 @@ def missing_prerequisites(route) -> list[str]:
         required.append("npm")
     missing = []
     for name in required:
-        if name == "gradle":
-            exists = shutil.which("gradle") is not None or (ROOT / "apps/mobile/gradlew").exists()
-        elif name == "posix":
+        if name == "posix":
             exists = os.name != "nt"
         else:
             command = PREREQUISITES.get(name)
@@ -222,7 +216,7 @@ def execute_step(
                 creationflags=(subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0),
             )
         except OSError as error:
-            # 実行ファイルが無い（別 OS 用の ./gradlew など）。route 全体を
+            # 実行ファイルが無い。route 全体を
             # 落とさず、その step の失敗として扱う。
             raise StepStartError(f"{type(error).__name__}: {error}") from error
         capture.close()

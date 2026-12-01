@@ -53,8 +53,6 @@ def entry_for(route, os_name: str) -> dict:
         "rust_components": route.rust_components,
         "rust_targets": route.rust_targets,
         "wasm_bindgen": route.wasm_bindgen,
-        "java": route.java,
-        "gradle": route.gradle,
         "cache": route.cache,
     }
 

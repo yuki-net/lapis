@@ -14,7 +14,7 @@ Windows で Desktop と Web を起動して確認する手順の正本です。�
 
 `Run Desktop (Hot Reload)` は `Run Desktop` の起動方法だけを変えたもので、Host の招待待ちと `target/dev-desktop/state` は共通です。
 
-`.run` のその他は、`Run Web`、デモ用の `Run Web (Page)`、`Build Web`、`Run Android`、`Build Android`、ドキュメントサイト用の `Run Docs Site` と `Build Docs Site` です。`Run Web (Page)` を単独起動して `http://127.0.0.1:4747/?demo=1` を開くと、Host なしで UI だけを確認できます。
+`.run` のその他は、`Run Web`、デモ用の `Run Web (Page)`、`Build Web`、ドキュメントサイト用の `Run Docs Site` と `Build Docs Site` です。`Run Web (Page)` を単独起動して `http://127.0.0.1:4747/?demo=1` を開くと、Host なしで UI だけを確認できます。
 
 ## ドキュメントサイト
 

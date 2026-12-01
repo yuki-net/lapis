@@ -10,8 +10,6 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # 行数上限の検査で走査しないディレクトリ（生成物・外部コード）。
 FILE_LENGTH_SKIP = {"target", "vendor", "node_modules", ".git"}
-# 行数上限の検査で対象外にする path の接頭辞（mobile は当面のスコープ外）。
-FILE_LENGTH_PATH_SKIP = ("apps/mobile/",)
 # extensions/<機能>/<役割>/ の役割ディレクトリとその層。
 # 未登録のサブディレクトリは layer() がエラーにする（暗黙に models へ倒さない）。
 EXTENSION_ROLES = {
@@ -212,7 +210,7 @@ def check_duplicate_type_names(root=ROOT):
             continue
         for path in base.rglob("*.rs"):
             posix = path.as_posix()
-            if "/target/" in posix or "/vendor/" in posix or "/apps/mobile/" in posix:
+            if "/target/" in posix or "/vendor/" in posix:
                 continue
             text = path.read_text(encoding="utf-8")
             crate = crate_name_of(path, root)
@@ -313,7 +311,7 @@ def file_length_errors(sizes, baseline, limit):
 
 
 def rust_line_counts(root=ROOT):
-    """リポジトリ内の Rust ファイルの行数（生成物・vendor・mobile を除く）。"""
+    """リポジトリ内の Rust ファイルの行数（生成物・vendor を除く）。"""
     sizes = {}
     for directory, dirnames, filenames in os.walk(root):
         dirnames[:] = [name for name in dirnames if name not in FILE_LENGTH_SKIP]
@@ -322,8 +320,6 @@ def rust_line_counts(root=ROOT):
                 continue
             path = Path(directory) / name
             relative = path.relative_to(root).as_posix()
-            if any(relative.startswith(prefix) for prefix in FILE_LENGTH_PATH_SKIP):
-                continue
             text = path.read_text(encoding="utf-8")
             sizes[relative] = len(text.splitlines())
     return sizes
@@ -354,7 +350,7 @@ def check_direct_path_modules(root=ROOT):
             continue
         for path in base.rglob("*.rs"):
             posix = path.as_posix()
-            if "/target/" in posix or "/vendor/" in posix or "/node_modules/" in posix or "/apps/mobile/" in posix:
+            if "/target/" in posix or "/vendor/" in posix or "/node_modules/" in posix:
                 continue
             for line in path.read_text(encoding="utf-8").splitlines():
                 match = DIRECT_PATH_MODULE.search(line)

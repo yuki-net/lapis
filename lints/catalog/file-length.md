@@ -11,7 +11,7 @@ added: 2026-11-23
 
 ## 何を検知するか
 
-500 行を超える Rust ファイル。`target/`・`vendor/`・`node_modules/` と `apps/mobile/` は除く。
+500 行を超える Rust ファイル。`target/`・`vendor/`・`node_modules/` は除く。
 
 - 上限を超える**新しい**ファイル → エラー（baseline への記録は人間の判断）
 - `lints/baseline.json` より**増えた** → エラー

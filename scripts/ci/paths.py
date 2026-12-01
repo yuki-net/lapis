@@ -119,11 +119,6 @@ PATH_RULES = [
     # 実行する。fixture 自体は repository の検査対象でもある。
     (["examples/"], {"repository", "rust_core", "extensions"}),
 
-    # Mobile。
-    (["apps/mobile/"], {"mobile"}),
-    # 移設前の path は削除差分として現れるため、全 job を起こさず Mobile へ割り当てる。
-    (["clients/mobile/"], {"mobile"}),
-
     # Web。
     # 移設前の path は削除差分として現れるため、全 job を起こさず Web の検証へ割り当てる。
     (["clients/web/"], {"web"}),

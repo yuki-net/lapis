@@ -77,11 +77,11 @@ class LineTests(unittest.TestCase):
         self.assertEqual(watch.activity_of({}), "")
 
     def test_left_name_is_the_github_job_name(self):
-        """左は GitHub に出る job 名（Mobile / Android / Windows など）。"""
-        target = plan.local_entries(["mobile"])[0]
-        line = watch.line_for(target, running_state("mobile", status=state.PASSED), now=200.0, palette=NO_COLOR)
+        """左は GitHub に出る job 名（Host / Windows など）。"""
+        target = plan.local_entries(["host"])[0]
+        line = watch.line_for(target, running_state("host", status=state.PASSED), now=200.0, palette=NO_COLOR)
         self.assertIn(target["name"], line)
-        self.assertTrue(target["name"].startswith("Mobile / Android"))
+        self.assertTrue(target["name"].startswith("Host / "))
 
     def test_pending_line_shows_total_steps_before_it_starts(self):
         target = entry("host")
