@@ -54,15 +54,18 @@ impl PrototypeBackend {
         for (name, content) in [
             (
                 "README.md",
-                "# Lapis Web\n\nDesktopと同じRust/GPUIの画面をブラウザーで動かしています。\n\n## 試せること\n\n- テキスト編集、選択、Undo/Redo\n- ファイルツリーから文書を開く、タブ切替\n- Ctrl+Shift+K: コマンドパレット\n- Ctrl+F: エディター内検索\n- Ctrl+J: 下部パネルの切替\n- Markdownプレビューとテーマ変更\n- パネルとウィンドウのリサイズ\n\n## 範囲\n\nファイルと設定はメモリー上だけにあります。ページを再読み込みすると元に戻ります。\nTerminal、Git、外部runnerはまだ接続していません。\n",
+                format!(
+                    "# {}\n\nDesktopと同じRust/GPUIの画面をブラウザーで動かしています。\n\n## 試せること\n\n- テキスト編集、選択、Undo/Redo\n- ファイルツリーから文書を開く、タブ切替\n- Ctrl+Shift+K: コマンドパレット\n- Ctrl+F: エディター内検索\n- Ctrl+J: 下部パネルの切替\n- Markdownプレビューとテーマ変更\n- パネルとウィンドウのリサイズ\n\n## 範囲\n\nファイルと設定はメモリー上だけにあります。ページを再読み込みすると元に戻ります。\nTerminal、Git、外部runnerはまだ接続していません。\n",
+                    app_identity::WEB.display_name,
+                ),
             ),
             (
                 "src/main.rs",
-                "// ブラウザーで動くDesktopエディター。\n// このサンプルを編集してみてください。変更はメモリー上に残ります。\n\nfn main() {\n    let platform = \"GPUI Web\";\n    println!(\"Hello from {platform}!\");\n}\n",
+                "// ブラウザーで動くDesktopエディター。\n// このサンプルを編集してみてください。変更はメモリー上に残ります。\n\nfn main() {\n    let platform = \"GPUI Web\";\n    println!(\"Hello from {platform}!\");\n}\n".to_string(),
             ),
             (
                 "notes.md",
-                "# Notes\n\nタブとMarkdownプレビューの確認用です。\n\n- [ ] キーボード入力を試す\n- [ ] パネルのリサイズを試す\n- [ ] テーマを変えてみる\n",
+                "# Notes\n\nタブとMarkdownプレビューの確認用です。\n\n- [ ] キーボード入力を試す\n- [ ] パネルのリサイズを試す\n- [ ] テーマを変えてみる\n".to_string(),
             ),
         ] {
             files.insert(workspace_root().join(name), content.as_bytes().to_vec());

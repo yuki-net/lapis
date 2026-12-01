@@ -218,16 +218,20 @@ mod tests {
     }
 
     #[test]
-    fn web_prototype_root_uses_the_web_display_name() {
-        // プロトタイプのルートはデモ画面に表示される。直書きが戻ると、Web だけを
+    fn web_prototype_uses_the_web_display_name() {
+        // ルートと README はデモ画面に表示される。直書きが戻ると、Web だけを
         // 改名したときにデモ画面だけが旧名で残る。
         let source = include_str!("../../../../apps/web/wasm/src/prototype.rs");
         assert!(
-            source.contains("WEB.display_name"),
-            "apps/web/wasm/src/prototype.rs のルートが Web の表示名を使っていない"
+            source.contains("Path::new(\"/\").join(app_identity::WEB.display_name)"),
+            "apps/web/wasm/src/prototype.rs のルートが Web の表示名から作られていない"
         );
         assert!(
-            !source.contains(&format!("\"/{}\"", WEB.display_name)),
+            source.contains("\"# {}\\n\\n"),
+            "apps/web/wasm/src/prototype.rs の README が Web の表示名から作られていない"
+        );
+        assert!(
+            !source.contains(WEB.display_name),
             "apps/web/wasm/src/prototype.rs に Web 表示名の直書きが残っている"
         );
     }

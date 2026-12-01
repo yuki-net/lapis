@@ -18,7 +18,7 @@
 - Desktop と Host は現在同じ保存先名 `Lapis` を持つ。片方だけ変えると Local Host と Desktop が同じ状態ディレクトリを共有しなくなるため、保存先を変えるときは両方の定義と起動経路を同時に確認する。
 - package 名と実行ファイル名は Cargo のビルド入力（`Cargo.toml` の `[package]` / `[[bin]]`）と一致していなければならない。`app-identity` は参照用の定義を持ち、テストが manifest との不一致を拒否する。
 - dx（Hot Reload）は `Dioxus.toml` の `application.name` と `bundle.short_description` を独立して使う。`app-identity` のテストが `DESKTOP.display_name` との一致を検査する。生成に寄せるまでの手動箇所であり、改名時は同じ PR で更新する。
-- Web の表示名は `WEB.display_name` を正本とし、`apps/web/index.html` の `<title>`、`apps/web/src/main.ts` の `APP_NAME`（ローディング・ログイン画面と Workspace 一覧の `<h1>`・エラー文言はこの定数から組む）、`apps/web/wasm/src/prototype.rs` のプロトタイプ Workspace のルート、OIDC のログイン完了ページの title が同じ値を使う。`app-identity` のテストが、title・`APP_NAME` の値・`main.ts` に `APP_NAME` 以外の直書きが無いこと・`prototype.rs` のルートが `WEB.display_name` を使うことを検査するため、Web だけを改名したときに旧名が残らない。
+- Web の表示名は `WEB.display_name` を正本とし、`apps/web/index.html` の `<title>`、`apps/web/src/main.ts` の `APP_NAME`（ローディング・ログイン画面と Workspace 一覧の `<h1>`・エラー文言はこの定数から組む）、`apps/web/wasm/src/prototype.rs` のプロトタイプ Workspace のルートと README、OIDC のログイン完了ページの title が同じ値を使う。`app-identity` のテストが、title・`APP_NAME` の値・`main.ts` に `APP_NAME` 以外の直書きが無いこと・`prototype.rs` のルートと README が `WEB.display_name` から作られることを検査するため、Web だけを改名したときに旧名が残らない。
 
 ## 固定の内部識別子
 
