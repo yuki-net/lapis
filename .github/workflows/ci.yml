@@ -104,15 +104,6 @@ jobs:
         with:
           tool: wasm-bindgen@${{ matrix.route.wasm_bindgen }}
 
-      - uses: actions/setup-java@v4
-        if: matrix.route.java
-        with:
-          distribution: temurin
-          java-version: ${{ matrix.route.java }}
-
-      - uses: gradle/actions/setup-gradle@v4
-        if: matrix.route.gradle
-
       # rust-cache は OS ごとに共有し、古い成果物を剪定して 10GB 枠を
       # 圧迫しない。target 配下（--target-dir で分けたものも含む）は
       # すべて target/ の内側なので、これだけで足りる。

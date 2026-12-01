@@ -23,7 +23,6 @@ RUST_TOOLCHAIN = "1.96.0"
 PYTHON_VERSION = "3.12"
 NODE_VERSION = "24"
 WASM_BINDGEN_VERSION = "0.2.129"
-JAVA_VERSION = "21"
 
 # GitHub Actions の runner。route の `runs_on` から引く。
 RUNNERS = {"linux": "ubuntu-latest", "windows": "windows-2022"}
@@ -71,10 +70,6 @@ class Route:
     steps: tuple[Step, ...]
     # `--prefer-os` の対象外にする（lint のように全 OS で見たい route）。
     always_all_os: bool = False
-    # runner の OS ではなく検証対象を job 名に出したいときのラベル。
-    # 例: Mobile は Linux runner で Android を検証するので "Android"。
-    # 複数 OS で走る route は job 名の重複を避けるため OS を優先する。
-    target: str = ""
 
     # checkout の fetch-depth。0 は全履歴。
     checkout_depth: int = 1
@@ -86,8 +81,6 @@ class Route:
     rust_targets: str = ""
     rust: bool = False
     wasm_bindgen: str = ""
-    java: str = ""
-    gradle: bool = False
     # actions/cache ではなく rust-cache を使うか（Rust のビルドを含む route）。
     cache: bool = False
     # route の既定作業ディレクトリ（リポジトリルートからの相対パス）。
@@ -151,10 +144,6 @@ def requirements(route: Route) -> tuple[str, ...]:
         required.append("node")
     if route.wasm_bindgen:
         required.append("wasm-bindgen")
-    if route.java:
-        required.append("java")
-    if route.gradle:
-        required.append("gradle")
     return tuple(required)
 
 

@@ -40,8 +40,6 @@ class RunTests(unittest.TestCase):
         """OS で名前が変わるコマンドだけを 1 つの step 列に書ける。"""
         self.assertEqual(run.substitute("{npm} ci", "linux"), "npm ci")
         self.assertEqual(run.substitute("{npm} ci", "windows"), "npm.cmd ci")
-        self.assertEqual(run.substitute("{gradlew}", "linux"), "./gradlew")
-        self.assertEqual(run.substitute("{gradlew}", "windows"), "gradlew.bat")
 
     def test_python_steps_get_utf8_io_encoding(self):
         """cp1252 の runner で日本語 print が UnicodeEncodeError にならないようにする。"""
@@ -101,10 +99,12 @@ class RunTests(unittest.TestCase):
         self.assertTrue(payload["ok"])
 
     def test_missing_prerequisite_is_reported_not_run(self):
-        route_with_prereq = route_with(Step("needs-gradle", ["gradle", "build"], requires=("gradle",)))
+        route_with_prereq = route_with(
+            Step("needs-wasm-bindgen", ["wasm-bindgen", "--version"], requires=("wasm-bindgen",))
+        )
         with patch.object(run.shutil, "which", return_value=None):
             missing = run.missing_prerequisites_for_step(route_with_prereq.steps[0])
-        self.assertEqual(missing, ["gradle"])
+        self.assertEqual(missing, ["wasm-bindgen"])
 
     def test_missing_prerequisite_skips_without_failing(self):
         route = route_for_os("linux")
@@ -154,11 +154,13 @@ class RunTests(unittest.TestCase):
     def test_skipped_steps_count_as_processed(self):
         """前提不足で skip した step も進捗に数える（1/2 のまま止まって見えない）。"""
         with tempfile.TemporaryDirectory() as directory:
-            route = route_with(Step("needs-gradle", ["gradle", "build"], requires=("gradle",)))
-            # gradle は GitHub のランナーに最初から入っているため、実環境の有無に
-            # 頼ると skip されない。前提判定は別テストが担うのでここでは固定する。
+            route = route_with(
+                Step("needs-wasm-bindgen", ["wasm-bindgen", "--version"], requires=("wasm-bindgen",))
+            )
+            # 実環境の有無に頼ると skip されない。前提判定は別テストが担うので
+            # ここでは固定する。
             with patch.object(report, "on_github", return_value=False), \
-                 patch.object(run, "missing_prerequisites_for_step", return_value=["gradle"]), \
+                 patch.object(run, "missing_prerequisites_for_step", return_value=["wasm-bindgen"]), \
                  patch.dict(os.environ, {state.ENV: directory}):
                 payload = run.execute(route, None, quiet=True)
                 payload_state = state.read(state.path_for(Path(directory), "test"))

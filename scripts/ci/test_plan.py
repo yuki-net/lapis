@@ -79,10 +79,8 @@ class PlanTests(unittest.TestCase):
                 expected = ["linux"] if "linux" in route.runs_on else [route.runs_on[0]]
                 self.assertEqual(got, expected, route.key)
 
-    def test_job_name_uses_target_when_the_runner_os_is_not_the_subject(self):
-        """Mobile は Android を検証するので job 名に対象を出す。"""
-        self.assertEqual(plan.matrix(["mobile"])[0]["name"], "Mobile / Android / Linux")
-        self.assertEqual(plan.matrix(["mobile"])[1]["name"], "Mobile / Android / Windows")
+    def test_job_name_appends_the_runner_os(self):
+        """job 名は route 名に runner の OS を足して組み立てる。"""
         self.assertEqual(plan.matrix(["host"])[0]["name"], "Host / Windows")
         self.assertEqual(plan.matrix(["repository"])[0]["name"], "Repository / Linux")
 
@@ -145,7 +143,7 @@ class PlanTests(unittest.TestCase):
         """step 列を YAML に書かず、run.py に委譲していること。"""
         workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("python -m scripts.ci.run ${{ matrix.route.job }}", workflow)
-        for step in ("python scripts/check.py", "cargo test", "npm run build", "./gradlew"):
+        for step in ("python scripts/check.py", "cargo test", "npm run build"):
             self.assertNotIn(step, workflow)
 
     def test_workflow_passes_the_matrix_os_to_run_py(self):

@@ -1,6 +1,8 @@
 # 認証とセッション
 
-Host・Web・Desktop・Mobile の実装者が、認証方式の追加・変更時に判断するための正本。
+Host・Web・Desktop の実装者が、認証方式の追加・変更時に判断するための正本。
+
+> Mobile 実装は Issue #498 で一時削除中。以下の Mobile に関する記述は削除前の設計で、現行実装には無い。
 
 ## 役割
 
@@ -8,7 +10,7 @@ Host・Web・Desktop・Mobile の実装者が、認証方式の追加・変更�
 | --- | --- |
 | IdP | 外部の OIDC Provider。Keycloak、Google、または開発用 broker。 |
 | Host | Resource Server。JWT を検証し、Workspace への Session を発行する。OIDC Client にはならない。 |
-| Web / Desktop / Mobile | OIDC Client。Authorization Code + PKCE で IdP から Token を取得する。 |
+| Web / Desktop | OIDC Client。Authorization Code + PKCE で IdP から Token を取得する。 |
 | broker | IdP と Client の間に置く任意の OIDC 実装。Host の裏に置き、Web は broker の存在を知らない。 |
 
 - Web は Host 以外の URL を設定しない。IdP / broker の設定は Host が提示する。
@@ -28,7 +30,7 @@ Host・Web・Desktop・Mobile の実装者が、認証方式の追加・変更�
 
 - Client は Authorization Code + PKCE で IdP から ID Token を取得する。
 - Host は `AuthRequired.oidc` に `issuer`、`client_id`、`scopes` を提示する。ネイティブ Client は issuer の OIDC discovery で Authorization / Token Endpoint を解決する。
-- Desktop はシステムブラウザーと `http://127.0.0.1:<port>` の loopback callback で code を受け取り、Token Endpoint で ID Token と交換する。Mobile は各 OS のブラウザーと redirect 方式を使う。
+- Desktop はシステムブラウザーと `http://127.0.0.1:<port>` の loopback callback で code を受け取り、Token Endpoint で ID Token と交換する。
 - Host は OIDC 認証成功時の `HelloResponse.subject` に検証済み `sub` を返す。Client はこれを secure storage のアカウント識別子に使う。
 - Web は Host（Web bridge）の `/auth/oidc/start` を開き、`/auth/oidc/callback` から `postMessage` で ID Token を受け取る。Token は URL に載せない。
 - Web bridge は confidential client として `client_secret` を任意で使える。Public client の場合は PKCE だけで交換する。
@@ -36,7 +38,7 @@ Host・Web・Desktop・Mobile の実装者が、認証方式の追加・変更�
 - Host は Token をローカルで検証し、成功時に `ServerMessage::Authenticated(HelloResponse)` を返す。
 - OIDC Session は credential secret を発行しない。Session ID は bearer secret として扱わない。
 - 再接続時も Client は保存した OIDC ID Token を `ClientMessage::Oidc` で再提示し、Host が再検証して新しい Session を発行する。
-- Web は Token を `sessionStorage` に置く。Desktop / Mobile は OS の secure storage に置く。
+- Web は Token を `sessionStorage` に置く。Desktop は OS の secure storage に置く。
 - どの Client も Token を URL、Cookie、ログ、クラッシュレポートへ出さない。
 
 ## Host の検証
@@ -73,7 +75,7 @@ Host の認証設定は次の値を持つ。
 - OIDC Session の期限は `exp` と `session_lifetime` の短い方とする。
 - 切断だけでは Session を破棄しない。明示的な logout、期限切れ、Host の停止で破棄する。
 - Web の再読み込みでは `sessionStorage` の Token で再接続する。Token が無効なら `AuthRequired` からやり直す。
-- Desktop / Mobile は secure storage の Token で再接続する。Cookie は使わない。
+- Desktop は secure storage の Token で再接続する。Cookie は使わない。
 - 新しい Device は既定で明示承認とする。自動承認は設定で明示した場合だけ許可する。
 - OIDC などの新しい認証方式を追加した場合、旧方式の pairing token と credential は同じ変更で削除する。互換期間を設けず、旧方式の受理コードを残さない。
 - Session のローテーションは行わない。Session ID は接続ごとに発行し、Host の再起動で全 Session を破棄する。再接続時は同じ Token から新しい Session を発行する。

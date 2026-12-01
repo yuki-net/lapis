@@ -1,9 +1,6 @@
 //! Rust を正本とした wire fixture。
 //!
-//! Mobile の `ProtocolSerializationTest.kt` と同じ JSON を検証し、
-//! Kotlin / Rust 間の DTO 差分を検出する。
-
-use std::path::Path;
+//! wire DTO の serde 表現を JSON 文字列で固定し、契約の差分を検出する。
 
 use client_api::{
     AuthMethod, AuthRequired, AuthenticateRequest, CURRENT_PROTOCOL, ClientId, ClientKind,
@@ -23,12 +20,10 @@ const EVENT_ENVELOPE: &str =
 const PROTOCOL_ERROR: &str =
     r#"{"type":"error","payload":{"code":"invalid_request","retryable":false}}"#;
 const PAIRED_RESPONSE: &str = r#"{"type":"auth.paired","payload":{"hello":{"protocol":{"major":0,"minor":14},"session_id":"session-1","granted_capabilities":[]},"credential_id":"0123456789abcdef0123456789abcdef","secret":"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"}}"#;
-/// view state 共有の wire 形式。Mobile はこの機能を持たないため Rust 側だけで固定する。
+/// view state 共有の wire 形式。Rust 側だけで固定する。
 const VIEW_SUBSCRIBE: &str = r#"{"request_id":"request-2","type":"workspace.view.subscribe","payload":{"workspace_id":"workspace-1"}}"#;
 const VIEW_UPDATE: &str = r#"{"request_id":"request-3","type":"workspace.view.update","payload":{"workspace_id":"workspace-1","view":{"open_documents":[],"active_path":null,"active_document_id":null}}}"#;
 const VIEW_CHANGED: &str = r#"{"event_sequence":8,"type":"workspace.view_changed","payload":{"workspace_id":"workspace-1","revision":3,"view":{"open_documents":[{"document_id":"document-1","path":"src/main.rs","cursor_char":4,"selection_start":0,"selection_end":0,"scroll_x":0.0,"scroll_y":12.5}],"active_path":"src/main.rs","active_document_id":"document-1"}}}"#;
-
-const MOBILE_TEST_PATH: &str = "../../../apps/mobile/sharedUi/src/commonTest/kotlin/dev/lapis/mobile/protocol/ProtocolSerializationTest.kt";
 
 fn hello() -> HelloRequest {
     HelloRequest {
@@ -41,13 +36,13 @@ fn hello() -> HelloRequest {
 }
 
 #[test]
-fn client_hello_matches_mobile_fixture() {
+fn client_hello_matches_wire_fixture() {
     let json = serde_json::to_string(&hello()).unwrap();
     assert_eq!(json, CLIENT_HELLO);
 }
 
 #[test]
-fn authenticate_message_matches_mobile_fixture() {
+fn authenticate_message_matches_wire_fixture() {
     let credential = CredentialId::parse("0123456789abcdef0123456789abcdef").unwrap();
     let request = AuthenticateRequest::new(
         hello(),
@@ -60,7 +55,7 @@ fn authenticate_message_matches_mobile_fixture() {
 }
 
 #[test]
-fn oidc_message_matches_mobile_fixture() {
+fn oidc_message_matches_wire_fixture() {
     let request = OidcRequest::new(
         hello(),
         WorkspaceId::try_new("workspace-1").unwrap(),
@@ -71,7 +66,7 @@ fn oidc_message_matches_mobile_fixture() {
 }
 
 #[test]
-fn auth_required_matches_mobile_fixture() {
+fn auth_required_matches_wire_fixture() {
     let message = ServerMessage::AuthRequired(AuthRequired {
         methods: vec![AuthMethod::Token, AuthMethod::Oidc],
         oidc: Some(OidcClientConfig {
@@ -103,7 +98,7 @@ fn auth_required_without_oidc_is_backward_compatible() {
 }
 
 #[test]
-fn request_envelope_matches_mobile_fixture() {
+fn request_envelope_matches_wire_fixture() {
     let request = RequestEnvelope {
         request_id: RequestId::try_new("request-1").unwrap(),
         body: RequestBody::WorkspaceList(WorkspaceListRequest::default()),
@@ -113,7 +108,7 @@ fn request_envelope_matches_mobile_fixture() {
 }
 
 #[test]
-fn event_envelope_matches_mobile_fixture() {
+fn event_envelope_matches_wire_fixture() {
     let event = EventEnvelope {
         event_sequence: EventSequence::new(7),
         body: EventBody::WorkspaceChanged {
@@ -175,14 +170,14 @@ fn view_state_messages_match_the_documented_wire_shape() {
 }
 
 #[test]
-fn protocol_error_matches_mobile_fixture() {
+fn protocol_error_matches_wire_fixture() {
     let error = ProtocolError::new(ErrorCode::try_new(INVALID_REQUEST).unwrap());
     let json = serde_json::to_string(&ServerMessage::Error(error)).unwrap();
     assert_eq!(json, PROTOCOL_ERROR);
 }
 
 #[test]
-fn paired_response_matches_mobile_fixture() {
+fn paired_response_matches_wire_fixture() {
     let credential = CredentialId::parse("0123456789abcdef0123456789abcdef").unwrap();
     let server_hello = HelloResponse {
         protocol: CURRENT_PROTOCOL,
@@ -214,27 +209,4 @@ fn server_hello_subject_is_optional() {
         ..subject
     };
     assert!(!serde_json::to_string(&without).unwrap().contains("subject"));
-}
-
-/// Kotlin 側の fixture が Rust の正本と同期していることを確認する。
-#[test]
-fn mobile_fixtures_are_in_sync() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(MOBILE_TEST_PATH);
-    let source = std::fs::read_to_string(&path)
-        .unwrap_or_else(|error| panic!("failed to read {}: {error}", path.display()));
-
-    for fixture in [
-        CLIENT_HELLO,
-        AUTHENTICATE,
-        OIDC,
-        REQUEST_ENVELOPE,
-        EVENT_ENVELOPE,
-        PROTOCOL_ERROR,
-        PAIRED_RESPONSE,
-    ] {
-        assert!(
-            source.contains(fixture),
-            "mobile fixture is missing or out of sync: {fixture}"
-        );
-    }
 }

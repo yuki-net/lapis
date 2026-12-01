@@ -1,7 +1,7 @@
 //! Terminal 専用 wire の fixture。
 //!
-//! 要求は Workspace と Workspace 相対 path だけを運ぶ。Mobile 側の fixture とは
-//! 独立しているため、`wire_fixtures.rs` の Mobile 同期テストと同じ file に置かない。
+//! 要求は Workspace と Workspace 相対 path だけを運ぶ。`wire_fixtures.rs` の
+//! 汎用 wire fixture とは独立しているため、同じ file に置かない。
 
 use client_api::{
     RequestBody, RequestEnvelope, RequestId, ResponseBody, ResponseEnvelope, TerminalId,

@@ -1,15 +1,8 @@
-# Mobile
+# Mobile（一時削除中）
 
-Kotlin Multiplatform の Mobile Client です。現在の実装は Android を対象にしています。
+Kotlin Multiplatform (KMP) / Android の Mobile 実装は Issue #498 で一時削除した。
+Desktop / Web / Host の開発に集中するため、ビルド設定と CI route も同時に外している。
 
-## OIDC ログイン
-
-Host が OIDC を設定している場合、`AuthRequired.oidc` の issuer / client_id / scopes を使って Authorization Code + PKCE ログインを行います。
-
-- redirect URI: `lapis://auth/callback`
-- IdP には `LAPIS_OIDC_CLIENT_ID` の public client と、上記 redirect URI を登録してください。
-- 認証後、Host が検証した `ServerHello.subject` ごとに ID Token を Android Keystore（AES/GCM）で暗号化し、アプリ専用の SharedPreferences に保存します。
-- 次回の「OIDC で接続」では保存済み Token を先に提示し、Host が拒否した場合だけブラウザーログインへ戻ります。
-- Token は URL、Cookie、ログへ出しません。
-- Android の custom scheme は他アプリが横取りできる可能性があります。製品化時は App Links（検証済み HTTPS）または loopback redirect に置き換えてください。
-- iOS の secure storage とログイン UI は未実装です。
+実装は git 履歴に残っている。再開するときは削除コミットの親から
+`apps/mobile/` を復元する（`git log -- apps/mobile` で削除コミットを確認できる）。
+このディレクトリには復元までの置き場として、この背景メモだけを置く。
