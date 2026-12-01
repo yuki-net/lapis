@@ -53,6 +53,17 @@ class TestPathRouting(unittest.TestCase):
     def test_desktop_path_runs_desktop(self):
         self.assertIn("desktop", jobs_for_paths(["apps/desktop/app/src/main.rs"]))
 
+    def test_dioxus_manifest_runs_the_identity_check(self):
+        """Dioxus.toml の表示名は dx が読むため、app-identity の一致 test を走らせる。
+
+        この規則が無いと apps/desktop/ の汎用規則で desktop だけが走り、
+        Dioxus.toml の name だけを変える改名が CI 緑のまま drift する。
+        """
+        self.assertEqual(
+            jobs_for_paths(["apps/desktop/app/Dioxus.toml"]),
+            {"desktop", "rust_core"},
+        )
+
     def test_extension_paths_run_both_backends(self):
         """拡張の contract は Host と Client の両方から参照するため両方の job を実行する。"""
         self.assertEqual(

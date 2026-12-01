@@ -36,6 +36,10 @@ PATH_RULES = [
     # 実 git 拡張を使う worktree 統合テスト（#446 part 3）。desktop route と
     # extensions route の両方で実行する（fixture が無い環境では実 git を実行しない）。
     (["apps/desktop/app/tests/git_extension_worktrees.rs"], {"desktop", "extensions"}),
+    # Dioxus.toml の application.name / bundle.short_description は dx（Hot Reload）が
+    # 独立に読む。表示名との一致は app-identity の test が検査するため、Dioxus.toml
+    # だけの変更でも rust_core を起こす。apps/desktop/ の汎用規則より先に置く。
+    (["apps/desktop/app/Dioxus.toml"], {"desktop", "rust_core"}),
     (["apps/desktop/"], {"desktop"}),
     (["clients/ui/"], {"desktop", "web"}),
     # Terminal の client 側 crate は workbench/terminal/ へ移した（#461）。renderer は
