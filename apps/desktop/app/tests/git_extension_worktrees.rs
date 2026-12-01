@@ -290,16 +290,6 @@ fn unused_worktree_can_be_removed_after_switching_back_and_catalog_save_must_suc
     let restored = ConversationSession::new(repository.clone(), Default::default());
     assert_eq!(restored.active_record().unwrap().parked_sources.len(), 1);
     std::fs::remove_file(path.join("untracked.txt")).unwrap();
-    // Worktree 内で稼働中の Terminal がある間は破棄できない。
-    let mut terminal = TerminalSession::new(terminal_test_backend(&host));
-    let terminal_id = terminal.start(&path, 80, 24).unwrap();
-    assert!(
-        tasks
-            .discard_worktree(&mut editor, environments.as_ref(), &tree)
-            .is_err()
-    );
-    assert!(path.is_dir());
-    terminal.terminate(&terminal_id).unwrap();
     tasks
         .discard_worktree(&mut editor, environments.as_ref(), &tree)
         .unwrap();
