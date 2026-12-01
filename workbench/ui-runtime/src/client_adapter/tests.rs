@@ -17,7 +17,7 @@ fn terminal_persistence_rejects_other_conversation_and_pending_context_without_e
     };
     let mut view = Fixture::view();
     view.terminal_owner = Some(owner.clone());
-    view.terminals = vec![terminal.clone()];
+    view.terminals = Some(vec![terminal.clone()]);
     client.persist_view(view).unwrap();
     for invalid_owner in [None, Some(ConversationId::new("conversation-b"))] {
         let mut view = Fixture::view();
@@ -39,6 +39,33 @@ fn terminal_persistence_rejects_other_conversation_and_pending_context_without_e
             .is_empty()
     );
 }
+#[test]
+fn unreadable_terminal_resources_keep_the_stored_list() {
+    use terminal::TerminalId;
+    let fixture = Fixture::default();
+    let mut client = fixture.client();
+    let owner = client.conversation.active_id().clone();
+    let terminal = terminal_state::RestoredTerminal {
+        id: Some(TerminalId::new("terminal-a")),
+        cwd: PathBuf::from("conversation-a"),
+        status: terminal::TerminalStatus::Running,
+        columns: 80,
+        rows: 24,
+    };
+    let mut view = Fixture::view();
+    view.terminal_owner = Some(owner.clone());
+    view.terminals = Some(vec![terminal.clone()]);
+    client.persist_view(view).unwrap();
+
+    // 読み戻せなかった Resource がある間は、一覧を空で上書きしない。
+    let mut view = Fixture::view();
+    view.terminal_owner = Some(owner);
+    view.terminals = None;
+    client.persist_view(view).unwrap();
+    let record = client.conversation.active_record().unwrap();
+    assert_eq!(record.terminals, vec![terminal]);
+}
+
 #[test]
 fn snapshot_workspace_changes_are_forwarded_to_the_conversation_repository() {
     let fixture = Fixture::default();

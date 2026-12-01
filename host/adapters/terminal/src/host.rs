@@ -5,9 +5,9 @@
 
 use std::sync::Arc;
 
+use crate::session::{TerminalHost, process_info, sessions};
 use local_process::pty::LocalPtyService;
 use process::pty::{PtyAttachmentId, PtyOwnerId, PtyService, PtySessionId, PtySize, PtySpawn};
-use terminal_host::{TerminalHost, process_info, sessions};
 
 /// Host が所有する PTY の attachment。1 つの Host で共有する。
 const ATTACHMENT: &str = "terminal-host";
@@ -78,9 +78,9 @@ impl TerminalHost for LocalTerminalHost {
     fn information(&self) -> Result<process_info::Information, String> {
         Ok(process_info::Information {
             #[cfg(windows)]
-            pty: process_info::PtyFlavor::Conpty,
+            pty: process_info::PtyKind::Conpty,
             #[cfg(not(windows))]
-            pty: process_info::PtyFlavor::Posix,
+            pty: process_info::PtyKind::Posix,
             default_shell: process_info::Command {
                 program: self.program.clone(),
                 arguments: self.arguments.clone(),

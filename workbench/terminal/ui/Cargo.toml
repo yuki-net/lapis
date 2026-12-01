@@ -17,6 +17,7 @@ extension-ui-contract = { path = "../../../protocol/types/extension-ui" }
 settings = { path = "../../../protocol/types/settings" }
 terminal = { package = "terminal-types", path = "../../../protocol/types/terminal" }
 terminal-state = { path = "../state" }
+tracing.workspace = true
 ui-kit = { path = "../../ui-kit" }
 ui-runtime = { path = "../../ui-runtime" }
 workbench-shell = { path = "../../shell" }

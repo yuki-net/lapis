@@ -23,6 +23,12 @@ mod view;
 pub use lifecycle::{TerminalContext, TerminalLifecycle, TerminalTabSource, terminal_lifecycle};
 pub use state::{TerminalFeature, TerminalFeatureEvent};
 
+/// レイアウトへ保存する Terminal Session サマリーの種別。
+///
+/// 復元する側（`desktop-ui`）はこの種別の payload だけを
+/// `terminal_state::RestoredTerminal` として読み戻す。
+pub const PERSISTED_RESOURCE_KIND: &str = "terminal";
+
 /// 設定 UI が既定プロファイルを選ぶための、Host が公開した profile 一覧。
 ///
 /// Terminal Feature が Host から取得した内容をここへ写し、設定の供給元として

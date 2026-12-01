@@ -184,6 +184,36 @@ fn missing_terminal_resource_owner_never_falls_back_to_current_conversation_reco
 }
 
 #[test]
+fn terminal_resources_round_trip_and_report_corruption() {
+    use super::workbench::terminal_summaries;
+    use extension_ui_contract::PersistedResource;
+    let kind = crate::features::terminal::PERSISTED_RESOURCE_KIND;
+    let saved = terminal_state::RestoredTerminal {
+        id: Some(terminal::TerminalId::new("terminal-a")),
+        cwd: "workspace".into(),
+        status: terminal::TerminalStatus::Running,
+        columns: 80,
+        rows: 24,
+    };
+    let readable = PersistedResource::new(kind, &saved).unwrap();
+    // 他機能の Resource は Terminal の破損として扱わない。
+    let other = PersistedResource {
+        kind: "git".into(),
+        payload: serde_json::json!({ "id": 1 }),
+    };
+    assert_eq!(
+        terminal_summaries(vec![readable.clone(), other]).unwrap(),
+        vec![saved]
+    );
+    // kind が一致して payload を読めないときは、黙って落とさずエラーを返す。
+    let corrupt = PersistedResource {
+        kind: kind.into(),
+        payload: serde_json::json!({ "id": 1 }),
+    };
+    assert!(terminal_summaries(vec![readable, corrupt]).is_err());
+}
+
+#[test]
 fn resource_tabs_track_their_own_resource_without_rebinding_others() {
     // タブは自身の Resource を持ち、起動で個体IDが変わらないことを固定する。
     let tab = crate::shell::PanelTab::external(id::VIEW_TERMINAL, "terminal:one", None);

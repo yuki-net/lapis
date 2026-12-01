@@ -12,12 +12,12 @@ use std::{
     sync::{Arc, Mutex, MutexGuard},
 };
 
+use crate::session::{TerminalHost, process_info, sessions};
 use terminal::{
     TerminalDelta, TerminalError, TerminalEvent, TerminalId, TerminalInput, TerminalProfile,
     TerminalProfileId, TerminalProfiles, TerminalRevision, TerminalSize, TerminalSnapshot,
     TerminalStatus,
 };
-use terminal_host::{TerminalHost, process_info, sessions};
 use terminal_renderer::{TerminalEngine, normalized_size};
 
 /// 保持する差分の上限。これより古い読み取り位置は snapshot で再同期する。
@@ -136,10 +136,10 @@ impl TerminalService {
     fn profiles(&self) -> Result<TerminalProfiles, TerminalError> {
         let information = self.host.information().map_err(TerminalError::new)?;
         let mut profiles = match information.pty {
-            process_info::PtyFlavor::Conpty => {
+            process_info::PtyKind::Conpty => {
                 vec![TerminalProfile::new("cmd", "Command Prompt", "cmd.exe").with_args(["/D"])]
             }
-            process_info::PtyFlavor::Posix => vec![
+            process_info::PtyKind::Posix => vec![
                 TerminalProfile::new("bash", "bash", "bash"),
                 TerminalProfile::new("zsh", "zsh", "zsh"),
                 TerminalProfile::new("fish", "fish", "fish"),
@@ -147,8 +147,8 @@ impl TerminalService {
             ],
         };
         let default = match information.pty {
-            process_info::PtyFlavor::Conpty => "powershell",
-            process_info::PtyFlavor::Posix => "login-shell",
+            process_info::PtyKind::Conpty => "powershell",
+            process_info::PtyKind::Posix => "login-shell",
         };
         profiles.insert(
             0,
@@ -185,7 +185,7 @@ impl TerminalService {
             return Err(TerminalError::new("missing authenticated context"));
         }
         let profiles = self.profiles()?;
-        let profile = terminal_host::resolve_profile(&profiles, profile)?
+        let profile = crate::session::resolve_profile(&profiles, profile)?
             .ok_or_else(|| TerminalError::new("No Terminal profile is available"))?
             .clone();
         let size = normalized_size(TerminalSize::new(columns, rows));

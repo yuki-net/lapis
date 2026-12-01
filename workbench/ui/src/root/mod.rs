@@ -92,7 +92,7 @@ type PersistSignature = (
     )>,
     desktop_client::ConversationViewState,
     Option<editor_core::ConversationId>,
-    Vec<terminal_state::RestoredTerminal>,
+    Option<Vec<terminal_state::RestoredTerminal>>,
 );
 
 pub(crate) struct DesktopRoot {
@@ -126,6 +126,8 @@ pub(crate) struct DesktopRoot {
     factory: crate::app::WindowFactory,
     persist_task: Option<gpui::Task<()>>,
     persist_signature: Option<PersistSignature>,
+    /// 保存済み Resource を読み戻せなかった理由。同じ破損を毎回通知しないために保持する。
+    persist_resource_error: std::cell::Cell<Option<String>>,
     workbench_publish_signature: Option<desktop_client::ConversationViewState>,
     /// Workspace view の購読から受け取った共有 view を UI へ反映する。
     /// 適用中に次の通知が来ても取りこぼさないよう、完了後にもう一度確認する。
@@ -851,6 +853,7 @@ impl DesktopRoot {
             factory,
             persist_task: None,
             persist_signature: None,
+            persist_resource_error: std::cell::Cell::new(None),
             workbench_publish_signature: None,
             session_view,
             session_view_applying: false,

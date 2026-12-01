@@ -5,8 +5,8 @@ use std::rc::Rc;
 
 use extension_ui_contract::{
     ActivationCondition, CommandId, ContributedView, FeatureDescriptor, FeatureId, FeatureKind,
-    ToolInstancePolicy, UiContribution, UiSlot, ViewId, ViewInstanceId, ViewVisibility,
-    WorkspaceCapabilityId, ZonePosition,
+    PersistedResource, ToolInstancePolicy, UiContribution, UiSlot, ViewId, ViewInstanceId,
+    ViewVisibility, WorkspaceCapabilityId, ZonePosition,
 };
 
 use super::ActivationEvent;
@@ -68,8 +68,8 @@ pub trait ViewLifecycle {
         Vec::new()
     }
 
-    /// 機能が所有する Resource の永続化用サマリー。
-    fn persisted_resources(&self, _cx: &App) -> Vec<terminal_state::RestoredTerminal> {
+    /// 機能が所有する Resource の永続化用サマリー。`kind` と payload は所有機能が決める。
+    fn persisted_resources(&self, _cx: &App) -> Vec<PersistedResource> {
         Vec::new()
     }
 

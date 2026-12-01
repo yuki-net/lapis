@@ -5293,8 +5293,10 @@ dependencies = [
  "local-process",
  "portable-pty",
  "process",
- "terminal-host",
+ "serde",
+ "serde_json",
  "terminal-renderer",
+ "terminal-session-api",
  "terminal-types",
 ]
 
@@ -8986,28 +8988,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "terminal-host"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "terminal-session-api",
- "terminal-types",
-]
-
-[[package]]
-name = "terminal-portable-renderer"
-version = "0.1.0"
-dependencies = [
- "terminal-types",
- "vt100",
-]
-
-[[package]]
 name = "terminal-renderer"
 version = "0.1.0"
 dependencies = [
  "terminal-types",
+ "vt100",
  "wezterm-surface",
  "wezterm-term",
 ]
@@ -9029,7 +9014,6 @@ dependencies = [
  "futures-channel",
  "futures-util",
  "serde",
- "terminal-portable-renderer",
  "terminal-renderer",
  "terminal-session-api",
  "terminal-types",
@@ -9058,6 +9042,7 @@ dependencies = [
  "settings",
  "terminal-state",
  "terminal-types",
+ "tracing",
  "ui-kit",
  "ui-runtime",
  "workbench-shell",
@@ -11933,7 +11918,6 @@ dependencies = [
  "raw-window-handle",
  "serde_json",
  "settings",
- "terminal-state",
  "tracing",
  "ui-kit",
  "windows 0.61.3",

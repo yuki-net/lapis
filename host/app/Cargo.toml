@@ -22,7 +22,7 @@ backend-state = { path = "../runtime" }
 extensions-entry = { path = "../extensions-entry" }
 extension-ui-contract = { path = "../../protocol/types/extension-ui" }
 extension-runtime = { path = "../adapters/extension-runtime", default-features = false }
-local-terminal = { path = "../adapters/terminal/service" }
+local-terminal = { path = "../adapters/terminal" }
 terminal = { package = "terminal-types", path = "../../protocol/types/terminal" }
 semver = "1"
 client-api = { path = "../../protocol/wire/client-api" }

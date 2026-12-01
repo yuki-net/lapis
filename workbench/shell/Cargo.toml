@@ -13,7 +13,6 @@ extension-ui-contract = { path = "../../protocol/types/extension-ui" }
 getrandom.workspace = true
 language = { path = "../../protocol/types/language" }
 localization = { path = "../../protocol/types/localization" }
-terminal-state = { path = "../terminal/state" }
 tracing.workspace = true
 workspace = { path = "../../protocol/types/workspace" }
 ui-kit = { path = "../ui-kit" }

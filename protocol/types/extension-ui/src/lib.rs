@@ -8,6 +8,7 @@ mod activation;
 mod contribution;
 mod feature;
 mod ids;
+mod persistence;
 mod static_contributions;
 mod static_views;
 
@@ -22,6 +23,7 @@ pub use ids::{
     WorkspaceCapabilityId,
 };
 pub use localization::MessageId;
+pub use persistence::PersistedResource;
 pub use static_contributions::{
     ContributedSetting, ContributedTheme, ContributedTranslation, STATIC_CONTRIBUTIONS_CONTRACT,
     STATIC_CONTRIBUTIONS_VERSION, StaticContributions,
