@@ -64,7 +64,9 @@ pub async fn connect(config: HostConfig) -> Result<Option<String>, String> {
         endpoint: &config.endpoint,
         workspace: requested_workspace.clone(),
         client_id: &config.client_id,
-        client_name: app_identity::WEB.app_id.expect("Web はアプリ ID を持つ"),
+        client_name: app_identity::WEB
+            .client_name
+            .expect("Web はクライアント名を持つ"),
         client_kind: ClientKind::Web,
         token: config.token.as_deref(),
         credential: config.credential.as_deref(),

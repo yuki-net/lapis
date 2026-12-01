@@ -10,8 +10,8 @@
 
 use std::path::{Path, PathBuf};
 
-/// 配布物全体の製品名。各アプリの表示名とは別に、Windows の `ProductName` へ入れる。
-pub const PRODUCT_NAME: &str = "Lapis";
+/// 配布物全体の製品名。Windows の `ProductName` へ入れる。Desktop の表示名と一致させる。
+pub const PRODUCT_NAME: &str = DESKTOP.display_name;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AppIdentity {
@@ -23,8 +23,9 @@ pub struct AppIdentity {
     pub package_name: &'static str,
     /// ユーザーごとのデータ領域に置く保存先ディレクトリ名。保存先を持たないアプリは `None`。
     pub data_directory: Option<&'static str>,
-    /// 外部の IdP へ登録するアプリ ID。OIDC のクライアントを持たないアプリは `None`。
-    pub app_id: Option<&'static str>,
+    /// Host の Hello で名乗るクライアント名。保存先や OIDC のクライアント ID ではない。
+    /// Web の OIDC クライアント ID は起動時に `LAPIS_WEB_OIDC_CLIENT_ID` で渡す。
+    pub client_name: Option<&'static str>,
 }
 
 impl AppIdentity {
@@ -55,7 +56,7 @@ pub const DESKTOP: AppIdentity = AppIdentity {
     binary_name: "lapis",
     package_name: "lapis",
     data_directory: Some("Lapis"),
-    app_id: Some("lapis-desktop"),
+    client_name: None,
 };
 
 /// Local / Remote で動く Host。Desktop とは別のアプリとして定義する。
@@ -64,7 +65,7 @@ pub const HOST: AppIdentity = AppIdentity {
     binary_name: "lapis-host",
     package_name: "host",
     data_directory: Some("Lapis"),
-    app_id: None,
+    client_name: None,
 };
 
 /// staging 適用と本体起動だけを行う更新 launcher。
@@ -73,7 +74,7 @@ pub const LAUNCHER: AppIdentity = AppIdentity {
     binary_name: "lapis-launcher",
     package_name: "lapis-launcher",
     data_directory: Some(".lapis"),
-    app_id: None,
+    client_name: None,
 };
 
 /// Web のページサーバーとページ UI。
@@ -82,7 +83,7 @@ pub const WEB: AppIdentity = AppIdentity {
     binary_name: "lapis-web",
     package_name: "lapis-web",
     data_directory: None,
-    app_id: Some("lapis-web"),
+    client_name: Some("lapis-web"),
 };
 
 #[cfg(test)]
@@ -111,25 +112,25 @@ mod tests {
         assert_eq!(DESKTOP.binary_name, "lapis");
         assert_eq!(DESKTOP.package_name, "lapis");
         assert_eq!(DESKTOP.data_directory, Some("Lapis"));
-        assert_eq!(DESKTOP.app_id, Some("lapis-desktop"));
+        assert_eq!(DESKTOP.client_name, None);
 
         assert_eq!(HOST.display_name, "Lapis Host");
         assert_eq!(HOST.binary_name, "lapis-host");
         assert_eq!(HOST.package_name, "host");
         assert_eq!(HOST.data_directory, Some("Lapis"));
-        assert_eq!(HOST.app_id, None);
+        assert_eq!(HOST.client_name, None);
 
         assert_eq!(LAUNCHER.display_name, "Lapis Launcher");
         assert_eq!(LAUNCHER.binary_name, "lapis-launcher");
         assert_eq!(LAUNCHER.package_name, "lapis-launcher");
         assert_eq!(LAUNCHER.data_directory, Some(".lapis"));
-        assert_eq!(LAUNCHER.app_id, None);
+        assert_eq!(LAUNCHER.client_name, None);
 
         assert_eq!(WEB.display_name, "Lapis Web");
         assert_eq!(WEB.binary_name, "lapis-web");
         assert_eq!(WEB.package_name, "lapis-web");
         assert_eq!(WEB.data_directory, None);
-        assert_eq!(WEB.app_id, Some("lapis-web"));
+        assert_eq!(WEB.client_name, Some("lapis-web"));
     }
 
     #[test]

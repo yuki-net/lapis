@@ -9,6 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use app_identity::PRODUCT_NAME;
 use axum::{
     extract::{Query, State},
     http::{HeaderValue, StatusCode, header},
@@ -347,9 +348,8 @@ pub async fn start(State(state): State<AppState>) -> Response {
 
 fn redirect(url: &str) -> Response {
     let mut response = Redirect::temporary(url).into_response();
-    response
-        .headers_mut()
-        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    let headers = response.headers_mut();
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     response
 }
 
@@ -393,15 +393,14 @@ pub async fn callback(State(app): State<AppState>, Query(query): Query<CallbackQ
 
 /// ログイン完了ページ。ID Token は URL やログへ出さず、opener への message だけで渡す。
 fn completion_page(origin: &str, id_token: &str) -> Response {
-    let id_token = json_for_script(id_token);
-    let origin = json_for_script(origin);
+    let (id_token, origin) = (json_for_script(id_token), json_for_script(origin));
     let body = format!(
         r#"<!doctype html>
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
-<title>Lapis ログイン</title>
+<title>{PRODUCT_NAME} ログイン</title>
 </head>
 <body>
 <p>ログインが完了しました。このウィンドウは自動的に閉じます。</p>
@@ -878,6 +877,7 @@ mod tests {
             .await
             .unwrap();
         let body = String::from_utf8(body.to_vec()).unwrap();
+        assert!(body.contains(&format!("<title>{PRODUCT_NAME} ログイン</title>")));
         assert!(body.contains("idToken: \"id-token-1\""));
         assert!(body.contains("window.opener.postMessage(payload, \"http://localhost:5173\")"));
         assert!(body.contains("window.close()"));
