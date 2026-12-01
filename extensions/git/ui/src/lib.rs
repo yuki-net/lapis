@@ -23,6 +23,14 @@ pub use changes::ChangesFeature;
 pub use git_state::{ExtensionGit, GitHost, GitSession};
 pub use state::{GitEvent, GitFeature, GitInputRequest};
 
+/// 接続から Git Feature の Client 状態を作る。本体は Git の型を持たない。
+pub fn session(host: std::sync::Arc<dyn GitHost>) -> GitSession {
+    GitSession::new(std::sync::Arc::new(ExtensionGit::new(
+        git_state::GIT_EXTENSION_ID,
+        host,
+    )))
+}
+
 pub fn descriptor() -> FeatureDescriptor {
     FeatureDescriptor::bundled(
         id::FEATURE_GIT,

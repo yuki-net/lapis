@@ -4,7 +4,7 @@
 //! 相対 path と worktree ID だけを送り、絶対 path は拡張の中だけで扱う。
 
 use std::{
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
 };
 
@@ -94,6 +94,53 @@ fn root_of(common: &Common) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+/// Client から届く相対 path を検証する。絶対 path・drive prefix・`..`・`\` 区切りを拒否する。
+fn relative(text: &str) -> Result<PathBuf, String> {
+    if text.is_empty() || text.contains('\\') || has_drive_prefix(text) {
+        return Err("path must be relative".to_owned());
+    }
+    let path = Path::new(text);
+    if path.is_absolute() {
+        return Err("path must be relative".to_owned());
+    }
+    for component in path.components() {
+        if !matches!(component, Component::Normal(_)) {
+            return Err("path is outside the workspace".to_owned());
+        }
+    }
+    Ok(path.to_owned())
+}
+
+/// Windows の drive prefix（`C:`）だけを拒否する。POSIX の `:` 入りファイル名は許可する。
+fn has_drive_prefix(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':'
+}
+
+/// directory が Workspace root の中にあることを解決後に確認する。
+fn require_within(root: &Path, directory: &Path) -> Result<(), String> {
+    let root = root.canonicalize().map_err(|error| error.to_string())?;
+    let directory = directory
+        .canonicalize()
+        .map_err(|_| "directory is outside the workspace".to_owned())?;
+    if !directory.starts_with(&root) {
+        return Err("directory is outside the workspace".to_owned());
+    }
+    Ok(())
+}
+
+fn require_safe_id(text: &str) -> Result<(), String> {
+    if text.is_empty()
+        || text.len() > 128
+        || !text
+            .bytes()
+            .all(|value| value.is_ascii_alphanumeric() || value == b'-' || value == b'_')
+    {
+        return Err("invalid worktree id".to_owned());
+    }
+    Ok(())
+}
+
 fn worktree_snapshot(tree: &TaskWorktree, workspace_id: &str) -> WorktreeSnapshot {
     WorktreeSnapshot {
         workspace_id: editor_core::WorkspaceId::new(workspace_id),
@@ -118,6 +165,7 @@ fn worktree(
     root: &Path,
     worktree_id: &str,
 ) -> Result<TaskWorktree, String> {
+    require_safe_id(worktree_id)?;
     let task = editor_core::TaskId::new(worktree_id);
     state
         .backend()
@@ -140,10 +188,13 @@ fn directory(
     match repository_id {
         None | Some("root") => Ok(root.to_owned()),
         Some(id) => {
-            let relative = id
-                .strip_prefix("path:")
-                .ok_or_else(|| "invalid repository id".to_owned())?;
-            Ok(root.join(relative))
+            let relative = relative(
+                id.strip_prefix("path:")
+                    .ok_or_else(|| "invalid repository id".to_owned())?,
+            )?;
+            let directory = root.join(relative);
+            require_within(root, &directory)?;
+            Ok(directory)
         }
     }
 }
@@ -200,7 +251,7 @@ pub(crate) fn handle(
             let status = state.backend().status(&directory).map_err(git_error)?;
             let worktree = request.worktree_id.as_deref().map(editor_core::TaskId::new);
             let mut snapshot =
-                project_status(&status, &request.common.workspace_id, worktree.clone());
+                project_status(&status, &request.common.workspace_id, worktree.clone())?;
             // worktree の status は repository 一覧の id にはならないため event としては出さず、
             // 応答だけに載せる（worktree の変化は worktrees_changed で届く）。
             if worktree.is_none()
@@ -227,7 +278,7 @@ pub(crate) fn handle(
             )?;
             let diff = state
                 .backend()
-                .diff(&directory, Path::new(&request.path))
+                .diff(&directory, &relative(&request.path)?)
                 .map_err(git_error)?;
             Ok(json!({
                 "diff": {
@@ -260,7 +311,7 @@ pub(crate) fn handle(
                 && let Ok(status) = state.backend().status(&directory)
                 && let Ok(id) = ExtensionState::repository_id(&root, &directory)
             {
-                let snapshot = project_status(&status, &request.common.workspace_id, None);
+                let snapshot = project_status(&status, &request.common.workspace_id, None)?;
                 state.publish_status(&request.common.workspace_id, id, snapshot);
             }
             Ok(json!({
@@ -326,10 +377,11 @@ pub(crate) fn handle(
                 .path
                 .as_deref()
                 .ok_or_else(|| "invalid payload".to_owned())?;
+            let path = relative(path)?;
             let tree = worktree(state, &root, &request.worktree_id)?;
             let tree = state
                 .backend()
-                .import_file(&tree, Path::new(path))
+                .import_file(&tree, &path)
                 .map_err(git_error)?;
             let snapshot = worktree_snapshot(&tree, &request.common.workspace_id);
             state.publish_worktree(&request.common.workspace_id, snapshot);
@@ -369,4 +421,21 @@ fn same_root(left: &Path, right: &Path) -> bool {
         || left
             .canonicalize()
             .is_ok_and(|left| right.canonicalize().is_ok_and(|right| left == right))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn relative_paths_only_reject_escaping_forms() {
+        // POSIX の正当なファイル名（`:` を含む）は許可する。
+        assert!(relative("notes:draft.txt").is_ok());
+        assert!(relative("sub/notes:draft.txt").is_ok());
+        // drive prefix と `..` は拒否する。
+        assert!(relative("C:/outside").is_err());
+        assert!(relative("../outside").is_err());
+        assert!(relative("sub/../outside").is_err());
+        assert!(relative("sub\\child").is_err());
+    }
 }

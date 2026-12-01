@@ -26,6 +26,36 @@ pub struct BackendService {
 }
 
 impl BackendService {
+    /// Worktree 削除の予約。Host は削除前に未保存 Document と接続 Session を確認する。
+    pub fn reserve_worktree_removal(
+        &self,
+        root: std::path::PathBuf,
+    ) -> Result<(), BackendServiceError> {
+        let (respond, receive) = mpsc::sync_channel(1);
+        self.inner
+            .sender()?
+            .send(Command::ReserveWorktreeRemoval { root, respond })
+            .map_err(|_| BackendServiceError::Unavailable)?;
+        receive
+            .recv()
+            .map_err(|_| BackendServiceError::Unavailable)?
+            .map_err(BackendServiceError::State)
+    }
+
+    pub fn release_worktree_removal(&self, root: &std::path::Path) {
+        let (respond, receive) = mpsc::sync_channel(1);
+        if self.inner.sender().is_ok_and(|sender| {
+            sender
+                .send(Command::ReleaseWorktreeRemoval {
+                    root: root.to_owned(),
+                    respond,
+                })
+                .is_ok()
+        }) {
+            let _ = receive.recv();
+        }
+    }
+
     pub fn relocate_document(
         &self,
         source: WorkspaceId,
@@ -423,6 +453,14 @@ enum Command {
         saved: workbench::VersionedViewState,
         respond: mpsc::SyncSender<Result<(), BackendStateError>>,
     },
+    ReserveWorktreeRemoval {
+        root: std::path::PathBuf,
+        respond: mpsc::SyncSender<Result<(), BackendStateError>>,
+    },
+    ReleaseWorktreeRemoval {
+        root: std::path::PathBuf,
+        respond: mpsc::SyncSender<()>,
+    },
     PrepareWorkspaceOperation {
         session: BackendSession,
         request: client_api::WorkspaceOperationRequest,
@@ -520,6 +558,13 @@ fn run_worker(mut state: BackendState, receiver: mpsc::Receiver<Command>) {
                     let _ = respond.send(Err(error));
                 }
             },
+            Ok(Command::ReserveWorktreeRemoval { root, respond }) => {
+                let _ = respond.send(state.reserve_worktree_removal(root));
+            }
+            Ok(Command::ReleaseWorktreeRemoval { root, respond }) => {
+                state.release_worktree_removal(&root);
+                let _ = respond.send(());
+            }
             Ok(Command::PrepareWorkspaceOperation {
                 session,
                 request,
@@ -749,6 +794,7 @@ mod tests {
             revision: 1,
         }));
         assert!(!is_watch_event(&EventBody::ExtensionEvent {
+            workspace_id: client_api::WorkspaceId::try_new("workspace-1").unwrap(),
             extension_id: "dev.example.git".into(),
             topic: "status.changed".into(),
             payload: client_api::ExtensionEventPayload::try_new(serde_json::json!({})).unwrap(),

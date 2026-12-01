@@ -18,7 +18,7 @@ impl DesktopGitHost {
     pub(crate) fn new(client: BackendClient, allow_worktree_paths: bool) -> Self {
         Self {
             client,
-            extension_id: "lapis.git".to_owned(),
+            extension_id: git_state::GIT_EXTENSION_ID.to_owned(),
             allow_worktree_paths,
         }
     }

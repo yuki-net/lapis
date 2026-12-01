@@ -172,10 +172,10 @@ Terminal とワークスペース検索は対象外で、Host 内部の実装の
 
 ### 拡張 → Client の汎用イベント
 
-- wire に汎用の event `extension.event`（`EventBody::ExtensionEvent { extension_id, topic, payload }`）を追加する。payload は不透明な JSON で、64 KiB の上限（拡張の dispatch payload と同じ予算）を型の構築と deserialization の両方で検証する。
+- wire に汎用の event `extension.event`（`EventBody::ExtensionEvent { workspace_id, extension_id, topic, payload }`）を追加する。payload は不透明な JSON で、64 KiB の上限（拡張の dispatch payload と同じ予算）を型の構築と deserialization の両方で検証する。
 - 発行の entry point は request `host.extensions.event`（`HostExtensionEventRequest { workspace_id, extension_id, topic, payload }`、応答は `HostExtensionEventResponse` に発行した `event_sequence` を含む）。`extensions.execute` capability（または `host.manage`）を要求し、要求元 Session の Workspace と一致する `workspace_id` だけを受け付ける。
 - Host 側の検証では、`extension_id` が導入済み・有効化済みの拡張（Host 起動時に確定する登録済み一覧）と一致することを要求する（不一致は NOT_FOUND）。topic は空でなく 256 byte 以下とする。
-- 配信は発行先 Workspace の event 連番を消費する通常の event として、その Workspace を購読する全 Session へ同じ内容を配る。payload の内容は capability で絞り込まない（Workspace の購読が唯一の境界）。Web / Desktop の UI はまだ描画せず、届けるだけとする。
+- 配信は発行先 Workspace の event 連番を消費する通常の event として、その Workspace を購読する全 Session へ同じ内容を配る。payload の内容は原則 capability で絞り込まない（Workspace の購読が唯一の境界）。例外は Git 拡張の event で、`workspace.git.read` を持たない Session には内容を伏せる（後述）。Web / Desktop の UI はまだ描画せず、届けるだけとする。
 - 拡張プロセスからの発行は broker 呼び出し `extension.event.v1.publish`（payload に `workspace_id` / `topic` / `payload`）で行い、Host は呼び出し元の拡張 ID を `extension_id` に固定して同じ runtime 経路へ渡す。呼び出し元が実行中の拡張でない場合は拒否する。
 
 ### Host → 拡張の Workspace 監視通知
@@ -212,10 +212,14 @@ Host は git を実行せず、Git の型・状態・UI を知らない。Git �
   | `git.v1.import_file` | worktree へ相対 `path` を取り込む |
   | `git.v1.discard_worktree` | worktree を破棄する |
 
-- 相対 path の Workspace 内解決、worktree ID の検証、repository の範囲確認は拡張が行う。
-  Host は Session と Workspace の対応だけを検証する。
-- `host.worktree_path` は互換のため残す。Host は `git.v1.worktree` を dispatch して
-  worktree の絶対 path を返し、worktree の登録は従来どおり Host が行う。
+- 相対 path の Workspace 内解決と repository の範囲確認は拡張が行う。Host は Session と
+  Workspace の対応に加え、worktree の path を返す応答だけは task ID・`repository_root`・
+  破棄状態で検証する。
+- `host.worktree_path` は互換のため残す。Host は `git.v1.worktree` を dispatch し、
+  worktree の絶対 path を返し、worktree の登録は従来どおり Host が行う。Host は拡張の応答を
+  そのまま信用せず、要求した `worktree_id` の一致、`repository_root` の Workspace との
+  canonicalize 一致、`discarded` でないことを検証する。worktree の破棄前の path 解決も
+  同じ検証を通し、Host 内部の処理として read 承認の対象外にする。
 
 ### イベント（Git 拡張 → Client）
 
@@ -226,17 +230,29 @@ Host は git を実行せず、Git の型・状態・UI を知らない。Git �
   本体の Workspace snapshot に Git の cache は無く、`snapshot.resync` も Git を返さない。
 - 監視（ファイル変化の検知）は Git 拡張が `workspace.watch.v1.subscribe` で受け取り、
   変化時に自分で status を再計算して上記 topic を発行する。
-- 汎用 `extension.event` は capability による内容の絞り込みを行わない。Git の読み取り権限を
-  持たない Session への内容制限が必要になった場合は、拡張イベントの購読契約として別途設計する。
+- Git 拡張の `extension.event` は `workspace.git.read` を持たない Session には、連番を保ったまま
+  内容を `workspace.changed` に置き換えて配信する（`backend_handler.rs` の event sink）。
+  `workspace.git.read` / `workspace.git.write` は wire capability として Host の
+  `supported_capabilities()` に含め、Local/Desktop の owner grant と、承認済み pairing の
+  grant で到達できる。持っている Session には内容をそのまま配る。他の拡張イベントは
+  現行どおり capability で内容を絞り込まない。
 
 ### capability の対応
 
 - Git 拡張の package（`extensions/git/native/extension.json`、id `lapis.git`）は能力
   `workspace.git.read` / `workspace.git.write` を宣言し、承認は `host/extensions-entry` の
   `CapabilityApprovals` に保存される（既定は未承認。package が変われば再承認が必要）。
-- Host の `dispatch_extension` は `git.v1.*` 操作ごとに承認を確認する。読み取り操作は
+- Host の `dispatch_extension` は Client payload の `root` / `workspace_id` を Session の
+  Workspace の値で上書きし、Client が別 directory を指定できないようにする。Workspace を
+  Host が解決できない場合と、payload が JSON object でない場合は dispatch しない。
+  Git 拡張も payload の `workspace_id` ではなく invocation context の Workspace を使う。
+- `dispatch_extension` は `git.v1.*` 操作ごとに承認を確認する。読み取り操作は
   `workspace.git.read`、書き込み操作は `workspace.git.write` を要し、未承認なら拒否する。
-  書き込み操作の承認は「承認済みコマンド実行」の意味を持つ。
+  書き込み操作の承認は「承認済みコマンド実行」の意味を持つ。worktree 破棄の前に対象 path を
+  解決する処理は Host 内部で完結するため、read 承認を追加では要求しない。
+- Git 拡張の identity は package id `lapis.git` に固定する。Host は起動時にこの package を
+  worktree 解決の宛先として確定し、`workspace.git.read` を宣言する package が複数ある場合は
+  起動を失敗させる。Client 側も同じ id を固定で使う。
 - 承認の変更は `host.extensions.set_capability` で行い、宣言していない能力は承認できない。
   取り外し・無効化すれば Git の操作は失敗する。
 

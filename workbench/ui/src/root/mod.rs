@@ -172,21 +172,17 @@ impl DesktopRoot {
             .as_ref()
             .map(desktop_client::WorkbenchWatch::revision)
             .unwrap_or_default();
-        let conversation_id = services.conversation.active_id().clone();
-        let terminal_context = conversation_id.clone();
+        let terminal_context = services.conversation.active_id().clone();
         let terminal_root = session.workspace_root().map(ToOwned::to_owned);
         let initial_locale = services.settings.settings().locale();
         let document_connection = Some(session.document_connection());
         let initial_workspace = session.workspace_id().cloned();
-        let git_session = features::git::GitSession::new(std::sync::Arc::new(
-            features::git::ExtensionGit::new("lapis.git", services.git.clone()),
-        ));
-        let worktree_environments = git_session.worktree_environments();
+        let git_session = features::git::session(services.git.clone());
         #[cfg_attr(target_family = "wasm", allow(unused_mut))]
         let mut document_client = DocumentClient::new(
             session,
             services.conversation,
-            worktree_environments,
+            git_session.worktree_environments(),
             session_view.clone(),
         );
         #[cfg(not(target_family = "wasm"))]

@@ -638,16 +638,13 @@ impl HostExtensions {
     }
 
     /// 起動時に検証した package のうち git 拡張の ID。worktree の path 解決だけに使う。
-    pub(crate) fn git_extension_id(&self) -> Option<String> {
-        let packages = self.runtime_packages.lock().ok()?;
-        packages
-            .iter()
-            .find(|(_, package)| {
-                package.manifest.capabilities.iter().any(|capability| {
-                    capability.id.as_str() == crate::extension_capabilities::READ_CAPABILITY
-                })
-            })
-            .map(|(id, _)| id.clone())
+    /// identity は `lapis.git` に固定し、宣言が複数ある場合は起動時に失敗させる。
+    pub(crate) fn git_extension_id(&self) -> Result<Option<String>, String> {
+        let packages = self
+            .runtime_packages
+            .lock()
+            .map_err(|error| error.to_string())?;
+        crate::extensions_identity::git_extension_id(&packages)
     }
 
     /// 拡張 dispatch 操作の能力承認を照合する。既定では一切承認しない。
@@ -1272,7 +1269,10 @@ mod tests {
         let (_, _, _, runtime_ids, failures, _) = extensions.startup_components();
         assert!(failures.is_empty(), "{failures:?}");
         assert_eq!(runtime_ids, ["lapis.git"]);
-        assert_eq!(extensions.git_extension_id().as_deref(), Some("lapis.git"));
+        assert_eq!(
+            extensions.git_extension_id().unwrap().as_deref(),
+            Some("lapis.git")
+        );
 
         // 未承認が既定。workspace.git.read / write は拡張 package の能力承認として扱う。
         assert!(
