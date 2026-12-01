@@ -218,16 +218,25 @@ impl crate::HostInner {
             .ok()
             .and_then(|value| value.get("worktree_id")?.as_str().map(str::to_owned))
             .ok_or_else(|| "invalid worktree payload".to_owned())?;
-        let reply = serde_json::from_str::<serde_json::Value>(&result)
-            .ok()
-            .and_then(|value| value.get("worktree").cloned())
+        let mut response = serde_json::from_str::<serde_json::Value>(&result)
+            .map_err(|_| "Git 拡張の応答が不正です".to_owned())?;
+        let reply = response
+            .get("worktree")
+            .cloned()
             .and_then(|worktree| serde_json::from_value::<WorktreeReply>(worktree).ok())
             .ok_or_else(|| "Git 拡張の応答が不正です".to_owned())?;
         let workspace_root = self
             .workspace_root(workspace)
             .ok_or_else(|| "workspace not registered".to_owned())?;
-        validate_worktree(reply, &worktree_id, &workspace_root)?;
-        Ok(result)
+        let path = validate_worktree(reply, &worktree_id, &workspace_root)?;
+        // Host が検証した canonical path を Client に返し、検証前の path を使わせない。
+        if let Some(worktree) = response
+            .get_mut("worktree")
+            .and_then(serde_json::Value::as_object_mut)
+        {
+            worktree.insert("path".into(), path.to_string_lossy().into_owned().into());
+        }
+        Ok(response.to_string())
     }
 
     /// worktree 破棄の前に、対象 path が使われていないことを Host が確認する。

@@ -4,7 +4,7 @@
 //! 相対 path と worktree ID だけを送り、絶対 path は拡張の中だけで扱う。
 
 use std::{
-    path::{Component, Path, PathBuf},
+    path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
 };
 
@@ -12,6 +12,7 @@ use git::{GitActionRequest, GitBackend, TaskWorktree, WorktreeSnapshot};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::paths::{relative, require_path_within, require_within};
 use crate::state::{
     ExtensionState, error_json, git_error, project_status, relative_path, repository_snapshot,
 };
@@ -92,61 +93,6 @@ fn root_of(common: &Common) -> Result<PathBuf, String> {
         return Err("root must be absolute".to_owned());
     }
     Ok(path)
-}
-
-/// Client から届く相対 path を検証する。絶対 path・drive prefix・`..`・`\` 区切りを拒否する。
-fn relative(text: &str) -> Result<PathBuf, String> {
-    if text.is_empty() || text.contains('\\') || has_drive_prefix(text) {
-        return Err("path must be relative".to_owned());
-    }
-    let path = Path::new(text);
-    if path.is_absolute() {
-        return Err("path must be relative".to_owned());
-    }
-    for component in path.components() {
-        if !matches!(component, Component::Normal(_)) {
-            return Err("path is outside the workspace".to_owned());
-        }
-    }
-    Ok(path.to_owned())
-}
-
-/// Windows の drive prefix（`C:`）だけを拒否する。POSIX の `:` 入りファイル名は許可する。
-fn has_drive_prefix(text: &str) -> bool {
-    let bytes = text.as_bytes();
-    bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':'
-}
-
-/// action の対象 path を相対形式で検証し、解決後の親が作業ディレクトリ内にあることを
-/// 確認する。削除済みファイルも対象にできるよう、ファイル自身ではなく親を解決する。
-fn require_action_path(directory: &Path, text: &str) -> Result<(), String> {
-    let relative = relative(text)?;
-    let candidate = directory.join(relative);
-    let parent = candidate.parent().unwrap_or(directory);
-    let root = directory
-        .canonicalize()
-        .map_err(|_| "directory is outside the workspace".to_owned())?;
-    let parent = parent
-        .canonicalize()
-        .map_err(|_| "path is outside the workspace".to_owned())?;
-    if !parent.starts_with(&root) {
-        return Err("path is outside the workspace".to_owned());
-    }
-    Ok(())
-}
-
-/// directory が Workspace root の中にあることを解決後に確認する。
-fn require_within(root: &Path, directory: &Path) -> Result<(), String> {
-    let root = root
-        .canonicalize()
-        .map_err(|_| "directory is outside the workspace".to_owned())?;
-    let directory = directory
-        .canonicalize()
-        .map_err(|_| "directory is outside the workspace".to_owned())?;
-    if !directory.starts_with(&root) {
-        return Err("directory is outside the workspace".to_owned());
-    }
-    Ok(())
 }
 
 fn require_safe_id(text: &str) -> Result<(), String> {
@@ -298,7 +244,7 @@ pub(crate) fn handle(
             )?;
             let diff = state
                 .backend()
-                .diff(&directory, &relative(&request.path)?)
+                .diff(&directory, &require_path_within(&directory, &request.path)?)
                 .map_err(git_error)?;
             Ok(json!({
                 "diff": {
@@ -324,7 +270,7 @@ pub(crate) fn handle(
             )?;
             let mutation = request.request.action.is_mutation();
             if let Some(path) = request.request.action.path() {
-                require_action_path(&directory, path)?;
+                require_path_within(&directory, path)?;
             }
             let result = state
                 .backend()
@@ -401,8 +347,11 @@ pub(crate) fn handle(
                 .path
                 .as_deref()
                 .ok_or_else(|| "invalid payload".to_owned())?;
-            let path = relative(path)?;
             let tree = worktree(state, &root, &request.worktree_id)?;
+            // source（worktree）と destination（repository_root）の両方を、symlink を
+            // 解決した ancestor まで含めて検証する。
+            require_path_within(&tree.path, path)?;
+            let path = require_path_within(&tree.repository_root, path)?;
             let tree = state
                 .backend()
                 .import_file(&tree, &path)
@@ -471,10 +420,10 @@ mod tests {
         std::fs::write(root.join("note.txt"), "base").unwrap();
         std::fs::write(root.join("sub/child.txt"), "base").unwrap();
 
-        assert!(require_action_path(&root, "note.txt").is_ok());
-        assert!(require_action_path(&root, "sub/child.txt").is_ok());
+        assert!(require_path_within(&root, "note.txt").is_ok());
+        assert!(require_path_within(&root, "sub/child.txt").is_ok());
         // 削除済みファイルも、親が Workspace 内なら stage / unstage できる。
-        assert!(require_action_path(&root, "deleted.txt").is_ok());
+        assert!(require_path_within(&root, "deleted.txt").is_ok());
         for path in [
             "../outside.txt",
             "/absolute.txt",
@@ -482,7 +431,7 @@ mod tests {
             "sub/../../x",
         ] {
             assert!(
-                require_action_path(&root, path).is_err(),
+                require_path_within(&root, path).is_err(),
                 "{path} must be rejected"
             );
         }
