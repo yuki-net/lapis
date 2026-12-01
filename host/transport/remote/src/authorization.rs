@@ -71,6 +71,15 @@ impl SessionGrant {
     }
 
     pub(crate) fn require_request(&self, request: &RequestBody) -> Result<(), AuthorizationError> {
+        // 拡張イベントの発行は extension_id を呼び出し元が自由に選べるため、
+        // extensions.execute だけでは他の拡張の名前を借りられてしまう。wire からの
+        // 発行は Host の管理権限を持つ Session に限る。拡張自身は broker 経由で
+        // 発行するので、拡張機能は影響を受けない (#491)。
+        if matches!(request, RequestBody::HostExtensionEvent(_)) {
+            let manage = CapabilityId::try_new(client_api::capability::HOST_MANAGE)
+                .expect("built-in capability must be valid");
+            return self.require_capability(&manage);
+        }
         let capability = CapabilityId::try_new(request.required_capability())
             .expect("built-in request capability must be valid");
         let owner_override = matches!(
@@ -79,7 +88,6 @@ impl SessionGrant {
                 | RequestBody::HostExtensionSetEnabled(_)
                 | RequestBody::HostExtensionSetCapability(_)
                 | RequestBody::HostExtensionDispatch(_)
-                | RequestBody::HostExtensionEvent(_)
         ) && self
             .capabilities
             .iter()
@@ -235,11 +243,13 @@ mod tests {
             grant.require_request(&extension_dispatch),
             Err(AuthorizationError::CapabilityDenied(_))
         ));
-        // 拡張イベントの発行も extensions.execute を要求する。
+        // 拡張イベントの発行は host.manage を要求する。extensions.execute だけでは
+        // extension_id を自由に選べてしまうため、拡張の名前を借りた偽のイベントを
+        // 購読 Session へ流せてしまう (#491)。
         assert_eq!(
             grant.require_request(&extension_event),
             Err(AuthorizationError::CapabilityDenied(
-                capability::EXTENSIONS_EXECUTE.into()
+                capability::HOST_MANAGE.into()
             ))
         );
         let executor = SessionGrant::from_authenticated(
@@ -250,8 +260,13 @@ mod tests {
             )
             .unwrap(),
         );
-        assert_eq!(executor.require_request(&extension_event), Ok(()));
-        // host.manage は owner_override で拡張操作を代替できる。
+        assert_eq!(
+            executor.require_request(&extension_event),
+            Err(AuthorizationError::CapabilityDenied(
+                capability::HOST_MANAGE.into()
+            ))
+        );
+        // host.manage を持つ Session だけが wire から発行できる。
         let owner = SessionGrant::from_authenticated(
             SessionId::try_new("owner").unwrap(),
             WorkspaceId::try_new("workspace-1").unwrap(),

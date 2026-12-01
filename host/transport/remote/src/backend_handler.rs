@@ -145,12 +145,10 @@ impl BackendEventSink for TokioEventSink {
             && let client_api::EventBody::ExtensionEvent {
                 workspace_id,
                 extension_id,
+                topic,
                 ..
             } = &event.body
-            && self
-                .git_extension
-                .as_deref()
-                .is_some_and(|git| git == extension_id.as_str())
+            && is_git_extension_event(self.git_extension.as_deref(), extension_id, topic)
         {
             event.body = client_api::EventBody::WorkspaceChanged {
                 workspace_id: workspace_id.clone(),
@@ -172,6 +170,16 @@ impl BackendEventSink for TokioEventSink {
             };
         }
         self.sender.try_send(event).is_ok()
+    }
+}
+
+/// このイベントが Git 拡張の内容か。Git 拡張の id を起動時に解決できなかった
+/// 場合も `git.*` topic は伏せる（fail-closed）。解決できた場合はその id だけを
+/// 対象にし、id を変えた package でも動くようにする。
+fn is_git_extension_event(git_extension: Option<&str>, extension_id: &str, topic: &str) -> bool {
+    match git_extension {
+        Some(git) => git == extension_id,
+        None => topic.starts_with("git."),
     }
 }
 
@@ -362,6 +370,62 @@ mod tests {
                     topic: "git.status_changed".into(),
                     payload: client_api::ExtensionEventPayload::try_new(
                         serde_json::json!({"branch": "secret"}),
+                    )
+                    .unwrap(),
+                },
+            })
+        );
+        assert!(matches!(
+            receiver.try_recv().unwrap().body,
+            EventBody::ExtensionEvent { .. }
+        ));
+
+        // Git 拡張の id を解決できなかった場合は fail-closed で git.* topic を伏せる。
+        let (sender, mut receiver) = tokio::sync::mpsc::channel(1);
+        let sink = TokioEventSink {
+            sender,
+            can_read_git: false,
+            can_read_view: true,
+            git_extension: None,
+        };
+        assert!(
+            sink.try_send(EventEnvelope {
+                event_sequence: client_api::EventSequence::new(9),
+                body: EventBody::ExtensionEvent {
+                    workspace_id: workspace_id.clone(),
+                    extension_id: "renamed.git".into(),
+                    topic: "git.status_changed".into(),
+                    payload: client_api::ExtensionEventPayload::try_new(
+                        serde_json::json!({"branch": "secret"}),
+                    )
+                    .unwrap(),
+                },
+            })
+        );
+        let received = receiver.try_recv().unwrap();
+        assert_eq!(received.event_sequence.value(), 9);
+        assert!(
+            matches!(received.body, EventBody::WorkspaceChanged { workspace_id: id } if id == workspace_id),
+            "id を解決できなくても git.* は伏せる"
+        );
+
+        // git 以外の topic はそのまま届く。
+        let (sender, mut receiver) = tokio::sync::mpsc::channel(1);
+        let sink = TokioEventSink {
+            sender,
+            can_read_git: false,
+            can_read_view: true,
+            git_extension: None,
+        };
+        assert!(
+            sink.try_send(EventEnvelope {
+                event_sequence: client_api::EventSequence::new(10),
+                body: EventBody::ExtensionEvent {
+                    workspace_id: workspace_id.clone(),
+                    extension_id: "dev.notes".into(),
+                    topic: "notes.changed".into(),
+                    payload: client_api::ExtensionEventPayload::try_new(
+                        serde_json::json!({"count": 1}),
                     )
                     .unwrap(),
                 },

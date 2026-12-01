@@ -9,6 +9,9 @@
 //! 実 git を実行せずに pass する。fixture は環境変数で渡す（リポジトリルートからの相対 path）:
 //! - `LAPIS_GIT_EXTENSION_DLL`: `cargo build -p git-extension-native` の成果物
 //! - `LAPIS_DEV_EXTENSION_HOST`: `cargo build -p extension-runtime --bin lapis-extension-host` の成果物
+//!
+//! extensions route は `LAPIS_REQUIRE_GIT_FIXTURE=1` を渡す。この環境変数があるときに
+//! fixture が無ければ失敗するため、route の緑は e2e を実行したことを意味する。
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -25,7 +28,22 @@ use sha2::Digest as _;
 const TEST_KEY_ID: &str = "lapis-git-e2e-test";
 
 /// 実行環境に fixture があるか。無ければ実 git を実行せず pass する。
+///
+/// extensions route は `LAPIS_REQUIRE_GIT_FIXTURE=1` を渡す。その環境で fixture が
+/// 無い場合は失敗させ、route が緑でも実際には何も実行していない状態を防ぐ。
 fn fixture() -> Option<(PathBuf, PathBuf)> {
+    let resolved = resolve_fixture();
+    if resolved.is_none() {
+        assert!(
+            std::env::var_os("LAPIS_REQUIRE_GIT_FIXTURE").is_none(),
+            "git 拡張の e2e fixture がありません: LAPIS_GIT_EXTENSION_DLL / LAPIS_DEV_EXTENSION_HOST"
+        );
+        eprintln!("git 拡張の e2e fixture が無いため、この環境では実 git を実行しません");
+    }
+    resolved
+}
+
+fn resolve_fixture() -> Option<(PathBuf, PathBuf)> {
     if !cfg!(all(windows, target_arch = "x86_64")) {
         return None;
     }

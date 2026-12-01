@@ -31,15 +31,15 @@ impl HostRemoteHandler {
 }
 impl RemoteRequestHandler for HostRemoteHandler {
     fn handle(&self, grant: SessionGrant, request: RequestEnvelope) -> RemoteResponseFuture<'_> {
-        // 拡張イベントの発行は handler でも capability を検証してから backend へ渡す。
-        // session 層の authorize_request と同じく extensions.execute（または host.manage）。
+        // 拡張イベントの発行は extension_id を呼び出し元が自由に選べる。extensions.execute
+        // だけを条件にすると、Web のように git 能力を持たない Session が `lapis.git` を
+        // 名乗って Git UI を騙せるため、wire からの発行は host.manage に限る。
+        // 拡張自身は broker（extension.event.v1.publish）から発行するので影響しない (#491)。
         if matches!(request.body, RequestBody::HostExtensionEvent(_)) {
-            let allowed = grant.capabilities().iter().any(|capability| {
-                matches!(
-                    capability.as_str(),
-                    capability::EXTENSIONS_EXECUTE | capability::HOST_MANAGE
-                )
-            });
+            let allowed = grant
+                .capabilities()
+                .iter()
+                .any(|capability| capability.as_str() == capability::HOST_MANAGE);
             if !allowed {
                 let id = request.request_id.clone();
                 return Box::pin(async move {
@@ -50,21 +50,8 @@ impl RemoteRequestHandler for HostRemoteHandler {
                 });
             }
             // Git 拡張のイベントは拡張ホストの broker だけが発行する。wire の
-            // `host.extensions.event` は extension_id を自由に指定できるため、
-            // Client が lapis.git を名乗って Git UI に任意の status を流せないようにする。
-            if let RequestBody::HostExtensionEvent(event) = &request.body
-                && is_git_extension_event(event, self.host.git_extension_id().as_deref())
-            {
-                let id = request.request_id.clone();
-                return Box::pin(async move {
-                    ResponseEnvelope {
-                        request_id: id,
-                        body: web_error(
-                            "Git 拡張のイベントは拡張ホストからのみ発行できます".to_owned(),
-                        ),
-                    }
-                });
-            }
+            // 発行口は host.manage に限っているため、Client が lapis.git を名乗って
+            // Git UI に任意の status を流すことはできない。
             return self.inner.handle(grant, request);
         }
         if !matches!(
@@ -405,15 +392,6 @@ fn service_error(problem: BackendServiceError) -> ResponseBody {
     }
 }
 
-/// Client が Git 拡張の event を発行しようとしているか。broker 以外を通さない。
-fn is_git_extension_event(
-    event: &client_api::HostExtensionEventRequest,
-    git_extension: Option<&str>,
-) -> bool {
-    event.extension_id == crate::extension_capabilities::GIT_EXTENSION_ID
-        || git_extension.is_some_and(|git| git == event.extension_id)
-}
-
 /// 拡張のエラー文字列を client 向けの固定文言へ写す。
 ///
 /// 拡張は `{"kind": "...", "message": "<git stderr や絶対 path>"}` を返す。
@@ -441,31 +419,7 @@ fn public_dispatch_error(message: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_git_extension_event, public_dispatch_error};
-    use client_api::HostExtensionEventRequest;
-
-    fn event(extension_id: &str) -> HostExtensionEventRequest {
-        HostExtensionEventRequest {
-            workspace_id: client_api::WorkspaceId::try_new("workspace").unwrap(),
-            extension_id: extension_id.to_owned(),
-            topic: "git.status_changed".to_owned(),
-            payload: client_api::ExtensionEventPayload::try_new(serde_json::json!({})).unwrap(),
-        }
-    }
-
-    #[test]
-    fn only_the_broker_can_publish_as_the_git_extension() {
-        assert!(is_git_extension_event(
-            &event("lapis.git"),
-            Some("lapis.git")
-        ));
-        assert!(!is_git_extension_event(
-            &event("other.git"),
-            Some("lapis.git")
-        ));
-        // Git 拡張が起動していなくても lapis.git の偽装は拒否する。
-        assert!(is_git_extension_event(&event("lapis.git"), None));
-    }
+    use super::public_dispatch_error;
 
     #[test]
     fn extension_error_details_are_not_forwarded() {
