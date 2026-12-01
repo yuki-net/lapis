@@ -92,7 +92,7 @@ fn hello(client: &str) -> Result<HelloRequest, Error> {
     Ok(HelloRequest {
         protocol: ProtocolRange::exact(CURRENT_PROTOCOL),
         client_id: ClientId::try_new(client)?,
-        client_name: "Desktop".to_owned(),
+        client_name: app_identity::DESKTOP.hello_client_name().to_owned(),
         client_kind: ClientKind::Desktop,
         requested_capabilities: crate::supported_capabilities(),
     })

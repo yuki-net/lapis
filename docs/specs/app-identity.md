@@ -8,16 +8,17 @@
 
 | アプリ | 定数 | 表示名 | 実行ファイル | package 名 | 保存先 | client_name |
 | --- | --- | --- | --- | --- | --- | --- |
-| Desktop | `DESKTOP` | `Lapis` | `lapis` | `lapis` | `<LOCALAPPDATA>/Lapis` | なし |
+| Desktop | `DESKTOP` | `Lapis` | `lapis` | `lapis` | `<LOCALAPPDATA>/Lapis` | `Desktop` |
 | Host | `HOST` | `Lapis Host` | `lapis-host` | `host` | `<LOCALAPPDATA>/Lapis` | なし |
 | Launcher | `LAUNCHER` | `Lapis Launcher` | `lapis-launcher` | `lapis-launcher` | `<home>/.lapis` | なし |
 | Web | `WEB` | `Lapis Web` | `lapis-web` | `lapis-web` | なし | `lapis-web` |
 
-- Windows の `ProductName` は配布物全体の製品名 `PRODUCT_NAME`、`FileDescription` は各アプリの `display_name` を使う。`PRODUCT_NAME` は `DESKTOP.display_name` と同じ値を指す。
-- `client_name` は Host の Hello で名乗るクライアント名で、OIDC の client id ではない。Web の OIDC client id は起動時に `LAPIS_WEB_OIDC_CLIENT_ID` で渡す。
+- Windows の `ProductName` は配布物全体の製品名 `PRODUCT_NAME`、`FileDescription` は各アプリの `display_name` を使う。`PRODUCT_NAME` は Desktop の表示名とは独立した定数で、現在は同じ `Lapis`。`app-identity` のテストが一致を検査するので、Desktop だけを改名するときは `PRODUCT_NAME` を追従させるかを同じ PR で決める。`PRODUCT_NAME` は全 exe 共通の製品名であり、Web のログイン完了ページの title には使わない（Web は `WEB.display_name` を使う）。
+- `client_name` は Host の Hello で名乗るクライアント名で、OIDC の client id ではない。Hello を組み立てるアプリは定義から取る（Desktop の接続経路と Local Host の `Desktop`、Web の `lapis-web`）。Web の OIDC client id は起動時に `LAPIS_WEB_OIDC_CLIENT_ID` で渡す。
 - Desktop と Host は現在同じ保存先名 `Lapis` を持つ。片方だけ変えると Local Host と Desktop が同じ状態ディレクトリを共有しなくなるため、保存先を変えるときは両方の定義と起動経路を同時に確認する。
 - package 名と実行ファイル名は Cargo のビルド入力（`Cargo.toml` の `[package]` / `[[bin]]`）と一致していなければならない。`app-identity` は参照用の定義を持ち、テストが manifest との不一致を拒否する。
-- dx（Hot Reload）は `Dioxus.toml` の `application.name` と `bundle.short_description`、Web の初期タイトルは `apps/web/index.html` の `<title>` を独立して使う。`app-identity` のテストが `DESKTOP.display_name` / `WEB.display_name` との一致を検査する。生成に寄せるまでの手動箇所であり、改名時は同じ PR で更新する。
+- dx（Hot Reload）は `Dioxus.toml` の `application.name` と `bundle.short_description` を独立して使う。`app-identity` のテストが `DESKTOP.display_name` との一致を検査する。生成に寄せるまでの手動箇所であり、改名時は同じ PR で更新する。
+- Web の表示名は `WEB.display_name` を正本とし、`apps/web/index.html` の `<title>`、`apps/web/src/main.ts` の `APP_NAME`、OIDC のログイン完了ページの title が同じ値を使う。`app-identity` のテストが 3 箇所とも `WEB.display_name` との一致を検査するため、Web だけを改名したときに旧名が残らない。
 
 ## 固定の内部識別子
 

@@ -1,4 +1,4 @@
-//! アプリごとの表示名・実行ファイル名・package 名・保存先・アプリ ID の定義元。
+//! アプリごとの表示名・実行ファイル名・package 名・保存先・クライアント名の定義元。
 //!
 //! ここに置くのはユーザーや配布物に現れるアプリの同一性だけである。拡張コントラクト ID、
 //! 環境変数名、テーマ ID、プロトコル識別子などの内部スラッグは、アプリ名を変えても
@@ -10,8 +10,12 @@
 
 use std::path::{Path, PathBuf};
 
-/// 配布物全体の製品名。Windows の `ProductName` へ入れる。Desktop の表示名と一致させる。
-pub const PRODUCT_NAME: &str = DESKTOP.display_name;
+/// 配布物全体の製品名。Windows の各 exe の `ProductName` へ入れる。
+///
+/// 現在は Desktop の表示名と同じ値だが、Desktop だけを改名したときに Host / Launcher /
+/// Web の `ProductName` が黙って追従しないよう独立した定数として持つ。一致はテストで
+/// 検査するので、Desktop を改名するときは `PRODUCT_NAME` も変えるかを同じ PR で決める。
+pub const PRODUCT_NAME: &str = "Lapis";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AppIdentity {
@@ -24,7 +28,8 @@ pub struct AppIdentity {
     /// ユーザーごとのデータ領域に置く保存先ディレクトリ名。保存先を持たないアプリは `None`。
     pub data_directory: Option<&'static str>,
     /// Host の Hello で名乗るクライアント名。保存先や OIDC のクライアント ID ではない。
-    /// Web の OIDC クライアント ID は起動時に `LAPIS_WEB_OIDC_CLIENT_ID` で渡す。
+    /// Hello を送らないアプリは `None`。Web の OIDC クライアント ID は起動時に
+    /// `LAPIS_WEB_OIDC_CLIENT_ID` で渡す。
     pub client_name: Option<&'static str>,
 }
 
@@ -48,6 +53,11 @@ impl AppIdentity {
     pub fn data_directory_name(&self) -> &'static str {
         self.data_directory.expect("アプリは保存先を持つ")
     }
+
+    /// Host の Hello で名乗るクライアント名。持たないアプリで呼ぶと panic する。
+    pub fn hello_client_name(&self) -> &'static str {
+        self.client_name.expect("アプリはクライアント名を持つ")
+    }
 }
 
 /// Desktop。Host とは別のアプリとして定義する。
@@ -56,7 +66,7 @@ pub const DESKTOP: AppIdentity = AppIdentity {
     binary_name: "lapis",
     package_name: "lapis",
     data_directory: Some("Lapis"),
-    client_name: None,
+    client_name: Some("Desktop"),
 };
 
 /// Local / Remote で動く Host。Desktop とは別のアプリとして定義する。
@@ -112,7 +122,7 @@ mod tests {
         assert_eq!(DESKTOP.binary_name, "lapis");
         assert_eq!(DESKTOP.package_name, "lapis");
         assert_eq!(DESKTOP.data_directory, Some("Lapis"));
-        assert_eq!(DESKTOP.client_name, None);
+        assert_eq!(DESKTOP.client_name, Some("Desktop"));
 
         assert_eq!(HOST.display_name, "Lapis Host");
         assert_eq!(HOST.binary_name, "lapis-host");
@@ -179,6 +189,33 @@ mod tests {
         assert!(
             html.contains(&format!("<title>{}</title>", WEB.display_name)),
             "apps/web/index.html の title が Web の表示名と一致しない"
+        );
+    }
+
+    #[test]
+    fn web_app_name_matches_the_web_display_name() {
+        // main.ts の APP_NAME は接続後に document.title を上書きするため、index.html の
+        // 初期タイトルとは別に一致を検査する。
+        let source = include_str!("../../../../apps/web/src/main.ts");
+        let app_name = source
+            .lines()
+            .find_map(|line| line.trim().strip_prefix("const APP_NAME = "))
+            .expect("apps/web/src/main.ts に APP_NAME の定義がない");
+        assert_eq!(
+            app_name.trim_end_matches(';'),
+            format!("\"{}\"", WEB.display_name),
+            "apps/web/src/main.ts の APP_NAME が Web の表示名と一致しない"
+        );
+    }
+
+    #[test]
+    fn product_name_stays_in_step_with_the_desktop_display_name() {
+        // `PRODUCT_NAME` は Desktop の表示名とは独立した定数だが、現在は同じ値を配る。
+        // Desktop だけを改名すると Host / Launcher / Web の ProductName が黙って変わるため、
+        // ずれたらここで止めて、両方を変えるかを改名の PR で決めさせる。
+        assert_eq!(
+            PRODUCT_NAME, DESKTOP.display_name,
+            "PRODUCT_NAME と Desktop の表示名がずれている。Desktop の改名に PRODUCT_NAME を追従させるかを決めて両方を更新する"
         );
     }
 

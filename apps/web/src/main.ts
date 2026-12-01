@@ -8,7 +8,7 @@ if (root === null) {
 
 root.innerHTML = `<section class="loading" role="status"><strong>Lapis Web</strong><span>Desktop UI を読み込んでいます…</span></section>`;
 
-const APP_NAME = "Lapis";
+const APP_NAME = "Lapis Web";
 const STORAGE = {
   url: "lapis.url",
   workspace: "lapis.workspace",

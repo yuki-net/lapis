@@ -51,7 +51,7 @@
     "host/transport/remote/src/server.rs": 683,
     "host/transport/remote/src/session.rs": 1316,
     "host/transport/remote/src/sync_client.rs": 665,
-    "host/transport/web/src/oidc.rs": 885,
+    "host/transport/web/src/oidc.rs": 887,
     "protocol/types/document/src/lib.rs": 630,
     "protocol/types/settings/src/catalog.rs": 526,
     "protocol/types/terminal-renderer/src/engine/tests.rs": 681,
