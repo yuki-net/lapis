@@ -154,7 +154,7 @@ mod tests {
     fn dioxus_manifest_uses_the_desktop_display_name() {
         // dx（Hot Reload）は Dioxus.toml から独自に表示名を埋め込むため、値の一致を
         // ここで保証する。cargo ビルドは build.rs が app-identity を読む。
-        let dioxus = include_str!("../../../../Dioxus.toml");
+        let dioxus = include_str!("../../../../apps/desktop/app/Dioxus.toml");
         assert!(
             dioxus
                 .lines()
