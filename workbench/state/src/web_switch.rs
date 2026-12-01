@@ -1,6 +1,8 @@
 //! Workspace切替中に送る Command の判定と、失敗時に元へ戻す attachment の順序。
 //!
 //! wasm とホスト側のテストの両方から使う。WebSocket の送信自体はここでは行わない。
+//! 切替中かどうかの状態（SWITCHING / DRAINING）は Web transport の送信待ち行列に
+//! 依存するため Web 側に置き、ここで共有するのは「変更系かどうか」の判定だけ。
 #![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 
 use std::path::Path;
@@ -79,15 +81,6 @@ impl Command {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Operation {
-    /// 表示や読み取りだけを行う。
-    #[allow(dead_code)]
-    Read,
-    /// 未保存の変更を生む、または Host の状態を書き換える。
-    Mutation,
-}
-
 pub(crate) const SWITCHING_MESSAGE: &str = "Workspace切替中です";
 
 /// Web の仮想 root 以下のパスだけを、拡張へ渡す相対パスに変換する。
@@ -127,11 +120,12 @@ pub(crate) fn validate_terminal_sessions(
     Ok(())
 }
 
-/// 切替中は変更系だけを拒否する。読み取り系は従来どおり通す。
-pub(crate) fn ensure_allowed(switching: bool, operation: Operation) -> Result<(), &'static str> {
-    match (switching, operation) {
-        (true, Operation::Mutation) => Err(SWITCHING_MESSAGE),
-        _ => Ok(()),
+/// 切替中は変更系の要求だけを拒否する。読み取り系は従来どおり通す。
+pub(crate) fn ensure_not_switching(switching: bool) -> Result<(), &'static str> {
+    if switching {
+        Err(SWITCHING_MESSAGE)
+    } else {
+        Ok(())
     }
 }
 
@@ -266,13 +260,9 @@ mod tests {
     }
 
     #[test]
-    fn switching_rejects_only_mutations() {
-        assert_eq!(
-            ensure_allowed(true, Operation::Mutation),
-            Err(SWITCHING_MESSAGE)
-        );
-        assert_eq!(ensure_allowed(true, Operation::Read), Ok(()));
-        assert_eq!(ensure_allowed(false, Operation::Mutation), Ok(()));
+    fn switching_rejects_mutations_only_while_switching() {
+        assert_eq!(ensure_not_switching(true), Err(SWITCHING_MESSAGE));
+        assert_eq!(ensure_not_switching(false), Ok(()));
     }
 
     #[test]

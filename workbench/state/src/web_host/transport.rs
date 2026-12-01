@@ -2,7 +2,6 @@
 
 use std::{
     cell::{Cell, RefCell},
-    path::{Path, PathBuf},
     rc::Rc,
 };
 
@@ -20,14 +19,14 @@ use editor_core::{DocumentId, SessionId};
 use futures_channel::mpsc;
 use futures_util::StreamExt;
 use workbench::{WorkbenchUpdate, WorkbenchWritePlan};
-use workspace::{FileEntry, FileEntryKind};
+use workspace::FileEntry;
 
 use crate::web_switch::Command;
 
 use super::{MAX_PRELOAD_BYTES, ROOT, api_workspace};
 use crate::web_replica::{
-    DocumentState, Replica, diff_chars, document_from_snapshot, local_id, owner_of,
-    versioned_workbench,
+    DocumentState, PreloadPlan, Replica, diff_chars, document_from_snapshot, local_id, owner_of,
+    preload_plan, versioned_workbench,
 };
 use crate::web_tree::{MAX_TREE_ENTRIES, TreeFetch, TreeLister, collect_tree};
 
@@ -91,105 +90,51 @@ pub(super) async fn fetch_tree(
     Ok(tree.entries)
 }
 
-pub(super) async fn preload_workbench(
-    connection: &BrowserConnection,
-    replica: &Rc<RefCell<Replica>>,
-    workspace: &ApiWorkspaceId,
-) {
-    let paths: Vec<(PathBuf, WorkspaceRelativePath)> = {
-        let replica = replica.borrow();
-        replica
-            .workbench
-            .confirmed()
-            .and_then(|versioned| versioned.view.as_ref())
-            .and_then(|view| view.workspace.as_ref())
-            .map(|shared| {
-                shared
-                    .open_documents
-                    .iter()
-                    .filter_map(|document| document.path.as_ref())
-                    .filter_map(|path| {
-                        WorkspaceRelativePath::from_path(Path::new(path.as_str()))
-                            .ok()
-                            .map(|relative| (Path::new(ROOT).join(path.as_str()), relative))
-                    })
-                    .collect()
-            })
-            .unwrap_or_default()
-    };
-    for (path, relative) in paths {
-        if replica.borrow().by_path.contains_key(&path) {
-            continue;
-        }
-        let Ok(ResponseBody::DocumentOpen(response)) = request(
-            connection,
-            RequestBody::DocumentOpen(DocumentOpenRequest {
-                workspace_id: workspace.clone(),
-                path: relative,
-            }),
-        )
-        .await
-        else {
-            continue;
-        };
-        let snapshot = response.document;
-        let mut replica = replica.borrow_mut();
-        let local = local_id(&mut replica);
-        let document = document_from_snapshot(&snapshot, Some(path.clone()));
-        replica.by_path.insert(path.clone(), local.clone());
-        replica.documents.insert(
-            local,
-            DocumentState {
-                host: Some(snapshot.document_id.clone()),
-                path: Some(path),
-                document,
-                acked: snapshot.content.clone(),
-                host_revision: snapshot.revision,
-                loaded: true,
-                external_change: ExternalChange::Unchanged,
-                owner: owner_of(&snapshot),
-            },
-        );
-    }
-}
-
+/// 初回表示に必要な最小限の文書だけを先読みする。
+///
+/// 対象は `preload_plan` が選ぶ 1 件だけ。共有タブ構成がある場合は active 文書を
+/// 本文の上限なしで読み（初回描画の表示対象のため）、共有状態が無い場合だけ
+/// README.md 等の initial 文書を `MAX_PRELOAD_BYTES` の対象として読む。
+/// active 文書の取得失敗は接続を失敗させず、復元時の `Command::Open` に任せる。
 pub(super) async fn preload(
     connection: &BrowserConnection,
     replica: &Rc<RefCell<Replica>>,
+    workspace: &ApiWorkspaceId,
 ) -> Result<(), String> {
-    let initial = {
-        let replica = replica.borrow();
-        replica
-            .entries
-            .iter()
-            .find(|entry| {
-                entry.kind == FileEntryKind::File && entry.relative_path == Path::new("README.md")
-            })
-            .or_else(|| {
-                replica
-                    .entries
-                    .iter()
-                    .find(|entry| entry.kind == FileEntryKind::File)
-            })
-            .map(|entry| (entry.path.clone(), entry.relative_path.clone()))
-    };
-    let Some((path, relative)) = initial else {
+    let Some(plan) = preload_plan(&replica.borrow()) else {
         return Ok(());
     };
-    let workspace = replica.borrow().workspace.clone();
+    let (path, relative, byte_capped, set_initial) = match plan {
+        PreloadPlan::Active(path, relative) => (path, relative, false, false),
+        PreloadPlan::Initial(path, relative) => (path, relative, true, true),
+    };
     let body = request(
         connection,
         RequestBody::DocumentOpen(DocumentOpenRequest {
-            workspace_id: api_workspace(&workspace),
-            path: WorkspaceRelativePath::from_path(&relative).map_err(|_| "pathが不正です")?,
+            workspace_id: workspace.clone(),
+            path: relative,
         }),
     )
-    .await?;
+    .await;
+    let body = match body {
+        Ok(body) => body,
+        Err(error) => {
+            if byte_capped {
+                return Err(error);
+            }
+            web_sys::console::warn_1(&format!("初回表示の文書を先読みできません: {error}").into());
+            return Ok(());
+        }
+    };
     let ResponseBody::DocumentOpen(response) = body else {
-        return Err("DocumentOpen応答が不正です".into());
+        if byte_capped {
+            return Err("DocumentOpen応答が不正です".into());
+        }
+        web_sys::console::warn_1(&"初回表示の文書の応答が不正です".into());
+        return Ok(());
     };
     let snapshot = response.document;
-    if snapshot.content.len() > MAX_PRELOAD_BYTES {
+    if byte_capped && snapshot.content.len() > MAX_PRELOAD_BYTES {
         return Ok(());
     }
     let mut replica = replica.borrow_mut();
@@ -207,7 +152,9 @@ pub(super) async fn preload(
     };
     replica.by_path.insert(path.clone(), local.clone());
     replica.documents.insert(local, state);
-    replica.initial = Some(path);
+    if set_initial {
+        replica.initial = Some(path);
+    }
     Ok(())
 }
 
