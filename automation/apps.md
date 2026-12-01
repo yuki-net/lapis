@@ -1,8 +1,7 @@
-# GitHub App の作り方
+# GitHub App（reviewer のみ）
 
-worker / reviewer / 3 人目（judge など）は、すべて同じ手順で作る。
-**鍵は repo に置かない。** `orcaworker` ユーザー（または B を重ねる場合はサービスアカウント）
-だけが読める場所に置く。
+worker / coordinator は owner 認証を使う。GitHub App は **reviewer の verdict コメント専用**に
+`lapis-reviewer` を 1 つだけ作る。
 
 ## 1. App を作る
 
@@ -10,81 +9,63 @@ worker / reviewer / 3 人目（judge など）は、すべて同じ手順で作�
 
 | 項目 | 値 |
 | --- | --- |
-| Name | `lapis-worker` / `lapis-reviewer` / `lapis-<role>` |
+| Name | `lapis-reviewer` |
 | Homepage URL | 任意（repo の URL でよい） |
 | Webhook | **Active を外す** |
 | Where can this GitHub App be installed? | Only on this account |
 
 ## 2. 権限
 
-### worker
-
 | 権限 | 値 |
 | --- | --- |
-| Contents | **Read and write**（push に必要） |
-| Pull requests | **Read and write**（PR 作成） |
-| Checks | **Read**（CI を読む） |
-| Commit statuses | **Read**（status を読む） |
-| Metadata | Read（必須） |
-
-- `Issues: Write` は付けない（ラベルは coordinator）
-- `Workflows: Write` は常用しない。`.github/workflows` の変更は人が行い、必要な PR だけ一時的に昇格する
-
-### reviewer
-
-| 権限 | 値 |
-| --- | --- |
+| Metadata | Read |
 | Contents | **Read** |
 | Pull requests | **Read** |
-| Checks | **Read** |
-| Commit statuses | **Read** |
-| Metadata | Read（必須） |
+| Issues | **Read and write**（verdict コメント用） |
+| Checks | Read |
+| Commit statuses | Read |
 
-reviewer は **GitHub に書き込まない**。コメント・ラベル・review・merge はしない。
+付けないもの:
 
-## 3. 共通の注意
+- **Pull requests: Write**（approve / request changes / merge を技術的に不可にする）
+- **Contents: Write**（push 不可）
+- Actions / Workflows / Administration / Secrets / Environments
 
-- `Checks` / `Commit statuses` は **Read だけ**。Write を付けると required check を偽造できる
-- `Issues: Write` は coordinator のみ。worker / reviewer には付けない
-- `Checks: Read` / `Commit statuses: Read` が無いと `gh pr view --json statusCheckRollup` /
-  `gh pr checks` が `Resource not accessible by integration` で失敗する
+> コメントは Issues の Write で行う。`pull_requests: write` を付けると approve / merge が
+> できてしまうため、付けない。
 
-## 4. インストール
+## 3. インストール
 
-1. App の **Install App** から `yuki-net/lapis` にインストール
+1. App の **Install App** から `yuki-net/lapis` のみにインストール
 2. App ID と Installation ID を控える
 3. **Generate a private key** で `.pem` をダウンロード（一度しか出ない）
 
-## 5. 鍵の置き場
+## 4. 鍵の置き場
 
-`automation/KEYS.md` の A（`orcaworker` ユーザー）に従う。
+```text
+C:\Users\yukid\.lapis\secrets\reviewer\
+  app.pem   # private key（600）
+  env       # App ID / Installation ID（600）
+```
 
-- 鍵は `C:\Users\orcaworker\.lapis\secrets\<role>\app.pem` に置く（ACL: `orcaworker`）
-- `roles.toml` の `private_key` は **App 作成後に埋める**。それまでは空のまま
-- オーナーの `gh` keyring は使わない
+- ACL はオーナーだけにする
+- 鍵は repo に置かない
 
-B（サービスアカウント + localhost ブローカー）を重ねる場合は、鍵を
-`C:\ProgramData\lapis\secrets\` に移し、ACL を `lapis-broker` だけにする。
+## 5. トークン
 
-## 6. reviewer の追加設定
+- ブローカーが App JWT → installation token（1 時間）を発行する
+- token は **reviewer の `gh` にだけ**渡す。owner の keyring とは別名義
+- token をプロンプト・ログ・環境に残さない
+- 残り 5 分で再発行する
 
-- **Review / Protected の bypass には追加しない**（reviewer は merge しない）
+## 6. reviewer の設定
+
+- Review / Protected の bypass には**追加しない**
 - `reviews` team には**入れない**
-- worker App も bypass には入れない
+- reviewer は `pull_requests: read` なので、approve / request changes / merge はできない
 
-## 7. 3 人目以降
+## 7. 確認
 
-1. 同じ手順で App を作る（read-only を基本）
-2. `automation/roles.toml` に `[roles.<name>]` を足す
-3. `orcaworker` の `secrets\<name>\app.pem` を置く
-4. 必要なら ruleset の bypass を追加する（Protected には追加しない）
-
-コードの変更は不要。`roles.toml` と鍵の配置だけで増やせる。
-
-## 8. 確認
-
-- `gh api -i /app` は App の JWT で確認できる
-- installation token は `automation/KEYS.md` の手順で発行する
-- worker token で `gh pr create` と `gh pr checks` ができること
-- reviewer token で `gh pr view` / `gh pr checks` ができ、
-  `gh pr comment` / `gh pr merge` は失敗することを確認する
+- `gh pr comment` は成功する
+- `gh pr review` / `gh pr merge` / `git push` は失敗する
+- コメントは 1 ラウンド 1 役割 1 本、先頭に `<!-- lapis-review:verdict -->`

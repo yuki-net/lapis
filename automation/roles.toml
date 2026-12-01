@@ -1,38 +1,54 @@
 # 自動化のロール定義。3 人目以降はここに 1 ブロック足す。
-# worker / reviewer は Windows の別ユーザー `orcaworker` で動く。
-# 鍵の実体はブローカーが解決する。roles.toml に実パスを書かない。
-# coordinator（オーナー側 Orca bot）はここに含めない。監視と進行だけを行い、
-# merge・approve・保護パス変更・コード編集はしない。
+# commit / PR / merge は owner 名義。worker / coordinator は owner 認証。
+# reviewer は lapis-reviewer App の token で、verdict コメント1本だけ書く。
+# reviewer のコメント以外の書き込みは App 権限で不可。worker / coordinator の
+# merge 制約は GitHub の権限ではなく、手順とプロンプトの制約。
 
 version = 1
+
+[roles.coordinator]
+agent = "orca"
+auth = "owner"
+write = true
+# verifier PASS のときだけ merge する。保護パス / workflows は対象外。
+merge = true
 
 [roles.worker]
 agent = "opencode"
 fallback_agent = "junie"
+auth = "owner"
+write = true
 merge = false
-# App 作成後に埋める。空のままでは dispatch しない。
-app_id = ""
-installation_id = ""
-private_key = ""
-bot_login = "lapis-worker[bot]"
 
-[roles.reviewer]
+[roles.verifier]
 agent = "opencode"
-fallback_agent = "junie"
-# reviewer は read-only。merge しない。
+auth = "reviewer-app"
+write = false
 merge = false
-app_id = ""
-installation_id = ""
-private_key = ""
-bot_login = "lapis-reviewer[bot]"
+github_app = "lapis-reviewer"
+github_comment = true
+verdict = "pass-fail"
 
-# 3 人目（例: 可否判断だけを行う judge）。
-# App を作り、read-only（Contents: R / Pull requests: R / Checks: R / Commit statuses: R）で足す。
-# [roles.judge]
-# agent = "opencode"
-# fallback_agent = "junie"
-# merge = false
-# app_id = ""
-# installation_id = ""
-# private_key = ""
-# bot_login = "lapis-judge[bot]"
+[roles.skeptic]
+agent = "opencode"
+auth = "reviewer-app"
+write = false
+merge = false
+github_app = "lapis-reviewer"
+github_comment = true
+
+[roles.architect]
+agent = "opencode"
+auth = "reviewer-app"
+write = false
+merge = false
+github_app = "lapis-reviewer"
+github_comment = true
+
+[roles.minimalist]
+agent = "opencode"
+auth = "reviewer-app"
+write = false
+merge = false
+github_app = "lapis-reviewer"
+github_comment = true
