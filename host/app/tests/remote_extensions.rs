@@ -312,11 +312,13 @@ fn git_dispatch_requires_the_session_capability() {
     );
 }
 
-/// `host.extensions.event`（拡張イベントの発行）は extensions.execute を要求する。
+/// `host.extensions.event`（拡張イベントの発行）は host.manage を要求する。
 ///
-/// 認可を通過した要求は runtime の検証へ進み、未登録の拡張なら NOT_FOUND になる。
+/// wire の Client は送信元を拡張に束縛できないため、拡張ホスト以外の Client には
+/// extension_id を名乗らせない。認可を通過した要求は runtime の検証へ進み、
+/// 発行可能な拡張が無ければ NOT_FOUND になる。
 #[test]
-fn extension_event_publish_requires_execute_capability() {
+fn extension_event_publish_requires_host_manage() {
     let env = env();
     let rt = runtime();
 
@@ -329,42 +331,43 @@ fn extension_event_publish_requires_execute_capability() {
         })
     };
 
-    // extensions.read / extensions.manage だけでは発行できない。
-    let (_reader_credential, reader) = grant(
-        &env,
-        Scope::Workspace,
-        "event-reader",
-        &extension_capabilities(&[capability::EXTENSIONS_READ]),
-    );
-    assert!(forbidden(handle(&rt, &env, &reader, 1, event_request())));
-    let (_manager_credential, manager) = grant(
-        &env,
-        Scope::Workspace,
-        "event-manager",
-        &extension_capabilities(&[capability::EXTENSIONS_MANAGE]),
-    );
-    assert!(forbidden(handle(&rt, &env, &manager, 2, event_request())));
+    // extensions の read / execute / manage だけでは発行できない。
+    for (number, capability) in [
+        capability::EXTENSIONS_READ,
+        capability::EXTENSIONS_EXECUTE,
+        capability::EXTENSIONS_MANAGE,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (_credential, client) = grant(
+            &env,
+            Scope::Workspace,
+            &format!("event-client-{number}"),
+            &extension_capabilities(&[capability]),
+        );
+        assert!(
+            forbidden(handle(&rt, &env, &client, number as u64, event_request())),
+            "{capability} では拡張イベントを発行できない"
+        );
+    }
 
-    // extensions.execute なら capability 検証を通過して runtime の検証結果が返る。
-    let (_executor_credential, executor) = grant(
-        &env,
-        Scope::Workspace,
-        "event-executor",
-        &extension_capabilities(&[capability::EXTENSIONS_EXECUTE]),
-    );
+    // host.manage なら capability 検証を通過して runtime の検証結果が返る。
+    let (_owner_credential, owner) =
+        grant(&env, Scope::Owner, "event-owner", &owner_capabilities());
     assert!(matches!(
         handle(
             &rt,
             &env,
-            &executor,
-            3,
+            &owner,
+            10,
             RequestBody::WorkspaceConnect(WorkspaceConnectRequest {
                 workspace_id: env.workspace.clone(),
             })
         ),
         ResponseBody::WorkspaceConnect(_)
     ));
-    let result = handle(&rt, &env, &executor, 4, event_request());
+    let result = handle(&rt, &env, &owner, 11, event_request());
     assert!(
         matches!(result, ResponseBody::Error(ref error) if error.code.as_str() == NOT_FOUND),
         "この環境には発行可能な拡張が無いため未登録扱いで拒否される: {result:?}"

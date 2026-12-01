@@ -48,7 +48,7 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 - バンドル拡張の UI 宣言（`extension.json` / `views.json` / `contributions.json`）は `host/bundled/<name>/` に置き、他の拡張と同じ拡張スキーマ・同じ登録経路で扱う。スキーマは変えない。
 - 対して Git のような切り離し可能な拡張は Host 非依存であり、Host はその拡張なしでも成立する（#446）。同梱（bundled）にはせず、`extensions/git/native/` の package（id `lapis.git`）として導入する。
 - #446 part 1 の暫定だった `host/adapters/git-host/`（crate `local-git-host`）と `host::git_port` の glue は part 2 で削除済み。さらに #491 で Host の橋渡し層と Host 側の Git 状態を削除した。Host は Git の型・状態・実行を持たず、Git UI の client 実装が `host.extensions.dispatch` と `extension.event` だけを使って Git 拡張（id `lapis.git`）と通信する（`docs/specs/remote.md` 参照）。`protocol/wire/client-api` に `git.*` の操作・DTO・event は無い。Host が知るのは、dispatch の capability 対応と、互換の `host.worktree_path` が使う worktree 応答の形だけである。
-- #446 part 3 で git 拡張は native 拡張として package 化された（`extensions/git/native/`。git は fs / process を要するため wasm ではなく native とし、platform ごとの image をビルドする）。#491 で `workspace.git.read` / `workspace.git.write` は拡張 package の能力承認と Session の capability の両方で確認し、`host` の `dispatch_extension` が `git.v1.*` 操作ごとに承認を確認する。`git.v1.action` は payload の action が read-only かで read / write を分ける。実 git を使う統合テストは extensions route に置き、Host / Desktop の CI では実 git を実行しない。
+- #446 part 3 で git 拡張は native 拡張として package 化された（`extensions/git/native/`。git は fs / process を要するため wasm ではなく native とし、platform ごとの image をビルドする）。#491 で `workspace.git.read` / `workspace.git.write` は拡張 package の能力承認と Session の capability の両方で確認し、`host` の `dispatch_extension` が `git.v1.*` 操作ごとに承認を確認する。読み取り専用 action は `git.v1.read`、変更 action は `git.v1.action` として送り、Host は操作名だけで read / write を分ける。実 git を使う統合テストは extensions route に置き、Host / Desktop の CI では実 git を実行しない。
 - 理由: リモート接続において Terminal のセッション・PTY の寿命は Host の責務であるため、Terminal はコア機能として Host 内部に残す（#456）。
 
 ## 配置の判断
@@ -115,7 +115,7 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 - PID 再利用は、登録時に取得した OS のプロセストークンで判定・終了する。Windows はプロセス handle を登録時に開いて作成時刻 FILETIME（100ns 精度）を保存し、終了時も handle から作成時刻を検証して `TerminateProcess` をその handle に対してだけ打つ。Linux は登録時に `pidfd_open` した pidfd を保持し、`pidfd_send_signal(pidfd, 0)` で生存確認、`pidfd_send_signal(pidfd, SIGKILL)` で終了する。どちらも終了時に PID を再解決しないため、登録前・確認後から kill までの PID 再利用で別プロセスを終了する競合がない。トークンを取得できないプロセスは所有対象にしない（fail-closed）。macOS などその他のプラットフォームは開始時刻の照合のみで、確認後から kill までの PID 再利用を検出できない残存リスクがある。
 - 開始識別子は壁時計の変更で値が変わらないもの（Linux は boot 相対の開始 ticks、Windows は作成 FILETIME、その他は OS が記録した作成時刻）を使い、表示用の開始時刻と同一性判定は別の値として扱う。
 - 終了操作は接続中の Workspace に属する root だけを対象とし、root とその子孫を OS のプロセスツリー単位で終了する。子孫の列挙は root のトークンが生存している間だけ行う。Windows は `taskkill /T` を使わず、列挙した子孫ごとに handle を開いて作成時刻を検証してからその handle で終了する（列挙と handle 取得の間の同一秒内の再利用は残存リスク）。Linux は子孫ごとに pidfd を開き、`pidfd_open` 前後の `/proc/<pid>/stat`（starttime と ppid）を照合して一致したものだけをその pidfd で終了する。プロセスグループは spawn 側で独立させていないため `kill(-pgid)` は使わない。Host / Desktop 自身は終了対象にしない。所有外の root ID は存在の有無を区別せず拒否する。
-- Worktree の破棄は実行資源の使用中判定と新規起動を共通ガードで直列化する。拡張が起動した PTY については起動時の作業ディレクトリを検査し、実行中なら破棄を拒否する。破棄中はその配下での新規 PTY 起動を拒否する。プロセスが後から変更した作業ディレクトリの追跡は未対応。
+- Worktree の破棄は実行資源の使用中判定と新規起動を共通ガードで直列化する。Host の Terminal と拡張が起動した PTY については起動時の作業ディレクトリを検査し、実行中なら破棄を拒否する。破棄中はその配下での新規 PTY 起動を拒否する。プロセスが後から変更した作業ディレクトリの追跡は未対応。
 - `workspace.execute` の `Processes` / `TerminateProcess` を使い、Local / Remote で同じ意味にする。読み取りは `workspace.process.read`、終了は `workspace.process.control` を要求する。
 - 一覧取得は Resource Manager 専用の worker で行い、Document の編集・保存と直列化を共有しない。
 

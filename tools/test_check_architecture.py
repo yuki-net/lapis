@@ -26,12 +26,11 @@ class ArchitectureTests(unittest.TestCase):
     def test_host_reaches_terminal_host_and_adapter(self):
         """Host は Terminal の runtime と Host 実装へ依存できる。"""
         metadata = {
-            "workspace_members": ["host", "client-api", "git-contract", "terminal-host"],
+            "workspace_members": ["host", "client-api", "terminal-host"],
             "packages": [
                 package("host", "host/app", ["client-api"]),
                 package("client-api", "protocol/wire/client-api"),
-                package("git-contract", "extensions/git/contract"),
-                package("terminal-host", "host/adapters/terminal/host", ["git-contract"]),
+                package("terminal-host", "host/adapters/terminal/host"),
             ],
         }
         self.assertEqual(check(metadata, {}), [])
@@ -41,10 +40,24 @@ class ArchitectureTests(unittest.TestCase):
             package(
                 "local-terminal",
                 "host/adapters/terminal/service",
-                ["git-contract", "terminal-host"],
+                ["terminal-host"],
             )
         )
         self.assertEqual(check(metadata, {}), [])
+
+    def test_infrastructure_cannot_reach_another_extensions_contract(self):
+        """Terminal の adapter が Git の contract へ依存するような越境は拒否する。"""
+        metadata = {
+            "workspace_members": ["terminal-host", "git-contract"],
+            "packages": [
+                package("git-contract", "extensions/git/contract"),
+                package("terminal-host", "host/adapters/terminal/host", ["git-contract"]),
+            ],
+        }
+        self.assertIn(
+            "terminal-host -> git-contract",
+            "\n".join(check(metadata, {})),
+        )
 
     def test_shared_wire_contract_cannot_depend_on_extension_contract(self):
         """#491 の境界: 本体の wire 契約は Git 拡張の契約を知らない。"""
@@ -314,15 +327,32 @@ class ArchitectureTests(unittest.TestCase):
     def test_extension_role_directories_keep_their_layer(self):
         """自己完結した拡張でも `host` は runtime、`adapter` は infrastructure として検査する。"""
         self.metadata["workspace_members"].extend(
-            ["git-contract", "example-logic", "example-host", "example-adapter"]
+            [
+                "git-contract",
+                "example-contract",
+                "example-logic",
+                "example-host",
+                "example-adapter",
+            ]
         )
         self.metadata["packages"].extend([
             package("git-contract", "extensions/git/contract"),
+            package("example-contract", "extensions/example/contract"),
             package("example-logic", "extensions/example/logic"),
             package("example-host", "extensions/example/host", ["example-logic"]),
-            package("example-adapter", "extensions/example/adapter", ["git-contract"]),
+            package("example-adapter", "extensions/example/adapter", ["example-contract"]),
         ])
         self.assertEqual(check(self.metadata, {}), [])
+
+        # 別の拡張の contract は、同じ infrastructure でも参照できない。
+        adapter = next(
+            item for item in self.metadata["packages"] if item["name"] == "example-adapter"
+        )
+        adapter["dependencies"] = [{"name": "git-contract"}]
+        self.assertIn(
+            "example-adapter -> git-contract",
+            "\n".join(check(self.metadata, {})),
+        )
 
     def test_extension_contract_cannot_depend_on_host_state(self):
         self.metadata["workspace_members"].extend(["git-contract", "example-host"])

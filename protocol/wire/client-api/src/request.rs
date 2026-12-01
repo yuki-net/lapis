@@ -144,9 +144,10 @@ impl RequestBody {
                 capability::HOST_MANAGE
             }
             Self::HostDeviceList(_) | Self::HostDeviceRevoke(_) => capability::HOST_MANAGE,
-            Self::HostExtensionDispatch(_) | Self::HostExtensionEvent(_) => {
-                capability::EXTENSIONS_EXECUTE
-            }
+            Self::HostExtensionDispatch(_) => capability::EXTENSIONS_EXECUTE,
+            // wire の Client は送信元を拡張に束縛できないため、拡張イベントの発行は
+            // Host の管理権限に限る（拡張ホストは broker 経由で発行する）。
+            Self::HostExtensionEvent(_) => capability::HOST_MANAGE,
             Self::Terminal(_) => capability::WORKSPACE_TERMINAL,
             Self::HostExtensionSetEnabled(_) | Self::HostExtensionSetCapability(_) => {
                 capability::EXTENSIONS_MANAGE

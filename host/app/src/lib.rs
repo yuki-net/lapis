@@ -223,6 +223,27 @@ impl BackendHost {
             extension_startup_errors.insert("bundled".to_owned(), error);
         }
         let workspaces = Arc::new(Mutex::new(HashMap::new()));
+        // Host の Terminal も破棄予約の対象にする。Desktop の in-process 接続とリモート
+        // 接続は同じ service を使うため、ここで作った 1 つを両方に渡す。
+        let terminals = Arc::new(local_terminal::TerminalService::new(
+            local_terminal::LocalTerminalHost::new(Arc::new(
+                local_process::pty::LocalPtyService::default(),
+            )),
+        ));
+        {
+            // Terminal は ResourceGuard を直接持たないため、予約時に稼働中の PTY を見る。
+            let terminals = Arc::downgrade(&terminals);
+            state
+                .resource_guard()
+                .add_check(Arc::new(move |root| {
+                    terminals
+                        .upgrade()
+                        .ok_or_else(|| "Terminal service unavailable".to_owned())?
+                        .active_in(root)
+                        .map_err(|error| error.to_string())
+                }))
+                .map_err(|_| BackendServiceError::Unavailable)?;
+        }
         #[cfg(windows)]
         let extension_pty = Arc::new(crate::extension_pty::PtyBroker::with_guard(
             Arc::clone(&extensions),
@@ -300,11 +321,6 @@ impl BackendHost {
             let _ = watch_slot.set(supervisor.watch_events());
         }
         let processes = local_process::LocalProcessRegistry::new(process::ProcessOrigin::Host);
-        let terminals = Arc::new(local_terminal::TerminalService::new(
-            local_terminal::LocalTerminalHost::new(Arc::new(
-                local_process::pty::LocalPtyService::default(),
-            )),
-        ));
         let host = Self {
             inner: Arc::new(HostInner {
                 service,

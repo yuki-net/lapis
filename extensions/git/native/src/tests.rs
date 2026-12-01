@@ -207,6 +207,48 @@ fn status_operation_reports_invalid_payload_and_absolute_root_requirement() {
     );
 }
 
+/// `git.v1.read` として承認された要求では、変更 action を実行しない。
+#[test]
+fn read_operation_rejects_mutating_actions() {
+    let mut calls = Vec::new();
+    let host = host_api(&mut calls);
+    let api = unsafe { &*lapis_extension_v1() };
+    let mut instance = std::ptr::null_mut();
+    let mut out = OwnedBytes::EMPTY;
+    assert_eq!(
+        unsafe { api.activate.unwrap()(&host, &mut instance, &mut out) },
+        STATUS_OK
+    );
+
+    let payload = json!({
+        "workspace_id": "workspace-1",
+        "root": "/does-not-exist",
+        "request": {
+            "action": { "action": "stage", "path": "note.txt" },
+            "expected_head": null,
+        },
+    })
+    .to_string();
+    let status = unsafe {
+        api.dispatch.unwrap()(
+            instance,
+            ByteView::from_bytes(b"git.v1.read"),
+            ByteView::from_bytes(payload.as_bytes()),
+            ByteView::from_bytes(b"session"),
+            ByteView::from_bytes(b"workspace-1"),
+            &mut out,
+        )
+    };
+    let body = unsafe { take(out) };
+    assert_eq!(status, STATUS_ERROR);
+    assert!(body.contains("read operation cannot mutate"), "{body}");
+
+    assert_eq!(
+        unsafe { api.deactivate.unwrap()(instance, &mut out) },
+        STATUS_OK
+    );
+}
+
 #[test]
 fn relative_paths_are_confined_to_the_workspace_root() {
     let directory = tempfile::tempdir().unwrap();

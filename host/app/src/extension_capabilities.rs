@@ -16,41 +16,28 @@ pub(crate) const DISCARD_WORKTREE_OPERATION: &str = "git.v1.discard_worktree";
 
 /// dispatch 操作が必要とする能力。読み取りと書き込みを分ける。
 ///
-/// `git.v1.action` は payload の action を見て read / write を選ぶ。未知の
-/// `git.v1.*` は書き込みとして扱う（fail-open にしない）。拡張が新しい操作を
-/// 足しても、Host が未分類のまま承認なしで実行することはない。
+/// Git の action の種類は Host が知らない。読み取り専用 action は拡張が
+/// `git.v1.read`、変更 action は `git.v1.action` として送り、拡張が
+/// `GitAction::is_mutation` で読み取り操作の変更を拒否する。未知の `git.v1.*` は
+/// 書き込みとして扱う（fail-open にしない）。拡張が新しい操作を足しても、Host が
+/// 未分類のまま承認なしで実行することはない。
 pub(crate) fn required_capability(
     request: &client_api::HostExtensionDispatchRequest,
 ) -> Option<&'static str> {
-    let payload = serde_json::from_str::<serde_json::Value>(&request.payload)
-        .unwrap_or(serde_json::Value::Null);
     match request.operation.as_str() {
         "git.v1.repositories"
         | "git.v1.status"
         | "git.v1.diff"
+        | "git.v1.read"
         | "git.v1.worktrees"
         | "git.v1.worktree" => Some(READ_CAPABILITY),
-        "git.v1.action" => Some(if action_is_read_only(&payload) {
-            READ_CAPABILITY
-        } else {
-            WRITE_CAPABILITY
-        }),
-        "git.v1.create_worktree" | "git.v1.import_file" | "git.v1.discard_worktree" => {
-            Some(WRITE_CAPABILITY)
-        }
+        "git.v1.create_worktree"
+        | "git.v1.import_file"
+        | "git.v1.discard_worktree"
+        | "git.v1.action" => Some(WRITE_CAPABILITY),
         operation if operation.starts_with("git.v1.") => Some(WRITE_CAPABILITY),
         _ => None,
     }
-}
-
-/// `GitAction::is_mutation` と同じ read-only action を payload から判定する。
-fn action_is_read_only(payload: &serde_json::Value) -> bool {
-    payload
-        .get("request")
-        .and_then(|request| request.get("action"))
-        .and_then(|action| action.get("action"))
-        .and_then(serde_json::Value::as_str)
-        .is_some_and(|action| matches!(action, "diff" | "history" | "branches" | "stashes"))
 }
 
 #[cfg(test)]
@@ -73,12 +60,14 @@ mod tests {
             "git.v1.repositories",
             "git.v1.status",
             "git.v1.diff",
+            "git.v1.read",
             "git.v1.worktrees",
             "git.v1.worktree",
         ] {
             assert_eq!(capability(operation, json!({})), Some(READ_CAPABILITY));
         }
         for operation in [
+            "git.v1.action",
             "git.v1.create_worktree",
             "git.v1.import_file",
             "git.v1.discard_worktree",
@@ -95,18 +84,11 @@ mod tests {
     }
 
     #[test]
-    fn action_capability_depends_on_the_payload() {
-        for action in ["diff", "history", "branches", "stashes"] {
-            assert_eq!(
-                capability(
-                    "git.v1.action",
-                    json!({ "request": { "action": { "action": action } } })
-                ),
-                Some(READ_CAPABILITY),
-                "{action}"
-            );
-        }
-        for action in ["stage", "commit", "push"] {
+    fn action_capability_does_not_depend_on_the_payload() {
+        // 読み取り専用 action も `git.v1.action` で送れば書き込み扱い。
+        for action in [
+            "diff", "history", "branches", "stashes", "stage", "commit", "push",
+        ] {
             assert_eq!(
                 capability(
                     "git.v1.action",
@@ -116,7 +98,15 @@ mod tests {
                 "{action}"
             );
         }
-        // payload が読めない場合は write に倒す。
+        // 読み取り専用 action は `git.v1.read` で送る。payload の中身では緩めない。
+        assert_eq!(
+            capability(
+                "git.v1.read",
+                json!({ "request": { "action": { "action": "diff" } } })
+            ),
+            Some(READ_CAPABILITY)
+        );
+        // payload が読めない場合も write に倒す。
         assert_eq!(
             capability("git.v1.action", json!({})),
             Some(WRITE_CAPABILITY)

@@ -94,6 +94,12 @@ mod tests {
         assert!(require_path_within(&root, "note.txt").is_ok());
         assert!(require_path_within(&root, "sub/child.txt").is_ok());
         assert!(require_path_within(&root, "deleted.txt").is_ok());
+        // 親ディレクトリごと削除された tracked file も、既存 ancestor（root）へ
+        // 解決して内包を確認する。
+        std::fs::create_dir_all(root.join("gone")).unwrap();
+        std::fs::write(root.join("gone/child.txt"), "base").unwrap();
+        std::fs::remove_dir_all(root.join("gone")).unwrap();
+        assert!(require_path_within(&root, "gone/child.txt").is_ok());
         assert!(require_path_within(&root, "../outside/secret.txt").is_err());
 
         #[cfg(unix)]
@@ -104,16 +110,20 @@ mod tests {
 
         #[cfg(windows)]
         {
-            // junction は管理者権限なしで作れる。作れない環境では skip する。
+            // junction は管理者権限なしで作れる。作れない環境を黙って飛ばすと、
+            // symlink 経由の逸脱検査が CI で効かなくなる。
             let junction = root.join("escape");
             let status = std::process::Command::new("cmd")
                 .args(["/C", "mklink", "/J"])
                 .arg(&junction)
                 .arg(&outside)
-                .status();
-            if status.is_ok_and(|status| status.success()) {
-                assert!(require_path_within(&root, "escape/secret.txt").is_err());
-            }
+                .status()
+                .expect("junction を作るために cmd を起動できる");
+            assert!(
+                status.success(),
+                "junction を作れない環境では symlink 経由の逸脱を検査できない"
+            );
+            assert!(require_path_within(&root, "escape/secret.txt").is_err());
         }
     }
 }

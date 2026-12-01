@@ -31,37 +31,20 @@ impl HostRemoteHandler {
 }
 impl RemoteRequestHandler for HostRemoteHandler {
     fn handle(&self, grant: SessionGrant, request: RequestEnvelope) -> RemoteResponseFuture<'_> {
-        // 拡張イベントの発行は handler でも capability を検証してから backend へ渡す。
-        // session 層の authorize_request と同じく extensions.execute（または host.manage）。
+        // 拡張イベントの発行は拡張ホストの broker だけが行う。wire の
+        // `host.extensions.event` は extension_id を自由に指定でき、送信元を拡張に
+        // 束縛できないため、Host の管理権限（host.manage）に限る。
         if matches!(request.body, RequestBody::HostExtensionEvent(_)) {
-            let allowed = grant.capabilities().iter().any(|capability| {
-                matches!(
-                    capability.as_str(),
-                    capability::EXTENSIONS_EXECUTE | capability::HOST_MANAGE
-                )
-            });
+            let allowed = grant
+                .capabilities()
+                .iter()
+                .any(|capability| capability.as_str() == capability::HOST_MANAGE);
             if !allowed {
                 let id = request.request_id.clone();
                 return Box::pin(async move {
                     ResponseEnvelope {
                         request_id: id,
                         body: error(FORBIDDEN),
-                    }
-                });
-            }
-            // Git 拡張のイベントは拡張ホストの broker だけが発行する。wire の
-            // `host.extensions.event` は extension_id を自由に指定できるため、
-            // Client が lapis.git を名乗って Git UI に任意の status を流せないようにする。
-            if let RequestBody::HostExtensionEvent(event) = &request.body
-                && is_git_extension_event(event, self.host.git_extension_id().as_deref())
-            {
-                let id = request.request_id.clone();
-                return Box::pin(async move {
-                    ResponseEnvelope {
-                        request_id: id,
-                        body: web_error(
-                            "Git 拡張のイベントは拡張ホストからのみ発行できます".to_owned(),
-                        ),
                     }
                 });
             }
@@ -260,7 +243,15 @@ impl RemoteRequestHandler for HostRemoteHandler {
                             grant.workspace_id(),
                         ) {
                             Ok(response) => ResponseBody::HostExtensionDispatch(response),
-                            Err(message) => web_error(public_dispatch_error(&message)),
+                            Err(message) => {
+                                // wire では Git の詳細（絶対 path や git の出力）を出さない。
+                                let public = if request.operation.starts_with("git.v1.") {
+                                    public_git_error(&request.operation, &message)
+                                } else {
+                                    public_dispatch_error(&message)
+                                };
+                                web_error(public)
+                            }
                         }
                     }
                     RequestBody::Terminal(request) => crate::host_terminals::dispatch(
@@ -405,13 +396,23 @@ fn service_error(problem: BackendServiceError) -> ResponseBody {
     }
 }
 
-/// Client が Git 拡張の event を発行しようとしているか。broker 以外を通さない。
-fn is_git_extension_event(
-    event: &client_api::HostExtensionEventRequest,
-    git_extension: Option<&str>,
-) -> bool {
-    event.extension_id == crate::extension_capabilities::GIT_EXTENSION_ID
-        || git_extension.is_some_and(|git| git == event.extension_id)
+/// Git 拡張のエラー文字列を remote の wire 向けの固定文言へ写す。
+///
+/// message は Host 内部の診断にだけ使い、wire の detail には出さない。
+/// embedded の呼び出しはこの関数を通らず、拡張の詳細をそのまま受け取る。
+fn public_git_error(operation: &str, message: &str) -> String {
+    eprintln!("Git 拡張のエラー ({operation}): {message}");
+    let kind = serde_json::from_str::<serde_json::Value>(message)
+        .ok()
+        .and_then(|value| value.get("kind")?.as_str().map(str::to_owned));
+    match kind.as_deref() {
+        Some("not_repository") => "Git リポジトリではありません",
+        Some("conflict") => "Git の操作が競合しています",
+        Some("invalid_output") => "Git 拡張の応答が不正です",
+        Some("forbidden") => "Git 操作が許可されていません",
+        _ => "Git 操作に失敗しました",
+    }
+    .to_owned()
 }
 
 /// 拡張のエラー文字列を client 向けの固定文言へ写す。
@@ -441,30 +442,26 @@ fn public_dispatch_error(message: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_git_extension_event, public_dispatch_error};
-    use client_api::HostExtensionEventRequest;
-
-    fn event(extension_id: &str) -> HostExtensionEventRequest {
-        HostExtensionEventRequest {
-            workspace_id: client_api::WorkspaceId::try_new("workspace").unwrap(),
-            extension_id: extension_id.to_owned(),
-            topic: "git.status_changed".to_owned(),
-            payload: client_api::ExtensionEventPayload::try_new(serde_json::json!({})).unwrap(),
-        }
-    }
+    use super::{public_dispatch_error, public_git_error};
 
     #[test]
-    fn only_the_broker_can_publish_as_the_git_extension() {
-        assert!(is_git_extension_event(
-            &event("lapis.git"),
-            Some("lapis.git")
-        ));
-        assert!(!is_git_extension_event(
-            &event("other.git"),
-            Some("lapis.git")
-        ));
-        // Git 拡張が起動していなくても lapis.git の偽装は拒否する。
-        assert!(is_git_extension_event(&event("lapis.git"), None));
+    fn git_error_details_are_not_forwarded_to_remote_clients() {
+        let leaked = r#"{"kind":"io","message":"C:\\secret\\repo: fatal: not a git repository"}"#;
+        let public = public_git_error("git.v1.status", leaked);
+        assert_eq!(public, "Git 操作に失敗しました");
+        assert!(!public.contains("secret"));
+        // kind を持たない詳細も remote には出さない。
+        assert_eq!(
+            public_git_error("git.v1.action", "fatal: C:\\secret\\repo"),
+            "Git 操作に失敗しました"
+        );
+        assert_eq!(
+            public_git_error(
+                "git.v1.action",
+                r#"{"kind":"forbidden","message":"workspace.git.write is not approved"}"#
+            ),
+            "Git 操作が許可されていません"
+        );
     }
 
     #[test]

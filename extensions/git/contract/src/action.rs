@@ -83,6 +83,17 @@ impl GitAction {
             Self::Diff { .. } | Self::History | Self::Branches | Self::Stashes
         )
     }
+    /// この action を送る dispatch 操作名。
+    ///
+    /// Host は action の種類を知らない。読み取りと書き込みの承認を分けるのは
+    /// 拡張側の分類（`is_mutation`）だけにし、Host は操作名だけで判定する。
+    pub const fn dispatch_operation(&self) -> &'static str {
+        if self.is_mutation() {
+            "git.v1.action"
+        } else {
+            "git.v1.read"
+        }
+    }
     pub fn needs_confirmation(&self) -> bool {
         matches!(
             self,

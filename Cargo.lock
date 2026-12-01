@@ -5211,6 +5211,7 @@ dependencies = [
  "process",
  "serde",
  "serde_json",
+ "tempfile",
  "terminal-renderer",
  "terminal-session-api",
  "terminal-types",

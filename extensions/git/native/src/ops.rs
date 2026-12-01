@@ -22,6 +22,8 @@ pub(crate) const OP_REPOSITORIES: &str = "git.v1.repositories";
 pub(crate) const OP_STATUS: &str = "git.v1.status";
 pub(crate) const OP_DIFF: &str = "git.v1.diff";
 pub(crate) const OP_ACTION: &str = "git.v1.action";
+/// 読み取り専用 action の dispatch 操作。Host は書き込み承認を要求しない。
+pub(crate) const OP_READ: &str = "git.v1.read";
 pub(crate) const OP_WORKTREES: &str = "git.v1.worktrees";
 pub(crate) const OP_WORKTREE: &str = "git.v1.worktree";
 pub(crate) const OP_CREATE_WORKTREE: &str = "git.v1.create_worktree";
@@ -257,9 +259,13 @@ pub(crate) fn handle(
                 "repository_root": repository_root(&directory),
             }))
         }
-        OP_ACTION => {
+        OP_ACTION | OP_READ => {
             let request: ActionRequest =
                 serde_json::from_value(payload.clone()).map_err(|_| "invalid payload")?;
+            // 読み取り操作として承認された要求では、変更 action を実行しない。
+            if operation == OP_READ && request.request.action.is_mutation() {
+                return Err("read operation cannot mutate".to_owned());
+            }
             let root = root_of(&request.common)?;
             state.watch_workspace(&request.common.workspace_id, &root);
             let directory = directory(

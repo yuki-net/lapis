@@ -308,7 +308,7 @@ mod tests {
     }
 
     #[test]
-    fn extension_event_publish_requires_execute_capability_and_its_workspace() {
+    fn extension_event_publish_requires_host_manage_and_its_workspace() {
         let workspace_id = crate::WorkspaceId::try_new("workspace-1").unwrap();
         let request = RequestBody::HostExtensionEvent(HostExtensionEventRequest {
             workspace_id: workspace_id.clone(),
@@ -317,9 +317,10 @@ mod tests {
             payload: ExtensionEventPayload::try_new(serde_json::json!({"branch": "main"})).unwrap(),
         });
         assert_eq!(request.method(), "host.extensions.event");
+        // wire の Client は送信元を拡張に束縛できないため、発行は host.manage に限る。
         assert_eq!(
             request.required_capability(),
-            crate::capability::EXTENSIONS_EXECUTE
+            crate::capability::HOST_MANAGE
         );
         assert_eq!(request.workspace_id(), Some(&workspace_id));
 

@@ -235,11 +235,12 @@ mod tests {
             grant.require_request(&extension_dispatch),
             Err(AuthorizationError::CapabilityDenied(_))
         ));
-        // 拡張イベントの発行も extensions.execute を要求する。
+        // 拡張イベントの発行は host.manage を要求する。wire の Client は送信元を
+        // 拡張に束縛できないため、extensions.execute では発行できない。
         assert_eq!(
             grant.require_request(&extension_event),
             Err(AuthorizationError::CapabilityDenied(
-                capability::EXTENSIONS_EXECUTE.into()
+                capability::HOST_MANAGE.into()
             ))
         );
         let executor = SessionGrant::from_authenticated(
@@ -250,7 +251,12 @@ mod tests {
             )
             .unwrap(),
         );
-        assert_eq!(executor.require_request(&extension_event), Ok(()));
+        assert_eq!(
+            executor.require_request(&extension_event),
+            Err(AuthorizationError::CapabilityDenied(
+                capability::HOST_MANAGE.into()
+            ))
+        );
         // host.manage は owner_override で拡張操作を代替できる。
         let owner = SessionGrant::from_authenticated(
             SessionId::try_new("owner").unwrap(),

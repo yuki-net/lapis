@@ -275,6 +275,16 @@ impl TerminalService {
             .collect())
     }
 
+    /// 指定した directory の中で稼働中の Terminal があるか。Workspace の破棄予約に使う。
+    pub fn active_in(&self, root: &Path) -> Result<bool, TerminalError> {
+        let mut state = self.lock()?;
+        self.reap(&mut state);
+        Ok(state
+            .sessions
+            .values()
+            .any(|session| !session.exited && session.cwd.starts_with(root)))
+    }
+
     /// 再接続した Client へ現在の画面を返す。読み取り位置は現在の版に合わせる。
     pub fn attach(
         &self,
@@ -805,5 +815,27 @@ mod tests {
                 .is_empty()
         );
         assert!(service.poll("workspace-1", "client-a", &id).is_err());
+    }
+
+    #[test]
+    fn active_terminals_are_scoped_to_their_working_directory() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().canonicalize().unwrap();
+        let service = service();
+        let id = service
+            .start(
+                "workspace-1",
+                "client-a",
+                &root,
+                160,
+                40,
+                profile().as_ref(),
+            )
+            .unwrap();
+        assert!(service.active_in(&root).unwrap());
+        assert!(!service.active_in(&root.join("child")).unwrap());
+
+        service.terminate("workspace-1", "client-a", &id).unwrap();
+        assert!(!service.active_in(&root).unwrap());
     }
 }

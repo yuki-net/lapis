@@ -116,7 +116,7 @@ ALLOWED = {
     "protocol": {"protocol", "models"},
     "application": {"application", "models"},
     "runtime": {"runtime", "application", "models", "protocol"},
-    "infrastructure": {"infrastructure", "application", "runtime", "models", "extension_contract"},
+    "infrastructure": {"infrastructure", "application", "runtime", "models"},
     "transport": {"transport", "runtime", "protocol", "models", "client_core"},
     "host": {"host", "runtime", "application", "infrastructure", "transport", "models", "protocol"},
     "ui": {"ui", "workbench_shell", "workbench_ui", "desktop_client", "models", "protocol", "extension_contract"},
@@ -233,17 +233,28 @@ def check_duplicate_type_names(root=ROOT):
     return errors
 
 
+def extension_of(package, root):
+    """manifest path から `extensions/<name>/` の拡張名を返す。拡張の外なら None。"""
+    relative = Path(package["manifest_path"]).resolve().relative_to(root.resolve()).as_posix()
+    parts = relative.split("/")
+    if len(parts) >= 3 and parts[0] == "extensions":
+        return parts[1]
+    return None
+
+
 def check(metadata, exceptions, root=ROOT):
     members = set(metadata["workspace_members"])
     packages = {item["name"]: item for item in metadata["packages"] if item["id"] in members}
     errors = []
     layers = {}
+    extensions = {}
     used = set()
     for name, package in packages.items():
         try:
             layers[name] = layer(package["manifest_path"], root)
         except ValueError as error:
             errors.append(str(error))
+        extensions[name] = extension_of(package, root)
     for name, package in packages.items():
         for dependency in package["dependencies"]:
             target = dependency["name"]
@@ -254,7 +265,18 @@ def check(metadata, exceptions, root=ROOT):
             if name not in layers or target not in layers:
                 continue
             edge = f"{name} -> {target}"
-            if layers[target] not in ALLOWED[layers[name]]:
+            allowed = layers[target] in ALLOWED[layers[name]]
+            # OS に触れる実装は、自分が属する拡張の契約だけを参照できる。
+            # 別の拡張の契約（例: Terminal の adapter から Git の contract）は参照しない。
+            if (
+                not allowed
+                and layers[name] == "infrastructure"
+                and layers[target] == "extension_contract"
+                and extensions.get(name) is not None
+                and extensions.get(name) == extensions.get(target)
+            ):
+                allowed = True
+            if not allowed:
                 if edge in exceptions and exceptions[edge].strip():
                     used.add(edge)
                 else:
