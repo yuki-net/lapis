@@ -638,25 +638,41 @@ impl HostExtensions {
     }
 
     /// 起動時に検証した package のうち git 拡張の ID。worktree の path 解決だけに使う。
-    /// identity は `lapis.git` に固定し、宣言が複数ある場合は起動時に失敗させる。
+    /// identity は `lapis.git` に固定し、宣言が複数あっても `lapis.git` を選ぶ。
     pub(crate) fn git_extension_id(&self) -> Result<Option<String>, String> {
         let packages = self
             .runtime_packages
             .lock()
             .map_err(|error| error.to_string())?;
-        crate::extensions_identity::git_extension_id(&packages)
+        Ok(crate::extensions_identity::git_extension_id(&packages))
     }
 
     /// 拡張 dispatch 操作の能力承認を照合する。既定では一切承認しない。
+    ///
+    /// 承認は package が宣言した版に結び付く。Host が `1.0.0` を仮定すると、
+    /// 宣言版が異なる package は承認しても dispatch が通らなくなる。
     pub(crate) fn operation_capability_granted(
         &self,
         id: &str,
         capability: &str,
     ) -> Result<bool, String> {
+        let version = {
+            let packages = self
+                .runtime_packages
+                .lock()
+                .map_err(|error| error.to_string())?;
+            let package = packages.get(id).ok_or("実行中の拡張がありません")?;
+            package
+                .manifest
+                .capabilities
+                .iter()
+                .find(|declared| declared.id.as_str() == capability)
+                .map(|declared| declared.version.clone())
+                .ok_or("宣言されていない能力です")?
+        };
         let capability = extensions_entry::PackageCapability {
             id: ContractId::try_new(capability).map_err(|error| error.to_string())?,
-            version: semver::Version::parse(crate::extension_capabilities::CAPABILITY_VERSION)
-                .expect("valid capability version"),
+            version,
         };
         self.capability_granted(id, &capability)
     }
@@ -833,8 +849,9 @@ impl HostExtensions {
         let pty_supported = false;
         let mut capabilities = Vec::new();
         for capability in &package.manifest.capabilities {
-            // この Host が提供できる能力だけ supported になる。process.pty だけは
-            // OS と PTY 実装の対応が要るので別に判定する。
+            // この Host が実際に強制する能力だけ supported にする。宣言されただけの
+            // 未知の能力を承認 UI に出さない。process.pty は版と契約、git は Host が
+            // dispatch で照合するため package の宣言版をそのまま使う。
             let supported = match capability.id.as_str() {
                 "process.pty" => {
                     pty_supported
@@ -842,7 +859,12 @@ impl HostExtensions {
                         && capability.version == semver::Version::new(1, 0, 0)
                         && declares_pty_contract(&package)
                 }
-                _ => loader.is_compatible(&package),
+                id if id == crate::extension_capabilities::READ_CAPABILITY
+                    || id == crate::extension_capabilities::WRITE_CAPABILITY =>
+                {
+                    loader.is_compatible(&package)
+                }
+                _ => false,
             };
             capabilities.push(client_api::HostExtensionCapability {
                 id: capability.id.as_str().to_owned(),
@@ -1251,8 +1273,9 @@ mod tests {
                 {"contract": extension_runtime::DISPATCH_CONTRACT, "minimum": "1.0.0", "maximum": "1.0.0"},
             ],
             "capabilities": [
-                {"id": crate::extension_capabilities::READ_CAPABILITY, "version": "1.0.0"},
+                {"id": crate::extension_capabilities::READ_CAPABILITY, "version": "1.1.0"},
                 {"id": crate::extension_capabilities::WRITE_CAPABILITY, "version": "1.0.0"},
+                {"id": "dev.unknown", "version": "1.0.0"},
             ],
             "files": [{"path": "extension.wasm", "sha256": format!("{:x}", sha2::Sha256::digest(component))}],
         });
@@ -1292,8 +1315,15 @@ mod tests {
                 .unwrap()
         );
         let listed = extensions.capabilities("lapis.git").unwrap();
-        assert_eq!(listed.capabilities.len(), 2);
+        assert_eq!(listed.capabilities.len(), 3);
         for capability in &listed.capabilities {
+            if capability.id == "dev.unknown" {
+                assert!(
+                    !capability.supported,
+                    "Host が強制しない能力を supported にしない: {capability:?}"
+                );
+                continue;
+            }
             assert!(
                 capability.supported,
                 "git 拡張には git 能力を提供する: {capability:?}"
@@ -1308,7 +1338,7 @@ mod tests {
                 .set_capability_approval(
                     "lapis.git",
                     crate::extension_capabilities::READ_CAPABILITY,
-                    crate::extension_capabilities::CAPABILITY_VERSION,
+                    "1.1.0",
                     true,
                     "0".repeat(64).as_str(),
                 )
@@ -1318,7 +1348,7 @@ mod tests {
             .set_capability_approval(
                 "lapis.git",
                 crate::extension_capabilities::READ_CAPABILITY,
-                crate::extension_capabilities::CAPABILITY_VERSION,
+                "1.1.0",
                 true,
                 &digest,
             )
@@ -1353,7 +1383,7 @@ mod tests {
             .set_capability_approval(
                 "lapis.git",
                 crate::extension_capabilities::READ_CAPABILITY,
-                crate::extension_capabilities::CAPABILITY_VERSION,
+                "1.1.0",
                 false,
                 &digest,
             )

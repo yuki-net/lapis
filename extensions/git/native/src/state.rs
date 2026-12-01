@@ -164,10 +164,12 @@ impl ExtensionState {
 
     /// Workspace root から repository id を作る。worktree は含まない。
     pub(crate) fn repository_id(root: &Path, directory: &Path) -> Result<String, String> {
-        let root = root.canonicalize().map_err(|error| error.to_string())?;
+        let root = root
+            .canonicalize()
+            .map_err(|_| "repository is outside the workspace".to_owned())?;
         let directory = directory
             .canonicalize()
-            .map_err(|error| error.to_string())?;
+            .map_err(|_| "repository is outside the workspace".to_owned())?;
         if directory == root {
             return Ok("root".to_owned());
         }
