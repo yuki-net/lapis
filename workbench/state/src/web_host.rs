@@ -52,7 +52,6 @@ use crate::web_switch::{self, Command, Operation};
 use transport::{event_pump, fetch_tree, preload, preload_workbench, pump, request};
 
 const UNAVAILABLE: &str = "Webではこの機能に接続していません";
-const MAX_TREE_ENTRIES: usize = 5000;
 const MAX_PRELOAD_BYTES: usize = 2 * 1024 * 1024;
 
 thread_local! {

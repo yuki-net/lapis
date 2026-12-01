@@ -9,7 +9,7 @@ use std::{
 use client_api::{
     DocumentClaimRequest, DocumentEditRequest, DocumentInspectRequest, DocumentOpenRequest,
     DocumentReleaseRequest, DocumentSaveRequest, DocumentTextEdit, DocumentTransaction, EventBody,
-    EventEnvelope, FileTreeKind, FileTreeRequest, RequestBody, ResponseBody,
+    EventEnvelope, FileTreeEntry, FileTreeRequest, RequestBody, ResponseBody,
     Revision as ApiRevision, SnapshotReason, SnapshotRequest, WorkbenchGetRequest,
     WorkbenchPutRequest, WorkbenchPutResponse, WorkspaceId as ApiWorkspaceId,
     WorkspaceRelativePath, WorkspaceViewSubscribeRequest, WorkspaceViewUpdateRequest,
@@ -24,11 +24,12 @@ use workspace::{FileEntry, FileEntryKind};
 
 use crate::web_switch::Command;
 
-use super::{MAX_PRELOAD_BYTES, MAX_TREE_ENTRIES, ROOT, api_workspace};
+use super::{MAX_PRELOAD_BYTES, ROOT, api_workspace};
 use crate::web_replica::{
     DocumentState, Replica, diff_chars, document_from_snapshot, local_id, owner_of,
     versioned_workbench,
 };
+use crate::web_tree::{MAX_TREE_ENTRIES, TreeFetch, TreeLister, collect_tree};
 
 pub(super) async fn request(
     connection: &BrowserConnection,
@@ -40,46 +41,54 @@ pub(super) async fn request(
     }
 }
 
-pub(super) async fn fetch_tree(
-    connection: &BrowserConnection,
-    workspace: &ApiWorkspaceId,
-) -> Result<Vec<FileEntry>, String> {
-    let mut entries = Vec::new();
-    let mut pending = vec![None::<WorkspaceRelativePath>];
-    while let Some(directory) = pending.pop() {
+/// 実接続から directory 一覧を取り出す `TreeLister`。
+struct HostTree<'a> {
+    connection: &'a BrowserConnection,
+    workspace: &'a ApiWorkspaceId,
+}
+
+impl TreeLister for HostTree<'_> {
+    async fn list(
+        &self,
+        directory: Option<WorkspaceRelativePath>,
+    ) -> Result<Vec<FileTreeEntry>, String> {
         let body = request(
-            connection,
+            self.connection,
             RequestBody::FileTree(FileTreeRequest {
-                workspace_id: workspace.clone(),
+                workspace_id: self.workspace.clone(),
                 path: directory,
             }),
         )
         .await?;
-        let ResponseBody::FileTree(response) = body else {
-            return Err("FileTree応答が不正です".into());
-        };
-        for entry in response.entries {
-            let relative = PathBuf::from(entry.path.as_str());
-            let root = Path::new(ROOT);
-            entries.push(FileEntry {
-                path: root.join(&relative),
-                depth: relative.components().count().saturating_sub(1),
-                relative_path: relative,
-                kind: match entry.kind {
-                    FileTreeKind::File => FileEntryKind::File,
-                    FileTreeKind::Directory => FileEntryKind::Directory,
-                    FileTreeKind::Symlink => continue,
-                },
-            });
-            if entry.kind == FileTreeKind::Directory {
-                pending.push(Some(entry.path));
-            }
-            if entries.len() >= MAX_TREE_ENTRIES {
-                return Ok(entries);
-            }
+        match body {
+            ResponseBody::FileTree(response) => Ok(response.entries),
+            _ => Err("FileTree応答が不正です".into()),
         }
     }
-    Ok(entries)
+}
+
+/// Host のファイルツリーを Desktop と同じ depth-first pre-order で取得する。
+/// path は Web の仮想 root 配下になる。上限による打ち切りは console へ残す。
+pub(super) async fn fetch_tree(
+    connection: &BrowserConnection,
+    workspace: &ApiWorkspaceId,
+) -> Result<Vec<FileEntry>, String> {
+    let mut tree = TreeFetch::new();
+    collect_tree(
+        &HostTree {
+            connection,
+            workspace,
+        },
+        None,
+        &mut tree,
+    )
+    .await?;
+    if tree.truncated {
+        web_sys::console::warn_1(
+            &format!("ファイルツリーが上限{MAX_TREE_ENTRIES}件で打ち切られました").into(),
+        );
+    }
+    Ok(tree.entries)
 }
 
 pub(super) async fn preload_workbench(
