@@ -14,6 +14,7 @@
 mod dispatch;
 mod host;
 mod ops;
+mod paths;
 mod state;
 
 use extension_native_api::{
