@@ -212,14 +212,8 @@ fn migrate_legacy_hosts(target: &Path, state_directory: &Path) {
     if let Ok(user) = BackendClient::user_directory() {
         sources.push(user.join("hosts"));
     }
-    let legacy = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir);
-    sources.push(
-        legacy
-            .join(app_identity::DESKTOP.data_directory_name())
-            .join("hosts"),
-    );
+    let legacy = persistence::user_data_directory();
+    sources.push(legacy.join("hosts"));
     for source in sources {
         if same_path(&source, target) || !source.is_dir() {
             continue;
@@ -296,10 +290,7 @@ fn same_path(left: &Path, right: &Path) -> bool {
 }
 
 fn default_state_directory() -> Result<PathBuf, Error> {
-    let legacy = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir)
-        .join(app_identity::DESKTOP.data_directory_name());
+    let legacy = persistence::user_data_directory();
     // install layout があれば、data は世代 directory に置く。軸A は同じ世代を
     // 使い続け、軸B だけが並置した新しい世代へ切り替える（docs/specs/release.md）。
     if let Some(layout) = crate::install::InstallLayout::detect() {

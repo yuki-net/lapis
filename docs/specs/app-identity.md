@@ -16,7 +16,7 @@
 - Windows の `ProductName` は配布物全体の製品名 `PRODUCT_NAME`、`FileDescription` は各アプリの `display_name` を使う。
 - Desktop と Host は現在同じ保存先名 `Lapis` を持つ。片方だけ変えると Local Host と Desktop が同じ状態ディレクトリを共有しなくなるため、保存先を変えるときは両方の定義と起動経路を同時に確認する。
 - package 名と実行ファイル名は Cargo のビルド入力（`Cargo.toml` の `[package]` / `[[bin]]`）と一致していなければならない。`app-identity` は参照用の定義を持ち、テストが manifest との不一致を拒否する。
-- dx（Hot Reload）は `Dioxus.toml` から独自に Desktop の表示名を埋め込む。`app-identity` のテストが `Dioxus.toml` の `application.name` と `DESKTOP.display_name` の一致を検査する。
+- dx（Hot Reload）は `Dioxus.toml` の `application.name` と `bundle.short_description`、Web の初期タイトルは `apps/web/index.html` の `<title>` を独立して使う。`app-identity` のテストが `DESKTOP.display_name` / `WEB.display_name` との一致を検査する。生成に寄せるまでの手動箇所であり、改名時は同じ PR で更新する。
 
 ## 固定の内部識別子
 

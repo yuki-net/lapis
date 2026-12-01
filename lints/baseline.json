@@ -2,7 +2,7 @@
   "rule": "file-length",
   "limit": 500,
   "files": {
-    "apps/desktop/app/src/connection.rs": 536,
+    "apps/desktop/app/src/connection.rs": 527,
     "apps/desktop/app/src/updater.rs": 742,
     "apps/desktop/app/tests/project_conversations.rs": 702,
     "apps/desktop/persistence/src/lib.rs": 1503,
@@ -51,7 +51,7 @@
     "host/transport/remote/src/server.rs": 683,
     "host/transport/remote/src/session.rs": 1316,
     "host/transport/remote/src/sync_client.rs": 665,
-    "host/transport/web/src/oidc.rs": 886,
+    "host/transport/web/src/oidc.rs": 885,
     "protocol/types/document/src/lib.rs": 630,
     "protocol/types/settings/src/catalog.rs": 526,
     "protocol/types/terminal/src/lib.rs": 641,

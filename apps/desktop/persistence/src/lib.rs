@@ -27,7 +27,7 @@ mod workspace;
 pub use workspace::LocalWorkspaceStateRepository;
 
 /// Desktop がユーザー設定・会話・表示状態を置く既定の directory。
-pub(crate) fn user_data_directory() -> PathBuf {
+pub fn user_data_directory() -> PathBuf {
     let base = env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(env::temp_dir);

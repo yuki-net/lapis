@@ -270,6 +270,26 @@ class ArchitectureTests(unittest.TestCase):
         self.metadata["packages"][-2]["dependencies"].append({"name": "infra"})
         self.assertIn("launcher -> infra", "\n".join(check(self.metadata, {})))
 
+    def test_launcher_can_reference_app_identity_but_not_other_models(self):
+        """launcher の models 例外は app-identity への 1 辺だけに限定する。"""
+        self.metadata["workspace_members"].extend(
+            ["launcher", "app-identity", "document"]
+        )
+        self.metadata["packages"].extend([
+            package("launcher", "apps/launcher", ["app-identity"]),
+            package("app-identity", "protocol/types/app-identity"),
+            package("document", "protocol/types/document"),
+        ])
+        exceptions = {
+            "launcher -> app-identity": "更新対象の Desktop 実行ファイル名と保存先だけを参照する"
+        }
+        self.assertEqual(check(self.metadata, exceptions), [])
+        self.metadata["packages"][-3]["dependencies"].append({"name": "document"})
+        self.assertIn(
+            "launcher -> document",
+            "\n".join(check(self.metadata, exceptions)),
+        )
+
     def test_extension_role_directories_keep_their_layer(self):
         """自己完結した拡張でも `host` は runtime、`adapter` は infrastructure として検査する。"""
         self.metadata["workspace_members"].extend(

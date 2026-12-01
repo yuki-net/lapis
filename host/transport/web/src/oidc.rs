@@ -395,14 +395,13 @@ pub async fn callback(State(app): State<AppState>, Query(query): Query<CallbackQ
 fn completion_page(origin: &str, id_token: &str) -> Response {
     let id_token = json_for_script(id_token);
     let origin = json_for_script(origin);
-    let product_name = app_identity::PRODUCT_NAME;
     let body = format!(
         r#"<!doctype html>
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
-<title>{product_name} ログイン</title>
+<title>Lapis ログイン</title>
 </head>
 <body>
 <p>ログインが完了しました。このウィンドウは自動的に閉じます。</p>

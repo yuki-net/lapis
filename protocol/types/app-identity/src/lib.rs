@@ -161,6 +161,24 @@ mod tests {
                 .any(|line| line.trim() == format!("name = \"{}\"", DESKTOP.display_name)),
             "Dioxus.toml の application.name が Desktop の表示名と一致しない"
         );
+        assert!(
+            dioxus
+                .lines()
+                .any(|line| line.trim()
+                    == format!("short_description = \"{}\"", DESKTOP.display_name)),
+            "Dioxus.toml の bundle.short_description が Desktop の表示名と一致しない"
+        );
+    }
+
+    #[test]
+    fn web_page_title_uses_the_web_display_name() {
+        // index.html は prepare-dist でそのまま配信されるため、Rust 側の表示名と
+        // 一致していなければ改名時にタブだけが旧名で残る。
+        let html = include_str!("../../../../apps/web/index.html");
+        assert!(
+            html.contains(&format!("<title>{}</title>", WEB.display_name)),
+            "apps/web/index.html の title が Web の表示名と一致しない"
+        );
     }
 
     #[test]
