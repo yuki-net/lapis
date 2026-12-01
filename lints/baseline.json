@@ -77,7 +77,6 @@
     "workbench/state/src/settings_store.rs": 895,
     "workbench/state/src/tests.rs": 1155,
     "workbench/state/src/web_cache.rs": 577,
-    "workbench/state/src/web_host.rs": 1851,
     "workbench/state/src/web_host/transport.rs": 753,
     "workbench/state/src/workbench_sync.rs": 724,
     "workbench/terminal/renderer/src/tests.rs": 681,
