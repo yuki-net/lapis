@@ -14,6 +14,7 @@ futures-util.workspace = true
 desktop-client = { path = "../../state" }
 editor-core = { path = "../../../protocol/types/editor-core" }
 extension-ui-contract = { path = "../../../protocol/types/extension-ui" }
+serde_json.workspace = true
 settings = { path = "../../../protocol/types/settings" }
 terminal = { package = "terminal-types", path = "../../../protocol/types/terminal" }
 terminal-state = { path = "../state" }
@@ -23,7 +24,6 @@ workbench-shell = { path = "../../shell" }
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
-serde_json.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 gpui.workspace = true

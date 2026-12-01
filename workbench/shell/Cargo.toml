@@ -12,7 +12,8 @@ extension-ui-contract = { path = "../../protocol/types/extension-ui" }
 getrandom.workspace = true
 language = { path = "../../protocol/types/language" }
 localization = { path = "../../protocol/types/localization" }
-terminal-state = { path = "../terminal/state" }
+serde.workspace = true
+serde_json.workspace = true
 tracing.workspace = true
 workspace = { path = "../../protocol/types/workspace" }
 ui-kit = { path = "../ui-kit" }
@@ -31,5 +32,4 @@ windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gd
 [dev-dependencies]
 document = { path = "../../protocol/types/document" }
 gpui = { workspace = true, features = ["test-support"] }
-serde_json.workspace = true
 settings = { path = "../../protocol/types/settings" }

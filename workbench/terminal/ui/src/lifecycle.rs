@@ -207,10 +207,20 @@ impl ViewLifecycle for TerminalLifecycle {
         std::mem::take(&mut *self.requests.borrow_mut())
     }
 
-    fn persisted_resources(&self, cx: &gpui::App) -> Vec<terminal_state::RestoredTerminal> {
+    fn persisted_resources(
+        &self,
+        cx: &gpui::App,
+    ) -> Vec<workbench_shell::extension_ui::PersistedResource> {
         self.instances
             .values()
             .flat_map(|tab| tab.read(cx).persistence_summaries())
+            .filter_map(|summary| {
+                workbench_shell::extension_ui::PersistedResource::new(
+                    crate::PERSISTED_RESOURCE_KIND,
+                    &summary,
+                )
+                .ok()
+            })
             .collect()
     }
 

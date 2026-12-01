@@ -7,9 +7,11 @@
 //! 宣言の型はここから再エクスポートしない。利用側は `extension_ui_contract` を直接参照する。
 
 mod activation;
+mod persistence;
 mod registry;
 
 pub use activation::ActivationEvent;
+pub use persistence::PersistedResource;
 pub use registry::{FeatureRegistry, FeatureState};
 
 pub use registry::{ViewLifecycle, ViewNotifier, ViewRequest, shared_tool_instance};

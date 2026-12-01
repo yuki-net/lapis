@@ -51,7 +51,7 @@ pub struct NativeOutput {
 /// Web でも利用できる描画器と、順序を検証する出力位置。
 pub struct PortableRenderer {
     cursor: OutputCursor,
-    engine: terminal_portable_renderer::Renderer,
+    engine: terminal_renderer::portable::Renderer,
 }
 
 pub struct PortableOutput {
@@ -75,7 +75,7 @@ impl PortableRenderer {
     ) -> Result<Self, String> {
         Ok(Self {
             cursor: OutputCursor::new(id),
-            engine: terminal_portable_renderer::Renderer::with_conpty(
+            engine: terminal_renderer::portable::Renderer::with_conpty(
                 size,
                 pty == v1::PtyFlavor::Conpty,
             )?,
@@ -490,7 +490,7 @@ mod tests {
             Box::new(Capture(sender)),
             conpty,
         );
-        let portable = terminal_portable_renderer::Renderer::with_conpty(size, conpty).unwrap();
+        let portable = terminal_renderer::portable::Renderer::with_conpty(size, conpty).unwrap();
         let key = |key, modifiers| TerminalInput::Key(TerminalKeyEvent { key, modifiers });
         let control = TerminalModifiers {
             control: true,

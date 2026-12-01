@@ -68,7 +68,7 @@ Web のブラウザーは Host の QUIC endpoint へ WebTransport (HTTP/3) で�
 - 接続が失われても、実行Host上のTerminalやAgentが終了したとは推測しません。
 - 再接続では権限と実行状態を再確認し、古いClient cacheを最新のsnapshotに整合させます。
 - Documentの変更・保存はrevision等を使って競合を検出し、古い内容で黙って上書きしません。未送信の編集とHostの変更が競合した場合は、Hostの本文でローカル編集を置き換えず、外部変更として記録して復旧できる状態を保ちます。
-- Terminal 拡張は Host の汎用 PTY から出力 byte 列を受け取り、Client は出力の offset と欠落を確認して画面モデルへ反映します。端末問い合わせへの応答も Client の描画器が扱います。
+- Terminal は Host の汎用 PTY から出力 byte 列を受け取り、Host が画面モデルへ反映して snapshot と差分を配信します。Client は出力の offset と欠落を確認し、受け取った画面を表示状態へ適用します。端末問い合わせへの応答は Host の描画モデルが扱います。
 - Messageサイズ、request数、session数、timeoutなど、必要な資源上限を設けます。
 
 ## 最低限の確認項目

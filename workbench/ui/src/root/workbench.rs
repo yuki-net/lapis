@@ -127,9 +127,15 @@ impl DesktopRoot {
         &self,
         cx: &gpui::App,
     ) -> Vec<terminal_state::RestoredTerminal> {
+        // Shell は Resource の意味を知らない。Terminal の種別だけを自分で読み戻す。
         self.shell
             .read(cx)
             .persisted_view_resources(&self.terminal_view, cx)
+            .into_iter()
+            .filter_map(|resource| {
+                resource.decode(crate::features::terminal::PERSISTED_RESOURCE_KIND)
+            })
+            .collect()
     }
 
     /// Captures this root's editor, layout, terminal, and draft state for later persistence.

@@ -1,11 +1,15 @@
 //! Local Host の PTY を使う Terminal backend。
 //!
-//! Terminal の PTY 実装の正本はこの crate（`host/adapters/terminal/service`）だけ。
+//! Terminal の PTY 実装の正本はこの crate（`host/adapters/terminal`）だけ。
 //! 参照側は crate 名 `local_terminal`（package `local-terminal`）で依存し、
 //! この crate の複製を置かない。
+//!
+//! `session` は実行方式に依存しないセッション判断、`service` は Workspace ごとの
+//! 正規状態と差分、`host` は `ProcessPty` port への配線を持つ。
 
 mod host;
 mod service;
+pub mod session;
 
 pub use host::LocalTerminalHost;
 pub use service::TerminalService;
@@ -194,7 +198,7 @@ impl TerminalBackend for LocalTerminalBackend {
         profile: Option<&TerminalProfileId>,
     ) -> Result<TerminalId, TerminalError> {
         let size = normalized_size(TerminalSize::new(columns, rows));
-        let profile = terminal_host::resolve_profile(&self.profiles, profile)?
+        let profile = session::resolve_profile(&self.profiles, profile)?
             .ok_or_else(|| TerminalError::new("利用できるTerminal profileがありません"))?
             .clone();
         let cwd = shell_directory(cwd, &profile.program)?;

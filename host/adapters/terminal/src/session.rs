@@ -7,11 +7,11 @@ use std::{
 
 use serde_json::Value;
 use sessions::{EnvironmentEntry, Size, SpawnRequest};
+use terminal::{TerminalError, TerminalProfile, TerminalProfileId, TerminalProfiles};
 use terminal_session_api::v1::{
     self, Exit, IdRequest, ListRequest, ListResponse, ReadRequest, ReadResponse, ResizeRequest,
     Session as SessionInfo, StartRequest, StartResponse, WriteRequest,
 };
-use terminal_types::{TerminalError, TerminalProfile, TerminalProfileId, TerminalProfiles};
 
 /// 実行アダプターが公開された Host 能力へ接続する。
 pub trait TerminalHost {
@@ -34,7 +34,7 @@ pub trait TerminalHost {
 
 pub mod process_info {
     #[derive(Clone, Copy)]
-    pub enum PtyFlavor {
+    pub enum PtyKind {
         Conpty,
         Posix,
     }
@@ -43,7 +43,7 @@ pub mod process_info {
         pub arguments: Vec<String>,
     }
     pub struct Information {
-        pub pty: PtyFlavor,
+        pub pty: PtyKind,
         pub default_shell: Command,
     }
 }
@@ -217,11 +217,11 @@ impl TerminalLogic {
             },
         };
         let (default, mut profiles) = match info.pty {
-            process_info::PtyFlavor::Conpty => (
+            process_info::PtyKind::Conpty => (
                 "powershell",
                 vec![make("cmd", "Command Prompt", "cmd.exe", &["/D"])],
             ),
-            process_info::PtyFlavor::Posix => (
+            process_info::PtyKind::Posix => (
                 "login-shell",
                 vec![
                     make("bash", "bash", "bash", &[]),
@@ -275,8 +275,8 @@ impl TerminalLogic {
                 let _: v1::InfoRequest = decode(payload)?;
                 let info = self.host.information()?;
                 let pty = match info.pty {
-                    process_info::PtyFlavor::Conpty => v1::PtyFlavor::Conpty,
-                    process_info::PtyFlavor::Posix => v1::PtyFlavor::Posix,
+                    process_info::PtyKind::Conpty => v1::PtyFlavor::Conpty,
+                    process_info::PtyKind::Posix => v1::PtyFlavor::Posix,
                 };
                 encode(v1::InfoResponse {
                     pty,
@@ -553,7 +553,7 @@ mod tests {
     impl TerminalHost for FakeHost {
         fn information(&self) -> Result<process_info::Information, String> {
             Ok(process_info::Information {
-                pty: process_info::PtyFlavor::Conpty,
+                pty: process_info::PtyKind::Conpty,
                 default_shell: process_info::Command {
                     program: "shell".into(),
                     arguments: vec![],
