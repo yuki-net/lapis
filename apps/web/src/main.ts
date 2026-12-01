@@ -1,14 +1,15 @@
 import init, { connectionInfo, is_ready, start } from "./generated/wasm/lapis_ui.js";
 import { hostIdentity, parseInviteFragment, selectClientId, type InviteFragment } from "./invite.js";
 
+const APP_NAME = "Lapis Web";
+
 const root = document.querySelector<HTMLElement>("#app");
 if (root === null) {
-  throw new Error("Lapis Web root was not found");
+  throw new Error(`${APP_NAME} root was not found`);
 }
 
-root.innerHTML = `<section class="loading" role="status"><strong>Lapis Web</strong><span>Desktop UI を読み込んでいます…</span></section>`;
+root.innerHTML = `<section class="loading" role="status"><strong>${APP_NAME}</strong><span>Desktop UI を読み込んでいます…</span></section>`;
 
-const APP_NAME = "Lapis Web";
 const STORAGE = {
   url: "lapis.url",
   workspace: "lapis.workspace",
@@ -750,7 +751,7 @@ function showLogin(
   root!.hidden = false;
   root!.innerHTML = `
     <form class="login" id="login">
-      <h1>Lapis Web</h1>
+      <h1>${APP_NAME}</h1>
       <p class="login-lead">Desktop の設定で発行した招待リンクを開くか、ここに貼り付けてください。</p>
       ${noticeHtml(notice)}
       <label>
@@ -927,7 +928,7 @@ function showWorkspaceList(registry: Registry, notice: string | null) {
   root!.hidden = false;
   root!.innerHTML = `
     <section class="workspace-list">
-      <h1>Lapis Web</h1>
+      <h1>${APP_NAME}</h1>
       <p class="login-lead">開く Workspace を選びます。</p>
       ${noticeHtml(notice)}
       <ul class="workspace-groups">

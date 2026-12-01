@@ -194,17 +194,41 @@ mod tests {
 
     #[test]
     fn web_app_name_matches_the_web_display_name() {
-        // main.ts の APP_NAME は接続後に document.title を上書きするため、index.html の
-        // 初期タイトルとは別に一致を検査する。
+        // main.ts の APP_NAME はローディング・h1・document.title の元になる。定義の
+        // 書き方を変えても拾えるよう、行全体ではなく引用符で囲まれた値だけを比べる。
         let source = include_str!("../../../../apps/web/src/main.ts");
-        let app_name = source
+        let definition = source
             .lines()
-            .find_map(|line| line.trim().strip_prefix("const APP_NAME = "))
+            .find(|line| line.trim().starts_with("const APP_NAME ="))
             .expect("apps/web/src/main.ts に APP_NAME の定義がない");
+        let app_name = definition
+            .split('"')
+            .nth(1)
+            .expect("APP_NAME が文字列リテラルで定義されていない");
         assert_eq!(
-            app_name.trim_end_matches(';'),
-            format!("\"{}\"", WEB.display_name),
+            app_name, WEB.display_name,
             "apps/web/src/main.ts の APP_NAME が Web の表示名と一致しない"
+        );
+        // 定義以外の直書きが戻ると、h1 やローディングだけが旧名で残る。
+        assert_eq!(
+            source.matches(&format!("\"{}\"", WEB.display_name)).count(),
+            1,
+            "main.ts の Web 表示名は APP_NAME の定義だけで持つ"
+        );
+    }
+
+    #[test]
+    fn web_prototype_root_uses_the_web_display_name() {
+        // プロトタイプのルートはデモ画面に表示される。直書きが戻ると、Web だけを
+        // 改名したときにデモ画面だけが旧名で残る。
+        let source = include_str!("../../../../apps/web/wasm/src/prototype.rs");
+        assert!(
+            source.contains("WEB.display_name"),
+            "apps/web/wasm/src/prototype.rs のルートが Web の表示名を使っていない"
+        );
+        assert!(
+            !source.contains(&format!("\"/{}\"", WEB.display_name)),
+            "apps/web/wasm/src/prototype.rs に Web 表示名の直書きが残っている"
         );
     }
 

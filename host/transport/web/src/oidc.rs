@@ -394,7 +394,8 @@ pub async fn callback(State(app): State<AppState>, Query(query): Query<CallbackQ
 
 /// ログイン完了ページ。ID Token は URL やログへ出さず、opener への message だけで渡す。
 fn completion_page(origin: &str, id_token: &str) -> Response {
-    let (id_token, origin) = (json_for_script(id_token), json_for_script(origin));
+    let id_token = json_for_script(id_token);
+    let origin = json_for_script(origin);
     let title = WEB.display_name;
     let body = format!(
         r#"<!doctype html>

@@ -26,7 +26,10 @@ use workspace::{
     WorkspaceSearchBackend,
 };
 
-pub(super) const ROOT: &str = "/Lapis Web";
+/// プロトタイプ Workspace のルート。表示名は Web の定義から取る。
+pub(super) fn workspace_root() -> PathBuf {
+    Path::new("/").join(app_identity::WEB.display_name)
+}
 const UNAVAILABLE: &str = "Webではこの機能に接続していません";
 const POISONED: &str = "プロトタイプの状態へのアクセスに失敗しました";
 
@@ -62,7 +65,7 @@ impl PrototypeBackend {
                 "# Notes\n\nタブとMarkdownプレビューの確認用です。\n\n- [ ] キーボード入力を試す\n- [ ] パネルのリサイズを試す\n- [ ] テーマを変えてみる\n",
             ),
         ] {
-            files.insert(Path::new(ROOT).join(name), content.as_bytes().to_vec());
+            files.insert(workspace_root().join(name), content.as_bytes().to_vec());
         }
         Self {
             files: Arc::new(Mutex::new(files)),
@@ -281,7 +284,7 @@ impl DocumentConnection for PrototypeBackend {
 
 impl WorkspaceRepository for PrototypeBackend {
     fn create_directory(&self, root: &Path, name: &str) -> Result<(), WorkspaceError> {
-        if root != Path::new(ROOT) {
+        if root != workspace_root().as_path() {
             return Err(WorkspaceError::new("サンプルWorkspaceを開いてください"));
         }
         let directory = root.join(name);
@@ -292,7 +295,7 @@ impl WorkspaceRepository for PrototypeBackend {
     }
 
     fn list_tree(&self, root: &Path) -> Result<Vec<FileEntry>, WorkspaceError> {
-        if root != Path::new(ROOT) {
+        if root != workspace_root().as_path() {
             return Err(WorkspaceError::new("サンプルWorkspaceを開いてください"));
         }
         let files = lock(&self.files).map_err(WorkspaceError::new)?;
@@ -334,13 +337,13 @@ impl WorkspaceRepository for PrototypeBackend {
 
 impl WorkspaceDialog for PrototypeBackend {
     fn choose_workspace_path(&self) -> Option<PathBuf> {
-        Some(ROOT.into())
+        Some(workspace_root())
     }
     fn choose_file_path(&self) -> Option<PathBuf> {
-        Some(Path::new(ROOT).join("README.md"))
+        Some(workspace_root().join("README.md"))
     }
     fn choose_save_path(&self, suggested_name: &str) -> Option<PathBuf> {
-        Some(Path::new(ROOT).join(suggested_name))
+        Some(workspace_root().join(suggested_name))
     }
 }
 
@@ -469,7 +472,7 @@ mod tests {
     #[test]
     fn sample_files_are_listed_and_searchable() {
         let backend = PrototypeBackend::new();
-        let entries = backend.list_tree(Path::new(ROOT)).unwrap();
+        let entries = backend.list_tree(&workspace_root()).unwrap();
         assert!(
             entries
                 .iter()
@@ -477,7 +480,7 @@ mod tests {
                     && entry.kind == FileEntryKind::Directory)
         );
         let results = backend
-            .search(Path::new(ROOT), "Hello from", &AtomicBool::new(false))
+            .search(&workspace_root(), "Hello from", &AtomicBool::new(false))
             .unwrap();
         assert_eq!(results.len(), 1);
         assert!(backend.open(&results[0].path).is_ok());
@@ -486,21 +489,21 @@ mod tests {
     #[test]
     fn edits_stay_in_memory_and_survive_save() {
         let backend = PrototypeBackend::new();
-        let opened = backend.open(&Path::new(ROOT).join("README.md")).unwrap();
+        let opened = backend.open(&workspace_root().join("README.md")).unwrap();
         let revision = opened.document.revision();
         let edited = backend.edit(&opened.id, revision, 0..0, "prefix ").unwrap();
         assert!(edited.document.content_for_save().starts_with("prefix "));
         assert!(edited.document.is_dirty());
         DocumentConnection::save(&backend, &opened.id, edited.document.revision(), None).unwrap();
         backend.close(&opened.id).unwrap();
-        let reopened = backend.open(&Path::new(ROOT).join("README.md")).unwrap();
+        let reopened = backend.open(&workspace_root().join("README.md")).unwrap();
         assert!(reopened.document.content_for_save().starts_with("prefix "));
     }
 
     #[test]
     fn external_change_is_reported_when_memory_file_changes() {
         let backend = PrototypeBackend::new();
-        let path = Path::new(ROOT).join("notes.md");
+        let path = workspace_root().join("notes.md");
         let opened = backend.open(&path).unwrap();
         backend
             .files
