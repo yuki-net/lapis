@@ -75,13 +75,8 @@ STEPS = (
         ["cargo", "build", "--locked", "-p", "git-extension-native",
          "--target-dir", "target/git-extension"],
         timeout_minutes=15,
-        paths=(
-            "extensions/git/",
-            "protocol/types/editor-core/",
-            "protocol/extension-api/native/",
-            "host/adapters/fs/",
-            "Cargo.toml", "Cargo.lock", ".cargo/",
-        ),
+        # route 内で常に実行する。消費側 step の paths は route 間で独立に評価されるため、
+        # host/ だけを触る PR で e2e が選ばれても build が走らないと fixture が欠ける。
     ),
     Step(
         "Test git extension native unit",

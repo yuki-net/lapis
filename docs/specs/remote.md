@@ -257,8 +257,8 @@ Host は git を実行せず、Git の型・状態・UI を知らない。Git �
 - Git 拡張が返したエラーは Host が kind だけを固定文言へ写し、絶対 path や git の出力を
   Client wire に出さない。詳細は Host のログだけに残す。
 - Git 拡張の identity は package id `lapis.git` に固定する。Host は起動時にこの package を
-  worktree 解決の宛先として確定する。`workspace.git.read` を宣言する package が複数あっても
-  起動は失敗せず `lapis.git` を選び、`lapis.git` が無ければ worktree 解決を無効にする。
+  worktree 解決の宛先として確定する。`workspace.git.read` を宣言する package が複数ある場合は
+  警告して `lapis.git` を選び、起動は止めない。`lapis.git` が無ければ worktree 解決を無効にする。
   Client 側も同じ id を固定で使う。
 - 承認の変更は `host.extensions.set_capability` で行い、宣言していない能力は承認できない。
   承認は package が宣言した version に結び付き、dispatch の照合も実行中 manifest の宣言
