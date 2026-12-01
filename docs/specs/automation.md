@@ -8,9 +8,9 @@ Issue から実装・レビュー・マージまでの役割・境界・秘密�
 
 - 人間は Issue を別の場所で作り、「#N を作って」と明示したときだけ開始する。Issue ができただけでは動かない。
 - worker が実装して PR を作り、verifier + skeptic（+ architect + minimalist）が PR ごと・役割ごとの新しいセッションでレビューする。
-- merge は verifier の PASS 後に coordinator が owner 名義で行う。worker とレビュワーは merge しない。CI だけで自動 merge はしない。
-- merge の条件: 最新 HEAD SHA の `Gate` が green、verifier の PASS コメント、保護パス / `.github/workflows` を触っていない、fork ではない。
-- reviewer は verdict コメント1本だけ GitHub に書く。`lapis-reviewer` App は Issues: Write だけを持ち、approve / request changes / merge / push はできない。
+- merge は `lapis-reviewer/judge` チェックが success になった後に coordinator が owner 名義で行う。worker とレビュワーは merge しない。CI だけで自動 merge はしない。
+- merge の条件: 最新 HEAD SHA の `Gate` が green、`lapis-reviewer/judge` チェックが success、保護パス / `.github/workflows` を触っていない、fork ではない。verifier の PASS コメントを根拠にする。
+- reviewer の GitHub 書き込みは verdict コメント1本だけ。approve / request changes / merge / push はしない。
 - 保護パス / `.github/workflows` の変更は AI では行わず、人間の承認（CODEOWNERS の `@yuki-net/reviews`）が必要。
 - 監視は dashboard / ログ / Orca で行い、AI に監視させない。
 
@@ -19,7 +19,7 @@ Issue から実装・レビュー・マージまでの役割・境界・秘密�
 | 役割 | 実体 | できること | しないこと |
 | --- | --- | --- | --- |
 | 人間 | あなた | Issue 作成、`#N を作って`、保護パス / workflows の承認、エスカレーション対応 | — |
-| coordinator | Lapis マネージャ | 監視、オーナーの疑問解決、dispatch の起動、verifier PASS 後の merge | 実装、レビュー、保護パス / workflows の merge |
+| coordinator | Lapis マネージャ | 監視、オーナーの疑問解決、dispatch の起動、`lapis-reviewer/judge` が success の後の merge | 実装、レビュー、保護パス / workflows の merge |
 | worker | OpenCode（Orca worktree） | 実装、CI、指摘反映、push、PR | merge、保護パス / workflows の変更 |
 | verifier | OpenCode（PR ごとに新規） | ゲート再実行、実物検証、差分監査、PASS / FAIL | コード push、merge |
 | skeptic | OpenCode（PR ごとに新規） | 正しさ・網羅性の指摘 | コード push、merge |
@@ -116,8 +116,9 @@ Pull requests: Write と Contents: Write は付けない。approve / request cha
 
 ## マージ
 
-- verifier が PASS を出したら、coordinator が owner 名義で merge する
-- coordinator は最新 HEAD SHA の PASS コメント、`Gate` の success、保護パス / workflows を触っていないこと、fork ではないことを確認する
+- 最終判定は GitHub の approve ではなく、`lapis-reviewer/judge` チェックで行う
+- `lapis-reviewer/judge` が success になったら、coordinator が owner 名義で merge する
+- coordinator は最新 HEAD SHA の judge チェック、`Gate` の success、verifier の PASS コメント、保護パス / workflows を触っていないこと、fork ではないことを確認する
 - 1 つでも満たさない場合は merge せず、オーナーへエスカレーションする
 - worker / coordinator は同一アカウントなので、merge 禁止は GitHub の権限では強制されない。手順とプロンプトで守る
 
