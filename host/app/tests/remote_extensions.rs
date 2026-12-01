@@ -239,6 +239,54 @@ fn extension_requests_require_the_matching_capability() {
     ));
 }
 
+/// dispatch は package の承認だけでなく、呼び出し元 Session の git 能力も要求する。
+#[test]
+fn git_dispatch_requires_the_session_capability() {
+    let env = env();
+    let rt = runtime();
+    let dispatch = |operation: &str| {
+        RequestBody::HostExtensionDispatch(HostExtensionDispatchRequest {
+            id: "lapis.git".into(),
+            operation: operation.into(),
+            payload: "{}".into(),
+        })
+    };
+
+    // extensions.execute だけでは git の読み取りはできない。
+    let (_executor_credential, executor) = grant(
+        &env,
+        Scope::Workspace,
+        "git-executor",
+        &extension_capabilities(&[capability::EXTENSIONS_EXECUTE]),
+    );
+    let denied = handle(&rt, &env, &executor, 1, dispatch("git.v1.status"));
+    assert!(
+        matches!(denied, ResponseBody::Error(ref error)
+            if error.detail.as_deref().is_some_and(|detail| detail.contains("workspace.git.read"))),
+        "read 能力の無い Session は status を dispatch できない: {denied:?}"
+    );
+    let denied = handle(&rt, &env, &executor, 2, dispatch("git.v1.create_worktree"));
+    assert!(
+        matches!(denied, ResponseBody::Error(ref error)
+            if error.detail.as_deref().is_some_and(|detail| detail.contains("workspace.git.write"))),
+        "write 能力の無い Session は worktree を作れない: {denied:?}"
+    );
+
+    // 能力を持つ Session は Session の関門を通過し、拡張の有無の判定へ進む。
+    let (_reader_credential, reader) = grant(
+        &env,
+        Scope::Workspace,
+        "git-reader",
+        &extension_capabilities(&[capability::EXTENSIONS_EXECUTE, "workspace.git.read"]),
+    );
+    let passed = handle(&rt, &env, &reader, 3, dispatch("git.v1.status"));
+    assert!(
+        matches!(passed, ResponseBody::Error(ref error)
+            if error.detail.as_deref().is_some_and(|detail| !detail.contains("workspace.git.read"))),
+        "能力を持つ Session は Session の関門を通過する: {passed:?}"
+    );
+}
+
 /// `host.extensions.event`（拡張イベントの発行）は extensions.execute を要求する。
 ///
 /// 認可を通過した要求は runtime の検証へ進み、未登録の拡張なら NOT_FOUND になる。

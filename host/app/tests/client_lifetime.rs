@@ -2,6 +2,27 @@ use client_api::*;
 use host::{BackendClient, BackendHost};
 use remote::*;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+/// `subscribe_workspace` が購読用の一時 Client を保持し、Session を切断しないことを確かめる。
+///
+/// Client を Drop すると Embedded では Session が切断され、返した receiver が最初から
+/// 切断済みになる。fixture 無しで走るので、git 拡張の有無に関係なく退行を捕まえる。
+#[test]
+fn subscribe_workspace_keeps_the_session_alive() {
+    let root = tempfile::tempdir().unwrap();
+    let host = BackendHost::start().unwrap();
+    let client: BackendClient = host.clone().into();
+    let (_, workspace) = client.workspace_for_directory(root.path()).unwrap();
+    let events = client.subscribe_workspace(workspace).unwrap();
+    match events.recv_timeout(Duration::from_millis(200)) {
+        // イベントが来ても来なくてもよい。切断されていないことだけを確かめる。
+        Ok(_) | Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+            panic!("購読が Session の切断で失われています")
+        }
+    }
+}
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn short_lived_clients_release_connections_and_feature_ports_keep_working() {

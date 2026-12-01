@@ -329,6 +329,7 @@ pub(crate) fn handle(
                 .map_err(git_error)?
                 .into_iter()
                 .filter(|tree| same_root(&tree.repository_root, &root))
+                .map(|tree| worktree_snapshot(&tree, &request.workspace_id))
                 .collect::<Vec<_>>();
             Ok(json!({
                 "worktrees": trees,
@@ -362,9 +363,9 @@ pub(crate) fn handle(
                 .create_worktree(&root, &task)
                 .map_err(git_error)?;
             let snapshot = worktree_snapshot(&tree, &request.workspace_id);
-            state.publish_worktree(&request.workspace_id, snapshot);
+            state.publish_worktree(&request.workspace_id, snapshot.clone());
             Ok(json!({
-                "worktree": tree,
+                "worktree": snapshot,
                 "repository_root": request.root,
             }))
         }
@@ -384,9 +385,9 @@ pub(crate) fn handle(
                 .import_file(&tree, &path)
                 .map_err(git_error)?;
             let snapshot = worktree_snapshot(&tree, &request.common.workspace_id);
-            state.publish_worktree(&request.common.workspace_id, snapshot);
+            state.publish_worktree(&request.common.workspace_id, snapshot.clone());
             Ok(json!({
-                "worktree": tree,
+                "worktree": snapshot,
                 "repository_root": request.common.root,
             }))
         }
@@ -398,9 +399,9 @@ pub(crate) fn handle(
             let tree = worktree(state, &root, &request.worktree_id)?;
             let tree = state.backend().discard_worktree(&tree).map_err(git_error)?;
             let snapshot = worktree_snapshot(&tree, &request.common.workspace_id);
-            state.publish_worktree(&request.common.workspace_id, snapshot);
+            state.publish_worktree(&request.common.workspace_id, snapshot.clone());
             Ok(json!({
-                "worktree": tree,
+                "worktree": snapshot,
                 "repository_root": request.common.root,
             }))
         }

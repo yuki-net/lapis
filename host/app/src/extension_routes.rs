@@ -58,7 +58,20 @@ fn validate_worktree(
     if repository_root != workspace_root {
         return Err("Git 拡張が Workspace 外の worktree を返しました".into());
     }
-    Ok(reply.path)
+    // worktree の実体は Workspace の外（Host のデータディレクトリ配下）に作られるため、
+    // Workspace root を prefix にはできない。Host が確かめられるのは、拡張の自己申告が
+    // 実在するディレクトリで、Workspace そのものではないことまで。
+    let path = reply
+        .path
+        .canonicalize()
+        .map_err(|_| "Git 拡張の worktree path が不正です".to_owned())?;
+    if !path.is_dir() {
+        return Err("Git 拡張の worktree path がディレクトリではありません".into());
+    }
+    if path == workspace_root {
+        return Err("Git 拡張が Workspace そのものを worktree として返しました".into());
+    }
+    Ok(path)
 }
 
 impl crate::HostInner {
@@ -254,10 +267,12 @@ mod tests {
         let root = directory.path().canonicalize().unwrap();
         let other = directory.path().join("other");
         std::fs::create_dir_all(&other).unwrap();
+        let worktree = root.join("worktree");
+        std::fs::create_dir_all(&worktree).unwrap();
 
         assert_eq!(
             validate_worktree(reply(&root, WorktreeState::Active), "task-1", &root).unwrap(),
-            root.join("worktree")
+            worktree.canonicalize().unwrap()
         );
 
         // 要求した ID と違う worktree は受け入れない。
@@ -270,5 +285,15 @@ mod tests {
         assert!(
             validate_worktree(reply(&root, WorktreeState::Discarded), "task-1", &root).is_err()
         );
+
+        // 実在しない path は受け入れない。
+        let mut missing = reply(&root, WorktreeState::Active);
+        missing.path = root.join("missing");
+        assert!(validate_worktree(missing, "task-1", &root).is_err());
+
+        // Workspace そのものを worktree として返すことはできない。
+        let mut same = reply(&root, WorktreeState::Active);
+        same.path = root.clone();
+        assert!(validate_worktree(same, "task-1", &root).is_err());
     }
 }

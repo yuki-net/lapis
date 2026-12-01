@@ -450,6 +450,11 @@ impl BackendHost {
         store.host_id().ok()
     }
 
+    /// 起動時に確定した Git 拡張の package id。イベント redaction の対象を決める。
+    pub(crate) fn git_extension_id(&self) -> Option<String> {
+        self.inner.git_extension.clone()
+    }
+
     /// Workspace ID が Host に登録されているか。
     pub fn workspace_exists(&self, workspace_id: &WorkspaceId) -> bool {
         if let Some(store) = &self.inner.store

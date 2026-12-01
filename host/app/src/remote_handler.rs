@@ -14,7 +14,8 @@ pub struct HostRemoteHandler {
 }
 impl HostRemoteHandler {
     pub fn new(host: BackendHost) -> Self {
-        let inner = BackendRemoteHandler::new(host.service());
+        let inner =
+            BackendRemoteHandler::new(host.service()).with_git_extension(host.git_extension_id());
         Self {
             host,
             inner,
@@ -216,6 +217,18 @@ impl RemoteRequestHandler for HostRemoteHandler {
                         }
                     }
                     RequestBody::HostExtensionDispatch(request) => {
+                        // 拡張 package の能力承認に加え、呼び出し元 Session がその能力を
+                        // 持つことを要求する。read 無しの Session に status、write 無しの
+                        // Session に変更操作を許さない（イベント redaction と同じ境界）。
+                        if let Some(required) =
+                            crate::extension_capabilities::required_capability(&request.operation)
+                            && !grant
+                                .capabilities()
+                                .iter()
+                                .any(|capability| capability.as_str() == required)
+                        {
+                            return web_error(format!("{required} is not granted to this session"));
+                        }
                         match host.dispatch_extension(
                             &request,
                             grant.session_id(),

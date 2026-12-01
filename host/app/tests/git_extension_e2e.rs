@@ -277,7 +277,7 @@ fn host_runs_git_extension_and_delivers_generic_events() {
     std::fs::create_dir_all(&other).unwrap();
     git(&other, &["init", "-q", "-b", "other"]);
     git(&other, &["config", "user.email", "lapis@example.invalid"]);
-    git(&other, &["config", "user.name", "Lapis Test"]);
+    git(&other, &["config", "user.name", "Snowfairy Test"]);
     std::fs::write(other.join("secret.txt"), "secret\n").unwrap();
     git(&other, &["add", "secret.txt"]);
     git(&other, &["commit", "-q", "-m", "other"]);
@@ -376,7 +376,7 @@ fn discard_worktree_needs_only_write_capability() {
     std::fs::create_dir_all(&repo).unwrap();
     git(&repo, &["init", "-q", "-b", "main"]);
     git(&repo, &["config", "user.email", "lapis@example.invalid"]);
-    git(&repo, &["config", "user.name", "Lapis Test"]);
+    git(&repo, &["config", "user.name", "Snowfairy Test"]);
     std::fs::write(repo.join("note.txt"), "base\n").unwrap();
     git(&repo, &["add", "note.txt"]);
     git(&repo, &["commit", "-q", "-m", "initial"]);
@@ -400,7 +400,10 @@ fn discard_worktree_needs_only_write_capability() {
     };
     let created = dispatch("git.v1.create_worktree", json!({})).unwrap();
     let created: Value = serde_json::from_str(&created.result).unwrap();
-    let worktree_id = created["worktree"]["task_id"].as_str().unwrap().to_owned();
+    let worktree_id = created["worktree"]["worktree_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
 
     assert!(
         dispatch(

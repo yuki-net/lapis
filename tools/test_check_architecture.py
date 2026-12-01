@@ -29,7 +29,7 @@ class ArchitectureTests(unittest.TestCase):
             "workspace_members": ["host", "client-api", "git-contract", "terminal-host"],
             "packages": [
                 package("host", "host/app", ["client-api"]),
-                package("client-api", "protocol/wire/client-api", ["git-contract"]),
+                package("client-api", "protocol/wire/client-api"),
                 package("git-contract", "extensions/git/contract"),
                 package("terminal-host", "host/adapters/terminal/host", ["git-contract"]),
             ],
@@ -43,6 +43,27 @@ class ArchitectureTests(unittest.TestCase):
                 "host/adapters/terminal/service",
                 ["git-contract", "terminal-host"],
             )
+        )
+        self.assertEqual(check(metadata, {}), [])
+
+    def test_shared_wire_contract_cannot_depend_on_extension_contract(self):
+        """#491 の境界: 本体の wire 契約は Git 拡張の契約を知らない。"""
+        metadata = {
+            "workspace_members": ["client-api", "git-contract"],
+            "packages": [
+                package("client-api", "protocol/wire/client-api", ["git-contract"]),
+                package("git-contract", "extensions/git/contract"),
+            ],
+        }
+        self.assertIn(
+            "client-api -> git-contract",
+            "\n".join(check(metadata, {})),
+        )
+        # extension 内の実装と Client 状態は契約へ依存してよい。
+        metadata["packages"][0]["dependencies"] = []
+        metadata["workspace_members"].extend(["git-state"])
+        metadata["packages"].append(
+            package("git-state", "extensions/git/state", ["git-contract"])
         )
         self.assertEqual(check(metadata, {}), [])
 
@@ -293,11 +314,12 @@ class ArchitectureTests(unittest.TestCase):
     def test_extension_role_directories_keep_their_layer(self):
         """自己完結した拡張でも `host` は runtime、`adapter` は infrastructure として検査する。"""
         self.metadata["workspace_members"].extend(
-            ["git-contract", "example-host", "example-adapter"]
+            ["git-contract", "example-logic", "example-host", "example-adapter"]
         )
         self.metadata["packages"].extend([
             package("git-contract", "extensions/git/contract"),
-            package("example-host", "extensions/example/host", ["git-contract"]),
+            package("example-logic", "extensions/example/logic"),
+            package("example-host", "extensions/example/host", ["example-logic"]),
             package("example-adapter", "extensions/example/adapter", ["git-contract"]),
         ])
         self.assertEqual(check(self.metadata, {}), [])
