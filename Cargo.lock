@@ -9011,6 +9011,10 @@ dependencies = [
 name = "terminal-state"
 version = "0.1.0"
 dependencies = [
+ "client-api",
+ "futures",
+ "futures-channel",
+ "futures-util",
  "serde",
  "terminal-portable-renderer",
  "terminal-renderer",
