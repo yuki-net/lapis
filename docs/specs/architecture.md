@@ -109,8 +109,9 @@ scripts/check_architecture.py は crate 間の依存方向に加え、Desktop La
 - 対象は Host / Desktop が自ら spawn した root PID と、その PID から辿れる子孫だけとする。OS 全体の一覧や、Lapis 外で起動された同名プロセスを列挙・終了しない。
 - Host と Desktop はそれぞれプロセスレジストリをローカルに持つ。Host のレジストリは Host 自身と Host が起動した Terminal などの root を、Desktop のレジストリは Desktop 自身と Desktop が起動した root を所有する。Remote Host から Desktop 側の root は操作できない。
 - レジストリは root ごとに Workspace と所有元（Terminal 等）を保持する。Terminal 内の Agent CLI は Terminal の子孫として扱う。
-- PID 再利用は、登録時と比較時で同じ開始識別子を比べて判定する。識別子は壁時計の変更で値が変わらないもの（Linux は boot 相対の開始 ticks、Windows / macOS は OS が記録した作成時刻）を使い、開始時刻を確定できないプロセスは所有対象にしない。表示用の開始時刻と同一性判定は別の値として扱う。
-- 終了操作は接続中の Workspace に属する root だけを対象とし、root とその子孫を OS のプロセスツリー単位で終了する。Host / Desktop 自身は終了対象にしない。所有外の root ID は存在の有無を区別せず拒否する。
+- PID 再利用は、登録時に取得した OS のプロセストークンで判定・終了する。Windows はプロセス handle を登録時に開いて作成時刻 FILETIME（100ns 精度）を保存し、終了時も handle から作成時刻を検証して `TerminateProcess` をその handle に対してだけ打つ。Linux は登録時に `pidfd_open` した pidfd を保持し、`pidfd_send_signal(pidfd, 0)` で生存確認、`pidfd_send_signal(pidfd, SIGKILL)` で終了する。どちらも終了時に PID を再解決しないため、登録前・確認後から kill までの PID 再利用で別プロセスを終了する競合がない。トークンを取得できないプロセスは所有対象にしない（fail-closed）。macOS などその他のプラットフォームは開始時刻の照合のみで、確認後から kill までの PID 再利用を検出できない残存リスクがある。
+- 開始識別子は壁時計の変更で値が変わらないもの（Linux は boot 相対の開始 ticks、Windows は作成 FILETIME、その他は OS が記録した作成時刻）を使い、表示用の開始時刻と同一性判定は別の値として扱う。
+- 終了操作は接続中の Workspace に属する root だけを対象とし、root とその子孫を OS のプロセスツリー単位で終了する。子孫の列挙は root のトークンが生存している間だけ行う。Windows は `taskkill /T` を使わず、列挙した子孫ごとに handle を開いて作成時刻を検証してからその handle で終了する（列挙と handle 取得の間の同一秒内の再利用は残存リスク）。Linux は子孫ごとに pidfd を開き、`pidfd_open` 前後の `/proc/<pid>/stat`（starttime と ppid）を照合して一致したものだけをその pidfd で終了する。プロセスグループは spawn 側で独立させていないため `kill(-pgid)` は使わない。Host / Desktop 自身は終了対象にしない。所有外の root ID は存在の有無を区別せず拒否する。
 - Worktree の破棄は実行資源の使用中判定と新規起動を共通ガードで直列化する。拡張が起動した PTY については起動時の作業ディレクトリを検査し、実行中なら破棄を拒否する。破棄中はその配下での新規 PTY 起動を拒否する。プロセスが後から変更した作業ディレクトリの追跡は未対応。
 - `workspace.execute` の `Processes` / `TerminateProcess` を使い、Local / Remote で同じ意味にする。読み取りは `workspace.process.read`、終了は `workspace.process.control` を要求する。
 - 一覧取得は Resource Manager 専用の worker で行い、Document の編集・保存と直列化を共有しない。

@@ -2,6 +2,11 @@
 //!
 //! OS 全体のプロセス一覧は公開しない。登録された root PID と、その PID から辿れる
 //! 子孫だけをサンプリング対象にし、終了操作も同じ root 単位で受ける。
+//!
+//! 終了操作は PID の再解決ではなく、登録時に取得した OS のプロセストークンに対して
+//! 行う。Windows はプロセス handle（作成時刻 FILETIME 付き）、Linux は pidfd を保持し、
+//! トークンが指すプロセスだけを終了する。これにより、登録後・確認後から kill までの
+//! PID 再利用で別プロセスを終了する競合をなくす。
 
 use std::{
     collections::{BTreeMap, HashMap, HashSet, VecDeque},
@@ -53,6 +58,9 @@ struct RootState {
     /// 登録時に確定したプロセス開始識別子。壁時計の変更で変わらない。
     /// 確定できない root は登録しない。
     identity: u64,
+    /// 登録時に取得した OS レベルの終了トークン。終了操作は必ずこのトークンに対して
+    /// 行い、PID を再解決しない。
+    token: Arc<ProcessToken>,
     state: ProcessState,
     exited_at: Option<Instant>,
     cpu_centipercent: u32,
@@ -78,6 +86,473 @@ impl RootState {
             nodes: self.nodes.clone(),
             terminable: !self.spec.kind.is_self(),
         }
+    }
+}
+
+/// 登録時に取得する OS レベルのプロセストークン。
+///
+/// PID は OS が再利用するため、終了時に PID からプロセスを解決し直すと、確認済みの
+/// プロセスとは別のプロセスを終了してしまう。トークンはカーネルがプロセスオブジェクトに
+/// 固定するため、保持している間は PID 再利用の影響を受けない。
+enum ProcessToken {
+    /// Windows: 登録時に開いたプロセス handle と作成時刻 FILETIME。
+    #[cfg(windows)]
+    Windows(win::WinProcessHandle),
+    /// Linux: 登録時に開いた pidfd。
+    #[cfg(target_os = "linux")]
+    Linux(linux::PidFdToken),
+    ///その他のプラットフォーム: 開始識別子のみ。確認後の PID 再利用を検出できない
+    /// 残存リスクは docs/specs/architecture.md に記録する。
+    #[cfg(not(any(windows, target_os = "linux")))]
+    Fallback { identity: u64 },
+}
+
+impl ProcessToken {
+    /// 登録時のトークンに対して root とその子孫を終了する。PID の再解決は行わない。
+    #[cfg(windows)]
+    fn terminate_tree(&self, pid: u32, _identity: u64) -> Result<(), ProcessError> {
+        match self {
+            ProcessToken::Windows(handle) => handle.terminate_tree(pid),
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn terminate_tree(&self, pid: u32, identity: u64) -> Result<(), ProcessError> {
+        match self {
+            ProcessToken::Linux(token) => token.terminate_tree(pid, identity),
+        }
+    }
+
+    #[cfg(not(any(windows, target_os = "linux")))]
+    fn terminate_tree(&self, pid: u32, _identity: u64) -> Result<(), ProcessError> {
+        match self {
+            ProcessToken::Fallback { identity } => terminate_tree_fallback(pid, *identity),
+        }
+    }
+
+    /// サンプリング時に、登録時のトークンがまだ元のプロセスを指しているかを確認する。
+    #[cfg(windows)]
+    fn still_owned(&self, _system: &System, _pid: u32, _identity: u64) -> bool {
+        match self {
+            // handle が指すプロセスの生存確認。生存中は PID が再利用されることはない。
+            ProcessToken::Windows(handle) => handle.is_alive(),
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn still_owned(&self, system: &System, pid: u32, identity: u64) -> bool {
+        match self {
+            ProcessToken::Linux(token) => {
+                token.is_alive()
+                    && system.process(Pid::from_u32(pid)).and_then(identity_of) == Some(identity)
+            }
+        }
+    }
+
+    #[cfg(not(any(windows, target_os = "linux")))]
+    fn still_owned(&self, system: &System, pid: u32, identity: u64) -> bool {
+        match self {
+            ProcessToken::Fallback { .. } => {
+                system.process(Pid::from_u32(pid)).and_then(identity_of) == Some(identity)
+            }
+        }
+    }
+}
+
+/// 登録時の作成トークンと観測値が同一プロセスかを判定する。
+///
+/// トークンはプラットフォームの精度（Windows は作成 FILETIME、Linux は boot 相対の
+/// starttime ticks）で保持するため、秒単位の開始時刻では区別できない同一秒内の
+/// PID 再利用も検出できる。
+#[cfg(any(windows, test))]
+fn identity_matches(stored: u64, observed: u64) -> bool {
+    stored != 0 && stored == observed
+}
+
+#[cfg(windows)]
+mod win {
+    use sysinfo::{Pid, ProcessesToUpdate, System};
+    use windows_sys::Win32::Foundation::{CloseHandle, FILETIME, HANDLE};
+    use windows_sys::Win32::System::Threading::{
+        GetExitCodeProcess, GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+        PROCESS_TERMINATE, TerminateProcess,
+    };
+
+    use super::{ProcessError, ProcessErrorKind};
+
+    /// `GetExitCodeProcess` が返す「実行中」の終了コード（STILL_ACTIVE）。
+    const STILL_ACTIVE: u32 = 259;
+
+    /// 登録時に開いたプロセス handle。Drop で閉じる。
+    ///
+    /// handle はカーネルがプロセスオブジェクトに固定するため、PID が再利用されても
+    /// 別プロセスを指すことはない。
+    pub struct WinProcessHandle {
+        handle: HANDLE,
+        /// 作成時刻の FILETIME。100ns 精度で、同一秒内の PID 再利用も区別できる。
+        creation: u64,
+    }
+
+    // handle はカーネルオブジェクトへの参照なので、スレッド間で共有しても安全。
+    unsafe impl Send for WinProcessHandle {}
+    unsafe impl Sync for WinProcessHandle {}
+
+    impl Drop for WinProcessHandle {
+        fn drop(&mut self) {
+            if !self.handle.is_null() {
+                unsafe { CloseHandle(self.handle) };
+            }
+        }
+    }
+
+    /// Windows のプロセス作成時刻 FILETIME を 64bit にまとめる。
+    fn filetime_to_u64(time: &FILETIME) -> u64 {
+        (u64::from(time.dwHighDateTime) << 32) | u64::from(time.dwLowDateTime)
+    }
+
+    /// Windows FILETIME（1601-01-01 起点、100ns 単位）を UNIX epoch 秒に変換する。
+    pub fn filetime_to_epoch_secs(filetime: u64) -> u64 {
+        /// 1601-01-01 から 1970-01-01 までの 100ns 単位の差。
+        const EPOCH_1601_TO_1970_100NS: u64 = 116_444_736_000_000_000;
+        filetime.saturating_sub(EPOCH_1601_TO_1970_100NS) / 10_000_000
+    }
+
+    /// handle から作成時刻を読む。handle が無効なら None。
+    fn read_creation(handle: HANDLE) -> Option<u64> {
+        unsafe {
+            let mut creation = FILETIME {
+                dwLowDateTime: 0,
+                dwHighDateTime: 0,
+            };
+            let mut exit = FILETIME {
+                dwLowDateTime: 0,
+                dwHighDateTime: 0,
+            };
+            let mut kernel = FILETIME {
+                dwLowDateTime: 0,
+                dwHighDateTime: 0,
+            };
+            let mut user = FILETIME {
+                dwLowDateTime: 0,
+                dwHighDateTime: 0,
+            };
+            if GetProcessTimes(handle, &mut creation, &mut exit, &mut kernel, &mut user) == 0 {
+                return None;
+            }
+            let creation = filetime_to_u64(&creation);
+            (creation != 0).then_some(creation)
+        }
+    }
+
+    /// handle が指すプロセスがまだ実行中か。
+    fn is_alive_handle(handle: HANDLE) -> bool {
+        if handle.is_null() {
+            return false;
+        }
+        unsafe {
+            let mut code = 0_u32;
+            GetExitCodeProcess(handle, &mut code) != 0 && code == STILL_ACTIVE
+        }
+    }
+
+    /// handle に対してプロセスを終了する。PID の再解決は行わない。
+    fn terminate_handle_raw(handle: HANDLE) -> Result<(), ()> {
+        unsafe {
+            if TerminateProcess(handle, 1) != 0 {
+                return Ok(());
+            }
+            // 既に終了しているプロセスへの TerminateProcess は失敗するが、
+            // 「もう居ない」という意味なので成功とみなす。
+            if is_alive_handle(handle) {
+                Err(())
+            } else {
+                Ok(())
+            }
+        }
+    }
+
+    impl WinProcessHandle {
+        /// 登録時に pid の handle を開き、作成時刻を保存する。
+        /// 取得に失敗した場合は None を返し、呼び出し側は root を登録しない（fail-closed）。
+        pub fn acquire(pid: u32) -> Option<Self> {
+            unsafe {
+                let handle = OpenProcess(
+                    PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE,
+                    0,
+                    pid,
+                );
+                if handle.is_null() {
+                    return None;
+                }
+                let Some(creation) = read_creation(handle) else {
+                    CloseHandle(handle);
+                    return None;
+                };
+                Some(Self { handle, creation })
+            }
+        }
+
+        #[cfg(test)]
+        pub fn handle(&self) -> HANDLE {
+            self.handle
+        }
+
+        pub fn creation(&self) -> u64 {
+            self.creation
+        }
+
+        /// handle が有効で、指すプロセスの作成時刻が登録時と一致するか。
+        /// 一致しなければ（同一秒内の再利用を含む）終了対象にしない。
+        #[cfg(test)]
+        pub fn verify(&self) -> bool {
+            !self.handle.is_null()
+                && read_creation(self.handle)
+                    .is_some_and(|observed| super::identity_matches(self.creation, observed))
+        }
+
+        pub fn is_alive(&self) -> bool {
+            is_alive_handle(self.handle)
+        }
+
+        fn terminate_handle(&self) -> Result<(), ()> {
+            terminate_handle_raw(self.handle)
+        }
+
+        /// root とその子孫を終了する。すべて handle 経由で行う。
+        pub fn terminate_tree(&self, root_pid: u32) -> Result<(), ProcessError> {
+            terminate_verified(self.handle, self.creation, root_pid)
+        }
+    }
+
+    /// handle と登録時の作成時刻を検証し、root とその子孫を handle 経由で終了する。
+    /// taskkill などによる PID の再解決は行わない。
+    pub fn terminate_verified(
+        handle: HANDLE,
+        creation: u64,
+        root_pid: u32,
+    ) -> Result<(), ProcessError> {
+        // 確認後競合: handle が無効化されていれば fail-closed で終了しない。
+        if handle.is_null() {
+            return Err(ProcessError::new(
+                ProcessErrorKind::Io,
+                "process token is no longer valid",
+            ));
+        }
+        let Some(observed) = read_creation(handle) else {
+            return Err(ProcessError::new(
+                ProcessErrorKind::Io,
+                "process token is no longer valid",
+            ));
+        };
+        // 作成時刻が一致しない場合は PID が再利用された別プロセスなので終了しない。
+        if !super::identity_matches(creation, observed) {
+            return Ok(());
+        }
+        // root が既に終了していれば root_pid が再利用され得るため、子孫の列挙は行わない。
+        let mut failed = false;
+        if is_alive_handle(handle) {
+            let mut system = System::new();
+            system.refresh_processes(ProcessesToUpdate::All);
+            let children = super::children_by_parent(&system);
+            let (nodes, _, _) = super::collect_tree(&system, &children, root_pid);
+            // 子孫を先に止める。各子孫も handle を開き、列挙時の開始時刻（秒）と handle の
+            // 作成時刻が一致することを確認してから、その handle で終了する。
+            for node in nodes.iter().rev().filter(|node| node.pid != root_pid) {
+                let expected_secs = system
+                    .process(Pid::from_u32(node.pid))
+                    .map(|process| process.start_time());
+                let Some(descendant) = WinProcessHandle::acquire(node.pid) else {
+                    continue; // 既に終了している
+                };
+                if let Some(secs) = expected_secs
+                    && filetime_to_epoch_secs(descendant.creation) != secs
+                {
+                    // 列挙後に PID が再利用された別プロセスは終了しない。
+                    continue;
+                }
+                if descendant.terminate_handle().is_err() {
+                    failed = true;
+                }
+            }
+        }
+        // root は登録時の handle で終了する。
+        if terminate_handle_raw(handle).is_err() {
+            failed = true;
+        }
+        if failed {
+            return Err(ProcessError::new(
+                ProcessErrorKind::Io,
+                "failed to terminate a process in the owned tree",
+            ));
+        }
+        Ok(())
+    }
+
+    /// テスト用: null handle の表現。
+    #[cfg(test)]
+    pub fn null_handle() -> HANDLE {
+        std::ptr::null_mut()
+    }
+}
+
+#[cfg(target_os = "linux")]
+mod linux {
+    use std::io;
+    use std::os::unix::io::RawFd;
+
+    use sysinfo::{ProcessesToUpdate, System};
+
+    use super::{ProcessError, ProcessErrorKind};
+
+    /// 登録時に開いた pidfd。Drop で閉じる。
+    ///
+    /// pidfd はカーネルがプロセスに固定するため、PID が再利用されても別プロセスを
+    /// 指すことはない。
+    pub struct PidFdToken {
+        fd: RawFd,
+    }
+
+    impl Drop for PidFdToken {
+        fn drop(&mut self) {
+            if self.fd >= 0 {
+                unsafe { libc::close(self.fd) };
+            }
+        }
+    }
+
+    /// pidfd を開く。対象が居なければ ESRCH で Err。
+    pub fn pidfd_open(pid: u32) -> io::Result<RawFd> {
+        let result = unsafe { libc::syscall(libc::SYS_pidfd_open, pid as libc::pid_t, 0_u32) };
+        if result < 0 {
+            Err(io::Error::last_os_error())
+        } else {
+            Ok(result as RawFd)
+        }
+    }
+
+    /// pidfd にシグナルを送る。pidfd が指すプロセスにのみ届く（PID の再解決なし）。
+    pub fn pidfd_send_signal(pidfd: RawFd, signal: libc::c_int) -> io::Result<()> {
+        let result = unsafe {
+            libc::syscall(
+                libc::SYS_pidfd_send_signal,
+                pidfd,
+                signal,
+                std::ptr::null::<libc::siginfo_t>(),
+                0_usize,
+            )
+        };
+        if result < 0 {
+            Err(io::Error::last_os_error())
+        } else {
+            Ok(())
+        }
+    }
+
+    /// pidfd が指すプロセスがまだ生きているか（シグナル 0 で確認）。
+    pub fn is_alive_fd(fd: RawFd) -> bool {
+        match pidfd_send_signal(fd, 0) {
+            Ok(()) => true,
+            // EPERM は「居るが送れない」= 生存。ESRCH は終了、EBADF は無効なトークン。
+            Err(error) => error.raw_os_error() == Some(libc::EPERM),
+        }
+    }
+
+    impl PidFdToken {
+        /// 登録時に pid の pidfd を開く。失敗時は None（呼び出し側は fail-closed で登録しない）。
+        pub fn acquire(pid: u32) -> Option<Self> {
+            pidfd_open(pid).ok().map(|fd| Self { fd })
+        }
+
+        pub fn is_alive(&self) -> bool {
+            is_alive_fd(self.fd)
+        }
+
+        /// root とその子孫を pidfd 経由で終了する。
+        pub fn terminate_tree(
+            &self,
+            root_pid: u32,
+            root_identity: u64,
+        ) -> Result<(), ProcessError> {
+            terminate_verified(self.fd, root_pid, root_identity)
+        }
+    }
+
+    /// 登録時の pidfd に対して root とその子孫を終了する。kill(pid) への再解決は行わない。
+    pub fn terminate_verified(
+        fd: RawFd,
+        root_pid: u32,
+        root_identity: u64,
+    ) -> Result<(), ProcessError> {
+        if fd < 0 {
+            return Err(ProcessError::new(
+                ProcessErrorKind::Io,
+                "process token is no longer valid",
+            ));
+        }
+        match pidfd_send_signal(fd, 0) {
+            Ok(()) => {}
+            // 既に終了している。
+            Err(error) if error.raw_os_error() == Some(libc::ESRCH) => return Ok(()),
+            // 確認後競合: トークンが無効化されていれば fail-closed で終了しない。
+            Err(error) if error.raw_os_error() == Some(libc::EBADF) => {
+                return Err(ProcessError::new(
+                    ProcessErrorKind::Io,
+                    "process token is no longer valid",
+                ));
+            }
+            // EPERM などはこの後 SIGKILL を試みる。
+            Err(_) => {}
+        }
+        let mut failed = false;
+        // root が生きていれば root_pid は再利用されていないため、その子孫だけを列挙する。
+        if is_alive_fd(fd)
+            && super::read_proc_stat(root_pid).map(|(_, ticks)| ticks) == Some(root_identity)
+        {
+            let mut system = System::new();
+            system.refresh_processes(ProcessesToUpdate::All);
+            let children = super::children_by_parent(&system);
+            let (nodes, _, _) = super::collect_tree(&system, &children, root_pid);
+            // 子孫を先に止める。
+            for node in nodes.iter().rev().filter(|node| node.pid != root_pid) {
+                if !terminate_descendant(node.pid, node.parent_pid) {
+                    failed = true;
+                }
+            }
+        }
+        // root は登録時の pidfd で終了する。
+        if pidfd_send_signal(fd, libc::SIGKILL).is_err() {
+            failed = true;
+        }
+        if failed {
+            return Err(ProcessError::new(
+                ProcessErrorKind::Io,
+                "failed to terminate a process in the owned tree",
+            ));
+        }
+        Ok(())
+    }
+
+    /// 列挙した子孫を pidfd で終了する。pidfd_open の前後で /proc の starttime と ppid を
+    /// 読み、一致した場合だけその pidfd に SIGKILL を送る（間の PID 再利用を検出する）。
+    fn terminate_descendant(pid: u32, parent_pid: Option<u32>) -> bool {
+        let Some((ppid, before)) = super::read_proc_stat(pid) else {
+            return true; // 既に消えている
+        };
+        if Some(ppid) != parent_pid {
+            return true; // 親が一致しない別プロセス
+        }
+        let Ok(fd) = pidfd_open(pid) else {
+            return true; // ESRCH: 既に消えている
+        };
+        let verified = super::read_proc_stat(pid) == Some((ppid, before));
+        let result = if verified {
+            pidfd_send_signal(fd, libc::SIGKILL).is_ok()
+        } else {
+            // pidfd_open までに PID が再利用されていた。別プロセスは終了しない。
+            true
+        };
+        unsafe { libc::close(fd) };
+        result
     }
 }
 
@@ -130,7 +605,7 @@ impl LocalProcessRegistry {
                     ProcessOrigin::Desktop => "Desktop".to_owned(),
                 },
             })
-            // 自身の開始時刻を取得できない環境でも Host / Desktop の起動を止めない。
+            // 自身のトークンを取得できない環境でも Host / Desktop の起動を止めない。
             // 自身の root は終了対象にしないため、未登録でも安全側に倒れる。
             .ok();
 
@@ -185,14 +660,16 @@ impl ProcessRegistry for LocalProcessRegistry {
                 "process pid must be greater than zero",
             ));
         }
-        // 最初のサンプル前でも PID 再利用を判定できるよう、登録時に開始識別子を確定する。
-        // 確定できない root は所有対象にしない（別プロセスを誤って管理しないため）。
-        let (identity, started_at_secs) = process_identity(spec.pid).ok_or_else(|| {
-            ProcessError::new(
-                ProcessErrorKind::Io,
-                "process identity could not be verified",
-            )
-        })?;
+        // 最初のサンプル前でも PID 再利用を判定できるよう、登録時に OS のトークンと
+        // 開始識別子を確定する。トークンを取得できない root（登録前に消えた PID など）は
+        // 所有対象にしない（別プロセスを誤って管理・終了しないため fail-closed）。
+        let (token, identity, started_at_secs) =
+            acquire_process_token(spec.pid).ok_or_else(|| {
+                ProcessError::new(
+                    ProcessErrorKind::Io,
+                    "process identity could not be verified",
+                )
+            })?;
         // 表示用の開始時刻。取得できない場合は登録時刻で代用する。
         let started_at_ms = if started_at_secs > 0 {
             started_at_secs.saturating_mul(1_000)
@@ -216,6 +693,7 @@ impl ProcessRegistry for LocalProcessRegistry {
                 spec,
                 started_at_ms,
                 identity,
+                token,
                 state: ProcessState::Running,
                 exited_at: None,
                 cpu_centipercent: 0,
@@ -258,7 +736,7 @@ impl ProcessRegistry for LocalProcessRegistry {
         workspace: Option<&WorkspaceId>,
         root_id: &ProcessRootId,
     ) -> Result<(), ProcessError> {
-        let (pid, identity) = {
+        let (pid, identity, token) = {
             let state = self.inner.lock().map_err(|_| {
                 ProcessError::new(ProcessErrorKind::Io, "process registry unavailable")
             })?;
@@ -280,9 +758,10 @@ impl ProcessRegistry for LocalProcessRegistry {
             if root.state == ProcessState::Exited {
                 return Ok(());
             }
-            (root.spec.pid, root.identity)
+            (root.spec.pid, root.identity, Arc::clone(&root.token))
         };
-        terminate_tree(pid, identity)?;
+        // 終了は登録時のトークンに対してだけ行う。PID の再解決はしない。
+        token.terminate_tree(pid, identity)?;
         if let Ok(mut state) = self.inner.lock()
             && let Some(root) = state.roots.get_mut(root_id)
         {
@@ -305,13 +784,13 @@ fn sample(state: &Mutex<RegistryState>, system: &mut System) {
     let children = children_by_parent(system);
     let mut remove = Vec::new();
     for root in state.roots.values_mut() {
-        let Some(process) = system.process(Pid::from_u32(root.spec.pid)) else {
+        // 登録時のトークンがまだ元のプロセスを指しているかを確認する。
+        // トークンが無効化された、または PID が再利用された別プロセスなら所有を外す。
+        if !root.token.still_owned(system, root.spec.pid, root.identity) {
             mark_exited(root);
             continue;
-        };
-        // 開始識別子は壁時計に依存しないため、時計変更後も同一プロセスを同一と判定できる。
-        if identity_of(process) != Some(root.identity) {
-            // PID が再利用された。別プロセスを所有ツリーとして扱わない。
+        }
+        if system.process(Pid::from_u32(root.spec.pid)).is_none() {
             mark_exited(root);
             continue;
         }
@@ -410,7 +889,60 @@ fn collect_tree(
     (nodes, cpu_centipercent, memory)
 }
 
-fn terminate_tree(pid: u32, identity: u64) -> Result<(), ProcessError> {
+/// 登録時に OS のプロセストークンと開始識別子・表示用開始時刻（epoch 秒）を取得する。
+/// 取得できない場合は None。呼び出し側は root を登録しない（fail-closed）。
+fn acquire_process_token(pid: u32) -> Option<(Arc<ProcessToken>, u64, u64)> {
+    #[cfg(windows)]
+    {
+        // handle を最初に取得する。居ない PID ならここで失敗する（登録前競合）。
+        let handle = win::WinProcessHandle::acquire(pid)?;
+        let identity = handle.creation();
+        let started_at_secs = win::filetime_to_epoch_secs(identity);
+        Some((
+            Arc::new(ProcessToken::Windows(handle)),
+            identity,
+            started_at_secs,
+        ))
+    }
+    #[cfg(target_os = "linux")]
+    {
+        // pidfd を最初に取得する。ESRCH なら既に居ない（登録前競合）ので登録しない。
+        let token = linux::PidFdToken::acquire(pid)?;
+        // 開始識別子は /proc の boot 相対 ticks（壁時計に依存しない）。
+        let identity = read_proc_stat(pid)?.1;
+        // 表示用の開始時刻は sysinfo の値。取得できなければ 0（登録時刻で代用）。
+        let mut system = System::new();
+        system.refresh_processes(ProcessesToUpdate::Some(&[Pid::from_u32(pid)]));
+        let started_at_secs = system
+            .process(Pid::from_u32(pid))
+            .map(|process| process.start_time())
+            .unwrap_or(0);
+        Some((
+            Arc::new(ProcessToken::Linux(token)),
+            identity,
+            started_at_secs,
+        ))
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
+    {
+        let pid = Pid::from_u32(pid);
+        let mut system = System::new();
+        system.refresh_processes(ProcessesToUpdate::Some(&[pid]));
+        let process = system.process(pid)?;
+        let identity = identity_of(process)?;
+        Some((
+            Arc::new(ProcessToken::Fallback { identity }),
+            identity,
+            process.start_time(),
+        ))
+    }
+}
+
+/// macOS など handle / pidfd 相当がないプラットフォームの終了。
+/// 開始時刻の照合のみで確認するため、確認後から kill までの PID 再利用は検出できない
+/// 残存リスクがある（docs/specs/architecture.md に記録する）。
+#[cfg(not(any(windows, target_os = "linux")))]
+fn terminate_tree_fallback(pid: u32, identity: u64) -> Result<(), ProcessError> {
     let mut system = System::new();
     system.refresh_processes(ProcessesToUpdate::All);
     let Some(process) = system.process(Pid::from_u32(pid)) else {
@@ -419,22 +951,6 @@ fn terminate_tree(pid: u32, identity: u64) -> Result<(), ProcessError> {
     // 所有した時点の開始識別子と一致しない PID は再利用された別プロセス。
     if identity_of(process) != Some(identity) {
         return Ok(());
-    }
-    // Windows は git_action と同じ taskkill /T で子孫を含めて止める。
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        use std::process::{Command, Stdio};
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        let status = Command::new("taskkill")
-            .args(["/F", "/T", "/PID", &pid.to_string()])
-            .creation_flags(CREATE_NO_WINDOW)
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
-        if status.is_ok_and(|status| status.success()) {
-            return Ok(());
-        }
     }
     // 子孫を先に止める。列挙は root の現在の親子関係だけを対象にする。
     let (nodes, _, _) = collect_tree(&system, &children_by_parent(&system), pid);
@@ -470,39 +986,42 @@ fn now_ms() -> u64 {
         .unwrap_or(u64::MAX)
 }
 
-/// PID 再利用の判定に使う開始識別子と、表示用の開始時刻（epoch 秒）。
-///
-/// 識別子は壁時計の変更で値が変わらないものを使う。`sysinfo` の `start_time` は Linux では
-/// 起動時刻（`/proc/stat` の btime）を足して作るため、時計を変更すると同じプロセスでも
-/// 値が変わる。Linux だけ boot 相対の ticks を直接読み、表示用の時刻とは分けて扱う。
-fn process_identity(pid: u32) -> Option<(u64, u64)> {
-    let pid = Pid::from_u32(pid);
-    let mut system = System::new();
-    system.refresh_processes(ProcessesToUpdate::Some(&[pid]));
-    let process = system.process(pid)?;
-    Some((identity_of(process)?, process.start_time()))
-}
-
 /// 取得済みの `sysinfo` プロセスから、時計変更の影響を受けない開始識別子を組み立てる。
 #[cfg(target_os = "linux")]
 fn identity_of(process: &sysinfo::Process) -> Option<u64> {
     let pid = process.pid().as_u32();
-    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-    parse_starttime_ticks(&stat)
+    read_proc_stat(pid).map(|(_, starttime)| starttime)
 }
 
-/// Windows / macOS / FreeBSD の作成時刻は OS が絶対時刻で記録し、壁時計の変更では変わらない。
-#[cfg(not(target_os = "linux"))]
+/// macOS / FreeBSD の作成時刻は OS が絶対時刻で記録し、壁時計の変更では変わらない。
+#[cfg(not(any(windows, target_os = "linux")))]
 fn identity_of(process: &sysinfo::Process) -> Option<u64> {
     Some(process.start_time()).filter(|started| *started > 0)
 }
 
-/// `/proc/<pid>/stat` から 22 番目（starttime、起動からの clock ticks）を取り出す。
+/// `/proc/<pid>/stat` を読み、(ppid, starttime ticks) を返す。
 #[cfg(target_os = "linux")]
-fn parse_starttime_ticks(stat: &str) -> Option<u64> {
-    // 2 番目の comm は空白や ')' を含み得るため、最後の ')' 以降を項目として扱う。
+fn read_proc_stat(pid: u32) -> Option<(u32, u64)> {
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    parse_proc_stat(&stat)
+}
+
+/// `/proc/<pid>/stat` の文字列から (ppid, starttime) を取り出す。
+/// 2 番目の comm は空白や ')' を含み得るため、最後の ')' 以降を項目として扱う。
+#[cfg(target_os = "linux")]
+fn parse_proc_stat(stat: &str) -> Option<(u32, u64)> {
     let fields = &stat[stat.rfind(')')? + 1..];
-    fields.split_whitespace().nth(19)?.parse().ok()
+    let mut fields = fields.split_whitespace();
+    let _state = fields.next()?; // 3 番目
+    let ppid: u32 = fields.next()?.parse().ok()?; // 4 番目
+    let starttime: u64 = fields.nth(17)?.parse().ok()?; // 22 番目
+    Some((ppid, starttime))
+}
+
+/// `/proc/<pid>/stat` から 22 番目（starttime、起動からの clock ticks）を取り出す。
+#[cfg(all(target_os = "linux", test))]
+fn parse_starttime_ticks(stat: &str) -> Option<u64> {
+    parse_proc_stat(stat).map(|(_, starttime)| starttime)
 }
 
 #[cfg(test)]
@@ -581,6 +1100,16 @@ mod tests {
             .unwrap()
     }
 
+    fn spec(pid: u32) -> ProcessRootSpec {
+        ProcessRootSpec {
+            workspace: Some(WorkspaceId::new("workspace-a")),
+            kind: ProcessKind::Terminal,
+            owner: ProcessOwner::terminal("terminal-test"),
+            pid,
+            label: "test".into(),
+        }
+    }
+
     #[test]
     fn snapshot_contains_only_registered_roots_and_their_children() {
         let registry =
@@ -648,11 +1177,118 @@ mod tests {
         assert!(wait_until(|| pids.iter().all(|pid| !process_alive(*pid))));
     }
 
+    // 同一秒内の PID 再利用: 秒単位の開始時刻では同じに見える値でも、
+    // 作成トークンが違えば別プロセスとして拒否する。
+    #[test]
+    fn identity_match_rejects_tokens_that_differ_below_second_resolution() {
+        assert!(identity_matches(42, 42));
+        assert!(!identity_matches(42, 43));
+        assert!(!identity_matches(0, 0));
+        #[cfg(windows)]
+        {
+            // 同一秒内の別 FILETIME（100ns 精度）は epoch 秒では同じでもトークンは違う。
+            let base = 116_444_736_000_000_000 + 1_750_000_000 * 10_000_000;
+            let same_second = base + 9_999_999;
+            assert_eq!(
+                win::filetime_to_epoch_secs(base),
+                win::filetime_to_epoch_secs(same_second)
+            );
+            assert!(!identity_matches(base, same_second));
+        }
+        #[cfg(target_os = "linux")]
+        {
+            // starttime ticks（10ms 精度）も同一秒内の別プロセスでは別の値になる。
+            assert!(!identity_matches(1_000, 1_099));
+        }
+    }
+
+    // 登録前競合: 登録時にプロセスが既に消えている（PID が再利用され得る）場合は
+    // トークンを取得できず、root を登録しない。
+    #[test]
+    fn registration_refuses_a_pid_that_disappeared_before_registration() {
+        let registry =
+            LocalProcessRegistry::with_interval(ProcessOrigin::Host, Duration::from_millis(25));
+        let mut child = spawn_sleeper();
+        let pid = child.id();
+        child.kill().unwrap();
+        let _ = child.wait();
+        drop(child);
+        assert!(wait_until(|| acquire_process_token(pid).is_none()));
+        let error = registry.register(spec(pid)).unwrap_err();
+        assert_eq!(error.kind(), ProcessErrorKind::Io);
+        assert!(
+            registry
+                .snapshot(None)
+                .roots
+                .iter()
+                .all(|root| root.pid != pid)
+        );
+    }
+
+    // 確認後競合（Windows）: handle が無効化された、または作成時刻が一致しない
+    // （同一秒内に PID が再利用された別プロセス相当）場合は終了を拒否する。
+    #[cfg(windows)]
+    #[test]
+    fn windows_termination_refuses_an_invalid_or_mismatched_token() {
+        let pid = std::process::id();
+        let token = win::WinProcessHandle::acquire(pid).expect("own process handle");
+        let creation = token.creation();
+        assert!(token.verify());
+        assert!(token.is_alive());
+        assert!(creation > 0);
+
+        // handle が閉じられた場合（確認後にトークンが無効化された）は終了を拒否する。
+        let invalid = win::terminate_verified(win::null_handle(), creation, pid);
+        assert!(invalid.is_err());
+        assert!(process_alive(pid));
+
+        // 作成時刻が一致しない場合も kill せずに抜ける。同一秒内の差分でも検出できる。
+        let same_second = creation + 1;
+        assert_eq!(
+            win::filetime_to_epoch_secs(creation),
+            win::filetime_to_epoch_secs(same_second)
+        );
+        let mismatched = win::terminate_verified(token.handle(), same_second, pid);
+        assert!(mismatched.is_ok());
+        assert!(process_alive(pid));
+
+        drop(token);
+    }
+
+    // 確認後競合（Linux）: pidfd が無効化された場合は終了を拒否し、
+    // 既に終了したプロセスの pidfd は「居ない」として扱う。
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_termination_refuses_an_invalid_token() {
+        let pid = std::process::id();
+        let fd = linux::pidfd_open(pid).expect("pidfd for own process");
+        assert!(linux::is_alive_fd(fd));
+
+        // 閉じられた fd（確認後にトークンが無効化された場合）は終了を拒否する。
+        let invalid = linux::terminate_verified(-1, pid, 0);
+        assert!(invalid.is_err());
+        assert!(process_alive(pid));
+
+        // 既に終了したプロセスの pidfd は ESRCH で成功（何も殺さない）として扱う。
+        let mut child = spawn_sleeper();
+        let child_pid = child.id();
+        let child_fd = linux::pidfd_open(child_pid).expect("pidfd for child");
+        child.kill().unwrap();
+        let _ = child.wait();
+        assert!(wait_until(|| !process_alive(child_pid)));
+        assert!(linux::terminate_verified(child_fd, child_pid, u64::MAX).is_ok());
+
+        unsafe { libc::close(fd) };
+        unsafe { libc::close(child_fd) };
+    }
+
+    // 所有外プロセスを終了しないことの回帰（その他プラットフォームの従来方式）。
+    #[cfg(not(any(windows, target_os = "linux")))]
     #[test]
     fn termination_refuses_a_reused_pid_identity() {
         let pid = std::process::id();
-        let (identity, _) = process_identity(pid).expect("current process identity");
-        terminate_tree(pid, identity.saturating_add(1)).unwrap();
+        let (_, identity, _) = acquire_process_token(pid).expect("current process token");
+        terminate_tree_fallback(pid, identity.saturating_add(1)).unwrap();
         assert!(process_alive(pid));
     }
 
@@ -670,7 +1306,7 @@ mod tests {
             let state = registry.inner.lock().unwrap();
             state.roots.get(&root_id).expect("registered root").identity
         };
-        let current = process_identity(pid).expect("current process identity").0;
+        let (_, current, _) = acquire_process_token(pid).expect("current process token");
         assert_eq!(registered, current);
 
         // 識別子が一致する間は running のまま。時計由来の値で比較するとここで exited になる。
@@ -684,6 +1320,23 @@ mod tests {
 
         child.kill().unwrap();
         let _ = child.wait();
+    }
+
+    // 終了操作が登録時の OS トークン経由で行われること。
+    #[test]
+    fn termination_uses_the_token_acquired_at_registration() {
+        let registry =
+            LocalProcessRegistry::with_interval(ProcessOrigin::Host, Duration::from_millis(25));
+        let mut child = spawn_sleeper();
+        let pid = child.id();
+        let root_id = root(&registry, "workspace-a", pid);
+        let (token, identity) = {
+            let state = registry.inner.lock().unwrap();
+            let root = state.roots.get(&root_id).expect("registered root");
+            (Arc::clone(&root.token), root.identity)
+        };
+        token.terminate_tree(pid, identity).unwrap();
+        assert!(wait_until(|| child.try_wait().unwrap().is_some()));
     }
 
     // 回帰: Linux では `/proc/<pid>/stat` の boot 相対 ticks を識別子に使う。
@@ -711,6 +1364,7 @@ mod tests {
         let stat =
             "1234 (sleep 30) S 1 1234 1234 0 -1 4194560 100 0 0 0 0 0 0 0 20 0 1 0 98765 0 0";
         assert_eq!(parse_starttime_ticks(stat), Some(98_765));
+        assert_eq!(parse_proc_stat(stat), Some((1, 98_765)));
         assert_eq!(parse_starttime_ticks("1234 (short) S 1"), None);
     }
 
@@ -718,15 +1372,7 @@ mod tests {
     fn registration_rejects_a_process_whose_identity_is_unknown() {
         let registry =
             LocalProcessRegistry::with_interval(ProcessOrigin::Host, Duration::from_millis(25));
-        let error = registry
-            .register(ProcessRootSpec {
-                workspace: Some(WorkspaceId::new("workspace-a")),
-                kind: ProcessKind::Terminal,
-                owner: ProcessOwner::terminal("terminal-test"),
-                pid: u32::MAX,
-                label: "unknown".into(),
-            })
-            .unwrap_err();
+        let error = registry.register(spec(u32::MAX)).unwrap_err();
         assert_eq!(error.kind(), ProcessErrorKind::Io);
         assert!(
             registry
