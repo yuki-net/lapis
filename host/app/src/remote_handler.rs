@@ -247,7 +247,14 @@ impl RemoteRequestHandler for HostRemoteHandler {
                             grant.workspace_id(),
                         ) {
                             Ok(response) => ResponseBody::HostExtensionDispatch(response),
-                            Err(message) => web_error(public_dispatch_error(&message)),
+                            Err(message) => {
+                                let public = if request.operation.starts_with("git.v1.") {
+                                    public_git_error(&request.operation, &message)
+                                } else {
+                                    public_dispatch_error(&message)
+                                };
+                                web_error(public)
+                            }
                         }
                     }
                     RequestBody::Terminal(request) => crate::host_terminals::dispatch(
@@ -392,6 +399,25 @@ fn service_error(problem: BackendServiceError) -> ResponseBody {
     }
 }
 
+/// Git 拡張のエラー文字列を remote の wire 向けの固定文言へ写す。
+///
+/// message は Host 内部の診断にだけ使い、wire の detail には出さない。
+/// embedded/local の呼び出しはこの関数を通らず、詳細をそのまま受け取る。
+fn public_git_error(operation: &str, message: &str) -> String {
+    eprintln!("Git 拡張のエラー ({operation}): {message}");
+    let kind = serde_json::from_str::<serde_json::Value>(message)
+        .ok()
+        .and_then(|value| value.get("kind")?.as_str().map(str::to_owned));
+    match kind.as_deref() {
+        Some("not_repository") => "Git リポジトリではありません",
+        Some("conflict") => "Git の操作が競合しています",
+        Some("invalid_output") => "Git 拡張の応答が不正です",
+        Some("forbidden") => "Git 操作が許可されていません",
+        _ => "Git 操作に失敗しました",
+    }
+    .to_owned()
+}
+
 /// 拡張のエラー文字列を client 向けの固定文言へ写す。
 ///
 /// 拡張は `{"kind": "...", "message": "<git stderr や絶対 path>"}` を返す。
@@ -419,7 +445,7 @@ fn public_dispatch_error(message: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::public_dispatch_error;
+    use super::{public_dispatch_error, public_git_error};
 
     #[test]
     fn extension_error_details_are_not_forwarded() {
@@ -438,6 +464,19 @@ mod tests {
         assert_eq!(
             public_dispatch_error("拡張が dispatch 契約を宣言していません"),
             "拡張が dispatch 契約を宣言していません"
+        );
+    }
+
+    #[test]
+    fn git_extension_error_details_are_not_forwarded_to_remote_clients() {
+        let leaked = r#"{"kind":"io","message":"C:\\secret\\repo: fatal: not a git repository"}"#;
+        let public = public_git_error("git.v1.status", leaked);
+        assert_eq!(public, "Git 操作に失敗しました");
+        assert!(!public.contains("secret"));
+        // 非 JSON の詳細も remote には出さない。
+        assert_eq!(
+            public_git_error("git.v1.action", "fatal: C:\\secret\\repo"),
+            "Git 操作に失敗しました"
         );
     }
 }

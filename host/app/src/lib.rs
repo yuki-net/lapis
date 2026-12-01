@@ -247,6 +247,25 @@ impl BackendHost {
         let git_extension = extensions.git_extension_id().map_err(|message| {
             BackendServiceError::State(backend_state::BackendStateError::Operation(message))
         })?;
+        let terminals = Arc::new(local_terminal::TerminalService::new(
+            local_terminal::LocalTerminalHost::new(Arc::new(
+                local_process::pty::LocalPtyService::default(),
+            )),
+        ));
+        {
+            // Terminal は ResourceGuard の対象外なので、破棄予約時に稼働中 PTY を見る。
+            let terminals = Arc::downgrade(&terminals);
+            state
+                .resource_guard()
+                .add_check(Arc::new(move |root| {
+                    terminals
+                        .upgrade()
+                        .ok_or_else(|| "Terminal service unavailable".to_owned())?
+                        .active_in(root)
+                        .map_err(|error| error.to_string())
+                }))
+                .map_err(|_| BackendServiceError::Unavailable)?;
+        }
         let service = BackendService::start(state)?;
         // 拡張プロセスからの broker 呼び出しを受ける handler。監視通知の送信 queue は
         // supervisor 起動後に確定するため、slot 経由で hub へ渡す。
@@ -300,11 +319,6 @@ impl BackendHost {
             let _ = watch_slot.set(supervisor.watch_events());
         }
         let processes = local_process::LocalProcessRegistry::new(process::ProcessOrigin::Host);
-        let terminals = Arc::new(local_terminal::TerminalService::new(
-            local_terminal::LocalTerminalHost::new(Arc::new(
-                local_process::pty::LocalPtyService::default(),
-            )),
-        ));
         let host = Self {
             inner: Arc::new(HostInner {
                 service,

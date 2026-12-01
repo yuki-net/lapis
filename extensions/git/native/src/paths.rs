@@ -94,6 +94,11 @@ mod tests {
         assert!(require_path_within(&root, "note.txt").is_ok());
         assert!(require_path_within(&root, "sub/child.txt").is_ok());
         assert!(require_path_within(&root, "deleted.txt").is_ok());
+        // 親ディレクトリごと削除された tracked file も stage / unstage / restore できる。
+        std::fs::create_dir_all(root.join("gone")).unwrap();
+        std::fs::write(root.join("gone/child.txt"), "base").unwrap();
+        std::fs::remove_dir_all(root.join("gone")).unwrap();
+        assert!(require_path_within(&root, "gone/child.txt").is_ok());
         assert!(require_path_within(&root, "../outside/secret.txt").is_err());
 
         #[cfg(unix)]
