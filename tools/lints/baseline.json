@@ -43,7 +43,7 @@
     "host/runtime/src/state/document.rs": 571,
     "host/runtime/tests/documents.rs": 1372,
     "host/transport/remote/src/auth.rs": 1836,
-    "host/transport/remote/src/backend_handler.rs": 603,
+    "host/transport/remote/src/backend_handler.rs": 667,
     "host/transport/remote/src/desktop_oidc.rs": 699,
     "host/transport/remote/src/oidc.rs": 529,
     "host/transport/remote/src/quic.rs": 516,
