@@ -9,6 +9,7 @@ license.workspace = true
 hot-reload = ["desktop-ui/hot-reload"]
 
 [dependencies]
+app-identity = { path = "../../../protocol/types/app-identity" }
 host = { path = "../../../host/app" }
 client-api = { path = "../../../protocol/wire/client-api" }
 zeroize.workspace = true

@@ -2,7 +2,7 @@
 
 use std::{
     cell::{Cell, RefCell},
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::Arc,
 };
 
@@ -182,17 +182,18 @@ fn notify_workspace_switched() {
 
 fn start_prototype(backend_preference: &str) -> Result<(), String> {
     let backend = Arc::new(crate::prototype::PrototypeBackend::new());
+    let root = crate::prototype::workspace_root();
     launch(
         backend,
-        crate::prototype::ROOT,
-        Some(PathBuf::from(crate::prototype::ROOT).join("README.md")),
+        &root,
+        Some(root.join("README.md")),
         backend_preference,
     )
 }
 
 fn launch<T>(
     backend: Arc<T>,
-    root: &str,
+    root: &Path,
     initial: Option<PathBuf>,
     backend_preference: &str,
 ) -> Result<(), String>
@@ -217,7 +218,7 @@ where
         backend.clone(),
     );
     session
-        .open_workspace(PathBuf::from(root))
+        .open_workspace(root.to_path_buf())
         .map_err(|error| error.to_string())?;
     let conversation = ConversationSession::new(backend.clone(), session.snapshot());
     if let Some(path) = initial {

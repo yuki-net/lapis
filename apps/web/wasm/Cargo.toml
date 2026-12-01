@@ -9,6 +9,7 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+app-identity = { path = "../../../protocol/types/app-identity" }
 desktop-client = { path = "../../../workbench/state" }
 document = { path = "../../../protocol/types/document" }
 editor-core = { path = "../../../protocol/types/editor-core" }

@@ -1,4 +1,4 @@
-//! アプリごとの表示名・実行ファイル名・package 名・保存先・アプリ ID の定義元。
+//! アプリごとの表示名・実行ファイル名・package 名・保存先・クライアント名の定義元。
 //!
 //! ここに置くのはユーザーや配布物に現れるアプリの同一性だけである。拡張コントラクト ID、
 //! 環境変数名、テーマ ID、プロトコル識別子などの内部スラッグは、アプリ名を変えても
@@ -10,7 +10,11 @@
 
 use std::path::{Path, PathBuf};
 
-/// 配布物全体の製品名。各アプリの表示名とは別に、Windows の `ProductName` へ入れる。
+/// 配布物全体の製品名。Windows の各 exe の `ProductName` へ入れる。
+///
+/// 現在は Desktop の表示名と同じ値だが、Desktop だけを改名したときに Host / Launcher /
+/// Web の `ProductName` が黙って追従しないよう独立した定数として持つ。一致はテストで
+/// 検査するので、Desktop を改名するときは `PRODUCT_NAME` も変えるかを同じ PR で決める。
 pub const PRODUCT_NAME: &str = "Lapis";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,8 +27,10 @@ pub struct AppIdentity {
     pub package_name: &'static str,
     /// ユーザーごとのデータ領域に置く保存先ディレクトリ名。保存先を持たないアプリは `None`。
     pub data_directory: Option<&'static str>,
-    /// 外部の IdP へ登録するアプリ ID。OIDC のクライアントを持たないアプリは `None`。
-    pub app_id: Option<&'static str>,
+    /// Host の Hello で名乗るクライアント名。保存先や OIDC のクライアント ID ではない。
+    /// Hello を送らないアプリは `None`。Web の OIDC クライアント ID は起動時に
+    /// `LAPIS_WEB_OIDC_CLIENT_ID` で渡す。
+    pub client_name: Option<&'static str>,
 }
 
 impl AppIdentity {
@@ -47,6 +53,11 @@ impl AppIdentity {
     pub fn data_directory_name(&self) -> &'static str {
         self.data_directory.expect("アプリは保存先を持つ")
     }
+
+    /// Host の Hello で名乗るクライアント名。持たないアプリで呼ぶと panic する。
+    pub fn hello_client_name(&self) -> &'static str {
+        self.client_name.expect("アプリはクライアント名を持つ")
+    }
 }
 
 /// Desktop。Host とは別のアプリとして定義する。
@@ -55,7 +66,7 @@ pub const DESKTOP: AppIdentity = AppIdentity {
     binary_name: "lapis",
     package_name: "lapis",
     data_directory: Some("Lapis"),
-    app_id: Some("lapis-desktop"),
+    client_name: Some("Desktop"),
 };
 
 /// Local / Remote で動く Host。Desktop とは別のアプリとして定義する。
@@ -64,7 +75,7 @@ pub const HOST: AppIdentity = AppIdentity {
     binary_name: "lapis-host",
     package_name: "host",
     data_directory: Some("Lapis"),
-    app_id: None,
+    client_name: None,
 };
 
 /// staging 適用と本体起動だけを行う更新 launcher。
@@ -73,7 +84,7 @@ pub const LAUNCHER: AppIdentity = AppIdentity {
     binary_name: "lapis-launcher",
     package_name: "lapis-launcher",
     data_directory: Some(".lapis"),
-    app_id: None,
+    client_name: None,
 };
 
 /// Web のページサーバーとページ UI。
@@ -82,7 +93,7 @@ pub const WEB: AppIdentity = AppIdentity {
     binary_name: "lapis-web",
     package_name: "lapis-web",
     data_directory: None,
-    app_id: Some("lapis-web"),
+    client_name: Some("lapis-web"),
 };
 
 #[cfg(test)]
@@ -111,25 +122,25 @@ mod tests {
         assert_eq!(DESKTOP.binary_name, "lapis");
         assert_eq!(DESKTOP.package_name, "lapis");
         assert_eq!(DESKTOP.data_directory, Some("Lapis"));
-        assert_eq!(DESKTOP.app_id, Some("lapis-desktop"));
+        assert_eq!(DESKTOP.client_name, Some("Desktop"));
 
         assert_eq!(HOST.display_name, "Lapis Host");
         assert_eq!(HOST.binary_name, "lapis-host");
         assert_eq!(HOST.package_name, "host");
         assert_eq!(HOST.data_directory, Some("Lapis"));
-        assert_eq!(HOST.app_id, None);
+        assert_eq!(HOST.client_name, None);
 
         assert_eq!(LAUNCHER.display_name, "Lapis Launcher");
         assert_eq!(LAUNCHER.binary_name, "lapis-launcher");
         assert_eq!(LAUNCHER.package_name, "lapis-launcher");
         assert_eq!(LAUNCHER.data_directory, Some(".lapis"));
-        assert_eq!(LAUNCHER.app_id, None);
+        assert_eq!(LAUNCHER.client_name, None);
 
         assert_eq!(WEB.display_name, "Lapis Web");
         assert_eq!(WEB.binary_name, "lapis-web");
         assert_eq!(WEB.package_name, "lapis-web");
         assert_eq!(WEB.data_directory, None);
-        assert_eq!(WEB.app_id, Some("lapis-web"));
+        assert_eq!(WEB.client_name, Some("lapis-web"));
     }
 
     #[test]
@@ -178,6 +189,61 @@ mod tests {
         assert!(
             html.contains(&format!("<title>{}</title>", WEB.display_name)),
             "apps/web/index.html の title が Web の表示名と一致しない"
+        );
+    }
+
+    #[test]
+    fn web_app_name_matches_the_web_display_name() {
+        // main.ts の APP_NAME はローディング・h1・document.title の元になる。定義の
+        // 書き方を変えても拾えるよう、行全体ではなく引用符で囲まれた値だけを比べる。
+        let source = include_str!("../../../../apps/web/src/main.ts");
+        let definition = source
+            .lines()
+            .find(|line| line.trim().starts_with("const APP_NAME ="))
+            .expect("apps/web/src/main.ts に APP_NAME の定義がない");
+        let app_name = definition
+            .split('"')
+            .nth(1)
+            .expect("APP_NAME が文字列リテラルで定義されていない");
+        assert_eq!(
+            app_name, WEB.display_name,
+            "apps/web/src/main.ts の APP_NAME が Web の表示名と一致しない"
+        );
+        // 定義以外の直書きが戻ると、h1 やローディングだけが旧名で残る。
+        assert_eq!(
+            source.matches(&format!("\"{}\"", WEB.display_name)).count(),
+            1,
+            "main.ts の Web 表示名は APP_NAME の定義だけで持つ"
+        );
+    }
+
+    #[test]
+    fn web_prototype_uses_the_web_display_name() {
+        // ルートと README はデモ画面に表示される。直書きが戻ると、Web だけを
+        // 改名したときにデモ画面だけが旧名で残る。
+        let source = include_str!("../../../../apps/web/wasm/src/prototype.rs");
+        assert!(
+            source.contains("Path::new(\"/\").join(app_identity::WEB.display_name)"),
+            "apps/web/wasm/src/prototype.rs のルートが Web の表示名から作られていない"
+        );
+        assert!(
+            source.contains("\"# {}\\n\\n"),
+            "apps/web/wasm/src/prototype.rs の README が Web の表示名から作られていない"
+        );
+        assert!(
+            !source.contains(WEB.display_name),
+            "apps/web/wasm/src/prototype.rs に Web 表示名の直書きが残っている"
+        );
+    }
+
+    #[test]
+    fn product_name_stays_in_step_with_the_desktop_display_name() {
+        // `PRODUCT_NAME` は Desktop の表示名とは独立した定数だが、現在は同じ値を配る。
+        // Desktop だけを改名すると Host / Launcher / Web の ProductName が黙って変わるため、
+        // ずれたらここで止めて、両方を変えるかを改名の PR で決めさせる。
+        assert_eq!(
+            PRODUCT_NAME, DESKTOP.display_name,
+            "PRODUCT_NAME と Desktop の表示名がずれている。Desktop の改名に PRODUCT_NAME を追従させるかを決めて両方を更新する"
         );
     }
 

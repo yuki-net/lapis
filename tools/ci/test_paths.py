@@ -64,6 +64,19 @@ class TestPathRouting(unittest.TestCase):
             {"desktop", "rust_core"},
         )
 
+    def test_web_identity_sources_run_the_identity_check(self):
+        """main.ts と prototype.rs の表示名は app-identity の test が読む。
+
+        汎用の apps/web/ 規則だけだと Web job しか走らず、これらの path だけを
+        変えたときに app-identity の一致 test が CI で動かない。
+        """
+        for path in ("apps/web/src/main.ts", "apps/web/wasm/src/prototype.rs"):
+            self.assertEqual(
+                jobs_for_paths([path]),
+                {"web", "rust_core"},
+                path,
+            )
+
     def test_extension_paths_run_both_backends(self):
         """拡張の contract は Host と Client の両方から参照するため両方の job を実行する。"""
         self.assertEqual(
