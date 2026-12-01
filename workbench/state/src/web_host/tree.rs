@@ -73,24 +73,19 @@ mod tests {
     use std::cell::RefCell;
     use std::collections::HashMap;
     use std::future::Future;
-    use std::pin::pin;
-    use std::task::{Context, Poll, Waker};
 
     use client_api::{FileTreeEntry, FileTreeKind, WorkspaceRelativePath};
+    use futures_util::future::FutureExt;
     use workspace::FileEntryKind;
 
     use super::{MAX_TREE_ENTRIES, TreeFetch, TreeLister, collect_tree};
     use crate::web_replica::ROOT;
 
+    /// fake tree は pending を返さないため 1 度の poll で完了する。
     fn block_on<F: Future>(future: F) -> F::Output {
-        let mut future = pin!(future);
-        let mut context = Context::from_waker(Waker::noop());
-        loop {
-            match future.as_mut().poll(&mut context) {
-                Poll::Ready(output) => return output,
-                Poll::Pending => panic!("fake tree は pending を返さない"),
-            }
-        }
+        future
+            .now_or_never()
+            .expect("fake tree は pending を返さない")
     }
 
     fn entry(path: &str, kind: FileTreeKind) -> FileTreeEntry {
