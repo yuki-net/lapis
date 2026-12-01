@@ -446,8 +446,8 @@ impl BackendState {
     /// 拡張が発行する汎用イベントを Workspace の event として publish する。
     ///
     /// 購読 Session への配信は通常の event と同じく workspace 単位で行われる。
-    /// extension_id が未登録なら拒否する。git 拡張の既知の topic は既存の
-    /// `git.*` event body へ再配信する (#446 part 2)。
+    /// extension_id が未登録なら拒否する。内容は解釈せず、そのまま
+    /// `extension.event` として購読 Session へ配信する (#491)。
     pub(crate) fn publish_extension_event(
         &mut self,
         workspace_id: &WorkspaceId,

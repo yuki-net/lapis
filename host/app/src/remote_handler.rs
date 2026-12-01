@@ -221,13 +221,22 @@ impl RemoteRequestHandler for HostRemoteHandler {
                         // 持つことを要求する。read 無しの Session に status、write 無しの
                         // Session に変更操作を許さない（イベント redaction と同じ境界）。
                         if let Some(required) =
-                            crate::extension_capabilities::required_capability(&request.operation)
+                            crate::extension_capabilities::required_capability(&request)
                             && !grant
                                 .capabilities()
                                 .iter()
                                 .any(|capability| capability.as_str() == required)
                         {
                             return web_error(format!("{required} is not granted to this session"));
+                        }
+                        // worktree の絶対 path は Host の管理操作だけが取得できる。
+                        if request.operation == crate::extension_capabilities::WORKTREE_OPERATION
+                            && !grant
+                                .capabilities()
+                                .iter()
+                                .any(|capability| capability.as_str() == capability::HOST_MANAGE)
+                        {
+                            return error(FORBIDDEN);
                         }
                         match host.dispatch_extension(
                             &request,

@@ -213,8 +213,9 @@ Host は git を実行せず、Git の型・状態・UI を知らない。Git �
   | `git.v1.discard_worktree` | worktree を破棄する |
 
 - 相対 path の Workspace 内解決と repository の範囲確認は拡張が行う。Host は Session と
-  Workspace の対応に加え、worktree の path を返す応答だけは task ID・`repository_root`・
-  破棄状態で検証する。
+  Workspace の対応に加え、worktree の path を返す応答を task ID・`repository_root`・
+  破棄状態・実在する directory で検証する。この検証は `git.v1.worktree` の全呼び出し元に
+  適用し、Remote では絶対 path を返す操作として `host.manage` も要求する。
 - `host.worktree_path` は互換のため残す。Host は `git.v1.worktree` を dispatch し、
   worktree の絶対 path を返し、worktree の登録は従来どおり Host が行う。Host は拡張の応答を
   そのまま信用せず、要求した `worktree_id` の一致、`repository_root` の Workspace との
@@ -246,10 +247,14 @@ Host は git を実行せず、Git の型・状態・UI を知らない。Git �
   Workspace の値で上書きし、Client が別 directory を指定できないようにする。Workspace を
   Host が解決できない場合と、payload が JSON object でない場合は dispatch しない。
   Git 拡張も payload の `workspace_id` ではなく invocation context の Workspace を使う。
-- `dispatch_extension` は `git.v1.*` 操作ごとに承認を確認する。読み取り操作は
-  `workspace.git.read`、書き込み操作は `workspace.git.write` を要し、未承認なら拒否する。
+- `dispatch_extension` は `git.v1.*` 操作ごとに、拡張 package の承認と呼び出し元 Session の
+  capability の両方を確認する。読み取り操作は `workspace.git.read`、書き込み操作は
+  `workspace.git.write` を要し、どちらかが未承認なら拒否する。`git.v1.action` は payload の
+  action が `diff` / `history` / `branches` / `stashes` なら read、それ以外は write として扱う。
   書き込み操作の承認は「承認済みコマンド実行」の意味を持つ。worktree 破棄の前に対象 path を
   解決する処理は Host 内部で完結するため、read 承認を追加では要求しない。
+- Git 拡張が返したエラーは Host が kind だけを固定文言へ写し、絶対 path や git の出力を
+  Client wire に出さない。詳細は Host のログだけに残す。
 - Git 拡張の identity は package id `lapis.git` に固定する。Host は起動時にこの package を
   worktree 解決の宛先として確定し、`workspace.git.read` を宣言する package が複数ある場合は
   起動を失敗させる。Client 側も同じ id を固定で使う。
