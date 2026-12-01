@@ -46,8 +46,8 @@ pub use crate::web_replica::ROOT;
 
 use crate::web_cache::{CachedWorkspace, WorkspaceCache};
 use crate::web_replica::{DocumentState, Replica, cache_of, local_id, versioned_workbench};
-use crate::web_switch::{self, Command, Operation};
-use transport::{event_pump, fetch_tree, preload, preload_workbench, pump, request};
+use crate::web_switch::{self, Command};
+use transport::{event_pump, fetch_tree, preload, pump, request};
 
 const UNAVAILABLE: &str = "Webではこの機能に接続していません";
 const MAX_PRELOAD_BYTES: usize = 2 * 1024 * 1024;
@@ -256,7 +256,6 @@ pub async fn connect(config: HostConfig) -> Result<Option<String>, String> {
     {
         let _ = replica.borrow_mut().workbench.open(state);
     }
-    preload_workbench(&connection, &replica, &api_workspace).await;
     let (commands, receiver) = mpsc::unbounded();
     let document_changes = Rc::new(RefCell::new(Vec::new()));
     let session_view_changes = Rc::new(RefCell::new(Vec::new()));
@@ -300,7 +299,7 @@ pub async fn connect(config: HostConfig) -> Result<Option<String>, String> {
             workbench_changes,
         ));
     }
-    preload(&connection, &replica).await?;
+    preload(&connection, &replica, &api_workspace).await?;
     // 購読は接続直後から始め、snapshot を現在のタブ構成へ適用できるようにする。
     resync_session_view();
     Ok(fresh_credential)
@@ -464,8 +463,7 @@ async fn switch_workspace_inner(
         let _ = next_replica.workbench.open(state);
     }
     let replica = install_workspace(current, workspace, workspace_identity, next_replica, false)?;
-    preload_workbench(connection, &replica, requested).await;
-    if let Err(error) = preload(connection, &replica).await {
+    if let Err(error) = preload(connection, &replica, requested).await {
         web_sys::console::warn_1(
             &format!("Workspace切替後の初期ファイルを開けません: {error}").into(),
         );
@@ -1124,8 +1122,7 @@ pub struct WebBackend;
 
 /// 切替中に未保存の変更を失わせないため、変更系の要求を呼び出し元へ返す。
 fn ensure_mutation_allowed() -> Result<(), DocumentError> {
-    web_switch::ensure_allowed(SWITCHING.with(Cell::get), Operation::Mutation)
-        .map_err(DocumentError::io)
+    web_switch::ensure_not_switching(SWITCHING.with(Cell::get)).map_err(DocumentError::io)
 }
 
 impl WebBackend {
@@ -1710,8 +1707,7 @@ impl crate::ConversationRepository for WebBackend {
         active: &editor_core::ConversationId,
     ) -> Result<(), WorkspaceError> {
         self.with(|state| {
-            web_switch::ensure_allowed(SWITCHING.with(Cell::get), Operation::Mutation)
-                .map_err(WorkspaceError::new)?;
+            ensure_mutation_allowed().map_err(|error| WorkspaceError::new(error.to_string()))?;
             let record = records
                 .iter()
                 .find(|record| &record.id == active)
@@ -1727,12 +1723,14 @@ impl crate::ConversationRepository for WebBackend {
                     "Workbenchが競合しています。Hostの状態を採用するか、ローカルの変更を再送してください",
                 ));
             }
-            // 文書保存は Host の構造を保ち、共有する文書状態だけを現在値にする。
+            // 文書保存は Host の構造を保ち、共有する文書状態だけを現在値にする（#418）。
             let workspace = shared_workspace(&record.workspace, replica.workspace.clone())?;
-            let Some(view) = crate::web_write::document_save_view(Some(confirmed), workspace) else {
+            let Some(view) =
+                crate::workbench_sync::document_save_view(Some(confirmed), workspace)
+            else {
                 return Ok(());
             };
-            if crate::web_write::is_confirmed(Some(confirmed), &view) {
+            if crate::workbench_sync::is_confirmed(Some(confirmed), &view) {
                 return Ok(());
             }
             let _ = state
@@ -1749,8 +1747,7 @@ impl crate::ConversationRepository for WebBackend {
         workspace: &WorkspaceViewState,
     ) -> Result<(), WorkspaceError> {
         self.with(|state| {
-            web_switch::ensure_allowed(SWITCHING.with(Cell::get), Operation::Mutation)
-                .map_err(WorkspaceError::new)?;
+            ensure_mutation_allowed().map_err(|error| WorkspaceError::new(error.to_string()))?;
             let replica = state.replica.borrow();
             let Some(confirmed) = replica.workbench.confirmed() else {
                 return Err(WorkspaceError::new("Workbenchが初期化されていません"));
@@ -1762,8 +1759,8 @@ impl crate::ConversationRepository for WebBackend {
             }
             // 明示的な表示変更だけが新しい構造を送る。
             let workspace = shared_workspace(workspace, replica.workspace.clone())?;
-            let shared = crate::web_write::explicit_view(view, workspace);
-            if crate::web_write::is_confirmed(Some(confirmed), &shared) {
+            let shared = crate::workbench_sync::explicit_view(view, workspace);
+            if crate::workbench_sync::is_confirmed(Some(confirmed), &shared) {
                 return Ok(());
             }
             let _ = state
@@ -1793,8 +1790,7 @@ impl crate::ConversationRepository for WebBackend {
 
     fn retry_workbench_local(&self) -> Result<(), WorkspaceError> {
         self.with(|state| {
-            web_switch::ensure_allowed(SWITCHING.with(Cell::get), Operation::Mutation)
-                .map_err(WorkspaceError::new)?;
+            ensure_mutation_allowed().map_err(|error| WorkspaceError::new(error.to_string()))?;
             state
                 .commands
                 .unbounded_send(Command::RetryWorkbenchLocal)

@@ -6,8 +6,8 @@ use std::sync::{
 
 use editor_core::WorkspaceId;
 use workbench::{
-    ConversationViewState, VersionedViewState, WorkbenchConnection, WorkbenchReplica,
-    WorkbenchUpdate, WorkbenchWritePlan,
+    ConversationViewState, SharedWorkspaceView, VersionedViewState, WorkbenchConnection,
+    WorkbenchReplica, WorkbenchUpdate, WorkbenchWritePlan,
 };
 
 /// Client??????????????Host??????????
@@ -86,6 +86,43 @@ pub(crate) fn apply_remote_snapshot(
     Ok(applied)
 }
 
+/// 文書保存で送る view を組む（#418 の巻き戻し防止）。
+///
+/// 構造（layout / パネル表示 / workbench）は Host で確定済みの値だけを正本とし、
+/// 共有文書状態は呼び出し元の現在値にする。確定値が無い場合は `None`。
+/// 確定値が無い文書保存から Workbench を新規作成しない。
+pub(crate) fn document_save_view(
+    confirmed: Option<&VersionedViewState>,
+    workspace: SharedWorkspaceView,
+) -> Option<ConversationViewState> {
+    let view = confirmed?.view.as_ref()?;
+    Some(ConversationViewState {
+        layout: view.layout.clone(),
+        show_panel_controls: view.show_panel_controls,
+        workbench: view.workbench.clone(),
+        workspace: Some(workspace),
+    })
+}
+
+/// 明示的な表示変更で送る view。渡された構造を `for_shared_workbench` で整え、
+/// 共有先へアクティブタブを漏らさないようにしてから現在の共有文書状態を合成する。
+pub(crate) fn explicit_view(
+    view: &ConversationViewState,
+    workspace: SharedWorkspaceView,
+) -> ConversationViewState {
+    let mut shared = view.clone().for_shared_workbench();
+    shared.workspace = Some(workspace);
+    shared
+}
+
+/// 送る値が Host の確定値と同一か。同一なら送信して revision を進めない。
+pub(crate) fn is_confirmed(
+    confirmed: Option<&VersionedViewState>,
+    view: &ConversationViewState,
+) -> bool {
+    confirmed.and_then(|state| state.view.as_ref()) == Some(view)
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum WorkbenchSyncResult {
     Updated(VersionedViewState),
@@ -123,6 +160,27 @@ impl WorkbenchSync {
         let workspace = self.workspace.as_ref().ok_or("Workspace??????????")?;
         let snapshot = self.connection.get(workspace)?;
         self.replica.refresh(snapshot)
+    }
+
+    /// 文書保存で送る view。構造の正本はこの同期状態が持つ確定値（#418）。
+    pub fn document_save_view(
+        &self,
+        workspace: SharedWorkspaceView,
+    ) -> Option<ConversationViewState> {
+        document_save_view(self.confirmed(), workspace)
+    }
+
+    /// 明示的な表示変更で送る view。
+    pub fn explicit_view(
+        view: &ConversationViewState,
+        workspace: SharedWorkspaceView,
+    ) -> ConversationViewState {
+        explicit_view(view, workspace)
+    }
+
+    /// 送る値が確定値と同一か。同一なら revision を進めない。
+    pub fn is_confirmed(&self, view: &ConversationViewState) -> bool {
+        is_confirmed(self.confirmed(), view)
     }
 
     /// 新しい接続で正本を確認し、未確定値を保持してから接続を交換する。
@@ -185,8 +243,8 @@ mod tests {
     use std::sync::Mutex;
     use std::time::Duration;
     use workbench::{
-        TabRef, WorkbenchSubscription, WorkbenchUpdate, ZoneLayoutViewState, ZonePanelViewState,
-        ZoneViewState,
+        SharedWorkspaceView, TabRef, WorkbenchSubscription, WorkbenchUpdate, ZoneLayoutViewState,
+        ZonePanelViewState, ZoneViewState,
     };
 
     fn tabs_view(tabs: &[&str]) -> ConversationViewState {
@@ -419,6 +477,112 @@ mod tests {
         let accepted = local.accept_remote().unwrap();
         assert_eq!(tab_ids(accepted.view.as_ref().unwrap()), ["doc-b", "doc-c"]);
         assert!(local.pending().is_none());
+    }
+
+    fn shared_workspace(workspace: &WorkspaceId) -> SharedWorkspaceView {
+        SharedWorkspaceView {
+            workspace_id: workspace.clone(),
+            open_documents: Vec::new(),
+            active_path: None,
+            active_document_id: None,
+        }
+    }
+
+    /// #418 の回帰テスト: Desktop が後から共有したレイアウトを、Web の文書保存が巻き戻さない。
+    #[test]
+    fn document_save_keeps_the_confirmed_layout_after_another_client_changes_it() {
+        let store = Arc::new(Store::default());
+        let workspace = WorkspaceId::new("workspace");
+        let mut desktop = WorkbenchSync::new(store.clone());
+        let mut web = WorkbenchSync::new(store.clone());
+        desktop.open(workspace.clone()).unwrap();
+        web.open(workspace.clone()).unwrap();
+
+        // Web が起動時に読んだレイアウト A と、Desktop が後から共有したレイアウト B。
+        let layout_a = tabs_view(&["web"]);
+        assert!(matches!(
+            desktop.save(tabs_view(&["desktop"])).unwrap(),
+            WorkbenchSyncResult::Updated(_)
+        ));
+        let confirmed = web
+            .refresh()
+            .unwrap()
+            .expect("Desktop の変更を取得できません");
+        assert_eq!(tab_ids(confirmed.view.as_ref().unwrap()), ["desktop"]);
+
+        // 文書保存は確定値 B の構造を使い、Web の A を送らない。
+        let outgoing = web
+            .document_save_view(shared_workspace(&workspace))
+            .expect("確定値があるのに文書保存の view を作れません");
+        assert_eq!(tab_ids(&outgoing), ["desktop"]);
+        assert_ne!(tab_ids(&outgoing), tab_ids(&layout_a));
+
+        // 実際に書き込んでも Host のレイアウトは B のまま。
+        assert!(matches!(
+            web.save(outgoing).unwrap(),
+            WorkbenchSyncResult::Updated(_)
+        ));
+        let host = store.state.lock().unwrap().clone();
+        assert_eq!(
+            tab_ids(host.view.as_ref().unwrap()),
+            ["desktop"],
+            "文書保存で Desktop のレイアウトを巻き戻しました"
+        );
+    }
+
+    /// パネル操作などの明示的な表示変更だけが Web の構造を送る。
+    #[test]
+    fn explicit_publish_sends_the_web_layout() {
+        let store = Arc::new(Store::default());
+        let workspace = WorkspaceId::new("workspace");
+        let mut desktop = WorkbenchSync::new(store.clone());
+        let mut web = WorkbenchSync::new(store.clone());
+        desktop.open(workspace.clone()).unwrap();
+        web.open(workspace.clone()).unwrap();
+
+        let layout_a = tabs_view(&["web"]);
+        assert!(matches!(
+            desktop.save(tabs_view(&["desktop"])).unwrap(),
+            WorkbenchSyncResult::Updated(_)
+        ));
+        web.refresh()
+            .unwrap()
+            .expect("Desktop の変更を取得できません");
+
+        let outgoing = WorkbenchSync::explicit_view(&layout_a, shared_workspace(&workspace));
+        assert_eq!(tab_ids(&outgoing), ["web"]);
+        assert!(!web.is_confirmed(&outgoing));
+
+        assert!(matches!(
+            web.save(outgoing).unwrap(),
+            WorkbenchSyncResult::Updated(_)
+        ));
+        let host = store.state.lock().unwrap().clone();
+        assert_eq!(tab_ids(host.view.as_ref().unwrap()), ["web"]);
+
+        // 同じ表示の再送は確定値と一致するため、revision を進めない。
+        let repeated = WorkbenchSync::explicit_view(&layout_a, shared_workspace(&workspace));
+        assert!(web.is_confirmed(&repeated));
+    }
+
+    #[test]
+    fn document_save_does_not_create_a_workbench_without_a_confirmed_value() {
+        let workspace = WorkspaceId::new("workspace");
+        assert!(
+            document_save_view(None, shared_workspace(&workspace)).is_none(),
+            "Host 未確定の文書保存から Workbench を作りました"
+        );
+        assert!(
+            document_save_view(
+                Some(&VersionedViewState {
+                    revision: 0,
+                    view: None,
+                }),
+                shared_workspace(&workspace),
+            )
+            .is_none(),
+            "表示値を持たない確定値から Workbench を作りました"
+        );
     }
 
     #[derive(Default)]
