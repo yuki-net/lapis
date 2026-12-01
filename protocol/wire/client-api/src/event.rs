@@ -58,9 +58,11 @@ pub enum EventBody {
     /// 拡張が発行した汎用イベント。
     ///
     /// payload は不透明な JSON で、Workspace を購読する全 Session へそのまま配信する。
-    /// capability による内容の絞り込みは行わない（サイズ上限のみ）。
+    /// 内容は原則 capability で絞り込まない（サイズ上限のみ）。Git 拡張の event だけは
+    /// `workspace.git.read` を持たない Session に内容を伏せる。
     #[serde(rename = "extension.event")]
     ExtensionEvent {
+        workspace_id: WorkspaceId,
         extension_id: String,
         topic: String,
         payload: ExtensionEventPayload,
@@ -74,6 +76,7 @@ mod tests {
 
     fn extension_event(payload: serde_json::Value) -> EventBody {
         EventBody::ExtensionEvent {
+            workspace_id: WorkspaceId::try_new("workspace-1").unwrap(),
             extension_id: "dev.example.git".to_owned(),
             topic: "status.changed".to_owned(),
             payload: ExtensionEventPayload::try_new(payload).unwrap(),

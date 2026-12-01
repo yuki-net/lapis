@@ -22,7 +22,7 @@ impl git_state::GitHost for TestGitHost {
             .dispatch_extension(
                 workspace,
                 client_api::HostExtensionDispatchRequest {
-                    id: "lapis.git".to_owned(),
+                    id: git_state::GIT_EXTENSION_ID.to_owned(),
                     operation: operation.to_owned(),
                     payload,
                 },
@@ -66,7 +66,7 @@ impl git_state::GitEventStream for TestGitEvents {
 pub fn git_session(host: &BackendHost) -> git_state::GitSession {
     let client: host::BackendClient = host.clone().into();
     git_state::GitSession::new(Arc::new(git_state::ExtensionGit::new(
-        "lapis.git",
+        git_state::GIT_EXTENSION_ID,
         Arc::new(TestGitHost { client }),
     )))
 }

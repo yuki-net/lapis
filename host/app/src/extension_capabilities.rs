@@ -10,6 +10,13 @@ pub(crate) const CAPABILITY_VERSION: &str = "1.0.0";
 pub(crate) const READ_CAPABILITY: &str = "workspace.git.read";
 pub(crate) const WRITE_CAPABILITY: &str = "workspace.git.write";
 
+/// Git 拡張の package identity。Host と Client が同じ拡張を指すために固定する。
+pub(crate) const GIT_EXTENSION_ID: &str = "lapis.git";
+
+/// worktree の path 解決と破棄の操作名。破棄前の使用中チェックに使う。
+pub(crate) const WORKTREE_OPERATION: &str = "git.v1.worktree";
+pub(crate) const DISCARD_WORKTREE_OPERATION: &str = "git.v1.discard_worktree";
+
 /// dispatch 操作が必要とする能力。読み取りと書き込みを分ける。
 pub(crate) fn required_capability(operation: &str) -> Option<&'static str> {
     match operation {

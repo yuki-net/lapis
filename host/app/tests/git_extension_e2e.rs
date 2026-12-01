@@ -163,6 +163,43 @@ fn approve(host: &BackendHost, capability: &str) {
     .unwrap();
 }
 
+/// 署名済み git 拡張を導入し、起動して active になるまで待つ Host を作る。
+fn installed_git_host(dll: &Path) -> (tempfile::TempDir, BackendHost) {
+    let image = std::fs::read(dll).unwrap();
+    assert!(
+        image.len() <= 8 * 1024 * 1024,
+        "native image が上限を超える"
+    );
+    let state = tempfile::tempdir().unwrap();
+    let key = SigningKey::from_bytes(&[42; 32]);
+    let extensions_dir = state.path().join("extensions");
+    std::fs::create_dir_all(&extensions_dir).unwrap();
+    std::fs::write(
+        extensions_dir.join("trusted-keys.json"),
+        serde_json::to_vec(&serde_json::json!({
+            "schema": 1,
+            "keys": { TEST_KEY_ID: STANDARD.encode(key.verifying_key().to_bytes()) },
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let package = write_git_package(state.path(), &image, &key);
+    let installer =
+        BackendHost::start_development_with_state_directory(state.path().to_owned()).unwrap();
+    let outcome = installer.install_extension(&package, true).unwrap();
+    assert!(outcome.is_installed(), "install outcome: {outcome:?}");
+    drop(installer);
+    let host =
+        BackendHost::start_development_with_state_directory(state.path().to_owned()).unwrap();
+    wait_for_git_extension(&host);
+    assert!(
+        host.extension_startup_errors().is_empty(),
+        "{:?}",
+        host.extension_startup_errors()
+    );
+    (state, host)
+}
+
 #[test]
 fn host_runs_git_extension_and_delivers_generic_events() {
     let Some((dll, _worker)) = fixture() else {
@@ -189,36 +226,8 @@ fn host_runs_git_extension_and_delivers_generic_events() {
     git(&repo, &["commit", "-q", "-m", "initial"]);
     let repo = repo.canonicalize().unwrap();
 
-    // Host の state directory。テスト用の信頼鍵を登録してから package を署名・導入する。
-    let state = tempfile::tempdir().unwrap();
-    let key = SigningKey::from_bytes(&[42; 32]);
-    let extensions_dir = state.path().join("extensions");
-    std::fs::create_dir_all(&extensions_dir).unwrap();
-    std::fs::write(
-        extensions_dir.join("trusted-keys.json"),
-        serde_json::to_vec(&serde_json::json!({
-            "schema": 1,
-            "keys": { TEST_KEY_ID: STANDARD.encode(key.verifying_key().to_bytes()) },
-        }))
-        .unwrap(),
-    )
-    .unwrap();
-    let package = write_git_package(state.path(), &image, &key);
-    let installer =
-        BackendHost::start_development_with_state_directory(state.path().to_owned()).unwrap();
-    let outcome = installer.install_extension(&package, true).unwrap();
-    assert!(outcome.is_installed(), "install outcome: {outcome:?}");
-    drop(installer);
-
     // 再起動で git 拡張が native 拡張として起動する。
-    let host =
-        BackendHost::start_development_with_state_directory(state.path().to_owned()).unwrap();
-    wait_for_git_extension(&host);
-    assert!(
-        host.extension_startup_errors().is_empty(),
-        "{:?}",
-        host.extension_startup_errors()
-    );
+    let (_state, host) = installed_git_host(&dll);
 
     let client = host.connect(&repo).unwrap();
     let workspace = client.workspace_id().clone();
@@ -262,6 +271,28 @@ fn host_runs_git_extension_and_delivers_generic_events() {
     assert_eq!(status["files"].as_array().unwrap().len(), 0);
     let head = status["head"].as_str().unwrap().to_owned();
 
+    // Client が payload に root / workspace_id を偽装しても、Host は Session の
+    // Workspace の値で上書きする。
+    let other = repo_dir.path().join("other");
+    std::fs::create_dir_all(&other).unwrap();
+    git(&other, &["init", "-q", "-b", "other"]);
+    git(&other, &["config", "user.email", "lapis@example.invalid"]);
+    git(&other, &["config", "user.name", "Lapis Test"]);
+    std::fs::write(other.join("secret.txt"), "secret\n").unwrap();
+    git(&other, &["add", "secret.txt"]);
+    git(&other, &["commit", "-q", "-m", "other"]);
+    let spoof = call(
+        "git.v1.status",
+        json!({
+            "repository_id": "root",
+            "root": other.canonicalize().unwrap().to_string_lossy(),
+            "workspace_id": "forged",
+        }),
+    )
+    .unwrap();
+    assert_eq!(spoof["snapshot"]["branch"], "main");
+    assert_eq!(spoof["snapshot"]["workspace_id"], workspace.as_str());
+
     let mut saw_status_event = false;
     let deadline = Instant::now() + Duration::from_secs(15);
     while !saw_status_event {
@@ -272,6 +303,7 @@ fn host_runs_git_extension_and_delivers_generic_events() {
             extension_id,
             topic,
             payload,
+            ..
         } = event.body
             && extension_id == "lapis.git"
             && topic == "git.status_changed"
@@ -311,6 +343,7 @@ fn host_runs_git_extension_and_delivers_generic_events() {
             extension_id,
             topic,
             payload,
+            ..
         } = event.body
             && extension_id == "lapis.git"
             && topic == "git.status_changed"
@@ -328,4 +361,53 @@ fn host_runs_git_extension_and_delivers_generic_events() {
         }
     }
     let _ = workspace;
+}
+
+#[test]
+fn discard_worktree_needs_only_write_capability() {
+    let Some((dll, _worker)) = fixture() else {
+        eprintln!(
+            "skip: LAPIS_GIT_EXTENSION_DLL / LAPIS_DEV_EXTENSION_HOST が無いため実 git を実行しない"
+        );
+        return;
+    };
+    let directory = tempfile::tempdir().unwrap();
+    let repo = directory.path().join("repo");
+    std::fs::create_dir_all(&repo).unwrap();
+    git(&repo, &["init", "-q", "-b", "main"]);
+    git(&repo, &["config", "user.email", "lapis@example.invalid"]);
+    git(&repo, &["config", "user.name", "Lapis Test"]);
+    std::fs::write(repo.join("note.txt"), "base\n").unwrap();
+    git(&repo, &["add", "note.txt"]);
+    git(&repo, &["commit", "-q", "-m", "initial"]);
+    let repo = repo.canonicalize().unwrap();
+
+    let (_state, host) = installed_git_host(&dll);
+    // write だけを承認する。破棄前の path 解決は Host 内部で行うため read は不要。
+    approve(&host, "workspace.git.write");
+    let client = host.connect(&repo).unwrap();
+    let workspace = client.workspace_id().clone();
+    let backend: host::BackendClient = host.clone().into();
+    let dispatch = |operation: &str, payload: Value| {
+        backend.dispatch_extension(
+            workspace.clone(),
+            HostExtensionDispatchRequest {
+                id: "lapis.git".to_owned(),
+                operation: operation.to_owned(),
+                payload: payload.to_string(),
+            },
+        )
+    };
+    let created = dispatch("git.v1.create_worktree", json!({})).unwrap();
+    let created: Value = serde_json::from_str(&created.result).unwrap();
+    let worktree_id = created["worktree"]["task_id"].as_str().unwrap().to_owned();
+
+    assert!(
+        dispatch(
+            "git.v1.discard_worktree",
+            json!({ "worktree_id": worktree_id })
+        )
+        .is_ok(),
+        "workspace.git.write だけで worktree を破棄できる"
+    );
 }

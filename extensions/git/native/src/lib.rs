@@ -11,6 +11,7 @@
 //!
 //! ABI v1 の message は 64 KiB までなので、巨大な status / diff は応答できない（既知の上限）。
 
+mod dispatch;
 mod host;
 mod ops;
 mod state;
@@ -19,7 +20,6 @@ use extension_native_api::{
     ABI_VERSION, ByteView, ExtensionApiV1, HostApiV1, MAX_MESSAGE_BYTES, OwnedBytes, STATUS_ERROR,
     STATUS_OK,
 };
-use serde_json::Value;
 use std::{
     ffi::c_void,
     panic::{AssertUnwindSafe, catch_unwind},
@@ -31,15 +31,6 @@ use state::ExtensionState;
 /// 拡張のインスタンス。activate で作り、deactivate で捨てる。
 struct GitExtension {
     state: ExtensionState,
-}
-
-impl GitExtension {
-    fn dispatch(&mut self, operation: &str, payload: &str) -> Result<String, String> {
-        let payload: Value =
-            serde_json::from_str(payload).map_err(|_| "invalid payload".to_owned())?;
-        let result = ops::handle(&mut self.state, operation, &payload)?;
-        serde_json::to_string(&result).map_err(|error| error.to_string())
-    }
 }
 
 // ABI の呼び出し元は有効な領域を渡す。長さと null の組み合わせは境界で検証する。
@@ -132,12 +123,15 @@ unsafe extern "C" fn dispatch(
     boundary(out, || {
         let logic = unsafe { instance.cast::<GitExtension>().as_mut() }
             .ok_or("invalid extension instance")?;
-        // session / workspace も ABI 境界の検証を通す（内容は契約が検証する）。
+        // session / workspace も ABI 境界の検証を通す。workspace は git.v1.* の
+        // payload に書かれた値より優先する。
         let _ = unsafe { read_view(&session)? };
-        let _ = unsafe { read_view(&workspace)? };
-        logic.dispatch(unsafe { read_view(&operation)? }, unsafe {
-            read_view(&payload)?
-        })
+        let workspace = unsafe { read_view(&workspace)? };
+        logic.dispatch(
+            unsafe { read_view(&operation)? },
+            unsafe { read_view(&payload)? },
+            workspace,
+        )
     })
 }
 
@@ -174,7 +168,7 @@ pub extern "C" fn lapis_extension_v1() -> *const ExtensionApiV1 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     unsafe extern "C" fn host_call(
         context: *mut c_void,
@@ -356,6 +350,20 @@ mod tests {
             json!([{"id": "root", "path": null}])
         );
 
+        // payload の workspace_id を偽装しても、ABI context の workspace が使われる。
+        let (status, body) = dispatch(
+            "git.v1.status",
+            &json!({
+                "workspace_id": "forged",
+                "root": root_text,
+                "repository_id": "root",
+            })
+            .to_string(),
+        );
+        assert_eq!(status, STATUS_OK, "{body}");
+        let result: Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(result["snapshot"]["workspace_id"], "workspace-1");
+
         // workspace_event 通知で再計算される。
         let (status, body) = dispatch(
             "lapis.system.workspace_event",
@@ -366,6 +374,115 @@ mod tests {
         assert_eq!(
             unsafe { api.deactivate.unwrap()(instance, &mut out) },
             STATUS_OK
+        );
+    }
+
+    #[test]
+    fn relative_paths_are_confined_to_the_workspace_root() {
+        let directory = tempfile::tempdir().unwrap();
+        let repo = directory.path().join("repo");
+        let outside = directory.path().join("outside");
+        std::fs::create_dir_all(repo.join("sub")).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+        let git = |args: &[&str]| {
+            let status = std::process::Command::new("git")
+                .arg("-C")
+                .arg(&repo)
+                .args(args)
+                .env("GIT_CONFIG_GLOBAL", "/dev/null")
+                .env("GIT_CONFIG_SYSTEM", "/dev/null")
+                .status()
+                .unwrap();
+            assert!(status.success(), "git {args:?}");
+        };
+        git(&["init", "-q", "-b", "main"]);
+        git(&["config", "user.email", "lapis@example.invalid"]);
+        git(&["config", "user.name", "Lapis Test"]);
+        std::fs::write(repo.join("note.txt"), "base\n").unwrap();
+        git(&["add", "note.txt"]);
+        git(&["commit", "-q", "-m", "initial"]);
+
+        let mut calls = Vec::new();
+        let host = host_api(&mut calls);
+        let api = unsafe { &*lapis_extension_v1() };
+        let mut instance = std::ptr::null_mut();
+        let mut out = OwnedBytes::EMPTY;
+        assert_eq!(
+            unsafe { api.activate.unwrap()(&host, &mut instance, &mut out) },
+            STATUS_OK
+        );
+        let root = repo.canonicalize().unwrap();
+        let root_text = root.to_string_lossy().replace('\\', "/");
+        let mut dispatch = |operation: &str, payload: Value| {
+            let result = unsafe {
+                api.dispatch.unwrap()(
+                    instance,
+                    ByteView::from_bytes(operation.as_bytes()),
+                    ByteView::from_bytes(payload.to_string().as_bytes()),
+                    ByteView::from_bytes(b"session"),
+                    ByteView::from_bytes(b"workspace-1"),
+                    &mut out,
+                )
+            };
+            (result, unsafe { take(out) })
+        };
+
+        // Workspace 内の相対 directory は解決できる。
+        let (status, body) = dispatch(
+            "git.v1.status",
+            json!({"workspace_id": "workspace-1", "root": root_text, "repository_id": "path:sub"}),
+        );
+        assert_eq!(status, STATUS_OK, "{body}");
+
+        // `..`・絶対 path・backslash 区切りは Workspace 外として拒否する。
+        for repository_id in [
+            "path:../outside",
+            "path:/absolute",
+            "path:C:/outside",
+            "path:sub\\child",
+        ] {
+            let (status, body) = dispatch(
+                "git.v1.status",
+                json!({"workspace_id": "workspace-1", "root": root_text, "repository_id": repository_id}),
+            );
+            assert_eq!(status, STATUS_ERROR, "{repository_id}: {body}");
+        }
+        for path in ["../outside/note.txt", "/absolute/note.txt", "sub\\child"] {
+            let (status, body) = dispatch(
+                "git.v1.diff",
+                json!({"workspace_id": "workspace-1", "root": root_text, "path": path}),
+            );
+            assert_eq!(status, STATUS_ERROR, "{path}: {body}");
+        }
+        // root が相対なら拒否する。
+        let (status, body) = dispatch(
+            "git.v1.status",
+            json!({"workspace_id": "workspace-1", "root": "repo"}),
+        );
+        assert_eq!(status, STATUS_ERROR, "{body}");
+
+        assert_eq!(
+            unsafe { api.deactivate.unwrap()(instance, &mut out) },
+            STATUS_OK
+        );
+    }
+
+    #[test]
+    fn absolute_file_paths_in_status_are_rejected() {
+        let status = git::RepositoryStatus {
+            root: std::path::PathBuf::from("/repo"),
+            branch: "main".into(),
+            head: "abc".into(),
+            files: vec![git::ChangedFile {
+                path: std::path::PathBuf::from("/outside/secret.txt"),
+                old_path: None,
+                kind: git::ChangeKind::Modified,
+                staged: false,
+            }],
+        };
+        assert!(
+            crate::state::project_status(&status, "workspace-1", None).is_err(),
+            "absolute file path must not reach the wire"
         );
     }
 }

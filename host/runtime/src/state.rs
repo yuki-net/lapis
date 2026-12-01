@@ -102,6 +102,7 @@ impl WorkspaceRegistration {
 }
 
 pub struct BackendState {
+    removing_worktrees: HashSet<PathBuf>,
     resources: Arc<crate::ResourceGuard>,
     active_operations: HashMap<WorkspaceId, usize>,
     workspaces: HashMap<WorkspaceId, WorkspaceState>,
@@ -180,6 +181,59 @@ impl BackendState {
     pub fn resource_guard(&self) -> Arc<crate::ResourceGuard> {
         Arc::clone(&self.resources)
     }
+    /// Worktree の削除を予約する。使用中なら拒否し、`release_worktree_removal` で解く。
+    pub(crate) fn reserve_worktree_removal(
+        &mut self,
+        root: PathBuf,
+    ) -> Result<(), BackendStateError> {
+        if self
+            .removing_worktrees
+            .iter()
+            .any(|other| root.starts_with(other) || other.starts_with(&root))
+        {
+            return Err(BackendStateError::Operation("Worktreeを削除中です".into()));
+        }
+        for (id, workspace) in &self.workspaces {
+            let within = workspace.resolver.root().starts_with(&root);
+            if workspace.documents.values().any(|document| {
+                (within
+                    || document
+                        .document
+                        .path()
+                        .is_some_and(|path| path.starts_with(&root)))
+                    && (document.document.is_dirty() || !document.attached_sessions.is_empty())
+            }) || within
+                && (self
+                    .connected_sessions
+                    .values()
+                    .any(|connected| connected == id)
+                    || self.active_operations.get(id).copied().unwrap_or(0) != 0)
+            {
+                return Err(BackendStateError::Operation("Worktreeが使用中です。文書の未保存変更を保存・退避し、Terminalを終了して作業環境を切り替えてください".into()));
+            }
+        }
+        self.resources
+            .reserve(&root)
+            .map_err(BackendStateError::Operation)?;
+        self.removing_worktrees.insert(root);
+        Ok(())
+    }
+
+    pub(crate) fn release_worktree_removal(&mut self, root: &std::path::Path) {
+        self.removing_worktrees.remove(root);
+        self.resources.release(root);
+    }
+
+    fn require_available_workspace(&self, id: &WorkspaceId) -> Result<(), BackendStateError> {
+        if self.workspaces.get(id).is_some_and(|workspace| {
+            self.removing_worktrees
+                .iter()
+                .any(|root| workspace.resolver.root().starts_with(root))
+        }) {
+            return Err(BackendStateError::Operation("Worktreeを削除中です".into()));
+        }
+        Ok(())
+    }
 
     pub(crate) fn prepare_workspace_operation(
         &mut self,
@@ -188,6 +242,7 @@ impl BackendState {
     ) -> Result<PreparedWorkspaceOperation, BackendStateError> {
         self.require_workspace(session, &request.workspace_id)?;
         self.require_connected(session)?;
+        self.require_available_workspace(&session.workspace_id)?;
         let workspace = self
             .workspaces
             .get(&session.workspace_id)
@@ -256,6 +311,8 @@ impl BackendState {
         if source == destination {
             return Err(BackendStateError::WorkspaceDenied);
         }
+        self.require_available_workspace(&source)?;
+        self.require_available_workspace(&destination)?;
         let source_workspace = self
             .workspaces
             .get(&source)
@@ -325,6 +382,13 @@ impl BackendState {
             return Err(BackendStateError::DuplicateWorkspace);
         }
         let workspace = WorkspaceState::new(registration)?;
+        if self
+            .removing_worktrees
+            .iter()
+            .any(|root| workspace.resolver.root().starts_with(root))
+        {
+            return Err(BackendStateError::Operation("Worktreeを削除中です".into()));
+        }
         self.workspaces.insert(workspace_id, workspace);
         Ok(())
     }
@@ -346,6 +410,7 @@ impl BackendState {
             }
         }
         Ok(Self {
+            removing_worktrees: HashSet::new(),
             resources: Arc::new(crate::ResourceGuard::default()),
             active_operations: HashMap::new(),
             workspaces,
@@ -396,11 +461,13 @@ impl BackendState {
         if topic.is_empty() || topic.len() > MAX_EXTENSION_TOPIC_BYTES {
             return Err(BackendStateError::InvalidExtensionEvent);
         }
+        self.require_available_workspace(workspace_id)?;
         let workspace = self
             .workspaces
             .get_mut(workspace_id)
             .ok_or(BackendStateError::WorkspaceNotFound)?;
         let event = workspace.publish(EventBody::ExtensionEvent {
+            workspace_id: workspace_id.clone(),
             extension_id: extension_id.to_owned(),
             topic: topic.to_owned(),
             payload,
@@ -418,6 +485,7 @@ impl BackendState {
         if !self.extension_publishers.contains(extension_id) {
             return Err(BackendStateError::UnknownExtension);
         }
+        self.require_available_workspace(workspace_id)?;
         let workspace = self
             .workspaces
             .get(workspace_id)
@@ -478,6 +546,7 @@ impl BackendState {
         session: &BackendSession,
         request: RequestBody,
     ) -> Result<(ResponseBody, Vec<PublishedEvent>), BackendStateError> {
+        self.require_available_workspace(&session.workspace_id)?;
         match request {
             RequestBody::WorkbenchGet(request) => {
                 self.require_workspace(session, &request.workspace_id)?;

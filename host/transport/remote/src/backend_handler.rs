@@ -50,6 +50,9 @@ impl RemoteRequestHandler for BackendRemoteHandler {
         let session = BackendSession::new(grant.session_id().clone(), session_workspace)
             .with_user_workspace_listing(may_switch);
         let opens_workspace = matches!(&request.body, RequestBody::WorkspaceConnect(_));
+        let can_read_git = grant.capabilities().contains(
+            &client_api::CapabilityId::try_new("workspace.git.read").expect("valid capability"),
+        );
         // view state 共有の購読と同じく、読取りには workspace.sync を要求する。
         let can_read_view = grant.capabilities().contains(
             &client_api::CapabilityId::try_new(client_api::capability::WORKSPACE_SYNC)
@@ -62,6 +65,7 @@ impl RemoteRequestHandler for BackendRemoteHandler {
                 (
                     Arc::new(TokioEventSink {
                         sender,
+                        can_read_git,
                         can_read_view,
                     }) as Arc<dyn BackendEventSink>,
                     receiver,
@@ -116,11 +120,26 @@ impl RemoteRequestHandler for BackendRemoteHandler {
 
 struct TokioEventSink {
     sender: tokio::sync::mpsc::Sender<EventEnvelope>,
+    can_read_git: bool,
     can_read_view: bool,
 }
 
 impl BackendEventSink for TokioEventSink {
     fn try_send(&self, mut event: EventEnvelope) -> bool {
+        // 拡張イベントは汎用だが、Git 拡張の内容は workspace.git.read の承認が
+        // ある Session にだけ渡す。連番は保ったまま内容だけを伏せる。
+        if !self.can_read_git
+            && let client_api::EventBody::ExtensionEvent {
+                workspace_id,
+                extension_id,
+                ..
+            } = &event.body
+            && extension_id == "lapis.git"
+        {
+            event.body = client_api::EventBody::WorkspaceChanged {
+                workspace_id: workspace_id.clone(),
+            };
+        }
         // 配信自体を止めると event 連番が欠番になり Client が切断するため、
         // 権限が無い Session にも連番を保ったまま内容だけを伏せた event を送る。
         if !self.can_read_view
@@ -282,6 +301,35 @@ mod tests {
     }
 
     #[test]
+    fn git_extension_events_are_redacted_without_git_read_capability() {
+        let (sender, mut receiver) = tokio::sync::mpsc::channel(1);
+        let workspace_id = WorkspaceId::try_new("workspace").unwrap();
+        let event = EventEnvelope {
+            event_sequence: client_api::EventSequence::new(7),
+            body: EventBody::ExtensionEvent {
+                workspace_id: workspace_id.clone(),
+                extension_id: "lapis.git".into(),
+                topic: "git.status_changed".into(),
+                payload: client_api::ExtensionEventPayload::try_new(
+                    serde_json::json!({"branch": "secret"}),
+                )
+                .unwrap(),
+            },
+        };
+        let sink = TokioEventSink {
+            sender,
+            can_read_git: false,
+            can_read_view: true,
+        };
+        assert!(sink.try_send(event));
+        let received = receiver.try_recv().unwrap();
+        assert_eq!(received.event_sequence.value(), 7);
+        assert!(
+            matches!(received.body, EventBody::WorkspaceChanged { workspace_id: id } if id == workspace_id)
+        );
+    }
+
+    #[test]
     fn view_events_are_redacted_without_workspace_sync_capability() {
         let (sender, mut receiver) = tokio::sync::mpsc::channel(2);
         let workspace_id = WorkspaceId::try_new("workspace").unwrap();
@@ -296,6 +344,7 @@ mod tests {
 
         let redacting = TokioEventSink {
             sender: sender.clone(),
+            can_read_git: true,
             can_read_view: false,
         };
         assert!(redacting.try_send(event.clone()));
@@ -315,6 +364,7 @@ mod tests {
 
         let passing = TokioEventSink {
             sender,
+            can_read_git: true,
             can_read_view: true,
         };
         assert!(passing.try_send(event));

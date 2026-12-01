@@ -6,6 +6,8 @@ mod backend_handler;
 mod clock;
 mod credential;
 mod desktop_oidc;
+#[cfg(test)]
+mod git_event_tests;
 mod handler;
 mod limits;
 mod oidc;

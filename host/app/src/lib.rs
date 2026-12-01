@@ -20,6 +20,7 @@ mod extension_events;
 mod extension_pty;
 mod extension_routes;
 mod extensions;
+mod extensions_identity;
 mod features;
 mod host_terminals;
 mod session_view;
@@ -40,6 +41,9 @@ pub fn supported_capabilities() -> client_api::CapabilitySet {
             FILES_WRITE,
             DOCUMENTS_READ,
             DOCUMENTS_WRITE,
+            // 拡張イベントの配信可否（redaction）と Git 操作の承認を判断する wire capability。
+            crate::extension_capabilities::READ_CAPABILITY,
+            crate::extension_capabilities::WRITE_CAPABILITY,
             "workspace.process.read",
             "workspace.process.control",
             "workspace.terminal",
@@ -97,57 +101,6 @@ pub(crate) struct HostInner {
 }
 
 impl HostInner {
-    /// 呼び出し元の認可は transport が行う。実行中の契約宣言を必ず確認する。
-    pub(crate) fn dispatch_extension(
-        &self,
-        request: &client_api::HostExtensionDispatchRequest,
-        session: &client_api::SessionId,
-        workspace: &client_api::WorkspaceId,
-    ) -> Result<client_api::HostExtensionDispatchResponse, String> {
-        if request
-            .operation
-            .starts_with(extension_runtime::SYSTEM_OPERATION_PREFIX)
-        {
-            return Err("reserved extension operation".into());
-        }
-        if !self.extensions.declares_dispatch(&request.id)? {
-            return Err("拡張が dispatch 契約を宣言していません".into());
-        }
-        // git 拡張への git.v1.* 操作は拡張単位の能力承認を要する (#446 part 3)。
-        // 承認済みの書き込み操作だけを「承認済みコマンド実行」として扱う。
-        if let Some(capability) =
-            crate::extension_capabilities::required_capability(&request.operation)
-            && !self
-                .extensions
-                .operation_capability_granted(&request.id, capability)?
-        {
-            return Err(serde_json::json!({
-                "kind": "forbidden",
-                "message": format!("{capability} is not approved for {}", request.id),
-            })
-            .to_string());
-        }
-        let host = self
-            .extension_host
-            .as_ref()
-            .ok_or("拡張ホストが停止しています")?;
-        let context = extension_runtime::InvocationContext {
-            session: session.as_str().to_owned(),
-            workspace: workspace.as_str().to_owned(),
-        };
-        let result = host.dispatch_with_context(
-            &request.id,
-            &request.operation,
-            &request.payload,
-            &context,
-        )?;
-        Ok(client_api::HostExtensionDispatchResponse {
-            id: request.id.clone(),
-            operation: request.operation.clone(),
-            result,
-        })
-    }
-
     /// パスから永続 ID を得る。state directory が無い場合はパスから導出する。
     fn workspace_id(&self, root: &Path) -> Result<WorkspaceId, BackendServiceError> {
         let Some(store) = &self.store else {
@@ -291,7 +244,9 @@ impl BackendHost {
         }
         // 拡張イベントの発行を許すのは、起動時に検証した導入済み・有効化済みの拡張だけ。
         state.set_extension_publishers(extension_runtime_ids.iter().cloned());
-        let git_extension = extensions.git_extension_id();
+        let git_extension = extensions.git_extension_id().map_err(|message| {
+            BackendServiceError::State(backend_state::BackendStateError::Operation(message))
+        })?;
         let service = BackendService::start(state)?;
         // 拡張プロセスからの broker 呼び出しを受ける handler。監視通知の送信 queue は
         // supervisor 起動後に確定するため、slot 経由で hub へ渡す。
@@ -406,8 +361,7 @@ impl BackendHost {
         session: &client_api::SessionId,
         workspace: &client_api::WorkspaceId,
     ) -> Result<client_api::HostExtensionDispatchResponse, String> {
-        let request = self.workspace_dispatch_request(request, workspace);
-        self.inner.dispatch_extension(&request, session, workspace)
+        self.inner.dispatch_extension(request, session, workspace)
     }
 
     fn extension_session_disconnected(
