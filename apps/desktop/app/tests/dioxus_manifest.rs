@@ -1,22 +1,10 @@
-//! dx（Hot Reload）が読む `Dioxus.toml` の表示名とアイコンが解決できることを保証する。
+//! dx（Hot Reload）が読む `Dioxus.toml` のアイコンが解決できることを保証する。
+//!
+//! 表示名の一致は `protocol/types/app-identity` の
+//! `dioxus_manifest_uses_the_desktop_display_name` が正本として検証する。
+//! 同じ assert をここへ置くと、片方だけ直したときに drift する。
 
 const MANIFEST: &str = include_str!("../Dioxus.toml");
-
-#[test]
-fn dioxus_manifest_uses_the_desktop_display_name() {
-    assert!(
-        MANIFEST
-            .lines()
-            .any(|line| line.trim() == "name = \"Lapis\""),
-        "Dioxus.toml の application.name が Desktop の表示名と一致しない"
-    );
-    assert!(
-        MANIFEST
-            .lines()
-            .any(|line| line.trim() == "short_description = \"Lapis\""),
-        "Dioxus.toml の bundle.short_description が Desktop の表示名と一致しない"
-    );
-}
 
 #[test]
 fn dioxus_manifest_icons_resolve_from_the_crate_directory() {

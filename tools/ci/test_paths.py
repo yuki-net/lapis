@@ -353,16 +353,14 @@ class TestPathRouting(unittest.TestCase):
         self.assertIn("repository", jobs_for_paths(["tools/check.py"]))
 
     def test_release_tooling_runs_repository(self):
-        self.assertEqual(jobs_for_paths(["tools/release/cli.py"]), {"repository"})
-
-    def test_launcher_release_sources_run_rust_core_too(self):
-        """launcher の正本は rust_core の launcher 整合テストに含める。"""
+        """リリース CLI は Python テストだけが読み、Rust 側は静的 fixture を読む。"""
         for path in (
+            "tools/release/cli.py",
             "tools/release/manifest.py",
             "tools/release/layout.py",
             "tools/release/package.py",
         ):
-            self.assertEqual(jobs_for_paths([path]), {"repository", "rust_core"})
+            self.assertEqual(jobs_for_paths([path]), {"repository"})
 
     def test_release_registry_runs_desktop_because_the_launcher_embeds_it(self):
         self.assertEqual(jobs_for_paths(["tools/release/trusted-keys.json"]), {"repository", "desktop"})
