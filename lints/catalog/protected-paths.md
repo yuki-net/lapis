@@ -22,9 +22,7 @@ summary で通知**する。このチェックは失敗しない。マージの�
 | `lints/*` | ルールのカタログ・baseline・fixture |
 | `AGENTS.md` | エージェント向けの規約 |
 | `.github/*` | ワークフロー・アクション |
-| `automation/*` / `reviewer/*` | 自動開発フローの policy・手順・reviewer 本体 |
 | `docs/specs/automation.md` | 自動化フローの仕様 |
-| `.opencode/skills/build-issue/*` / `.opencode/skills/review-pr/*` | エージェントの作業手順 |
 | `scripts/check*.py` | アーキテクチャ検査・CI 入口 |
 | `scripts/architecture-exceptions.json` | 依存方向の例外 |
 | `scripts/ci/*` | CI の定義・実行・routing |

@@ -35,7 +35,7 @@
 | CI / 開発コマンド | [CI の検証](../ci.md) | [開発時の起動](../dev.md)、`scripts/ci/paths.py` | 変更 path → route の対応の正本は `scripts/ci/paths.py` |
 | docs / 公開サイト | [sites/docs](../../sites/docs/README.md) | [docs の分類](../README.md) | 利用者に見える仕様はサイト、内部契約はこのディレクトリ |
 | 配布・更新 | [配布と更新の内部契約](release.md) | [リリース手順](../releases.md) | manifest や layout の field 一覧は `scripts/release/` の実装が正本 |
-| 自動開発フロー | [自動開発フロー](automation.md) | [automation](../../automation/README.md) | 保護パスの変更は人間の承認が必要 |
+| 自動開発フロー | [自動開発フロー](automation.md) | `~/.agents/skills/`（エージェント手順） | 保護パスの変更は人間の承認が必要 |
 
 ## 学びの昇格手順
 
