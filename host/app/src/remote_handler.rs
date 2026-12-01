@@ -49,6 +49,22 @@ impl RemoteRequestHandler for HostRemoteHandler {
                     }
                 });
             }
+            // Git 拡張のイベントは拡張ホストの broker だけが発行する。wire の
+            // `host.extensions.event` は extension_id を自由に指定できるため、
+            // Client が lapis.git を名乗って Git UI に任意の status を流せないようにする。
+            if let RequestBody::HostExtensionEvent(event) = &request.body
+                && is_git_extension_event(event, self.host.git_extension_id().as_deref())
+            {
+                let id = request.request_id.clone();
+                return Box::pin(async move {
+                    ResponseEnvelope {
+                        request_id: id,
+                        body: web_error(
+                            "Git 拡張のイベントは拡張ホストからのみ発行できます".to_owned(),
+                        ),
+                    }
+                });
+            }
             return self.inner.handle(grant, request);
         }
         if !matches!(
@@ -244,7 +260,7 @@ impl RemoteRequestHandler for HostRemoteHandler {
                             grant.workspace_id(),
                         ) {
                             Ok(response) => ResponseBody::HostExtensionDispatch(response),
-                            Err(message) => web_error(message),
+                            Err(message) => web_error(public_dispatch_error(&message)),
                         }
                     }
                     RequestBody::Terminal(request) => crate::host_terminals::dispatch(
@@ -386,5 +402,88 @@ fn service_error(problem: BackendServiceError) -> ResponseBody {
             error("document_conflict")
         }
         _ => error(INTERNAL),
+    }
+}
+
+/// Client が Git 拡張の event を発行しようとしているか。broker 以外を通さない。
+fn is_git_extension_event(
+    event: &client_api::HostExtensionEventRequest,
+    git_extension: Option<&str>,
+) -> bool {
+    event.extension_id == crate::extension_capabilities::GIT_EXTENSION_ID
+        || git_extension.is_some_and(|git| git == event.extension_id)
+}
+
+/// 拡張のエラー文字列を client 向けの固定文言へ写す。
+///
+/// 拡張は `{"kind": "...", "message": "<git stderr や絶対 path>"}` を返す。
+/// message は Host 内部の診断にだけ使い、wire の detail には出さない。
+fn public_dispatch_error(message: &str) -> String {
+    let kind = serde_json::from_str::<serde_json::Value>(message)
+        .ok()
+        .and_then(|value| {
+            value
+                .get("kind")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned)
+        });
+    match kind.as_deref() {
+        Some("not_repository") => "対象は Git リポジトリではありません".to_owned(),
+        Some("conflict") => "操作が競合しています".to_owned(),
+        Some("invalid_output") => "拡張の応答が不正です".to_owned(),
+        Some("forbidden") => "この操作は承認されていません".to_owned(),
+        Some("io") => "操作に失敗しました".to_owned(),
+        Some(_) => "拡張の操作に失敗しました".to_owned(),
+        // Host が作った固定文言（未登録・未接続など）はそのまま返す。
+        None => message.to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{is_git_extension_event, public_dispatch_error};
+    use client_api::HostExtensionEventRequest;
+
+    fn event(extension_id: &str) -> HostExtensionEventRequest {
+        HostExtensionEventRequest {
+            workspace_id: client_api::WorkspaceId::try_new("workspace").unwrap(),
+            extension_id: extension_id.to_owned(),
+            topic: "git.status_changed".to_owned(),
+            payload: client_api::ExtensionEventPayload::try_new(serde_json::json!({})).unwrap(),
+        }
+    }
+
+    #[test]
+    fn only_the_broker_can_publish_as_the_git_extension() {
+        assert!(is_git_extension_event(
+            &event("lapis.git"),
+            Some("lapis.git")
+        ));
+        assert!(!is_git_extension_event(
+            &event("other.git"),
+            Some("lapis.git")
+        ));
+        // Git 拡張が起動していなくても lapis.git の偽装は拒否する。
+        assert!(is_git_extension_event(&event("lapis.git"), None));
+    }
+
+    #[test]
+    fn extension_error_details_are_not_forwarded() {
+        let leaked = r#"{"kind":"io","message":"C:\\secret\\repo: fatal: not a git repository"}"#;
+        let public = public_dispatch_error(leaked);
+        assert_eq!(public, "操作に失敗しました");
+        assert!(!public.contains("secret"));
+
+        assert_eq!(
+            public_dispatch_error(
+                r#"{"kind":"forbidden","message":"workspace.git.read is not approved"}"#
+            ),
+            "この操作は承認されていません"
+        );
+        // Host 自身の固定文言はそのまま返す。
+        assert_eq!(
+            public_dispatch_error("拡張が dispatch 契約を宣言していません"),
+            "拡張が dispatch 契約を宣言していません"
+        );
     }
 }

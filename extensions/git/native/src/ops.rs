@@ -117,9 +117,29 @@ fn has_drive_prefix(text: &str) -> bool {
     bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':'
 }
 
+/// action の対象 path を相対形式で検証し、解決後の親が作業ディレクトリ内にあることを
+/// 確認する。削除済みファイルも対象にできるよう、ファイル自身ではなく親を解決する。
+fn require_action_path(directory: &Path, text: &str) -> Result<(), String> {
+    let relative = relative(text)?;
+    let candidate = directory.join(relative);
+    let parent = candidate.parent().unwrap_or(directory);
+    let root = directory
+        .canonicalize()
+        .map_err(|_| "directory is outside the workspace".to_owned())?;
+    let parent = parent
+        .canonicalize()
+        .map_err(|_| "path is outside the workspace".to_owned())?;
+    if !parent.starts_with(&root) {
+        return Err("path is outside the workspace".to_owned());
+    }
+    Ok(())
+}
+
 /// directory が Workspace root の中にあることを解決後に確認する。
 fn require_within(root: &Path, directory: &Path) -> Result<(), String> {
-    let root = root.canonicalize().map_err(|error| error.to_string())?;
+    let root = root
+        .canonicalize()
+        .map_err(|_| "directory is outside the workspace".to_owned())?;
     let directory = directory
         .canonicalize()
         .map_err(|_| "directory is outside the workspace".to_owned())?;
@@ -303,6 +323,9 @@ pub(crate) fn handle(
                 request.worktree_id.as_deref(),
             )?;
             let mutation = request.request.action.is_mutation();
+            if let Some(path) = request.request.action.path() {
+                require_action_path(&directory, path)?;
+            }
             let result = state
                 .backend()
                 .execute(&directory, request.request)
@@ -438,5 +461,30 @@ mod tests {
         assert!(relative("../outside").is_err());
         assert!(relative("sub/../outside").is_err());
         assert!(relative("sub\\child").is_err());
+    }
+
+    #[test]
+    fn action_paths_stay_inside_the_working_directory() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().canonicalize().unwrap();
+        std::fs::create_dir_all(root.join("sub")).unwrap();
+        std::fs::write(root.join("note.txt"), "base").unwrap();
+        std::fs::write(root.join("sub/child.txt"), "base").unwrap();
+
+        assert!(require_action_path(&root, "note.txt").is_ok());
+        assert!(require_action_path(&root, "sub/child.txt").is_ok());
+        // 削除済みファイルも、親が Workspace 内なら stage / unstage できる。
+        assert!(require_action_path(&root, "deleted.txt").is_ok());
+        for path in [
+            "../outside.txt",
+            "/absolute.txt",
+            "C:/outside.txt",
+            "sub/../../x",
+        ] {
+            assert!(
+                require_action_path(&root, path).is_err(),
+                "{path} must be rejected"
+            );
+        }
     }
 }

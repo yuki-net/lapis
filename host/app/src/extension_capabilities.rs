@@ -4,9 +4,6 @@
 //! その package が宣言した `workspace.git.read` / `workspace.git.write` の承認に
 //! 対応付ける。承認されていない操作は dispatch しない（承認済みコマンド実行）。
 
-/// 拡張が宣言する能力の版。manifest と照合する。
-pub(crate) const CAPABILITY_VERSION: &str = "1.0.0";
-
 pub(crate) const READ_CAPABILITY: &str = "workspace.git.read";
 pub(crate) const WRITE_CAPABILITY: &str = "workspace.git.write";
 
