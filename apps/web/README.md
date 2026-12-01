@@ -75,18 +75,18 @@ cd apps/web
 npm ci
 ```
 
-`npm run build` で `apps/web/dist` を作成してから、`lapis-web` を別プロセスで起動してページを配信します（`Run Web`）。Desktop の Web 接続設定ではページ URL を確認・編集し、招待リンクをコピーします。`Run Web (Page)` は Host に接続しないデモの確認用です。起動手順は [開発時の起動](../../docs/dev.md) を参照してください。
+`npm run build` で `apps/web/dist` を作成してから、`snowfairy-web` を別プロセスで起動してページを配信します（`Run Web`）。Desktop の Web 接続設定ではページ URL を確認・編集し、招待リンクをコピーします。`Run Web (Page)` は Host に接続しないデモの確認用です。起動手順は [開発時の起動](../../docs/dev.md) を参照してください。
 
 `npm run build` は Wasm を生成し、`dist` に HTML・JS・CSS・Wasm を揃えます。Node.js 24（`tsc` 用）と `wasm-bindgen-cli` 0.2.129 が必要です。型チェックだけを行う場合は `npm run typecheck` を使います。
 
-`lapis-web --dev` の監視と再読み込みは、Host に接続しないデモ用です。配信中の Web に変更を反映するには `npm run build` を再実行し、ブラウザーを再読み込みします。
+`snowfairy-web --dev` の監視と再読み込みは、Host に接続しないデモ用です。配信中の Web に変更を反映するには `npm run build` を再実行し、ブラウザーを再読み込みします。
 
 WebGPU が使えない環境では `?backend=webgl` を付けてください。
 
 ## Tailscaleで開く
 
-`lapis-web --host` で `0.0.0.0:4747` に待ち受け、Tailscale のアドレス（例: `http://100.64.1.23:4747/`）をページ URL として Desktop の設定に保存します。コピーした招待リンクを別端末で開きます。Tailscale ACL で到達できる端末を制限してください。
+`snowfairy-web --host` で `0.0.0.0:4747` に待ち受け、Tailscale のアドレス（例: `http://100.64.1.23:4747/`）をページ URL として Desktop の設定に保存します。コピーした招待リンクを別端末で開きます。Tailscale ACL で到達できる端末を制限してください。
 
 ## 結合検証
 
-ブラウザーは WebTransport で Host へ直接接続します。Host 側の受け入れとセッション処理は `host/transport/remote` のテスト、別プロセスのページからの招待接続は `host/app/tests/managed_web_auth.rs` の ignored test（`LAPIS_TEST_WEB_EXECUTABLE`・`LAPIS_TEST_WEB_DIST` にビルド済み `lapis-web` と `dist`、`LAPIS_TEST_CHROME` に Chrome を指定）で検証します。ブラウザーからの手動確認手順は [開発時の起動](../../docs/dev.md) を参照してください。
+ブラウザーは WebTransport で Host へ直接接続します。Host 側の受け入れとセッション処理は `host/transport/remote` のテスト、別プロセスのページからの招待接続は `host/app/tests/managed_web_auth.rs` の ignored test（`LAPIS_TEST_WEB_EXECUTABLE`・`LAPIS_TEST_WEB_DIST` にビルド済み `snowfairy-web` と `dist`、`LAPIS_TEST_CHROME` に Chrome を指定）で検証します。ブラウザーからの手動確認手順は [開発時の起動](../../docs/dev.md) を参照してください。

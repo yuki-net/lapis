@@ -203,7 +203,7 @@ fn unused_worktree_can_be_removed_after_switching_back_and_catalog_save_must_suc
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().canonicalize().unwrap();
     git(&root, &["init", "-b", "main"]);
-    git(&root, &["config", "user.name", "Lapis Test"]);
+    git(&root, &["config", "user.name", "Snowfairy Test"]);
     git(&root, &["config", "user.email", "test@example.invalid"]);
     git(
         &root,
@@ -313,7 +313,7 @@ fn conversation_worktree_roundtrip_preserves_drafts_terminals_and_source_identit
     for root in [&primary, &sub] {
         std::fs::create_dir(root).unwrap();
         git(root, &["init", "-b", "main"]);
-        git(root, &["config", "user.name", "Lapis Test"]);
+        git(root, &["config", "user.name", "Snowfairy Test"]);
         git(root, &["config", "user.email", "test@example.invalid"]);
         git(root, &["config", "core.autocrlf", "false"]);
         git(

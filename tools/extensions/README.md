@@ -1,6 +1,6 @@
 # 拡張 package の作成
 
-拡張の開発者が `.lapis` を作成するためのコマンド。ソースは Lapis の workspace の外に置ける。
+拡張の開発者が `.lapis` を作成するためのコマンド。ソースは Snowfairy の workspace の外に置ける。
 `extension.json` は入力用であり、署名済み package の `manifest.json` とは別である。
 
 ```json

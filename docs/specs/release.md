@@ -70,12 +70,12 @@ per-user 配置とし、管理者権限を要求しない。初回は package �
 
 ## launcher
 
-`lapis-launcher.exe` は起動時に staging の適用と本体の起動だけを行う。ネットワーク・manifest の解釈・更新モードの設定を持たず、変更のたびに再配布が要る処理を置かない。
+`snowfairy-launcher.exe` は起動時に staging の適用と本体の起動だけを行う。ネットワーク・manifest の解釈・更新モードの設定を持たず、変更のたびに再配布が要る処理を置かない。
 
 1. `<install root>/staging/<version>/` を新しい順に見て、適用できる最初の 1 つを `versions/<version>/` へ入れる。署名・SHA-256・展開内容の照合は `install` と同じ規則で行い、一致しなければ pointer を変えない。
-2. `current.json` の version にある `lapis{,.exe}` を、受け取った引数で起動する。
+2. `current.json` の version にある `snowfairy{,.exe}` を、受け取った引数で起動する。
 
-- install root は `--install-root`、環境変数 `LAPIS_INSTALL_ROOT`、`~/.lapis` の順に決める。`--install-root` は本体へ渡さない。
+- install root は `--install-root`、環境変数 `LAPIS_INSTALL_ROOT`、`~/.snowfairy` の順に決める。`--install-root` は本体へ渡さない。
 - 更新の失敗・staging の不在・staging の破損・`breaking: true` の候補は、起動を妨げない。適用しなかった staging は残し、pointer の version で起動する。
 - `breaking: true` の適用は同意を伴う操作であり、launcher では行わない。同意画面と data 世代の切替はアプリ側の範囲とする。
 - pointer の version と同じか古い候補は適用しない（semver 比較。解釈できない形式では一致しない限り適用する）。pointer が無い・壊れている・指す先の manifest が version と一致しない場合は、pointer を作り直さず起動を止める。復旧は `activate` か `install` の手順で行う。
@@ -91,7 +91,7 @@ per-user 配置とし、管理者権限を要求しない。初回は package �
 - 軸A（`breaking: false`）では install の可否を尋ねない。「再起動で更新される」ことだけを控えめに通知する。
 - 軸B（`breaking: true`）は download の前に同意画面を出す。失うのは現在の data 世代（`data/<generation>/` の DB と保存 data）だけで、`credentials/` は世代の外にあるため再 pairing は起きない。同意した場合だけ新しい世代を並置して staging へ置き、旧 version と旧世代 data は残す。同意しなければ何も変えず、staging の候補も残さない。
 - 確認・download・検証の失敗は、現在の版での利用を止めない。状態だけを UI に知らせ、起動・編集・接続はそのまま続ける。
-- 起動時の Desktop は自分の実行 path（`versions/<version>/lapis.exe`）から install root を求め、`data/versions.json` で version ごとの世代を解決する。記録が無い version は現在の世代を使う。install root を検出できない開発用 binary は従来の state directory を使う。
+- 起動時の Desktop は自分の実行 path（`versions/<version>/snowfairy.exe`）から install root を求め、`data/versions.json` で version ごとの世代を解決する。記録が無い version は現在の世代を使う。install root を検出できない開発用 binary は従来の state directory を使う。
 
 ## データ世代
 
@@ -110,7 +110,7 @@ per-user 配置とし、管理者権限を要求しない。初回は package �
 
 - `python -m tools.release verify --source <dir>` は署名・SHA-256 を検証する。install root を渡した場合は保存済み package に加えて展開済み file も ZIP の内容と照合する。
 - `python tools/check.py repository architecture` が `tools/release/test_release.py` を含めて実行する。Ed25519 は RFC 8032 7.1 のテストベクタで固定する。
-- launcher は `cargo test -p lapis-launcher` で、`tools.release` が生成・署名した fixture 配布物を検証する。Python 側の正規化 bytes・署名・layout の規則と Rust 実装が食い違うと落ちる。fixture を更新するときは `tools/release` で作り直す。
+- launcher は `cargo test -p snowfairy-launcher` で、`tools.release` が生成・署名した fixture 配布物を検証する。Python 側の正規化 bytes・署名・layout の規則と Rust 実装が食い違うと落ちる。fixture を更新するときは `tools/release` で作り直す。
 - 拡張 package は `cargo test -p extensions-entry` と `cargo test -p host --test extensions` で、署名済み package の読み込み、非互換・署名不正・改竄の拒否を確認する。
-- アプリ側の更新は `cargo test -p lapis` で、署名済み fixture の download・検証・staging、`notify` / `off` の分岐、軸B の同意前後の世代を確認する。実 network は使わず folder の取得元で同じ経路を通す。
+- アプリ側の更新は `cargo test -p snowfairy` で、署名済み fixture の download・検証・staging、`notify` / `off` の分岐、軸B の同意前後の世代を確認する。実 network は使わず folder の取得元で同じ経路を通す。
 - Release を実際に作る検証は行わない。GitHub 側は fake remote と runner に差し替える。

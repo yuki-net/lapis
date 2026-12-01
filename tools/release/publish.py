@@ -203,7 +203,7 @@ def publish_github_releases(
     elif allow_create:
         if notes_file is None or not notes_file.is_file():
             raise PublishError("Release の作成には notes_file が必要")
-        command = create_command(tag, repo, files, title or f"Lapis {tag}", notes_file)
+        command = create_command(tag, repo, files, title or f"Snowfairy {tag}", notes_file)
     else:
         raise PublishError(
             f"remote に Release が無い: {tag}。作成は --create を明示した場合だけ行う"

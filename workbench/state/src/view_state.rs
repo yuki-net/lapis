@@ -199,7 +199,7 @@ impl WorkspaceViewState {
 
 ///
 /// 絶対 path の判定は、wasm では OS の path 意味論が無く `is_absolute` が常に偽に
-/// なるため、Web の仮想 root（`/Lapis Host` など）は root を持つことで判定する。
+/// なるため、Web の仮想 root（`/Snowfairy Host` など）は root を持つことで判定する。
 fn validate_root(root: &std::path::Path) -> Result<(), WorkspaceError> {
     let absolute = if cfg!(target_family = "wasm") {
         root.has_root()

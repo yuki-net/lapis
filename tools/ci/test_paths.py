@@ -77,6 +77,17 @@ class TestPathRouting(unittest.TestCase):
                 path,
             )
 
+    def test_app_identity_inputs_run_the_identity_check(self):
+        """app-identity が include する manifest と Web の直書きも rust_core を起こす。"""
+        for path, expected in [
+            ("apps/desktop/app/Cargo.toml", {"desktop", "rust_core"}),
+            ("host/app/Cargo.toml", {"host", "desktop", "rust_core"}),
+            ("apps/web/index.html", {"web", "rust_core"}),
+            ("apps/web/src/main.ts", {"web", "rust_core"}),
+        ]:
+            with self.subTest(path=path):
+                self.assertEqual(jobs_for_paths([path]), expected)
+
     def test_extension_paths_run_both_backends(self):
         """拡張の contract は Host と Client の両方から参照するため両方の job を実行する。"""
         self.assertEqual(
@@ -273,12 +284,16 @@ class TestPathRouting(unittest.TestCase):
 
     def test_host_public_boundary_runs_desktop(self):
         for path in (
-            "host/app/Cargo.toml",
             "host/app/src/lib.rs",
             "host/app/src/client.rs",
             "host/app/src/profile.rs",
         ):
             self.assertEqual(jobs_for_paths([path]), {"host", "desktop"})
+        # Cargo manifest は app-identity の一致 test が読む。
+        self.assertEqual(
+            jobs_for_paths(["host/app/Cargo.toml"]),
+            {"host", "desktop", "rust_core"},
+        )
 
     def test_protocol_and_client_transport_keep_cross_surface_ci(self):
         expected = {"rust_core", "host", "desktop", "web"}
@@ -416,7 +431,7 @@ class TestPathRouting(unittest.TestCase):
                 seen.add(pattern)
 
     def test_windows_dev_commands_are_selected(self):
-        for path in ("tools/stop_dev_host.ps1", "tools/test_dev_commands.py", "tools/test_dev_session.py", "tools/dev-session/src/main.rs", ".run/Lapis.run.xml", ".cargo/config.toml"):
+        for path in ("tools/stop_dev_host.ps1", "tools/test_dev_commands.py", "tools/test_dev_session.py", "tools/dev-session/src/main.rs", ".run/Run Desktop.run.xml", ".cargo/config.toml"):
             self.assertIn("dev_commands", jobs_for_paths([path]))
         self.assertNotIn("dev_commands", jobs_for_paths(["tools/other.py"]))
 

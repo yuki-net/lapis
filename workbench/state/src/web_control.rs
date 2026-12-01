@@ -1,5 +1,5 @@
 //! Desktop から Local Host の Web 招待と端末を管理する port。
-//! Web ページ自体は別プロセスの `lapis-web` が配信するため、開始/停止はここに持たない。
+//! Web ページ自体は別プロセスの `snowfairy-web` が配信するため、開始/停止はここに持たない。
 use std::path::Path;
 
 pub use client_api::HostDevice;

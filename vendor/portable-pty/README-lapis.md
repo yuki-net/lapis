@@ -1,4 +1,4 @@
-# Lapis での変更
+# Snowfairy での変更
 
 `portable-pty` 0.9.0 を同梱する。Windows の汎用 PTY では、
 `CommandBuilder::set_owned_process_tree(true)` を指定した子だけを一時停止して生成し、

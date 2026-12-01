@@ -20,7 +20,7 @@ fn git(root: &Path, args: &[&str]) -> String {
 fn setup() -> (tempfile::TempDir, LocalGitBackend) {
     let directory = tempfile::tempdir().unwrap();
     git(directory.path(), &["init", "-b", "main"]);
-    git(directory.path(), &["config", "user.name", "Lapis Test"]);
+    git(directory.path(), &["config", "user.name", "Snowfairy Test"]);
     git(directory.path(), &["config", "core.autocrlf", "false"]);
     git(
         directory.path(),
@@ -584,7 +584,7 @@ fn fetch_pull_and_push_use_the_selected_repository_and_configured_remote() {
             peer.to_str().unwrap(),
         ],
     );
-    git(&peer, &["config", "user.name", "Lapis Test"]);
+    git(&peer, &["config", "user.name", "Snowfairy Test"]);
     git(&peer, &["config", "user.email", "lapis@example.invalid"]);
     git(&peer, &["config", "core.autocrlf", "false"]);
     git(

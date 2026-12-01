@@ -1,4 +1,4 @@
-# AGENTS.md — Lapis
+# AGENTS.md — Snowfairy
 
 リポジトリは開発中プロトタイプ。再設計や破壊的変更を躊躇しないこと。
 

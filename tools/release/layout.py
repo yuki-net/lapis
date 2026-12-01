@@ -35,6 +35,11 @@ KEEP_VERSIONS = 2
 RESERVED_ROOT_NAMES = {MANIFEST_NAME, POINTER_NAME}
 
 
+def desktop_executable_name(platform: str) -> str:
+    """launcher が起動する Desktop の実行ファイル名。app-identity の値と揃える。"""
+    return "snowfairy.exe" if platform.startswith("windows") else "snowfairy"
+
+
 class LayoutError(ValueError):
     """layout の破損、または package の展開に失敗。"""
 
@@ -269,6 +274,14 @@ def _install_locked(
         if mismatched:
             raise LayoutError(
                 "展開結果が package と一致しない: " + "; ".join(mismatched)
+            )
+        # launcher が起動する本体が package に無いなら pointer を進めない。改名前の
+        # package（`lapis.exe` だけ）を install すると、次回起動で本体を見つけられない。
+        executable = desktop_executable_name(platform)
+        if not (staged / executable).is_file():
+            raise LayoutError(
+                f"package に起動する本体が無い: {executable}。"
+                "改名前の version は install できない"
             )
         if target.exists():
             backup = Path(tempfile.mkdtemp(dir=versions_dir(root), prefix=".replace-"))

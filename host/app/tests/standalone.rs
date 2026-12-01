@@ -66,7 +66,7 @@ fn owner_console_registers_workspace_and_issues_user_pairing() {
     let directory = tempfile::tempdir().unwrap();
     let other = directory.path().join("other workspace");
     std::fs::create_dir(&other).unwrap();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_lapis-host"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_snowfairy-host"));
     command
         .arg("--workspace")
         .arg(directory.path())
@@ -109,7 +109,7 @@ fn owner_console_registers_workspace_and_issues_user_pairing() {
 fn independent_host_keeps_running_after_client_disconnect_and_rejects_certificate_overwrite() {
     let directory = tempfile::tempdir().unwrap();
     let certificate = directory.path().join("host.der");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_lapis-host"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_snowfairy-host"));
     command
         .arg("--workspace")
         .arg(directory.path())
@@ -279,7 +279,7 @@ fn independent_host_keeps_running_after_client_disconnect_and_rejects_certificat
         assert!(Instant::now() < deadline, "Host did not shut down");
         std::thread::sleep(Duration::from_millis(20));
     }
-    let result = Command::new(env!("CARGO_BIN_EXE_lapis-host"))
+    let result = Command::new(env!("CARGO_BIN_EXE_snowfairy-host"))
         .arg("--workspace")
         .arg(directory.path())
         .arg("--certificate")
@@ -296,7 +296,7 @@ fn host_invitation_matches_the_running_host() {
     let invitation = directory.path().join("dev").join("desktop.json");
 
     // 指定しない起動では招待を作らない。
-    let mut command = Command::new(env!("CARGO_BIN_EXE_lapis-host"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_snowfairy-host"));
     command
         .arg("--workspace")
         .arg(directory.path())
@@ -324,7 +324,7 @@ fn host_invitation_matches_the_running_host() {
     input.flush().unwrap();
     wait_for_exit(&mut process.0);
 
-    let mut command = Command::new(env!("CARGO_BIN_EXE_lapis-host"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_snowfairy-host"));
     command
         .arg("--workspace")
         .arg(directory.path())
@@ -376,7 +376,7 @@ fn host_invitation_matches_the_running_host() {
     assert!(!invitation.exists(), "正常終了で招待を消す");
 
     // 再起動すると前回のtokenを置き換える。
-    let mut command = Command::new(env!("CARGO_BIN_EXE_lapis-host"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_snowfairy-host"));
     command
         .arg("--workspace")
         .arg(directory.path())

@@ -1,6 +1,6 @@
 //! Performance 診断ログの読み取り用形式。
 //!
-//! Lapis / GPUI のUI性能を記録し、DevTool Performance タブで表示する。
+//! Snowfairy / GPUI のUI性能を記録し、DevTool Performance タブで表示する。
 
 #[derive(Clone, Debug)]
 #[allow(dead_code)]

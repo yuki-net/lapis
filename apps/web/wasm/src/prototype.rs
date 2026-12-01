@@ -132,7 +132,7 @@ impl DocumentConnection for PrototypeBackend {
     }
 
     fn workspace(&self, _: &Path) -> Result<WorkspaceId, DocumentError> {
-        Ok(WorkspaceId::new("lapis-web"))
+        Ok(WorkspaceId::new("snowfairy-web"))
     }
 
     fn create(&self, _: Option<&Path>) -> Result<DocumentCache, DocumentError> {

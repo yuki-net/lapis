@@ -185,7 +185,7 @@ fn host_runs_git_extension_and_rebroadcasts_git_status_events() {
     std::fs::create_dir_all(&repo).unwrap();
     git(&repo, &["init", "-q", "-b", "main"]);
     git(&repo, &["config", "user.email", "lapis@example.invalid"]);
-    git(&repo, &["config", "user.name", "Lapis Test"]);
+    git(&repo, &["config", "user.name", "Snowfairy Test"]);
     std::fs::write(repo.join("note.txt"), "base\n").unwrap();
     git(&repo, &["add", "note.txt"]);
     git(&repo, &["commit", "-q", "-m", "initial"]);

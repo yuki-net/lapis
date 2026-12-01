@@ -16,8 +16,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use desktop_client::{SettingsSession, UpdateController, UpdateStatus, UpdateWatch};
-use lapis_launcher::{StageOptions, Verifier};
 use settings::{UpdateMode, UpdateSource};
+use snowfairy_launcher::{StageOptions, Verifier};
 
 use crate::update_fetch::{ManifestSource, RemoteManifest, fetch_and_stage, fetch_manifest};
 
@@ -42,7 +42,7 @@ impl UpdatePolicy {
         }
     }
 
-    fn source(&self) -> Result<ManifestSource, lapis_launcher::Error> {
+    fn source(&self) -> Result<ManifestSource, snowfairy_launcher::Error> {
         ManifestSource::from_setting(self.source.as_id(), self.location.as_deref())
     }
 }
@@ -295,7 +295,7 @@ fn check_once(root: &Path, policy: &UpdatePolicy, verifier: &Verifier) -> Update
             };
         }
     };
-    if !current.is_empty() && !lapis_launcher::is_newer(&remote.version, &current) {
+    if !current.is_empty() && !snowfairy_launcher::is_newer(&remote.version, &current) {
         return UpdateStatus::Idle;
     }
     // 既に検証済みで staging にある同じ版は、download も通知もやり直さない。
@@ -306,7 +306,7 @@ fn check_once(root: &Path, policy: &UpdatePolicy, verifier: &Verifier) -> Update
         .flatten()
         .is_some()
     {
-        return match lapis_launcher::consented_generation(root, &remote.version) {
+        return match snowfairy_launcher::consented_generation(root, &remote.version) {
             Ok(Some(_)) => UpdateStatus::Staged {
                 version: remote.version,
                 breaking: true,
@@ -326,7 +326,7 @@ fn check_once(root: &Path, policy: &UpdatePolicy, verifier: &Verifier) -> Update
     }
     // 軸B は同意なしに download・staging しない。何が reset されるかを示して同意を取る。
     if remote.breaking {
-        let current_generation = lapis_launcher::read_generation(root).unwrap_or(1);
+        let current_generation = snowfairy_launcher::read_generation(root).unwrap_or(1);
         return UpdateStatus::Breaking {
             version: remote.version,
             notes_url: remote.notes_url,
@@ -344,7 +344,7 @@ fn check_once(root: &Path, policy: &UpdatePolicy, verifier: &Verifier) -> Update
         |manifest: &RemoteManifest| {
             // 再取得した manifest が、通知した version より古ければ受け付けない。
             // 通知と違う版を staging しない。
-            !manifest.breaking && !lapis_launcher::is_newer(&remote.version, &manifest.version)
+            !manifest.breaking && !snowfairy_launcher::is_newer(&remote.version, &manifest.version)
         },
     ) {
         Ok(Some(staged)) => UpdateStatus::Staged {
@@ -399,7 +399,7 @@ fn consent_once(
     // 適用は次の launcher が行い、実際に起動したときだけ世代を切り替える。
     // どちらかが失敗したら staging の候補を消す。残すと次の確認が同意待ちに入れず、
     // 再同意できないまま候補だけが停滞する。
-    let generation = match lapis_launcher::prepare_generation(root) {
+    let generation = match snowfairy_launcher::prepare_generation(root) {
         Ok(generation) => generation,
         Err(error) => {
             discard_staged(root, &staged.version);
@@ -408,7 +408,7 @@ fn consent_once(
             };
         }
     };
-    if let Err(error) = lapis_launcher::record_consent(root, &staged.version, generation) {
+    if let Err(error) = snowfairy_launcher::record_consent(root, &staged.version, generation) {
         discard_staged(root, &staged.version);
         return UpdateStatus::Failed {
             message: error.to_string(),
@@ -622,7 +622,7 @@ mod tests {
     fn consenting_stages_the_breaking_version_and_prepares_a_generation() {
         let root = tempfile::tempdir().expect("temp");
         installed(root.path(), "0.1.0-alpha.1");
-        lapis_launcher::record_generation(root.path(), "0.1.0-alpha.1", 1).expect("record");
+        snowfairy_launcher::record_generation(root.path(), "0.1.0-alpha.1", 1).expect("record");
         std::fs::create_dir_all(root.path().join("data/1")).expect("data");
         let policy = policy(
             UpdateMode::Auto,
@@ -640,30 +640,30 @@ mod tests {
         assert!(root.path().join("staging/0.3.0/manifest.json").is_file());
         // 同意しただけでは現在世代を進めない。実際に起動したときだけ切り替える。
         assert_eq!(
-            lapis_launcher::read_generation(root.path()).expect("generation"),
+            snowfairy_launcher::read_generation(root.path()).expect("generation"),
             1
         );
         assert_eq!(
-            lapis_launcher::consented_generation(root.path(), "0.3.0").expect("consent"),
+            snowfairy_launcher::consented_generation(root.path(), "0.3.0").expect("consent"),
             Some(2)
         );
         // 旧世代は残り、旧 version は旧世代で再開できる。
         assert!(root.path().join("data/1").is_dir());
         assert_eq!(
-            lapis_launcher::generation_for(root.path(), "0.1.0-alpha.1").expect("read"),
+            snowfairy_launcher::generation_for(root.path(), "0.1.0-alpha.1").expect("read"),
             Some(1)
         );
         assert_eq!(
-            lapis_launcher::generation_for(root.path(), "0.3.0").expect("read"),
+            snowfairy_launcher::generation_for(root.path(), "0.3.0").expect("read"),
             Some(2)
         );
         // launcher が起動したときに初めて現在世代を進める。
         assert_eq!(
-            lapis_launcher::activate_generation(root.path(), "0.3.0").expect("activate"),
+            snowfairy_launcher::activate_generation(root.path(), "0.3.0").expect("activate"),
             Some(2)
         );
         assert_eq!(
-            lapis_launcher::read_generation(root.path()).expect("generation"),
+            snowfairy_launcher::read_generation(root.path()).expect("generation"),
             2
         );
     }

@@ -213,8 +213,8 @@ mod tests {
         assert_eq!(short_workspace_label(None, None), "Workspace");
         assert_eq!(
             window_title(Some("repo"), Some("workspace-1")),
-            "repo - Lapis"
+            "repo - Snowfairy"
         );
-        assert_eq!(window_title(None, None), "Workspace - Lapis");
+        assert_eq!(window_title(None, None), "Workspace - Snowfairy");
     }
 }

@@ -1,4 +1,4 @@
-//! GPUI検査APIとの境界。Windowの表示・Treeの開閉状態はLapisが所有する。
+//! GPUI検査APIとの境界。Windowの表示・Treeの開閉状態はSnowfairyが所有する。
 use gpui::{AnyWindowHandle, App, Entity, Inspector, InspectorElementId, Subscription, Window};
 
 pub(crate) struct Inspection {

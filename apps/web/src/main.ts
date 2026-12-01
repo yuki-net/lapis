@@ -1,7 +1,7 @@
-import init, { connectionInfo, is_ready, start } from "./generated/wasm/lapis_ui.js";
+import init, { connectionInfo, is_ready, start } from "./generated/wasm/snowfairy_ui.js";
 import { hostIdentity, parseInviteFragment, selectClientId, type InviteFragment } from "./invite.js";
 
-const APP_NAME = "Lapis Web";
+const APP_NAME = "Snowfairy Web";
 
 const root = document.querySelector<HTMLElement>("#app");
 if (root === null) {

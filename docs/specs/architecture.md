@@ -109,7 +109,7 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 
 ## Resource Manager（管理下プロセスの計測）
 
-- 対象は Host / Desktop が自ら spawn した root PID と、その PID から辿れる子孫だけとする。OS 全体の一覧や、Lapis 外で起動された同名プロセスを列挙・終了しない。
+- 対象は Host / Desktop が自ら spawn した root PID と、その PID から辿れる子孫だけとする。OS 全体の一覧や、Snowfairy 外で起動された同名プロセスを列挙・終了しない。
 - Host と Desktop はそれぞれプロセスレジストリをローカルに持つ。Host のレジストリは Host 自身と Host が起動した Terminal などの root を、Desktop のレジストリは Desktop 自身と Desktop が起動した root を所有する。Remote Host から Desktop 側の root は操作できない。
 - レジストリは root ごとに Workspace と所有元（Terminal 等）を保持する。Terminal 内の Agent CLI は Terminal の子孫として扱う。
 - PID 再利用は、登録時に取得した OS のプロセストークンで判定・終了する。Windows はプロセス handle を登録時に開いて作成時刻 FILETIME（100ns 精度）を保存し、終了時も handle から作成時刻を検証して `TerminateProcess` をその handle に対してだけ打つ。Linux は登録時に `pidfd_open` した pidfd を保持し、`pidfd_send_signal(pidfd, 0)` で生存確認、`pidfd_send_signal(pidfd, SIGKILL)` で終了する。どちらも終了時に PID を再解決しないため、登録前・確認後から kill までの PID 再利用で別プロセスを終了する競合がない。トークンを取得できないプロセスは所有対象にしない（fail-closed）。macOS などその他のプラットフォームは開始時刻の照合のみで、確認後から kill までの PID 再利用を検出できない残存リスクがある。

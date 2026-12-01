@@ -250,7 +250,11 @@ async fn upgrade_websocket(
     }
     let websocket = websocket.protocols([REMOTE_WEBSOCKET_PROTOCOL]);
     if websocket.selected_protocol().is_none() {
-        return (StatusCode::BAD_REQUEST, "missing Lapis WebSocket protocol").into_response();
+        return (
+            StatusCode::BAD_REQUEST,
+            "missing Snowfairy WebSocket protocol",
+        )
+            .into_response();
     }
     websocket
         .max_frame_size(state.limits.max_frame_size().bytes())

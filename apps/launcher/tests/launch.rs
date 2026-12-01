@@ -28,7 +28,7 @@ const MANIFEST: &str = r#"{
   "assets": {
     "windows-x86_64": {
       "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-      "source": "lapis-0.1.0-windows-x86_64.zip"
+      "source": "snowfairy-0.1.0-windows-x86_64.zip"
     }
   },
   "breaking": false,
@@ -41,12 +41,12 @@ const MANIFEST: &str = r#"{
 }
 "#;
 
-/// `versions/<version>/` に manifest と OS の shell を `lapis.exe` として置く。
+/// `versions/<version>/` に manifest と OS の shell を `snowfairy.exe` として置く。
 fn install_version(root: &Path, version: &str) {
     let directory = root.join("versions").join(version);
     std::fs::create_dir_all(&directory).expect("version directory");
     std::fs::write(directory.join("manifest.json"), MANIFEST).expect("manifest");
-    let executable = directory.join(format!("lapis{}", std::env::consts::EXE_SUFFIX));
+    let executable = directory.join(format!("snowfairy{}", std::env::consts::EXE_SUFFIX));
     std::fs::copy(shell(), &executable).expect("copy shell");
     #[cfg(unix)]
     {
@@ -65,7 +65,7 @@ fn install_version(root: &Path, version: &str) {
 }
 
 fn launcher(root: &Path, arguments: &[String]) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_lapis-launcher"))
+    Command::new(env!("CARGO_BIN_EXE_snowfairy-launcher"))
         .arg("--install-root")
         .arg(root)
         .args(arguments)

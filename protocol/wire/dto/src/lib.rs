@@ -7,7 +7,7 @@ pub use invite::{
 
 pub const REMOTE_WEBSOCKET_PATH: &str = "/remote";
 
-/// Web ページ配信（`lapis-web`）の既定ポート。待受の既定値と一致させる。
+/// Web ページ配信（`snowfairy-web`）の既定ポート。待受の既定値と一致させる。
 pub const WEB_PAGE_PORT: u16 = 4747;
 pub const REMOTE_WEBSOCKET_PROTOCOL: &str = "lapis.v0";
 pub const REMOTE_QUIC_PROTOCOL: &[u8] = b"lapis.v0";
@@ -33,7 +33,7 @@ pub struct HostConnection {
 
 /// ブラウザーが WebTransport の接続先を組み立てるための非機密情報。
 ///
-/// `lapis-web` が配信し、ページが同じ Origin から取得する。証明書は DER ではなく
+/// `snowfairy-web` が配信し、ページが同じ Origin から取得する。証明書は DER ではなく
 /// SHA-256 ハッシュだけを渡す（`serverCertificateHashes` が要求する形式）。
 /// token や Workspace ID は含めない。認証は pairing / credential が担う。
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

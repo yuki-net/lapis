@@ -87,7 +87,7 @@ static PRESETS: [Preset; 10] = [
 
 #[cfg(test)]
 pub const FAMILIES: [(SyntaxTheme, &str); 5] = [
-    (SyntaxTheme::Lapis, "Lapis"),
+    (SyntaxTheme::Lapis, "Snowfairy"),
     (SyntaxTheme::VsCode, "VS Code"),
     (SyntaxTheme::Zed, "Zed"),
     (SyntaxTheme::Intellij, "IntelliJ (New)"),

@@ -1,6 +1,6 @@
 //! Performance 診断ログ機能。
 //!
-//! Lapis / GPUI のUI性能を記録し、DevTool Performance タブで表示する。
+//! Snowfairy / GPUI のUI性能を記録し、DevTool Performance タブで表示する。
 
 pub(crate) mod entry;
 pub(crate) mod store;

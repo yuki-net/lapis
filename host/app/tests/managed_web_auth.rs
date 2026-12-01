@@ -17,7 +17,7 @@ struct ManagedHost {
 
 impl ManagedHost {
     fn start(root: &std::path::Path, state: &std::path::Path) -> Self {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_lapis-host"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_snowfairy-host"));
         command
             .args([
                 std::ffi::OsStr::new("--managed-host"),
@@ -101,7 +101,7 @@ struct WebPage {
 impl WebPage {
     fn start(bind: &str) -> Self {
         let executable = std::path::PathBuf::from(
-            std::env::var_os("LAPIS_TEST_WEB_EXECUTABLE").expect("lapis-web"),
+            std::env::var_os("LAPIS_TEST_WEB_EXECUTABLE").expect("snowfairy-web"),
         );
         let dist =
             std::path::PathBuf::from(std::env::var_os("LAPIS_TEST_WEB_DIST").expect("web dist"));

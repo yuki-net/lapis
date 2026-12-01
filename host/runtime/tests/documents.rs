@@ -883,7 +883,7 @@ fn service_with_timeout(
     let workspace_id = WorkspaceId::try_new(workspace).unwrap();
     let mut registration = WorkspaceRegistration::new(
         workspace_id.clone(),
-        "Lapis",
+        "Snowfairy",
         root.to_owned(),
         Arc::new(TestFiles),
     );

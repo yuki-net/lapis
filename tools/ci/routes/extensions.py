@@ -107,7 +107,7 @@ STEPS = (
     ),
     Step(
         "Test git extension worktree integration (desktop)",
-        ["cargo", "test", "--locked", "-p", "lapis", "--test", "git_extension_worktrees"],
+        ["cargo", "test", "--locked", "-p", "snowfairy", "--test", "git_extension_worktrees"],
         timeout_minutes=40,
         env={
             "LAPIS_GIT_EXTENSION_DLL": "{root}/target/git-extension/debug/git_extension_native.dll",

@@ -15,7 +15,7 @@ use workbench::{SharedWorkspaceView, VersionedViewState, WorkbenchReplica};
 use workspace::{FileEntry, FileEntryKind};
 
 /// Web は Host の OS に依存しない仮想 root を使う。
-pub const ROOT: &str = "/Lapis Host";
+pub const ROOT: &str = "/Snowfairy Host";
 
 pub(crate) struct Replica {
     pub(crate) workspace: WorkspaceId,

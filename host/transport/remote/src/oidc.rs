@@ -450,12 +450,12 @@ QpNdCy1VwA1iKz1CyJaSeQ==
             "aud": "lapis",
             "exp": now + 300,
             "nbf": now - 1,
-            "azp": "lapis-web",
+            "azp": "snowfairy-web",
         });
         let verified = verifier().verify(&token(claims)).unwrap();
         assert_eq!(verified.subject, "alice");
         assert_eq!(verified.audience, vec!["lapis".to_owned()]);
-        assert_eq!(verified.client_id.as_deref(), Some("lapis-web"));
+        assert_eq!(verified.client_id.as_deref(), Some("snowfairy-web"));
     }
 
     #[test]

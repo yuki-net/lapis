@@ -33,7 +33,7 @@ ROUTE = Route(
         # Test Host の 20 分枠が依存クレートのコンパイルで潰れないようにするため。
         # `cargo test -p host --all-targets` が全ターゲットをビルドするため、旧
         # "Build Host" のような独立した build step は不要。Web ページサーバー
-        # （lapis-web）のビルドと test は web route が持つため、ここではビルドしない。
+        # （snowfairy-web）のビルドと test は web route が持つため、ここではビルドしない。
         Step(
             "Build host bins",
             ["cargo", "build", "--locked", "-p", "host", "--bins"],

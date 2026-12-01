@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 /// 現在は Desktop の表示名と同じ値だが、Desktop だけを改名したときに Host / Launcher /
 /// Web の `ProductName` が黙って追従しないよう独立した定数として持つ。一致はテストで
 /// 検査するので、Desktop を改名するときは `PRODUCT_NAME` も変えるかを同じ PR で決める。
-pub const PRODUCT_NAME: &str = "Lapis";
+pub const PRODUCT_NAME: &str = "Snowfairy";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AppIdentity {
@@ -62,38 +62,41 @@ impl AppIdentity {
 
 /// Desktop。Host とは別のアプリとして定義する。
 pub const DESKTOP: AppIdentity = AppIdentity {
-    display_name: "Lapis",
-    binary_name: "lapis",
-    package_name: "lapis",
-    data_directory: Some("Lapis"),
+    display_name: "Snowfairy",
+    binary_name: "snowfairy",
+    package_name: "snowfairy",
+    data_directory: Some("Snowfairy"),
     client_name: Some("Desktop"),
 };
 
 /// Local / Remote で動く Host。Desktop とは別のアプリとして定義する。
+///
+/// Cargo package は役割名 `host` のまま。製品名を含まない内部 crate 名であり、
+/// アプリの表示名・実行ファイル名とは独立している。
 pub const HOST: AppIdentity = AppIdentity {
-    display_name: "Lapis Host",
-    binary_name: "lapis-host",
+    display_name: "Snowfairy Host",
+    binary_name: "snowfairy-host",
     package_name: "host",
-    data_directory: Some("Lapis"),
+    data_directory: Some("Snowfairy"),
     client_name: None,
 };
 
 /// staging 適用と本体起動だけを行う更新 launcher。
 pub const LAUNCHER: AppIdentity = AppIdentity {
-    display_name: "Lapis Launcher",
-    binary_name: "lapis-launcher",
-    package_name: "lapis-launcher",
-    data_directory: Some(".lapis"),
+    display_name: "Snowfairy Launcher",
+    binary_name: "snowfairy-launcher",
+    package_name: "snowfairy-launcher",
+    data_directory: Some(".snowfairy"),
     client_name: None,
 };
 
 /// Web のページサーバーとページ UI。
 pub const WEB: AppIdentity = AppIdentity {
-    display_name: "Lapis Web",
-    binary_name: "lapis-web",
-    package_name: "lapis-web",
+    display_name: "Snowfairy Web",
+    binary_name: "snowfairy-web",
+    package_name: "snowfairy-web",
     data_directory: None,
-    client_name: Some("lapis-web"),
+    client_name: Some("snowfairy-web"),
 };
 
 #[cfg(test)]
@@ -118,47 +121,102 @@ mod tests {
 
     #[test]
     fn app_names_are_stable_until_an_explicit_rename() {
-        assert_eq!(DESKTOP.display_name, "Lapis");
-        assert_eq!(DESKTOP.binary_name, "lapis");
-        assert_eq!(DESKTOP.package_name, "lapis");
-        assert_eq!(DESKTOP.data_directory, Some("Lapis"));
+        assert_eq!(DESKTOP.display_name, "Snowfairy");
+        assert_eq!(DESKTOP.binary_name, "snowfairy");
+        assert_eq!(DESKTOP.package_name, "snowfairy");
+        assert_eq!(DESKTOP.data_directory, Some("Snowfairy"));
         assert_eq!(DESKTOP.client_name, Some("Desktop"));
 
-        assert_eq!(HOST.display_name, "Lapis Host");
-        assert_eq!(HOST.binary_name, "lapis-host");
+        assert_eq!(HOST.display_name, "Snowfairy Host");
+        assert_eq!(HOST.binary_name, "snowfairy-host");
         assert_eq!(HOST.package_name, "host");
-        assert_eq!(HOST.data_directory, Some("Lapis"));
+        assert_eq!(HOST.data_directory, Some("Snowfairy"));
         assert_eq!(HOST.client_name, None);
 
-        assert_eq!(LAUNCHER.display_name, "Lapis Launcher");
-        assert_eq!(LAUNCHER.binary_name, "lapis-launcher");
-        assert_eq!(LAUNCHER.package_name, "lapis-launcher");
-        assert_eq!(LAUNCHER.data_directory, Some(".lapis"));
+        assert_eq!(LAUNCHER.display_name, "Snowfairy Launcher");
+        assert_eq!(LAUNCHER.binary_name, "snowfairy-launcher");
+        assert_eq!(LAUNCHER.package_name, "snowfairy-launcher");
+        assert_eq!(LAUNCHER.data_directory, Some(".snowfairy"));
         assert_eq!(LAUNCHER.client_name, None);
 
-        assert_eq!(WEB.display_name, "Lapis Web");
-        assert_eq!(WEB.binary_name, "lapis-web");
-        assert_eq!(WEB.package_name, "lapis-web");
+        assert_eq!(WEB.display_name, "Snowfairy Web");
+        assert_eq!(WEB.binary_name, "snowfairy-web");
+        assert_eq!(WEB.package_name, "snowfairy-web");
         assert_eq!(WEB.data_directory, None);
-        assert_eq!(WEB.client_name, Some("lapis-web"));
+        assert_eq!(WEB.client_name, Some("snowfairy-web"));
+    }
+
+    /// `section` の `name = "..."`。他の section の name を拾わない。
+    fn section_name<'a>(manifest: &'a str, section: &str) -> Option<&'a str> {
+        manifest
+            .lines()
+            .skip_while(|line| line.trim() != section)
+            .skip(1)
+            .take_while(|line| !line.trim().starts_with('['))
+            .find_map(|line| line.trim().strip_prefix("name = \"")?.strip_suffix('"'))
+    }
+
+    /// `[[bin]]` section の name。`[package]` / `[lib]` の name を混ぜない。
+    fn binary_names(manifest: &str) -> Vec<&str> {
+        let mut names = Vec::new();
+        let mut in_bin = false;
+        for line in manifest.lines().map(str::trim) {
+            if line.starts_with('[') {
+                in_bin = line == "[[bin]]";
+                continue;
+            }
+            if in_bin
+                && let Some(name) = line.strip_prefix("name = \"")
+                && let Some(name) = name.strip_suffix('"')
+            {
+                names.push(name);
+            }
+        }
+        names
     }
 
     #[test]
     fn cargo_manifests_match_the_package_and_binary_names() {
         for (app, manifest) in APP_MANIFESTS {
-            assert!(
-                manifest.contains(&format!("name = \"{}\"", app.package_name)),
+            assert_eq!(
+                section_name(manifest, "[package]"),
+                Some(app.package_name),
                 "{} の package 名が app-identity と一致しない",
                 app.display_name
             );
-            if app.binary_name != app.package_name {
+            // `[[bin]]` が無ければ package 名が binary 名になる。package 名と同じ名前の
+            // アプリでも、`[[bin]]` があればその name を必ず照合する。
+            let binaries = binary_names(manifest);
+            if binaries.is_empty() {
+                assert_eq!(
+                    app.binary_name, app.package_name,
+                    "{} は [[bin]] を持たないため binary 名が package 名と一致しなければならない",
+                    app.display_name
+                );
+            } else {
                 assert!(
-                    manifest.contains(&format!("name = \"{}\"", app.binary_name)),
+                    binaries.contains(&app.binary_name),
                     "{} の binary 名が app-identity と一致しない",
                     app.display_name
                 );
             }
         }
+    }
+
+    #[test]
+    fn binary_names_are_read_from_the_bin_sections_only() {
+        let manifest = r#"
+[package]
+name = "example"
+
+[lib]
+name = "example_lib"
+
+[[bin]]
+name = "example-cli"
+"#;
+        assert_eq!(section_name(manifest, "[package]"), Some("example"));
+        assert_eq!(binary_names(manifest), ["example-cli"]);
     }
 
     #[test]
@@ -184,7 +242,8 @@ mod tests {
     #[test]
     fn web_page_title_uses_the_web_display_name() {
         // index.html は prepare-dist でそのまま配信されるため、Rust 側の表示名と
-        // 一致していなければ改名時にタブだけが旧名で残る。
+        // 一致していなければ改名時にタブだけが旧名で残る。main.ts の APP_NAME と
+        // 直書きは web_app_name_matches_the_web_display_name が検査する。
         let html = include_str!("../../../../apps/web/index.html");
         assert!(
             html.contains(&format!("<title>{}</title>", WEB.display_name)),
@@ -251,15 +310,15 @@ mod tests {
     fn executable_names_include_the_os_suffix() {
         assert_eq!(
             DESKTOP.executable_file_name(),
-            format!("lapis{}", std::env::consts::EXE_SUFFIX)
+            format!("snowfairy{}", std::env::consts::EXE_SUFFIX)
         );
         assert_eq!(
             HOST.executable_path(Path::new("bin")),
-            Path::new("bin").join(format!("lapis-host{}", std::env::consts::EXE_SUFFIX))
+            Path::new("bin").join(format!("snowfairy-host{}", std::env::consts::EXE_SUFFIX))
         );
         assert_eq!(
             LAUNCHER.data_directory_path(Path::new("home")),
-            Some(Path::new("home").join(".lapis"))
+            Some(Path::new("home").join(".snowfairy"))
         );
         assert_eq!(WEB.data_directory_path(Path::new("home")), None);
     }

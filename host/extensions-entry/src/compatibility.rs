@@ -327,7 +327,16 @@ mod tests {
         for value in ["lapis.extension", "a.b-c_d", "x"] {
             assert!(ContractId::try_new(value).is_ok(), "{value}");
         }
-        for value in ["", " ", "Lapis.Extension", ".a", "a.", "a/b", "a\\b", "a:b"] {
+        for value in [
+            "",
+            " ",
+            "Snowfairy.Extension",
+            ".a",
+            "a.",
+            "a/b",
+            "a\\b",
+            "a:b",
+        ] {
             assert!(ContractId::try_new(value).is_err(), "{value}");
         }
         assert!(ContractId::try_new("a".repeat(MAX_CONTRACT_ID_BYTES + 1)).is_err());

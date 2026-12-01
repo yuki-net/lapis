@@ -49,10 +49,10 @@ fn run() -> Result<i32, Box<dyn std::error::Error>> {
     let session = create_session(&root.join("target/dev-sessions"))?;
     let bin = session.join("bin");
     fs::create_dir(&bin)?;
-    copy_binary(root, &bin, "lapis-host")?;
+    copy_binary(root, &bin, "snowfairy-host")?;
     copy_binary(root, &bin, "lapis-extension-host")?;
     let status = if host_only {
-        let mut host = Command::new(bin.join(format!("lapis-host{}", env::consts::EXE_SUFFIX)));
+        let mut host = Command::new(bin.join(format!("snowfairy-host{}", env::consts::EXE_SUFFIX)));
         host.current_dir(root)
             .arg("--workspace")
             .arg(root)
@@ -65,9 +65,9 @@ fn run() -> Result<i32, Box<dyn std::error::Error>> {
         );
         host.status()?
     } else {
-        // Web ページは Host とは別プロセスの `lapis-web` で起動するため、ここでは
+        // Web ページは Host とは別プロセスの `snowfairy-web` で起動するため、ここでは
         // Host と同じ session には配置しない（docs/dev.md を参照）。
-        let desktop = copy_binary(root, &bin, "lapis")?;
+        let desktop = copy_binary(root, &bin, "snowfairy")?;
         let hosts = argument_value(&arguments, "--local-host-directory")?
             .map(PathBuf::from)
             .unwrap_or_else(|| session.join("hosts"));
@@ -255,7 +255,7 @@ fn hot_reload(root: &Path, arguments: &[OsString]) -> Result<i32, Box<dyn std::e
         let built = match build {
             Ok(status) if status.success() => root
                 .join("target/x86_64-pc-windows-msvc/hot-reload")
-                .join(format!("lapis-host{}", env::consts::EXE_SUFFIX)),
+                .join(format!("snowfairy-host{}", env::consts::EXE_SUFFIX)),
             Ok(status) => {
                 eprintln!("Local Host のビルドに失敗したため、Hot Reload を開始しません。");
                 return Ok(status.code().unwrap_or(1));
@@ -268,7 +268,7 @@ fn hot_reload(root: &Path, arguments: &[OsString]) -> Result<i32, Box<dyn std::e
         let session = create_session(&root.join("target/dev-sessions"))?;
         let bin = session.join("bin");
         fs::create_dir(&bin)?;
-        let host = bin.join(format!("lapis-host{}", env::consts::EXE_SUFFIX));
+        let host = bin.join(format!("snowfairy-host{}", env::consts::EXE_SUFFIX));
         fs::copy(&built, &host)?;
         let extension_host_name = format!("lapis-extension-host{}", env::consts::EXE_SUFFIX);
         fs::copy(
@@ -327,7 +327,7 @@ fn hot_reload(root: &Path, arguments: &[OsString]) -> Result<i32, Box<dyn std::e
                 "--open",
                 "false",
                 "--package",
-                "lapis",
+                "snowfairy",
                 "--features",
                 "hot-reload",
                 "--profile",

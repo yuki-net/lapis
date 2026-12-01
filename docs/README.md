@@ -1,4 +1,4 @@
-# Lapis documentation
+# Snowfairy documentation
 
 リポジトリに残す文書は、**書かないと失われる判断・仕様・検証方法**に限ります。ページを増やすこと自体は成果ではありません。
 

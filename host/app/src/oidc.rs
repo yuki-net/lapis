@@ -186,14 +186,14 @@ mod tests {
     fn file_oidc_uses_default_clock_skew() {
         let settings = settings(lookup(&[
             (ISSUER, "https://idp.example"),
-            (AUDIENCE, "lapis"),
+            (AUDIENCE, "snowfairy"),
             (JWKS_FILE, "jwks.json"),
         ]))
         .unwrap()
         .unwrap();
         assert_eq!(settings.issuer, "https://idp.example");
-        assert_eq!(settings.audience, "lapis");
-        assert_eq!(settings.client_id, "lapis");
+        assert_eq!(settings.audience, "snowfairy");
+        assert_eq!(settings.client_id, "snowfairy");
         assert_eq!(
             settings.scopes,
             vec!["openid".to_owned(), "profile".to_owned()]
@@ -206,14 +206,14 @@ mod tests {
     fn explicit_client_and_scopes_are_used() {
         let settings = settings(lookup(&[
             (ISSUER, "https://idp.example"),
-            (AUDIENCE, "lapis"),
-            (CLIENT_ID, "lapis-desktop"),
+            (AUDIENCE, "snowfairy"),
+            (CLIENT_ID, "snowfairy-desktop"),
             (SCOPES, "openid email"),
             (JWKS_FILE, "jwks.json"),
         ]))
         .unwrap()
         .unwrap();
-        assert_eq!(settings.client_id, "lapis-desktop");
+        assert_eq!(settings.client_id, "snowfairy-desktop");
         assert_eq!(
             settings.scopes,
             vec!["openid".to_owned(), "email".to_owned()]

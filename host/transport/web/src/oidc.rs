@@ -463,7 +463,7 @@ mod tests {
         WebOidcConfig {
             authorization_endpoint: "https://idp.example/authorize".to_owned(),
             token_endpoint: "https://idp.example/token".to_owned(),
-            client_id: "lapis-web".to_owned(),
+            client_id: "snowfairy-web".to_owned(),
             client_secret: None,
             redirect_uri: "https://host.example/auth/oidc/callback".to_owned(),
             scopes: vec!["openid".to_owned(), "profile".to_owned()],
@@ -485,7 +485,7 @@ mod tests {
                 "https://idp.example/authorize".to_owned(),
             ),
             ("LAPIS_WEB_OIDC_TOKEN_ENDPOINT", token_endpoint.to_owned()),
-            ("LAPIS_WEB_OIDC_CLIENT_ID", "lapis-web".to_owned()),
+            ("LAPIS_WEB_OIDC_CLIENT_ID", "snowfairy-web".to_owned()),
             (
                 "LAPIS_WEB_OIDC_REDIRECT_URI",
                 "https://host.example/callback".to_owned(),
@@ -562,7 +562,7 @@ mod tests {
     #[test]
     fn partial_config_is_rejected() {
         let error =
-            WebOidcConfig::from_values(lookup(&[("LAPIS_WEB_OIDC_CLIENT_ID", "lapis-web")]))
+            WebOidcConfig::from_values(lookup(&[("LAPIS_WEB_OIDC_CLIENT_ID", "snowfairy-web")]))
                 .unwrap_err();
         assert!(matches!(error, WebOidcError::Missing(_)));
     }
@@ -574,7 +574,7 @@ mod tests {
                 "LAPIS_WEB_OIDC_AUTHORIZATION_ENDPOINT",
                 "https://idp.example/authorize",
             ),
-            ("LAPIS_WEB_OIDC_CLIENT_ID", "lapis-web"),
+            ("LAPIS_WEB_OIDC_CLIENT_ID", "snowfairy-web"),
             (
                 "LAPIS_WEB_OIDC_REDIRECT_URI",
                 "https://host.example/callback",
@@ -592,7 +592,7 @@ mod tests {
                 "http://idp.example/authorize",
             ),
             ("LAPIS_WEB_OIDC_TOKEN_ENDPOINT", "https://idp.example/token"),
-            ("LAPIS_WEB_OIDC_CLIENT_ID", "lapis-web"),
+            ("LAPIS_WEB_OIDC_CLIENT_ID", "snowfairy-web"),
             (
                 "LAPIS_WEB_OIDC_REDIRECT_URI",
                 "https://host.example/callback",
@@ -610,7 +610,7 @@ mod tests {
                 "https://idp.example/authorize",
             ),
             ("LAPIS_WEB_OIDC_TOKEN_ENDPOINT", "http://idp.example/token"),
-            ("LAPIS_WEB_OIDC_CLIENT_ID", "lapis-web"),
+            ("LAPIS_WEB_OIDC_CLIENT_ID", "snowfairy-web"),
             (
                 "LAPIS_WEB_OIDC_REDIRECT_URI",
                 "https://host.example/callback",
@@ -657,7 +657,7 @@ mod tests {
                 "https://idp.example/authorize#fragment",
             ),
             ("LAPIS_WEB_OIDC_TOKEN_ENDPOINT", "https://idp.example/token"),
-            ("LAPIS_WEB_OIDC_CLIENT_ID", "lapis-web"),
+            ("LAPIS_WEB_OIDC_CLIENT_ID", "snowfairy-web"),
             (
                 "LAPIS_WEB_OIDC_REDIRECT_URI",
                 "https://host.example/callback",
@@ -675,7 +675,7 @@ mod tests {
                 "https://idp.example/authorize\n",
             ),
             ("LAPIS_WEB_OIDC_TOKEN_ENDPOINT", "https://idp.example/token"),
-            ("LAPIS_WEB_OIDC_CLIENT_ID", "lapis-web"),
+            ("LAPIS_WEB_OIDC_CLIENT_ID", "snowfairy-web"),
             (
                 "LAPIS_WEB_OIDC_REDIRECT_URI",
                 "https://host.example/callback",
@@ -708,7 +708,7 @@ mod tests {
         let broker = OidcBroker::new(config());
         let url = broker.start().unwrap();
         assert!(url.starts_with("https://idp.example/authorize?"));
-        assert!(url.contains("client_id=lapis-web"));
+        assert!(url.contains("client_id=snowfairy-web"));
         assert!(url.contains("scope=openid%20profile"));
         assert!(url.contains("code_challenge_method=S256"));
         let pending = broker.pending.lock().unwrap();
@@ -768,7 +768,7 @@ mod tests {
         let (headers, body) = captured.lock().unwrap().clone().unwrap();
         assert_eq!(
             headers[header::AUTHORIZATION],
-            "Basic bGFwaXMtd2ViOnNlY3JldC0x"
+            "Basic c25vd2ZhaXJ5LXdlYjpzZWNyZXQtMQ=="
         );
         let fields = url::form_urlencoded::parse(body.as_bytes())
             .into_owned()
@@ -776,7 +776,7 @@ mod tests {
         assert_eq!(fields["grant_type"], "authorization_code");
         assert_eq!(fields["code"], "code-1");
         assert_eq!(fields["code_verifier"], "verifier-1");
-        assert_eq!(fields["client_id"], "lapis-web");
+        assert_eq!(fields["client_id"], "snowfairy-web");
         assert_eq!(
             fields["redirect_uri"],
             "https://host.example/auth/oidc/callback"

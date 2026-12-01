@@ -1,7 +1,7 @@
 ﻿# Windowsで再ビルド・worktree削除の前に、このworktreeのLocal Hostだけを停止する。
 param([string]$Session, [string]$LocalHostDirectory)
 $ErrorActionPreference = 'Stop'
-# lapis-host.exe を対象とする。lapis.exe (Desktop) は対象外。
+# snowfairy-host.exe を対象とする。snowfairy.exe (Desktop) は対象外。
 if ($Session) {
     if ($Session -notmatch '^\d+-\d+-\d+$') { throw 'session名が不正です。' }
     $sessionDirectory = Join-Path $PSScriptRoot "../target/dev-sessions/$Session"
@@ -11,8 +11,8 @@ if ($Session) {
             throw 'sessionディレクトリを安全に確認できません。'
         }
     }
-    $hostBinary = [IO.Path]::GetFullPath((Join-Path $sessionDirectory 'bin/lapis-host.exe'))
-    $desktopBinary = [IO.Path]::GetFullPath((Join-Path $sessionDirectory 'bin/lapis.exe'))
+    $hostBinary = [IO.Path]::GetFullPath((Join-Path $sessionDirectory 'bin/snowfairy-host.exe'))
+    $desktopBinary = [IO.Path]::GetFullPath((Join-Path $sessionDirectory 'bin/snowfairy.exe'))
     $recordDirectory = Join-Path $sessionDirectory 'hosts'
     if ($LocalHostDirectory) {
         $worktreeRoot = Split-Path -Parent $PSScriptRoot
@@ -41,15 +41,15 @@ if ($Session) {
     $recordPath = Join-Path $recordDirectory 'local-v1.host'
 } else {
     if ($LocalHostDirectory) { throw 'LocalHostDirectoryにはSessionの指定が必要です。' }
-    $hostBinary = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../target/debug/lapis-host.exe'))
-    $desktopBinary = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../target/debug/lapis.exe'))
+    $hostBinary = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../target/debug/snowfairy-host.exe'))
+    $desktopBinary = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../target/debug/snowfairy.exe'))
     $recordPath = Join-Path $PSScriptRoot '../target/dev-state/hosts/local-v1.host'
 }
-$hosts = @(Get-CimInstance Win32_Process -Filter "Name = 'lapis-host.exe'" | Where-Object {
+$hosts = @(Get-CimInstance Win32_Process -Filter "Name = 'snowfairy-host.exe'" | Where-Object {
     $_.ExecutablePath -and [string]::Equals($_.ExecutablePath, $hostBinary, [StringComparison]::OrdinalIgnoreCase)
 })
 # Desktopが実行中なら停止しない。
-$desktopRunning = @(Get-CimInstance Win32_Process -Filter "Name = 'lapis.exe'" | Where-Object {
+$desktopRunning = @(Get-CimInstance Win32_Process -Filter "Name = 'snowfairy.exe'" | Where-Object {
     $_.ExecutablePath -and [string]::Equals($_.ExecutablePath, $desktopBinary, [StringComparison]::OrdinalIgnoreCase)
 })
 if ($desktopRunning.Count -gt 0) {

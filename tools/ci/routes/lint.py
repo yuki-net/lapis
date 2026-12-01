@@ -17,11 +17,11 @@ BACKEND_SCOPE = [
     "--workspace",
     "--all-targets",
     "--exclude",
-    "lapis",
+    "snowfairy",
     "--exclude",
     "desktop-ui",
     "--exclude",
-    "lapis-launcher",
+    "snowfairy-launcher",
     "--exclude",
     "host",
 ]

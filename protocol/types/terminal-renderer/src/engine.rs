@@ -77,7 +77,7 @@ impl TerminalEngine {
         let term = Terminal::new(
             engine_size(size),
             Arc::new(Config),
-            "Lapis",
+            "Snowfairy",
             env!("CARGO_PKG_VERSION"),
             Box::new(PtyWriter {
                 inner: writer,

@@ -21,11 +21,11 @@ ROUTE = Route(
         Step("Install dependencies", ["{npm}", "ci"]),
         Step("Build Web", ["{npm}", "run", "build"]),
         Step("Test Web connection handling", ["{npm}", "test"]),
-        # ページサーバー（lapis-web）は Host が管理しなくなったため、
+        # ページサーバー（snowfairy-web）は Host が管理しなくなったため、
         # web route でビルドと単体 test を行う。
         Step(
             "Test Web page server",
-            ["cargo", "test", "--locked", "-p", "lapis-web"],
+            ["cargo", "test", "--locked", "-p", "snowfairy-web"],
             paths=("host/transport/web/", "protocol/", "Cargo.toml", "Cargo.lock"),
         ),
     ),

@@ -42,7 +42,7 @@ UIの共通の意図は [Design](../../docs/DESIGN.md)、手動検証の扱い�
 
 ## OIDC ログイン
 
-Host が OIDC を設定している場合、Host の `invite-oidc` で作成した招待を `lapis --host <招待.json>` で開くと、システムブラウザーで IdP にログインします。Host は `AuthRequired.oidc` で issuer / client_id / scopes を提示し、Desktop は issuer の discovery で endpoint を解決します。
+Host が OIDC を設定している場合、Host の `invite-oidc` で作成した招待を `snowfairy --host <招待.json>` で開くと、システムブラウザーで IdP にログインします。Host は `AuthRequired.oidc` で issuer / client_id / scopes を提示し、Desktop は issuer の discovery で endpoint を解決します。
 
 - loopback redirect URI の既定は `http://127.0.0.1:53682/auth/callback`。`LAPIS_DESKTOP_OIDC_REDIRECT_URI` で変更できます。
 - IdP には `LAPIS_OIDC_CLIENT_ID` の public client と redirect URI を登録してください。
@@ -56,19 +56,19 @@ Host が OIDC を設定している場合、Host の `invite-oidc` で作成し�
 Desktop と Web の Terminal は Host の `lapis.terminal` 拡張を使用する。Host に拡張を
 導入・有効化し、`process.pty` を承認する必要がある。拡張の有効・無効は次回 Host 起動時に反映する。
 
-`.run` の入口は `Run Host`（Host）・`Run Desktop`（Desktop）・`Run Web`（ページ配信）の3つです。`Run Desktop (Hot Reload)` は `Run Desktop` の起動方法だけを変えたものです。Desktop と Web は同じ Host に同時に繋げます。`Run Desktop` は Host を起動しないため、「1つだけ起動して Local Host も自動」の経路は `cargo dev` です。`cargo dev` も `Run Desktop` も Desktop と Host の両方をビルドするため、2段階ビルドはありません。Lapis 内で作成した worktree の Terminal からも、その worktree ルートで同じコマンドを実行できます。単体の回帰テストは `cargo test -p <package> <filter>` で実行します。
+`.run` の入口は `Run Host`（Host）・`Run Desktop`（Desktop）・`Run Web`（ページ配信）の3つです。`Run Desktop (Hot Reload)` は `Run Desktop` の起動方法だけを変えたものです。Desktop と Web は同じ Host に同時に繋げます。`Run Desktop` は Host を起動しないため、「1つだけ起動して Local Host も自動」の経路は `cargo dev` です。`cargo dev` も `Run Desktop` も Desktop と Host の両方をビルドするため、2段階ビルドはありません。Snowfairy 内で作成した worktree の Terminal からも、その worktree ルートで同じコマンドを実行できます。単体の回帰テストは `cargo test -p <package> <filter>` で実行します。
 
 WindowsのRustRoverでは `Run Host` と `Run Desktop`、`Run Desktop (Hot Reload)` のRun Configurationを使用できます。Run用のビルド先は `target/dev-build/` に分け、実行中の通常開発用binaryと競合しないようにします。Runごとに `target/dev-sessions/` に状態とbinaryを分け、WindowsのJob ObjectでそのRunが起動したprocessを管理します。StopはそのRunが起動したprocessを終了し、既存Hostへの接続や別Runには影響しません。`Run Host` は自分で Host を止めるまで動き続けます。Desktop の設定は `--state-directory target/dev-desktop/state` を共有するため Run を跨いで残り、同じ state を同時に使うと設定とレイアウトは後勝ち、会話は保存時に競合を検出します。残ったsessionのLocal Hostは、Desktopを終了後、ログの `Desktop session:` に表示された名前を指定して `powershell -NoProfile -File tools/stop_dev_host.ps1 -Session <session名>` で停止できます。`--local-host-directory <directory>` を指定してそのRunがHostを起動した場合は、同じdirectoryを `-Session <session名> -LocalHostDirectory <directory>` に指定します。Hostを停止するとDocument・Terminalの実行状態は失われます。
 
 Web をブラウザーから使う手順は [開発時の起動](../../docs/dev.md) を参照してください。
 
-Web ページは Host とは別プロセスの `lapis-web` が配信します。開発ランチャーはページサーバーを Host の session には配置せず、`Run Web`（`lapis-web --listen 127.0.0.1:4747 --dist apps/web/dist`）で単独起動します。Desktop の設定 → 接続 → Web 接続ではページ URL（未設定なら `http://localhost:4747/`）を保存値として編集し、招待リンクのコピーと端末の失効を行います。Web の利用前に `apps/web` で `npm run build` が必要です。
+Web ページは Host とは別プロセスの `snowfairy-web` が配信します。開発ランチャーはページサーバーを Host の session には配置せず、`Run Web`（`snowfairy-web --listen 127.0.0.1:4747 --dist apps/web/dist`）で単独起動します。Desktop の設定 → 接続 → Web 接続ではページ URL（未設定なら `http://localhost:4747/`）を保存値として編集し、招待リンクのコピーと端末の失効を行います。Web の利用前に `apps/web` で `npm run build` が必要です。
 
 `cargo dev` は `target/debug/` のbinaryを使い、開発用の設定・会話・復元状態・Host接続情報を `target/dev-state/` に保存します。他のworktreeや通常起動の保存先とは共有しません。アプリとHostの処理は通常版と同じで、起動引数だけが異なります。明示的に同じファイルやRemote Hostを開いた場合、その実体の共有まで防ぐ仕組みではありません。新しい保存先に既存の個人設定を自動コピーしません。
 
 生成物と開発用状態はGit管理外の `target/` 内に置くため、worktreeのディレクトリ削除と一緒に消えます。`cargo clean`でも開発用状態ごと削除されるため、残したいファイルは先に保存してください。worktree削除前に起動中のプロセスを終了し、復元用の下書きも必要なら保存します。以前の `target/run/` は自動移動・削除しません。不要なら停止後に削除できます。Cargoのダウンロードキャッシュはユーザー共通で再利用します。
 
-`lapis.exe`（Desktop）と `lapis-host.exe`（Host）は明確に分離されています。Local Workspaceを開くと `lapis-host.exe` がlazy startされ、loopback QUICで接続します。Remote接続のみではLocal Hostは起動しません。Desktopを終了してもLocal Hostは製品仕様どおり存続し、Host上の未保存Document・Terminalは残ります。IDEの強制停止では未保存状態の確定を保証しないため、編集がある場合は先に保存して画面を閉じてください。Windowsで残ったHostを明示停止する場合は、画面と作業プロセスを終了してから、`cargo dev` のHostには引数なしの `powershell -NoProfile -File tools/stop_dev_host.ps1`、それ以外で残ったHostには上記の `-Session <session名>` 付きコマンドを使います。`Run Host` はRustRoverのStopまたはコンソールの `quit` で停止します。この操作でHost上の実行状態は失われますが、他のworktreeのexeは停止しません。
+`snowfairy.exe`（Desktop）と `snowfairy-host.exe`（Host）は明確に分離されています。Local Workspaceを開くと `snowfairy-host.exe` がlazy startされ、loopback QUICで接続します。Remote接続のみではLocal Hostは起動しません。Desktopを終了してもLocal Hostは製品仕様どおり存続し、Host上の未保存Document・Terminalは残ります。IDEの強制停止では未保存状態の確定を保証しないため、編集がある場合は先に保存して画面を閉じてください。Windowsで残ったHostを明示停止する場合は、画面と作業プロセスを終了してから、`cargo dev` のHostには引数なしの `powershell -NoProfile -File tools/stop_dev_host.ps1`、それ以外で残ったHostには上記の `-Session <session名>` 付きコマンドを使います。`Run Host` はRustRoverのStopまたはコンソールの `quit` で停止します。この操作でHost上の実行状態は失われますが、他のworktreeのexeは停止しません。
 
 コミット時のhookはRustのfmtとworkspace全体の`cargo check`で、変更関連のテストは手元で実行します。全体の合否は `.github/workflows/ci.yml` のCIで確認します。Rustの検証内容は `tools/check.py` をCIとローカルで共有し、既存の対象・警告の扱いを維持しています。実画面の確認はCIとは別に行います。
 
@@ -97,7 +97,7 @@ Terminalはターミナルタブを開くと、設定で選んだ既定プロフ
 
 Root ごとに WindowGroup を作り、Detached は元の Client worker と Document を共有する。Shell の共通描画を使い、Focus・Active Tab・scroll は Window ごとに持つ。Tool の実行資源を複製して移動することはない。終了・移動の契約は `workbench/shell` の WindowGroup 実装とテストを正本とする。
 
-Windows では `cargo build -p lapis` 後に `./tools/test_window_host.ps1` で隔離した Native Window のスモーク検証を実行できる。Release は `-Binary <target/release/lapis.exe>` を指定する。テストは一時 Workspace のみを編集し、利用者の設定は使用しない。
+Windows では `cargo build -p snowfairy` 後に `./tools/test_window_host.ps1` で隔離した Native Window のスモーク検証を実行できる。Release は `-Binary <target/release/snowfairy.exe>` を指定する。テストは一時 Workspace のみを編集し、利用者の設定は使用しない。
 
 Debugの独立Inspectorは既存のHelpメニュー/コマンドから開く。検査APIとの境界は
 `ui/src/devtools/inspection.rs`、Treeの表示状態とOverlayは同じdevtools内が所有する。
@@ -105,7 +105,7 @@ Debugの独立Inspectorは既存のHelpメニュー/コマンドから開く。�
 Target終了時は対応するInspectorだけを解放する。共通Window chromeを使うがタブ配置には含めない。
 Tree/Detailsは通常Panelと共通のアイランドで、Refresh/PickはDetails内のヘッダーに置く。
 Treeは表示範囲だけをUI化し、Pick/選択の確定時に該当行を表示する。
-`./tools/test_inspector.ps1 -Binary <target/debug/lapis.exe>`で隔離したNative Windowの開閉・再開、
+`./tools/test_inspector.ps1 -Binary <target/debug/snowfairy.exe>`で隔離したNative Windowの開閉・再開、
 Tree選択・Hover・Detailsと通常時/表示時/Pick中のCPU・メモリ・CPU描画時間を採取する。
 短時間の環境依存サンプルであり、GPU時間・複数モニターの実操作・継続性能は別途確認する。
 

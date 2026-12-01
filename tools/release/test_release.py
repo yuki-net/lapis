@@ -126,8 +126,8 @@ class ManifestTests(TempDirTest):
         key_path, trusted = self.key_file(key_id)
         payload_dir = self.root / f"payload-{version}"
         (payload_dir / "bin").mkdir(parents=True)
-        (payload_dir / "bin" / "lapis.exe").write_bytes(version.encode())
-        archive = package.build(payload_dir, self.root / f"lapis-{version}.zip")
+        (payload_dir / "bin" / "snowfairy.exe").write_bytes(version.encode())
+        archive = package.build(payload_dir, self.root / f"snowfairy-{version}.zip")
         _, seed = keys.load_signing_key(str(key_path))
         result = manifest.build(
             version=version,
@@ -158,7 +158,7 @@ class ManifestTests(TempDirTest):
         self.assertTrue(result["breaking"])
         self.assertTrue(result["notes_url"].startswith("https://"))
         asset = result["assets"]["windows-x86_64"]
-        self.assertEqual(asset["source"], "lapis-0.2.0.zip")
+        self.assertEqual(asset["source"], "snowfairy-0.2.0.zip")
         self.assertRegex(asset["sha256"], r"^[0-9a-f]{64}$")
         parsed = manifest.verify_signature(result, keys.load_trusted_keys(trusted))
         self.assertEqual(parsed.version, "0.2.0")
@@ -223,7 +223,7 @@ class ManifestTests(TempDirTest):
 
     def test_asset_source_is_a_relative_path_only(self):
         for source in (
-            "../lapis.zip",
+            "../snowfairy.zip",
             "/etc/passwd",
             "a\\b.zip",
             "https://ok/x.zip",
@@ -234,13 +234,13 @@ class ManifestTests(TempDirTest):
             with self.subTest(source=source):
                 with self.assertRaises(manifest.ManifestError):
                     manifest.validate_source(source)
-        manifest.validate_source("lapis-0.2.0-windows-x86_64.zip")
+        manifest.validate_source("snowfairy-0.2.0-windows-x86_64.zip")
 
     def test_package_sha256_mismatch_is_rejected(self):
         result, trusted = self.build_manifest()
         directory = self.root / "distribution"
         directory.mkdir()
-        archive = self.root / "lapis-0.2.0.zip"
+        archive = self.root / "snowfairy-0.2.0.zip"
         (directory / archive.name).write_bytes(archive.read_bytes() + b"tamper")
         (directory / MANIFEST_NAME).write_bytes(manifest.dump(result))
         with self.assertRaises(manifest.ManifestError):
@@ -251,7 +251,7 @@ class PackageTests(TempDirTest):
     def test_package_is_deterministic_and_keeps_tree(self):
         payload = self.root / "payload"
         (payload / "assets").mkdir(parents=True)
-        (payload / "lapis.exe").write_bytes(b"exe")
+        (payload / "snowfairy.exe").write_bytes(b"exe")
         (payload / "assets" / "note.txt").write_text("hello", encoding="utf-8")
         first = package.build(payload, self.root / "a.zip")
         second = package.build(payload, self.root / "b.zip")
@@ -260,7 +260,7 @@ class PackageTests(TempDirTest):
 
         with zipfile.ZipFile(first) as archive:
             self.assertEqual(
-                archive.namelist(), ["assets/note.txt", "lapis.exe"]
+                archive.namelist(), ["assets/note.txt", "snowfairy.exe"]
             )
 
     def test_symlink_and_empty_input_are_rejected(self):
@@ -274,7 +274,7 @@ class PackageTests(TempDirTest):
             with self.subTest(reserved=reserved):
                 payload = self.root / f"reserved-{reserved}"
                 (payload / "bin").mkdir(parents=True)
-                (payload / "bin" / "lapis.exe").write_bytes(b"exe")
+                (payload / "bin" / "snowfairy.exe").write_bytes(b"exe")
                 (payload / reserved).write_bytes(b"{}")
                 with self.assertRaises(package.PackageError):
                     package.build(payload, self.root / "reserved.zip")
@@ -287,13 +287,13 @@ class PackageTests(TempDirTest):
 
     def test_package_name_rejects_path_elements(self):
         self.assertEqual(
-            package.package_name("lapis", "0.2.0", "windows-x86_64"),
-            "lapis-0.2.0-windows-x86_64.zip",
+            package.package_name("snowfairy", "0.2.0", "windows-x86_64"),
+            "snowfairy-0.2.0-windows-x86_64.zip",
         )
         for name, version, platform in (
             ("../evil", "0.2.0", "windows-x86_64"),
-            ("lapis", "../../0.2.0", "windows-x86_64"),
-            ("lapis", "0.2.0", "../linux"),
+            ("snowfairy", "../../0.2.0", "windows-x86_64"),
+            ("snowfairy", "0.2.0", "../linux"),
             ("", "0.2.0", "windows-x86_64"),
         ):
             with self.subTest(name=name, version=version, platform=platform):
@@ -317,7 +317,7 @@ class PublishTests(TempDirTest):
         key_path, trusted = self.key_file()
         payload = self.root / "payload"
         (payload / "bin").mkdir(parents=True)
-        (payload / "bin" / "lapis.exe").write_bytes(b"exe")
+        (payload / "bin" / "snowfairy.exe").write_bytes(b"exe")
         out = self.root / "dist"
         self.assertEqual(
             self.run_cli(
@@ -347,7 +347,7 @@ class PublishTests(TempDirTest):
         destination = publish.publish_local(artifacts, self.root / "public")
         self.assertEqual(
             sorted(path.name for path in destination.iterdir()),
-            ["lapis-0.2.0-windows-x86_64.zip", MANIFEST_NAME],
+            [MANIFEST_NAME, "snowfairy-0.2.0-windows-x86_64.zip"],
         )
         verified = verify.verify_distribution(destination, keys.load_trusted_keys(trusted))
         self.assertEqual(verified.version, "0.2.0")
@@ -396,7 +396,7 @@ class PublishTests(TempDirTest):
                 remote=self.FakeRemote(tag=False, release=False),
                 execute=True,
                 allow_create=True,
-                title="Lapis v0.2.0",
+                title="Snowfairy v0.2.0",
                 notes_file=notes,
                 runner=uploads.append,
             )
@@ -409,7 +409,7 @@ class PublishTests(TempDirTest):
             remote=self.FakeRemote(tag=True, release=False),
             execute=True,
             allow_create=True,
-            title="Lapis v0.2.0",
+            title="Snowfairy v0.2.0",
             notes_file=notes,
             runner=uploads.append,
         )
@@ -493,11 +493,14 @@ class PublishTests(TempDirTest):
 
 
 class LayoutTests(TempDirTest):
-    def distribution(self, version, breaking=False):
+    def distribution(self, version, breaking=False, executable=True):
         key_path, trusted = self.key_file()
         payload = self.root / f"payload-{version}"
-        (payload / "bin").mkdir(parents=True)
-        (payload / "bin" / "lapis.exe").write_bytes(version.encode())
+        payload.mkdir(parents=True)
+        if executable:
+            (payload / "snowfairy.exe").write_bytes(version.encode())
+        else:
+            (payload / "README.txt").write_text(version, encoding="utf-8")
         out = self.root / f"dist-{version}"
         self.assertEqual(
             self.run_cli(
@@ -527,8 +530,8 @@ class LayoutTests(TempDirTest):
         platforms = {}
         for platform in ("linux-x86_64", "windows-x86_64"):
             payload = self.root / f"payload-{platform}-{version}"
-            (payload / "bin").mkdir(parents=True)
-            (payload / "bin" / "lapis.exe").write_bytes(f"{platform}/{version}".encode())
+            payload.mkdir(parents=True)
+            (payload / "snowfairy.exe").write_bytes(f"{platform}/{version}".encode())
             platforms[platform] = payload
         out = self.root / f"dist-multi-{version}"
         arguments = ["build", "--version", version, "--out", str(out)]
@@ -563,7 +566,21 @@ class LayoutTests(TempDirTest):
         )
         installed = verify.verify_install(root, trusted)
         self.assertTrue(installed.breaking)
-        self.assertTrue((layout.version_dir(root, "0.3.0") / "bin" / "lapis.exe").is_file())
+        self.assertTrue((layout.version_dir(root, "0.3.0") / "snowfairy.exe").is_file())
+
+    def test_install_rejects_a_package_without_the_desktop_executable(self):
+        root = self.root / "install"
+        distribution, trusted = self.distribution("0.2.0", executable=False)
+        with self.assertRaises(layout.LayoutError):
+            layout.install(
+                root,
+                distribution,
+                version="0.2.0",
+                platform="windows-x86_64",
+                trusted_keys=trusted,
+            )
+        self.assertIsNone(layout.read_pointer(root))
+        self.assertFalse(layout.version_dir(root, "0.2.0").exists())
 
     def test_third_version_prunes_to_two_generations(self):
         root = self.root / "install"
@@ -629,7 +646,7 @@ class LayoutTests(TempDirTest):
             root, second, version="0.3.0", platform="windows-x86_64", trusted_keys=trusted
         )
         # 0.3.0 を壊してから、検証済みの 0.2.0 へ pointer を戻す。
-        (layout.version_dir(root, "0.3.0") / "lapis-0.3.0-windows-x86_64.zip").write_bytes(
+        (layout.version_dir(root, "0.3.0") / "snowfairy-0.3.0-windows-x86_64.zip").write_bytes(
             b"broken"
         )
         with self.assertRaises(manifest.ManifestError):
@@ -709,8 +726,8 @@ class LayoutTests(TempDirTest):
         self.assertEqual(
             sorted(path.name for path in installed.glob("*.zip")),
             [
-                "lapis-0.2.0-linux-x86_64.zip",
-                "lapis-0.2.0-windows-x86_64.zip",
+                "snowfairy-0.2.0-linux-x86_64.zip",
+                "snowfairy-0.2.0-windows-x86_64.zip",
             ],
         )
         # install 直後に全 package を要求する検証が通る。
@@ -750,7 +767,7 @@ class LayoutTests(TempDirTest):
     def test_install_rejects_a_swapped_package_after_verification(self):
         root = self.root / "install"
         distribution, trusted = self.distribution("0.2.0")
-        archive = distribution / "lapis-0.2.0-windows-x86_64.zip"
+        archive = distribution / "snowfairy-0.2.0-windows-x86_64.zip"
         original = archive.read_bytes()
         # 最初の検証は差し替え前の package で通し、staged への複写中に元を差し替える。
         real_copy = layout.shutil.copyfile
@@ -788,7 +805,7 @@ class LayoutTests(TempDirTest):
         layout.install(
             root, second, version="0.3.0", platform="windows-x86_64", trusted_keys=trusted
         )
-        target = layout.version_dir(root, "0.2.0") / "bin" / "lapis.exe"
+        target = layout.version_dir(root, "0.2.0") / "snowfairy.exe"
         self.assertTrue(target.is_file())
         target.write_bytes(b"tampered")
         with self.assertRaises(layout.LayoutError):
@@ -806,7 +823,7 @@ class LayoutTests(TempDirTest):
         layout.install(
             root, distribution, version="0.2.0", platform="windows-x86_64", trusted_keys=trusted
         )
-        (layout.version_dir(root, "0.2.0") / "bin" / "lapis.exe").write_bytes(b"tampered")
+        (layout.version_dir(root, "0.2.0") / "snowfairy.exe").write_bytes(b"tampered")
         with self.assertRaises(layout.LayoutError):
             verify.verify_install(root, trusted)
         # 余分な file も package の内容と一致しないので拒否する。
@@ -938,7 +955,7 @@ class LayoutTests(TempDirTest):
         linux_only = manifest.build(
             version="0.2.0",
             packages={
-                "linux-x86_64": distribution / "lapis-0.2.0-linux-x86_64.zip"
+                "linux-x86_64": distribution / "snowfairy-0.2.0-linux-x86_64.zip"
             },
             notes_url="https://example.invalid/releases/v0.2.0",
             breaking=False,
@@ -948,7 +965,7 @@ class LayoutTests(TempDirTest):
         )
         evil = self.root / "evil.zip"
         with zipfile.ZipFile(evil, "w") as handle:
-            handle.writestr("bin/lapis.exe", b"evil")
+            handle.writestr("bin/snowfairy.exe", b"evil")
         real_copy = layout.shutil.copyfile
 
         def swapped_copy(source, destination, *args, **kwargs):
@@ -956,7 +973,7 @@ class LayoutTests(TempDirTest):
             destination = Path(destination)
             if Path(source).name == MANIFEST_NAME:
                 destination.write_bytes(manifest.dump(linux_only))
-            elif destination.name == "lapis-0.2.0-windows-x86_64.zip":
+            elif destination.name == "snowfairy-0.2.0-windows-x86_64.zip":
                 destination.write_bytes(evil.read_bytes())
             return result
 
@@ -971,7 +988,6 @@ class LayoutTests(TempDirTest):
                 )
         self.assertIsNone(layout.read_pointer(root))
         self.assertFalse(layout.version_dir(root, "0.2.0").exists())
-        self.assertFalse((layout.version_dir(root, "0.2.0") / "bin").exists())
 
     def test_corrupt_pointer_is_not_silently_ignored(self):
         root = self.root / "install"
@@ -986,8 +1002,8 @@ class EndToEndTests(TempDirTest):
 
     def _payload(self, version):
         payload = self.root / f"src-{version}"
-        (payload / "bin").mkdir(parents=True)
-        (payload / "bin" / "lapis.exe").write_bytes(f"lapis-{version}".encode())
+        payload.mkdir(parents=True)
+        (payload / "snowfairy.exe").write_bytes(f"snowfairy-{version}".encode())
         (payload / "README.txt").write_text(version, encoding="utf-8")
         return payload
 
@@ -1193,9 +1209,9 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("--execute", self.workflow)
 
     def test_launcher_is_packaged_with_the_desktop_and_host(self):
-        # launcher は package 内の `lapis.exe` を起動するため、同じ package に含める。
-        self.assertIn("-p lapis-launcher", self.workflow)
-        self.assertIn("Copy-Item target/release/lapis-launcher.exe $input", self.workflow)
+        # launcher は package 内の `snowfairy.exe` を起動するため、同じ package に含める。
+        self.assertIn("-p snowfairy-launcher", self.workflow)
+        self.assertIn("Copy-Item target/release/snowfairy-launcher.exe $input", self.workflow)
 
     def test_both_checkouts_use_the_input_tag_revision(self):
         self.assertEqual(

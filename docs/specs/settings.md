@@ -37,7 +37,7 @@
 - Terminal の既定プロファイルの候補は Terminal Feature が Host から取得して登録した設定の供給元（`SettingsSourceProvider`）を読む。Settings は Terminal Feature の型や entity に依存せず、キーで登録された供給元だけを使う。
 - 候補や既定値が実行時の状態に依存する設定は、定義データで `OptionSource::Provided` と宣言し、その状態を所有する Feature が供給元として登録する。供給元を持つキーの登録・通知は `workbench/ui` の設定ソース置き場が担い、Settings 側にキー固有の直読みを置かない。
 - Host の招待発行や端末失効のような操作は永続設定値ではないため、設定画面内の独立した管理ページとして扱う。状態の正本は Host が持ち、UI は worker を介して取得・操作する。
-- 接続ページ（`connection.web`）は `Feature` ページで、別プロセスの `lapis-web` が配信するページ URL・Workspace ID と、コピー／ブラウザーで開く操作を出す。ページ URL は `web.page-url` の保存値で、未設定なら `http://localhost:4747/` を使う。Web 側では実際に開いているページ URL をそのまま表示し、https で配信している場合は `https` を保ち平文へ落とさない。供給元が接続情報を取得できない起動構成では、このページをナビへ出さない。
+- 接続ページ（`connection.web`）は `Feature` ページで、別プロセスの `snowfairy-web` が配信するページ URL・Workspace ID と、コピー／ブラウザーで開く操作を出す。ページ URL は `web.page-url` の保存値で、未設定なら `http://localhost:4747/` を使う。Web 側では実際に開いているページ URL をそのまま表示し、https で配信している場合は `https` を保ち平文へ落とさない。供給元が接続情報を取得できない起動構成では、このページをナビへ出さない。
 
 ## 追加手順
 

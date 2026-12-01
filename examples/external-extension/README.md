@@ -1,6 +1,6 @@
 # 外部 workspace の拡張例
 
-Lapis の内部 crate に依存せず、公開 v1 WIT と `wit-bindgen` で作る最小 component。
+Snowfairy の内部 crate に依存せず、公開 v1 WIT と `wit-bindgen` で作る最小 component。
 このディレクトリは独立した Cargo workspace で、別 repository へ移してもビルドできる。
 
 ```sh

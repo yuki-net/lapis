@@ -24,8 +24,8 @@ const AUTH_TIMEOUT: Duration = Duration::from_secs(10);
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
 const EXCHANGE_TIMEOUT: Duration = Duration::from_secs(30);
 
-const SUCCESS_HTML: &str = "<!doctype html><meta charset=\"utf-8\"><title>Lapis</title><p>ログインが完了しました。Lapis に戻ってください。</p>";
-const ERROR_HTML: &str = "<!doctype html><meta charset=\"utf-8\"><title>Lapis</title><p>ログインできませんでした。Lapis に戻ってやり直してください。</p>";
+const SUCCESS_HTML: &str = "<!doctype html><meta charset=\"utf-8\"><title>Snowfairy</title><p>ログインが完了しました。Snowfairy に戻ってください。</p>";
+const ERROR_HTML: &str = "<!doctype html><meta charset=\"utf-8\"><title>Snowfairy</title><p>ログインできませんでした。Snowfairy に戻ってやり直してください。</p>";
 
 /// Desktop の OIDC ログイン入力。
 pub struct DesktopOidcLogin {
@@ -581,7 +581,7 @@ mod tests {
                                 "grant_type=authorization_code",
                                 "code=code-1",
                                 "redirect_uri=http%3A%2F%2F127.0.0.1%3A53682%2Fauth%2Fcallback",
-                                "client_id=lapis-desktop",
+                                "client_id=snowfairy-desktop",
                                 "code_verifier=verifier-1",
                             ]
                             .iter()
@@ -675,7 +675,7 @@ mod tests {
         let redirect_uri = "http://127.0.0.1:53682/auth/callback";
         let token = exchange(
             &discovery.token_endpoint,
-            "lapis-desktop",
+            "snowfairy-desktop",
             "code-1",
             "verifier-1",
             redirect_uri,

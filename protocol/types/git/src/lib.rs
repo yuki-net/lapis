@@ -1,4 +1,4 @@
-//! Git CLI の出力を Lapis の型へ変換する境界。
+//! Git CLI の出力を Snowfairy の型へ変換する境界。
 
 use std::{fmt, path::PathBuf};
 
