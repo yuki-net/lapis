@@ -24,4 +24,5 @@ url = "2"
 tower-http.workspace = true
 
 [build-dependencies]
+app-identity = { path = "../../../protocol/types/app-identity" }
 winresource.workspace = true

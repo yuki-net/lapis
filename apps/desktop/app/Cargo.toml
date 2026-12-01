@@ -46,4 +46,5 @@ serde_json.workspace = true
 zip = { version = "9.5.1", default-features = false, features = ["deflate-flate2"] }
 
 [build-dependencies]
+app-identity = { path = "../../../protocol/types/app-identity" }
 winresource.workspace = true

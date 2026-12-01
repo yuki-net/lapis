@@ -85,8 +85,9 @@ pub fn short_workspace_label(workspace_name: Option<&str>, workspace_id: Option<
 /// Desktop のウィンドウタイトル。Web のタブタイトルと同じ形式にする。
 pub fn window_title(workspace_name: Option<&str>, workspace_id: Option<&str>) -> String {
     format!(
-        "{} - Lapis",
-        short_workspace_label(workspace_name, workspace_id)
+        "{} - {}",
+        short_workspace_label(workspace_name, workspace_id),
+        app_identity::DESKTOP.display_name
     )
 }
 

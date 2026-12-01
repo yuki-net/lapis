@@ -35,7 +35,7 @@ impl LocalGitBackend {
         let base = env::var_os("LOCALAPPDATA")
             .map(PathBuf::from)
             .unwrap_or_else(env::temp_dir)
-            .join("Lapis");
+            .join(app_identity::HOST.data_directory_name());
         Self::new(base.join("git-v1"), base.join("worktrees"))
     }
 

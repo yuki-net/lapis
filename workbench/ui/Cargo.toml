@@ -12,6 +12,7 @@ crate-type = ["cdylib", "rlib"]
 hot-reload = ["dep:async-channel", "dep:dioxus-devtools", "dep:subsecond", "gpui/hot-reload"]
 
 [dependencies]
+app-identity = { path = "../../protocol/types/app-identity" }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 futures-util.workspace = true
 getrandom.workspace = true

@@ -26,6 +26,14 @@ use workbench::WorkbenchConnection;
 mod workspace;
 pub use workspace::LocalWorkspaceStateRepository;
 
+/// Desktop がユーザー設定・会話・表示状態を置く既定の directory。
+pub fn user_data_directory() -> PathBuf {
+    let base = env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(env::temp_dir);
+    base.join(app_identity::DESKTOP.data_directory_name())
+}
+
 #[derive(Clone)]
 pub struct LocalConversationRepository {
     path: PathBuf,
@@ -62,11 +70,7 @@ impl LocalUserSettingsRepository {
     }
 
     pub fn user_default() -> Self {
-        let base = env::var_os("LOCALAPPDATA")
-            .map(PathBuf::from)
-            .unwrap_or_else(env::temp_dir)
-            .join("Lapis");
-        Self::in_directory(&base)
+        Self::in_directory(&user_data_directory())
     }
 
     pub fn path(&self) -> &Path {
@@ -176,11 +180,7 @@ impl LocalConversationRepository {
     }
 
     pub fn user_default() -> Self {
-        let base = env::var_os("LOCALAPPDATA")
-            .map(PathBuf::from)
-            .unwrap_or_else(env::temp_dir)
-            .join("Lapis");
-        Self::new(base.join("conversations-v1.json"))
+        Self::new(user_data_directory().join("conversations-v1.json"))
     }
 }
 

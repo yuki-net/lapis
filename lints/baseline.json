@@ -2,7 +2,7 @@
   "rule": "file-length",
   "limit": 500,
   "files": {
-    "apps/desktop/app/src/connection.rs": 532,
+    "apps/desktop/app/src/connection.rs": 527,
     "apps/desktop/app/src/updater.rs": 742,
     "apps/desktop/app/tests/project_conversations.rs": 702,
     "apps/desktop/persistence/src/lib.rs": 1503,

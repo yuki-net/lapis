@@ -6,11 +6,11 @@ fn main() {
     println!("cargo:rerun-if-changed=../../assets/lapis.ico");
     // `include_str!` の依存は cargo が自動で追跡しないため、明示する。
     println!("cargo:rerun-if-changed=../../release/trusted-keys.json");
-    embed(
-        "Lapis Launcher",
-        "lapis-launcher.exe",
-        "../../assets/lapis.ico",
-    );
+    let identity = app_identity::LAUNCHER;
+    // build script はホストで動くため、ホストの EXE_SUFFIX ではなく埋め込む対象の
+    // Windows の拡張子を使う。
+    let filename = format!("{}.exe", identity.binary_name);
+    embed(identity.display_name, &filename, "../../assets/lapis.ico");
 }
 
 fn embed(description: &str, filename: &str, icon: &str) {
@@ -23,7 +23,7 @@ fn embed(description: &str, filename: &str, icon: &str) {
     resource
         .set_icon(&icon.to_string_lossy())
         .set("FileDescription", description)
-        .set("ProductName", "Lapis")
+        .set("ProductName", app_identity::PRODUCT_NAME)
         .set("OriginalFilename", filename);
     resource
         .compile()

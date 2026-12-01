@@ -6,6 +6,7 @@ description.workspace = true
 license.workspace = true
 
 [dependencies]
+app-identity = { path = "../../../protocol/types/app-identity" }
 editor-core = { path = "../../../protocol/types/editor-core" }
 git = { path = "../../../protocol/types/git" }
 local-fs = { path = "../../../host/adapters/fs" }

@@ -5,7 +5,15 @@ fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=../../../assets/lapis.ico");
 
-    embed("Lapis", "lapis.exe", "../../../assets/lapis.ico");
+    let identity = app_identity::DESKTOP;
+    // build script はホストで動くため、ホストの EXE_SUFFIX ではなく埋め込む対象の
+    // Windows の拡張子を使う。
+    let filename = format!("{}.exe", identity.binary_name);
+    embed(
+        identity.display_name,
+        &filename,
+        "../../../assets/lapis.ico",
+    );
 }
 
 fn embed(description: &str, filename: &str, icon: &str) {
@@ -23,7 +31,7 @@ fn embed(description: &str, filename: &str, icon: &str) {
     resource
         .set_icon(&icon.to_string_lossy())
         .set("FileDescription", description)
-        .set("ProductName", "Lapis")
+        .set("ProductName", app_identity::PRODUCT_NAME)
         .set("OriginalFilename", filename);
     resource
         .compile()

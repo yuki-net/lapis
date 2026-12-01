@@ -41,7 +41,11 @@ impl Shell {
             .justify_between()
             .p(tokens::spacing::GAP)
             .when(self.detached, |header| {
-                header.child(format!("Lapis — {}", self.session.display_name()))
+                header.child(format!(
+                    "{} — {}",
+                    app_identity::DESKTOP.display_name,
+                    self.session.display_name()
+                ))
             })
             .when(!self.detached, |header| {
                 header
