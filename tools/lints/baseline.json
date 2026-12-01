@@ -8,7 +8,6 @@
     "apps/desktop/persistence/src/lib.rs": 1503,
     "apps/launcher/src/layout.rs": 1016,
     "apps/launcher/src/manifest.rs": 602,
-    "apps/web/wasm/src/prototype.rs": 519,
     "extensions/git/adapter/src/git_action.rs": 635,
     "extensions/git/adapter/src/lib.rs": 694,
     "extensions/git/adapter/tests/git_actions.rs": 774,
