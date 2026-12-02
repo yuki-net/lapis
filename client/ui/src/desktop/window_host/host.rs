@@ -30,10 +30,21 @@ impl WindowHost {
                 cx,
             )
         });
+        // 新しい Window は稼働中拡張の宣言を現在のスナップショットから引き継ぐ。
+        // 拡張状態が変わらない限り再同期されないため、builtin だけから始めない。
+        let chrome = group
+            .read(cx)
+            .members
+            .values()
+            .next()
+            .map(|member| member.shell.read(cx).shell.chrome_declarations.clone());
         shell.update(cx, |shell, _| {
             shell.host = host;
             shell.group = Some(group.entity_id());
             shell.detached = true;
+            if let Some(chrome) = chrome {
+                shell.shell.chrome_declarations = chrome;
+            }
         });
         group.update(cx, |group, _| {
             group.members.insert(

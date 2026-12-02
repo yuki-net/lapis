@@ -266,7 +266,9 @@ impl DesktopRoot {
             return;
         }
         self.persist_signature = Some(signature);
-        if let Some(cache) = self.declaration_cache.clone() {
+        if self.chrome_layout_restored
+            && let Some(cache) = self.declaration_cache.clone()
+        {
             cx.background_executor()
                 .spawn(async move {
                     if let Err(error) = cache.store_chrome_layout(&chrome_layout) {

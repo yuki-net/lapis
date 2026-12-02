@@ -15,9 +15,10 @@
 
 - 外部拡張は独立契約 `lapis.extension.chrome`（`StaticChrome`）で宣言する。package の `chrome.json` を Host が読み、`StaticChrome::validate(owner)` を通して `HostExtensionContributions.chrome` に載せる。クライアントは古い Host の `chrome` 無し応答を無視できる。
 - 組み込み機能は `client/shell/src/chrome/declaration` の表を起動時に `builtin_chrome() -> StaticChrome` へ変換する。コマンド・バー・メニューのデータはクライアント binary に含め、`ChromeRegistry::new()` が `StaticChrome::validate("lapis.core")` を通して登録する。外部 file の読み込みにはしない（起動順序と署名の外に置くため）。
-- 描画・Keymap・Command Palette は `ChromeRegistry` だけを読む。`ShellState.chrome_declarations` が builtin + 稼働中拡張を保持し、停止した拡張の項目は `replace_extensions` が builtin から作り直して消す。
+- ヘッダー・メニューの描画は `ShellState.chrome_declarations`（`ChromeRegistry`）だけを読む。Keymap と Command Palette の組み込みコマンドは起動時に同じ `builtin_chrome()`（`StaticChrome`）を読む。停止した拡張の項目は `replace_extensions` が builtin から作り直して消す。
 - ID は提供元の名前空間に束縛する。組み込みだけは既存の `lapis.command.*` を維持するため名前空間制約を外し、重複検査で一意性を保証する。メニュー項目の ID はメニュー単位で一意（同じ `new-window` を別メニューに置ける）。
 - ルートメニュー（File / Edit / View / Window / Help）の宣言は組み込みだけが持つ。外部拡張は既存メニューへ項目を追加でき、新しいルートメニューは Stage 3 の動的メニュー対応まで宣言できない（宣言しても検証で拒否する）。
+- 外部拡張コマンドの実行経路（Host への dispatch と結果の反映）はまだ無い。そのため外部拡張のバー項目・メニュー項目は宣言・検証・キャッシュだけを行い、描画はしない。押しても動かない入口を利用者に見せないための明示的な制限で、実行経路を追加した時点で描画を有効にする。
 
 ## 状態の所有
 

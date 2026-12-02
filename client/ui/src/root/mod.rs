@@ -161,6 +161,8 @@ pub(crate) struct DesktopRoot {
     window_title: Option<String>,
     /// 直近の公開宣言とバー配置。取得・保存は background で行う。
     declaration_cache: Option<client_state::DeclarationCache>,
+    /// キャッシュからバー配置を読み終えるまで、既定値での上書き保存を止める。
+    chrome_layout_restored: bool,
 }
 
 struct TerminalContextTarget<'a> {

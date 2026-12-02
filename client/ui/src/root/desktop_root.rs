@@ -13,6 +13,7 @@ impl DesktopRoot {
         let factory = crate::app::WindowFactory::new(&session, &services);
         let connection = services.connection.clone();
         let declaration_cache = services.declaration_cache.clone();
+        let chrome_layout_restored = declaration_cache.is_none();
         let workbench_watch = services.workbench_watch.clone();
         let session_view = services.session_view.clone();
         let session_view_watch = session_view.as_ref().map(|handle| handle.watch().clone());
@@ -329,6 +330,7 @@ impl DesktopRoot {
             connection,
             window_title: None,
             declaration_cache,
+            chrome_layout_restored,
         }
     }
 }

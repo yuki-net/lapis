@@ -12,36 +12,28 @@ pub(super) fn start_background(
     has_session_view_watch: bool,
     declaration_cache: Option<client_state::DeclarationCache>,
 ) {
-    // 起動直後は Host の応答を待たず、直近の宣言とバー配置で画面枠を復元する。
+    // 起動直後はバー配置だけを復元する。拡張宣言は extension_poll が同じ
+    // generation でキャッシュから適用するため、ここで世代を進めない。
     if let Some(cache) = declaration_cache {
-        let session = locale_contributions.clone();
         cx.spawn(async move |root, cx| {
             let loader = cache.clone();
             let restored = cx
                 .background_executor()
                 .spawn(async move { loader.load() })
                 .await;
-            let Ok(Some(restored)) = restored else {
-                return;
-            };
-            let layout = restored.chrome_layout;
-            let alive = root
-                .update(cx, |root, cx| {
+            let layout = restored
+                .ok()
+                .flatten()
+                .map(|restored| restored.chrome_layout);
+            let _ = root.update(cx, |root, cx| {
+                if let Some(layout) = layout {
                     root.shell.update(cx, |shell, cx| {
                         shell.shell.chrome.restore_layout(layout);
                         cx.notify();
                     });
-                })
-                .is_ok();
-            if !alive {
-                return;
-            }
-            if let (Some(session), Some(response)) = (session, restored.response) {
-                let generation = session.begin_reload();
-                if let Err(error) = session.apply(generation, response) {
-                    tracing::warn!(target: "lapis::extensions", "キャッシュした宣言を適用できません: {error}");
                 }
-            }
+                root.chrome_layout_restored = true;
+            });
         })
         .detach();
     }

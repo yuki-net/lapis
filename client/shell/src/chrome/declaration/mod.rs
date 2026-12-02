@@ -336,8 +336,9 @@ pub const BUILTIN_COMMANDS: &[BuiltinCommand] = &[
 ///
 /// コアの表をここで一度だけ `StaticChrome` にし、描画側は
 /// [`ChromeRegistry`] を通して読む。組み込み専用の別経路を増やさない。
-pub fn builtin_chrome() -> StaticChrome {
-    StaticChrome {
+pub fn builtin_chrome() -> &'static StaticChrome {
+    static CHROME: std::sync::OnceLock<StaticChrome> = std::sync::OnceLock::new();
+    CHROME.get_or_init(|| StaticChrome {
         schema: 1,
         commands: BUILTIN_COMMANDS
             .iter()
@@ -355,7 +356,7 @@ pub fn builtin_chrome() -> StaticChrome {
             .iter()
             .map(|item| item.declaration())
             .collect::<Vec<MenuItemDeclaration>>(),
-    }
+    })
 }
 
 pub fn find_command(id: &str) -> Option<&'static BuiltinCommand> {

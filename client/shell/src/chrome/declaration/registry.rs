@@ -7,7 +7,7 @@ use types::extension_ui::{
     MenuDeclaration, MenuItemDeclaration, StaticChrome,
 };
 
-use super::{CORE_OWNER, builtin_chrome};
+use super::{CORE_OWNER, builtin_chrome, find_command};
 
 /// 1 Window が表示に使う宣言のスナップショット。
 ///
@@ -19,6 +19,8 @@ pub struct ChromeRegistry {
     items: Vec<ChromeItemDeclaration>,
     menus: Vec<MenuDeclaration>,
     menu_items: Vec<MenuItemDeclaration>,
+    /// メニュー項目の提供元。外部拡張の未実装コマンドを描画しないために使う。
+    menu_item_owners: std::collections::BTreeMap<String, String>,
 }
 
 impl Default for ChromeRegistry {
@@ -29,7 +31,8 @@ impl Default for ChromeRegistry {
 
 impl ChromeRegistry {
     pub fn new() -> Self {
-        Self::from_parts(builtin_chrome(), &[]).expect("組み込みのパネル外宣言は整合している")
+        Self::from_parts(builtin_chrome().clone(), &[])
+            .expect("組み込みのパネル外宣言は整合している")
     }
 
     /// 稼働中の拡張宣言を反映する。不正な宣言はレジストリを壊さず拒否する。
@@ -38,7 +41,7 @@ impl ChromeRegistry {
         declarations: impl IntoIterator<Item = (&'a str, &'a StaticChrome)>,
     ) -> Result<(), String> {
         let next = Self::from_parts(
-            builtin_chrome(),
+            builtin_chrome().clone(),
             &declarations
                 .into_iter()
                 .map(|(owner, chrome)| (owner.to_owned(), chrome.clone()))
@@ -73,6 +76,10 @@ impl ChromeRegistry {
             .iter()
             .map(|item| format!("{}/{}", item.menu, item.id))
             .collect::<BTreeSet<_>>();
+        let mut menu_item_owners = menu_items
+            .iter()
+            .map(|item| (format!("{}/{}", item.menu, item.id), CORE_OWNER.to_owned()))
+            .collect::<std::collections::BTreeMap<_, _>>();
         for (owner, chrome) in extensions {
             chrome.validate(owner)?;
             for command in &chrome.commands {
@@ -97,12 +104,14 @@ impl ChromeRegistry {
                 menus.push(menu.clone());
             }
             for item in &chrome.menu_items {
-                if !menu_item_ids.insert(format!("{}/{}", item.menu, item.id)) {
+                let key = format!("{}/{}", item.menu, item.id);
+                if !menu_item_ids.insert(key.clone()) {
                     return Err(format!(
                         "パネル外メニュー項目 ID が重複しています: {}",
                         item.id
                     ));
                 }
+                menu_item_owners.insert(key, owner.clone());
                 menu_items.push(item.clone());
             }
         }
@@ -111,6 +120,7 @@ impl ChromeRegistry {
             items,
             menus,
             menu_items,
+            menu_item_owners,
         })
     }
 
@@ -124,10 +134,6 @@ impl ChromeRegistry {
         self.commands.iter()
     }
 
-    pub fn palette_commands(&self) -> impl Iterator<Item = &CommandDeclaration> {
-        self.commands.iter().filter(|command| command.palette)
-    }
-
     /// 利用者の並び順を先に適用し、宣言に無い ID は無視する。
     pub fn items(
         &self,
@@ -139,6 +145,8 @@ impl ChromeRegistry {
             .items
             .iter()
             .filter(|item| item.surface == surface && item.region == region)
+            // 外部拡張コマンドの実行経路ができるまでは、押しても動かない項目を出さない。
+            .filter(|item| find_command(item.command.as_str()).is_some())
             .collect::<Vec<_>>();
         items.sort_by_key(|item| {
             (
@@ -167,6 +175,14 @@ impl ChromeRegistry {
             .menu_items
             .iter()
             .filter(|item| item.menu == menu)
+            // 実行できない外部拡張コマンドの項目は描画しない。
+            .filter(|item| match item.command.as_ref() {
+                Some(command) => find_command(command.as_str()).is_some(),
+                None => self
+                    .menu_item_owners
+                    .get(&format!("{}/{}", item.menu, item.id))
+                    .is_some_and(|owner| owner == CORE_OWNER),
+            })
             .collect::<Vec<_>>();
         items.sort_by_key(|item| item.order);
         items

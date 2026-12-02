@@ -11,7 +11,6 @@
     "client/core/src/lib.rs": 574,
     "client/shell/src/main/layout.rs": 571,
     "client/shell/src/zone.rs": 522,
-    "client/state/src/extension_contributions.rs": 773,
     "client/state/src/web_cache.rs": 578,
     "client/terminal-state/src/terminal_extension.rs": 569,
     "client/terminal-ui/src/canvas.rs": 698,

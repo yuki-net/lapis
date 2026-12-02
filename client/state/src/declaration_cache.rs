@@ -129,24 +129,38 @@ impl DeclarationCache {
 
     /// 取得に成功した宣言だけを更新する。既存の配置は保つ。
     pub fn store_declarations(&self, response: &HostExtensionsListResponse) -> Result<(), String> {
-        self.update(|record| {
+        self.update(true, |record| {
             record.response = Some(response.clone());
         })
     }
 
     /// 利用者の配置だけを更新する。宣言の取得前でも保存できる。
+    ///
+    /// 配置の保存では宣言の有効期限を延ばさない。
     pub fn store_chrome_layout(&self, layout: &ChromeLayout) -> Result<(), String> {
-        self.update(|record| {
+        self.update(false, |record| {
             record.chrome_layout = layout.clone().normalized();
         })
     }
 
-    fn update(&self, change: impl FnOnce(&mut DeclarationCacheRecord)) -> Result<(), String> {
+    fn update(
+        &self,
+        refresh_declarations: bool,
+        change: impl FnOnce(&mut DeclarationCacheRecord),
+    ) -> Result<(), String> {
         let _guard = self
             .lock
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let mut record = self.repository.load()?.unwrap_or_default();
+        // 壊れた file で永久に保存できなくならないよう、読み直せない場合は作り直す。
+        let mut record = match self.repository.load() {
+            Ok(Some(record)) => record,
+            Ok(None) => DeclarationCacheRecord::default(),
+            Err(error) => {
+                eprintln!("宣言キャッシュを読み直せないため作り直します: {error}");
+                DeclarationCacheRecord::default()
+            }
+        };
         if record.cache_version != DECLARATION_CACHE_VERSION
             || record.scope.as_deref() != self.scope.as_deref()
         {
@@ -158,7 +172,9 @@ impl DeclarationCache {
         change(&mut record);
         record.cache_version = DECLARATION_CACHE_VERSION;
         record.scope = self.scope.clone();
-        record.saved_at_unix = now_unix();
+        if refresh_declarations {
+            record.saved_at_unix = now_unix();
+        }
         self.repository.save(&record)
     }
 }
@@ -251,6 +267,61 @@ mod tests {
         assert!(restored.version_reset);
         assert!(restored.response.is_none());
         assert_eq!(restored.chrome_layout.bottom_bar_height, 64.0);
+    }
+
+    struct CorruptOnce {
+        failed: std::sync::atomic::AtomicBool,
+        record: Mutex<Option<DeclarationCacheRecord>>,
+    }
+
+    impl DeclarationCacheRepository for CorruptOnce {
+        fn load(&self) -> Result<Option<DeclarationCacheRecord>, String> {
+            if !self.failed.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                return Err("corrupt".into());
+            }
+            Ok(self.record.lock().unwrap().clone())
+        }
+        fn save(&self, record: &DeclarationCacheRecord) -> Result<(), String> {
+            *self.record.lock().unwrap() = Some(record.clone());
+            Ok(())
+        }
+        fn clear(&self) -> Result<(), String> {
+            *self.record.lock().unwrap() = None;
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_corrupt_cache_is_replaced_by_the_next_save() {
+        let repository = Arc::new(CorruptOnce {
+            failed: std::sync::atomic::AtomicBool::new(false),
+            record: Mutex::new(None),
+        });
+        let cache = DeclarationCache::new(repository);
+        cache.store_declarations(&response()).unwrap();
+        assert_eq!(cache.load().unwrap().unwrap().response, Some(response()));
+    }
+
+    #[test]
+    fn saving_the_layout_does_not_extend_the_declaration_ttl() {
+        let memory = Arc::new(Memory(Mutex::new(Some(DeclarationCacheRecord {
+            cache_version: DECLARATION_CACHE_VERSION,
+            scope: None,
+            saved_at_unix: 1,
+            response: Some(response()),
+            chrome_layout: ChromeLayout::default(),
+        }))));
+        let cache = DeclarationCache::new(memory);
+        cache
+            .store_chrome_layout(&ChromeLayout {
+                top_bar: false,
+                ..Default::default()
+            })
+            .unwrap();
+        let record = cache.load().unwrap().unwrap();
+        assert!(record.expired);
+        assert!(record.response.is_none());
+        assert!(!record.chrome_layout.top_bar);
     }
 
     #[test]
