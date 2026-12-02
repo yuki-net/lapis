@@ -107,6 +107,48 @@ fn side_zones_extend_only_from_the_growth_end_up_to_three_panels() {
 }
 
 #[test]
+fn split_needs_another_tab_and_a_side_zone_with_a_free_slot() {
+    for (position, edge) in [
+        (ZonePosition::Left, PanelEdge::Right),
+        (ZonePosition::Right, PanelEdge::Left),
+        (ZonePosition::Bottom, PanelEdge::Top),
+    ] {
+        let mut layout = DockLayout::default();
+        let first = layout
+            .first_panel_in_zone(position)
+            .unwrap_or_else(|| layout.open_tab(position, PanelTab::tool("first")).unwrap());
+        let first_tab = layout.panel(&first).unwrap().tabs[0].clone();
+        assert_eq!(layout.split_edge(position), Some(edge));
+        assert!(!layout.can_split_tab(&first, &first_tab));
+
+        let second = PanelTab::tool("second");
+        layout.open_tab(position, second.clone()).unwrap();
+        assert!(layout.can_split_tab(&first, &first_tab));
+        let new_panel = layout
+            .drop_tab(
+                &first,
+                &first_tab,
+                &PanelDrop::Edge {
+                    panel: layout.growth_panel(position).unwrap(),
+                    edge,
+                },
+                (900.0, 600.0),
+                Instant::now(),
+            )
+            .unwrap();
+        assert_eq!(layout.zone_for_panel(&new_panel), Some(position));
+        assert!(layout.panel(&first).unwrap().contains(&second));
+        assert!(!layout.can_split_tab(&first, &first_tab));
+        assert!(layout.valid());
+    }
+
+    let layout = DockLayout::default();
+    let main = layout.first_panel_in_zone(ZonePosition::Main).unwrap();
+    assert_eq!(layout.split_edge(ZonePosition::Main), None);
+    assert!(!layout.can_split_tab(&main, &PanelTab::tool("main")));
+}
+
+#[test]
 fn empty_side_zone_can_reopen_and_remains_open_after_restore() {
     let mut layout = DockLayout::default();
     let source = layout.first_panel_in_zone(ZonePosition::Left).unwrap();
