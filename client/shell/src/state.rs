@@ -110,7 +110,7 @@ impl PanelSpanTransition {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum HeaderMenuSection {
     File,
     Edit,
@@ -176,6 +176,8 @@ pub struct ShellState {
     pub(super) panel_resize: Option<PanelResize>,
     /// 直近の viewport 幅から決めたレイアウト。Compact では Panel 配置を保存しない。
     pub layout_profile: std::cell::Cell<ui_kit::layout_profile::LayoutProfile>,
+    /// パネル外バーの利用者配置と表示アニメーション。
+    pub chrome: crate::chrome::ChromeState,
 }
 
 impl Default for ShellState {
@@ -204,6 +206,7 @@ impl Default for ShellState {
             resize_mode: None,
             panel_resize: None,
             layout_profile: std::cell::Cell::new(ui_kit::layout_profile::LayoutProfile::Wide),
+            chrome: Default::default(),
         }
     }
 }

@@ -1,11 +1,20 @@
 //! Root・Detached・Inspectorが共有するWindow chrome。タブや終了判断は呼出側が所有する。
+//!
+//! メイン画面のウィンドウ操作ボタンはヘッダーへ埋め込まず、[`window_controls_overlay`]
+//! が独立して右上へ描画する。ヘッダー非表示時はこのオーバーレイだけをホバーで出す。
+
 use gpui::{App, ClickEvent, Div, IntoElement, Window, div, prelude::*};
 use ui_kit::{theme, tokens};
 
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 use gpui::WindowControlArea;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
 use gpui::px;
+
+pub mod declaration;
+mod state;
+
+pub use state::ChromeState;
 
 pub fn title_bar(
     content: impl IntoElement,
@@ -21,6 +30,18 @@ pub fn title_bar(
         .bg(theme::colors(cx).background_primary);
     // 左・content・右の組み立ては共通に保ち、両端への追加と属性付けだけをプラットフォーム別関数へ分ける。
     platform_title_bar(region, content, close, cx)
+}
+
+/// メイン画面用。ウィンドウ操作ボタンを内包せず、ドラッグ領域だけを付ける。
+pub fn bare_title_bar(content: impl IntoElement, cx: &gpui::App) -> Div {
+    let region = div()
+        .h(tokens::size::TITLE_BAR_HEIGHT)
+        .w_full()
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .bg(theme::colors(cx).background_primary);
+    bare_platform_title_bar(region, content, cx)
 }
 
 /// macOS のネイティブ traffic lights がタイトルバー左端に占有する幅。
@@ -55,6 +76,38 @@ fn platform_title_bar(
         .window_control_area(WindowControlArea::Drag)
 }
 
+/// メイン画面用。Windows は content 全体をドラッグ領域にする。
+#[cfg(target_os = "windows")]
+fn bare_platform_title_bar(region: Div, content: impl IntoElement, _cx: &gpui::App) -> Div {
+    region
+        .child(content)
+        .window_control_area(WindowControlArea::Drag)
+}
+
+/// メイン画面用。Linux は content 全体のドラッグ開始でウィンドウを動かす。
+#[cfg(target_os = "linux")]
+fn bare_platform_title_bar(region: Div, content: impl IntoElement, _cx: &gpui::App) -> Div {
+    region
+        .child(content)
+        .on_mouse_down(gpui::MouseButton::Left, |_, window, _| {
+            window.start_window_move()
+        })
+}
+
+/// メイン画面用。macOS はネイティブ traffic lights の左 spacer だけを足す。
+#[cfg(target_os = "macos")]
+fn bare_platform_title_bar(region: Div, content: impl IntoElement, _cx: &gpui::App) -> Div {
+    region
+        .child(div().w(MACOS_TRAFFIC_LIGHTS_INSET).flex_shrink_0())
+        .child(content)
+}
+
+/// メイン画面用。Web とその他はブラウザーの chrome に任せる。
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+fn bare_platform_title_bar(region: Div, content: impl IntoElement, _cx: &gpui::App) -> Div {
+    region.child(content)
+}
+
 /// Linux 用。自前のウィンドウボタンと start_window_move を足す。macOS / Windows / Web には出さない。
 #[cfg(target_os = "linux")]
 fn platform_title_bar(
@@ -80,6 +133,58 @@ fn platform_title_bar(
     _cx: &gpui::App,
 ) -> Div {
     region.child(content)
+}
+
+/// 右上へ独立して置くウィンドウ操作オーバーレイ。
+///
+/// ヘッダー表示中は常に出す。ヘッダー非表示時は高さ 8px のホバー領域だけを残し、
+/// ホバーで `mounted` になったときだけボタンを描画する。バー側の閉じアニメーション
+/// とは独立して、この要素自身はアンマウントできる。
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+pub fn window_controls_overlay(
+    close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    top_bar_visible: bool,
+    opacity: f32,
+    mounted: bool,
+    on_hover: impl Fn(&bool, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> gpui::AnyElement {
+    let height = if top_bar_visible || mounted {
+        tokens::size::TITLE_BAR_HEIGHT
+    } else {
+        px(8.0)
+    };
+    div()
+        .id("window-controls-overlay")
+        .absolute()
+        .top(px(0.0))
+        .right(px(0.0))
+        .h(height)
+        .w(tokens::size::WINDOW_CONTROL_WIDTH * 3.0)
+        .flex()
+        .items_center()
+        .justify_end()
+        .on_hover(on_hover)
+        .when(mounted, |overlay| {
+            overlay.child(
+                controls::window_controls(close, cx)
+                    .opacity(opacity)
+                    .h(tokens::size::TITLE_BAR_HEIGHT),
+            )
+        })
+        .into_any_element()
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
+pub fn window_controls_overlay(
+    _close: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    _top_bar_visible: bool,
+    _opacity: f32,
+    _mounted: bool,
+    _on_hover: impl Fn(&bool, &mut Window, &mut App) + 'static,
+    _cx: &App,
+) -> gpui::AnyElement {
+    div().into_any_element()
 }
 
 /// Windows / Linux 用の自前ウィンドウボタン。macOS はネイティブ traffic lights、Web はブラウザーの

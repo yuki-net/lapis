@@ -36,7 +36,21 @@ pub const COMMAND_BIND_VIEW_SHARED: &str = "lapis.command.bind-view-shared";
 pub const COMMAND_ACCEPT_REMOTE_WORKBENCH: &str = "lapis.command.accept-remote-workbench";
 pub const COMMAND_RETRY_LOCAL_WORKBENCH: &str = "lapis.command.retry-local-workbench";
 pub const COMMAND_START_TERMINAL: &str = "lapis.command.start-terminal";
-#[cfg(debug_assertions)]
+pub const COMMAND_NEW_FOLDER: &str = "lapis.command.new-folder";
+pub const COMMAND_NEW_WINDOW: &str = "lapis.command.new-window";
+pub const COMMAND_CONNECT_HOST: &str = "lapis.command.connect-host";
+pub const COMMAND_CLOSE_PROJECT: &str = "lapis.command.close-project";
+pub const COMMAND_CLOSE_WINDOW: &str = "lapis.command.close-window";
+pub const COMMAND_CUT: &str = "lapis.command.cut";
+pub const COMMAND_COPY: &str = "lapis.command.copy";
+pub const COMMAND_PASTE: &str = "lapis.command.paste";
+pub const COMMAND_OPEN_HEADER_MENU: &str = "lapis.command.open-header-menu";
+pub const COMMAND_OPEN_SETTINGS_MENU: &str = "lapis.command.open-settings-menu";
+pub const COMMAND_OPEN_QUICK_SEARCH: &str = "lapis.command.open-quick-search";
+pub const COMMAND_OPEN_NOTIFICATIONS: &str = "lapis.command.open-notifications";
+pub const COMMAND_TOGGLE_TOP_BAR: &str = "lapis.command.toggle-top-bar";
+pub const COMMAND_TOGGLE_BOTTOM_BAR: &str = "lapis.command.toggle-bottom-bar";
+pub const COMMAND_OPEN_SETTINGS_PAGE: &str = "lapis.command.open-settings-page";
 pub const COMMAND_TOGGLE_DEVTOOL: &str = "lapis.command.dev.toggle-devtool";
 
 pub const VIEW_FILES: &str = "lapis.view.files";

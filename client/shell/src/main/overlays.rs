@@ -1,36 +1,20 @@
 use super::*;
+use crate::chrome::declaration;
 use ui_kit::components::{Menu, MenuEntry, MenuItemSpec};
 
 impl Shell {
     pub fn render_settings_menu(&self, cx: &mut Context<Self>) -> Menu {
-        let items = [
-            (
-                "settings-menu-settings",
-                "settings.title",
-                IconName::Settings,
-                true,
-            ),
-            (
-                "settings-menu-keymap",
-                "settings.menu.keymap",
-                IconName::Keyboard,
-                false,
-            ),
-            (
-                "settings-menu-plugins",
-                "settings.menu.plugins",
-                IconName::Plug,
-                false,
-            ),
-        ];
-        let entries = items
-            .into_iter()
-            .map(|(id, key, icon, enabled)| {
+        let entries = declaration::SETTINGS_MENU_ITEMS
+            .iter()
+            .map(|item| {
+                let id = item.id;
+                let command = item.command.map(types::extension_ui::CommandId::new);
+                let enabled = item.enabled && command.is_some();
                 let spec = MenuItemSpec {
                     id: id.into(),
-                    label: self.t(key).into(),
+                    label: self.t(item.label).into(),
                     shortcut: None,
-                    icon: Some(icon),
+                    icon: Some(IconName::for_tool(item.icon)),
                     enabled,
                     selected: false,
                     indent: 0,
@@ -38,10 +22,15 @@ impl Shell {
                     submenu: false,
                     separator_before: false,
                 };
+                let action = command.clone();
                 MenuEntry::new(spec, cx, |row| {
                     row.debug_selector(move || id.into())
                         .when(enabled, |row| {
-                            row.on_click(cx.listener(|this, _, _, cx| this.open_settings_view(cx)))
+                            row.on_click(cx.listener(move |this, _, window, cx| {
+                                if let Some(command) = action.clone() {
+                                    this.execute_command(command, window, cx);
+                                }
+                            }))
                         })
                         .into_any_element()
                 })

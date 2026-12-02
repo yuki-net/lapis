@@ -5,6 +5,7 @@
 //! レジストリが所有し、この crate へ持ち込まない。
 
 mod activation;
+mod chrome;
 mod contribution;
 mod feature;
 mod ids;
@@ -14,6 +15,10 @@ mod static_views;
 
 pub use crate::localization::MessageId;
 pub use activation::ActivationCondition;
+pub use chrome::{
+    ChromeItemDeclaration, ChromeItemVisibility, ChromeLayout, ChromeRegion, ChromeSurface,
+    CommandDeclaration, MenuDeclaration, MenuItemDeclaration, TabDisplay,
+};
 pub use contribution::{
     PanelScrollPolicy, ScrollAxis, TabReference, ToolInstancePolicy, UiContribution, UiSlot,
     ViewPlacementCapabilities, ViewVisibility, ZonePosition,

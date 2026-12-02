@@ -245,7 +245,14 @@ impl FeatureRegistry {
     }
 
     pub fn register(&mut self, descriptor: FeatureDescriptor) -> Result<(), FeatureId> {
-        if self.descriptors.contains_key(&descriptor.id) {
+        // 表示形式（テキスト / アイコン / 両方）を全機能で切り替えるため、
+        // 登録時点でアイコン所持を必須にする。
+        if self.descriptors.contains_key(&descriptor.id)
+            || descriptor
+                .contributions
+                .iter()
+                .any(|contribution| contribution.icon.as_str().is_empty())
+        {
             return Err(descriptor.id);
         }
         let is_core = descriptor.kind == FeatureKind::Core;

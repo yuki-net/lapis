@@ -2,7 +2,7 @@ use super::*;
 use ui_kit::components::{ButtonSize, button};
 
 impl Shell {
-    pub(super) fn render_footer(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn render_footer(&self, height: f32, cx: &mut Context<Self>) -> impl IntoElement {
         let (line, column) = self.session.cursor;
         let mut path = div()
             .flex()
@@ -36,7 +36,7 @@ impl Shell {
 
         div()
             .debug_selector(|| "footer".into())
-            .h(tokens::size::STATUS_BAR_HEIGHT)
+            .h(px(height))
             .w_full()
             .flex_shrink_0()
             .px(tokens::spacing::GAP)

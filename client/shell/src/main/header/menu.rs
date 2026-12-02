@@ -1,9 +1,9 @@
 use crate::HeaderMenuSection as MenuId;
-use gpui::ElementId;
+use crate::chrome::declaration::{self, BuiltinMenuItem};
+use gpui::{ElementId, SharedString};
 use ui_kit::components::{Menu, MenuEntry, MenuItemSpec, Popup, PopupPlacement, PopupScope};
 
 use super::*;
-use menu_definition::{MenuItemDefinition, ROOT_MENUS, items};
 
 impl Shell {
     pub fn render_header_menu(
@@ -13,26 +13,27 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> Menu {
         let active = self.shell.header_menu_section;
-        let entries = ROOT_MENUS
+        let entries = declaration::BUILTIN_MENUS
             .iter()
-            .map(|(menu, label)| {
-                let menu = *menu;
-                let submenu = (active == Some(menu))
-                    .then(|| self.render_header_submenu(menu, max_height, cx));
+            .map(|menu| {
+                let id = menu.id;
+                let label = format!("{id:?}");
+                let submenu =
+                    (active == Some(id)).then(|| self.render_header_submenu(id, max_height, cx));
                 MenuEntry::new(
-                    self.header_menu_root_spec(menu, label, active == Some(menu)),
+                    self.header_menu_root_spec(id, active == Some(id)),
                     cx,
                     |row| {
-                        let row =
-                            row.debug_selector(move || format!("header-menu-root-{label}"))
-                                .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
-                                    if *hovered {
-                                        this.select_header_menu(menu, cx);
-                                    }
-                                }))
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.select_header_menu(menu, cx)
-                                }));
+                        let row = row
+                            .debug_selector(move || format!("header-menu-root-{label}"))
+                            .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+                                if *hovered {
+                                    this.select_header_menu(id, cx);
+                                }
+                            }))
+                            .on_click(
+                                cx.listener(move |this, _, _, cx| this.select_header_menu(id, cx)),
+                            );
                         Popup::new(row, PopupPlacement::Right, scope.clone())
                             .when_some(submenu, |popup, submenu| popup.content(submenu))
                             .into_any_element()
@@ -43,24 +44,13 @@ impl Shell {
         Menu::new("header-menu-column", entries).debug_selector("header-menu-panel")
     }
 
-    fn header_menu_root_spec(
-        &self,
-        menu: MenuId,
-        label: &'static str,
-        selected: bool,
-    ) -> MenuItemSpec {
-        let (key, icon) = match menu {
-            MenuId::File => ("menu.file", IconName::Files),
-            MenuId::Edit => ("menu.edit", IconName::Pencil),
-            MenuId::View => ("menu.view", IconName::PanelLeft),
-            MenuId::Window => ("menu.window", IconName::Square),
-            MenuId::Help => ("menu.help", IconName::HelpCircle),
-        };
+    fn header_menu_root_spec(&self, menu: MenuId, selected: bool) -> MenuItemSpec {
+        let declaration = declaration::menu(menu).expect("メニュー宣言は登録済み");
         MenuItemSpec {
-            id: format!("header-menu-root-{label}").into(),
-            label: self.t(key).into(),
+            id: format!("header-menu-root-{menu:?}").into(),
+            label: self.t(declaration.label).into(),
             shortcut: None,
-            icon: Some(icon),
+            icon: Some(IconName::for_tool(declaration.icon)),
             enabled: true,
             selected,
             indent: 0,
@@ -76,16 +66,9 @@ impl Shell {
         max_height: Pixels,
         cx: &mut Context<Self>,
     ) -> Menu {
-        let menu_prefix = match menu {
-            MenuId::File => "menu.file",
-            MenuId::Edit => "menu.edit",
-            MenuId::View => "menu.view",
-            MenuId::Window => "menu.window",
-            MenuId::Help => "menu.help",
-        };
-        let mut entries = items(menu)
-            .iter()
-            .map(|item| self.header_item_entry(menu_prefix, item, cx))
+        let mut entries = declaration::menu_items(menu)
+            .into_iter()
+            .map(|item| self.header_item_entry(item, cx))
             .collect::<Vec<_>>();
         if menu == MenuId::View {
             entries.extend(self.panel_visibility_entries().into_iter().enumerate().map(
@@ -126,26 +109,27 @@ impl Shell {
 
     fn header_item_entry(
         &self,
-        menu_prefix: &'static str,
-        item: &'static MenuItemDefinition,
+        item: &'static BuiltinMenuItem,
         cx: &mut Context<Self>,
     ) -> MenuEntry {
-        let action = item.action;
         let id = item.id;
-        let enabled = item.enabled;
-        let key = format!("{menu_prefix}.{id}");
-        let resolved = self.t(&key);
-        let label = if resolved.is_empty() || resolved == key {
-            item.label.to_owned()
-        } else {
-            resolved
-        };
+        let command = item.command.map(types::extension_ui::CommandId::new);
+        let enabled = command.is_some();
+        let icon = command
+            .as_ref()
+            .and_then(|command| declaration::find_command(command.as_str()))
+            .map(|declaration| IconName::for_tool(declaration.icon));
+        let shortcut = command
+            .as_ref()
+            .and_then(|command| menu_shortcut(cx, command))
+            .or_else(|| item.shortcut_hint.map(SharedString::from));
+        let action = command.clone();
         MenuEntry::new(
             MenuItemSpec {
                 id: format!("header-menu-item-{id}").into(),
-                label: label.into(),
-                shortcut: item.shortcut.map(Into::into),
-                icon: item.icon,
+                label: self.t(item.label).into(),
+                shortcut,
+                icon,
                 enabled,
                 selected: false,
                 indent: 0,
@@ -158,8 +142,9 @@ impl Shell {
                 row.debug_selector(move || format!("header-menu-item-{id}"))
                     .when(enabled, |row| {
                         row.on_click(cx.listener(move |this, _, window, cx| {
-                            if let Some(action) = action {
-                                this.execute_header_menu_action(action, window, cx);
+                            this.close_header_menu(cx);
+                            if let Some(command) = action.clone() {
+                                this.execute_command(command, window, cx);
                             }
                         }))
                     })
@@ -167,6 +152,21 @@ impl Shell {
             },
         )
     }
+}
+
+/// メニューでは Keymap の表示を `Ctrl+S` 形式へ詰める。
+fn menu_shortcut(cx: &gpui::App, command: &types::extension_ui::CommandId) -> Option<SharedString> {
+    let label = crate::shortcut_label(cx, command);
+    if label.is_empty() {
+        return None;
+    }
+    Some(
+        label
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join("+")
+            .into(),
+    )
 }
 
 #[cfg(all(test, debug_assertions))]

@@ -9,13 +9,25 @@ impl Render for Shell {
 
 impl Shell {
     fn render_content(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.shell
-            .layout
-            .finish_due_closes(ui_kit::time::Instant::now());
+        let now = ui_kit::time::Instant::now();
+        self.shell.layout.finish_due_closes(now);
+        self.shell.chrome.finish(now);
+        if self.shell.chrome.animating(now) {
+            window.request_animation_frame();
+        }
         self.zone_panel_bounds.borrow_mut().clear();
         self.panel_bounds.borrow_mut().clear();
         self.zone_bounds.borrow_mut().clear();
         self.tab_bounds.borrow_mut().clear();
+        let top_height = self.shell.chrome.top_height(now);
+        let bottom_height = self.shell.chrome.bottom_height(now);
+        let top_mounted = self.shell.chrome.top_mounted(now);
+        let bottom_mounted = self.shell.chrome.bottom_mounted(now);
+        let controls_visible = self.shell.chrome.top_bar_visible();
+        let controls_opacity = self.shell.chrome.controls_opacity(now, controls_visible);
+        let controls_mounted = self.shell.chrome.controls_mounted(now, controls_visible);
+        let full_top = crate::chrome::ChromeState::full_top_height();
+        let full_bottom = self.shell.chrome.layout().bottom_bar_height;
         div()
             .size_full()
             .relative()
@@ -48,9 +60,46 @@ impl Shell {
                 cx.listener(|this, _, _, cx| this.stop_resize(cx)),
             )
             .child(self.tab_drag_events(cx))
-            .child(self.render_header(window, cx))
+            .when(top_mounted, |root| {
+                root.child(
+                    div()
+                        .h(px(top_height))
+                        .w_full()
+                        .flex_shrink_0()
+                        .overflow_hidden()
+                        .child(
+                            div()
+                                .mt(px(top_height - full_top))
+                                .child(self.render_header(window, cx)),
+                        ),
+                )
+            })
             .child(self.render_main(window, cx))
-            .child(self.render_footer(cx))
+            .when(bottom_mounted, |root| {
+                root.child(
+                    div()
+                        .h(px(bottom_height))
+                        .w_full()
+                        .flex_shrink_0()
+                        .overflow_hidden()
+                        .child(
+                            div()
+                                .mt(px(full_bottom - bottom_height))
+                                .child(self.render_footer(full_bottom, cx)),
+                        ),
+                )
+            })
+            .child(crate::chrome::window_controls_overlay(
+                cx.listener(|_, _, _, cx| cx.emit(UiCommand::CloseWindow)),
+                controls_visible,
+                controls_opacity,
+                controls_mounted,
+                cx.listener(|this, hovered: &bool, _, cx| {
+                    this.shell.chrome.set_controls_hovered(*hovered);
+                    cx.notify();
+                }),
+                cx,
+            ))
             .child(
                 div()
                     .absolute()

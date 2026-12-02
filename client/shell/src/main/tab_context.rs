@@ -1,15 +1,6 @@
 use super::*;
+use crate::chrome::declaration::{self, TabContextAction, TabContextEnabled, TabContextVisibility};
 use ui_kit::components::{Menu, MenuEntry, MenuItemSpec};
-
-#[derive(Clone, Copy)]
-enum TabAction {
-    Close,
-    CloseOthers,
-    CloseAll,
-    SplitHorizontal,
-    SplitVertical,
-    Pin,
-}
 
 impl Shell {
     pub(super) fn render_tab_context(
@@ -27,49 +18,29 @@ impl Shell {
         let can_split = self.shell.layout.can_split_tab(&panel_id, &tab);
         let split_horizontal = can_split && split_edge != Some(PanelEdge::Top);
         let split_vertical = can_split && split_edge == Some(PanelEdge::Top);
-        let items = [
-            ("tab.context.close", Some(TabAction::Close), !pinned, false),
-            (
-                "tab.context.close-others",
-                Some(TabAction::CloseOthers),
-                true,
-                false,
-            ),
-            (
-                "tab.context.close-all",
-                Some(TabAction::CloseAll),
-                true,
-                false,
-            ),
-            (
-                "tab.context.split-horizontal",
-                Some(TabAction::SplitHorizontal),
-                split_horizontal,
-                true,
-            ),
-            (
-                "tab.context.split-vertical",
-                Some(TabAction::SplitVertical),
-                split_vertical,
-                false,
-            ),
-            (
-                if pinned {
-                    "tab.context.unpin"
-                } else {
-                    "tab.context.pin"
-                },
-                Some(TabAction::Pin),
-                true,
-                true,
-            ),
-        ];
+        let items = declaration::TAB_CONTEXT_ITEMS
+            .iter()
+            .filter(|item| match item.visible {
+                TabContextVisibility::Always => true,
+                TabContextVisibility::WhenPinned => pinned,
+                TabContextVisibility::WhenUnpinned => !pinned,
+            })
+            .collect::<Vec<_>>();
         let entries = items
             .into_iter()
-            .map(|(key, action, enabled, separator)| {
+            .map(|item| {
+                let key = item.id;
+                let enabled = item.action.is_some()
+                    && match (item.action, item.enabled) {
+                        (Some(TabContextAction::SplitHorizontal), _) => split_horizontal,
+                        (Some(TabContextAction::SplitVertical), _) => split_vertical,
+                        (_, TabContextEnabled::Always) => true,
+                        (_, TabContextEnabled::WhenUnpinned) => !pinned,
+                    };
+                let action = item.action;
                 let spec = MenuItemSpec {
                     id: key.into(),
-                    label: self.t(key).into(),
+                    label: self.t(item.label).into(),
                     shortcut: None,
                     icon: None,
                     enabled,
@@ -77,7 +48,7 @@ impl Shell {
                     indent: 0,
                     tree: None,
                     submenu: false,
-                    separator_before: separator,
+                    separator_before: item.separator_before,
                 };
                 let panel_id = panel_id.clone();
                 let tab = tab.clone();
@@ -90,10 +61,11 @@ impl Shell {
                                     return;
                                 }
                                 match action {
-                                    TabAction::Pin => {
+                                    TabContextAction::Pin => {
                                         this.shell.layout.set_tab_pinned(&tab, !pinned);
                                     }
-                                    TabAction::SplitHorizontal | TabAction::SplitVertical => {
+                                    TabContextAction::SplitHorizontal
+                                    | TabContextAction::SplitVertical => {
                                         this.split_tab_in_panel(panel_id.clone(), tab.clone(), cx);
                                     }
                                     _ => {
@@ -109,16 +81,16 @@ impl Shell {
                                                         this.shell.view_visible(candidate)
                                                             && !panel.pinned.contains(*candidate)
                                                             && match action {
-                                                                TabAction::Close => {
+                                                                TabContextAction::Close => {
                                                                     *candidate == &tab
                                                                 }
-                                                                TabAction::CloseOthers => {
+                                                                TabContextAction::CloseOthers => {
                                                                     *candidate != &tab
                                                                 }
-                                                                TabAction::CloseAll => true,
-                                                                TabAction::SplitHorizontal
-                                                                | TabAction::SplitVertical
-                                                                | TabAction::Pin => false,
+                                                                TabContextAction::CloseAll => true,
+                                                                TabContextAction::SplitHorizontal
+                                                                | TabContextAction::SplitVertical
+                                                                | TabContextAction::Pin => false,
                                                             }
                                                     })
                                                     .cloned()

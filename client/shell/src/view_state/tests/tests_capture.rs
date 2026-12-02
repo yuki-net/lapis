@@ -1,6 +1,29 @@
 use super::*;
 
 #[test]
+fn chrome_layout_is_restored_locally_but_not_shared_with_other_clients() {
+    let mut shell = ShellState::default();
+    shell.chrome.set_bottom_bar_height(48.0);
+    assert!(!shell.chrome.toggle_top_bar());
+    let captured = capture_view_state(&shell);
+    assert_eq!(
+        captured.chrome.as_ref().map(|chrome| chrome.top_bar),
+        Some(false)
+    );
+    assert!(captured.clone().for_shared_workbench().chrome.is_none());
+
+    let mut restored = ShellState::default();
+    apply_view_state(
+        captured,
+        &mut restored,
+        &[],
+        &crate::test_support::registry(),
+    );
+    assert!(!restored.chrome.top_bar_visible());
+    assert_eq!(restored.chrome.layout().bottom_bar_height, 48.0);
+}
+
+#[test]
 fn compact_captures_the_same_structure_as_wide() {
     let tab = PanelTab::tool(crate::ids::VIEW_SEARCH);
     let mut compact = ShellState::default();

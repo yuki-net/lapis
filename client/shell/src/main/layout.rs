@@ -15,7 +15,21 @@ impl Shell {
                 Some(self.shell.layout_profile.get()),
                 f32::from(viewport.width),
             ));
-        let geometry = crate::dock_geometry::DockGeometry::calculate(
+        let zone_factor = [
+            ZonePosition::Left,
+            ZonePosition::Right,
+            ZonePosition::Bottom,
+        ]
+        .into_iter()
+        .map(|position| self.shell.layout.zone(position).visual_factor(now))
+        .fold(0.0, f32::max);
+        let padding_factor = self.shell.chrome.bar_factor(now).max(zone_factor);
+        let metrics = crate::dock_geometry::ChromeMetrics {
+            frame_top: self.shell.chrome.frame_top(now),
+            footer_height: self.shell.chrome.bottom_height(now),
+            padding: f32::from(tokens::spacing::GAP) * padding_factor.clamp(0.0, 1.0),
+        };
+        let geometry = crate::dock_geometry::DockGeometry::calculate_with_chrome(
             &self.shell.layout,
             (f32::from(viewport.width), f32::from(viewport.height)),
             self.detached,
@@ -23,12 +37,14 @@ impl Shell {
                 self.shell.bottom_spans_left_layout(now),
                 self.shell.bottom_spans_right_layout(now),
             ),
+            metrics,
             now,
         );
+        let top_height = self.shell.chrome.top_height(now);
         let mut frame = div()
             .debug_selector(|| "dock-frame".into())
             .relative()
-            .mt(px(geometry.frame.y) - tokens::size::TITLE_BAR_HEIGHT)
+            .mt(px(geometry.frame.y - top_height))
             .flex_1()
             .min_w(px(0.0))
             .min_h(px(0.0))

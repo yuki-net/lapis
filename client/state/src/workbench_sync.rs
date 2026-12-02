@@ -53,6 +53,7 @@ pub(crate) fn document_save_view(
         show_panel_controls: view.show_panel_controls,
         workbench: view.workbench.clone(),
         workspace: Some(workspace),
+        chrome: None,
     })
 }
 

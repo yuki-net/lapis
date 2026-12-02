@@ -38,7 +38,7 @@ pub mod workbench;
 mod zone;
 mod zone_policy;
 
-pub use commands::{EXTRA_COMMANDS, InvokeCommand};
+pub use commands::InvokeCommand;
 pub use layout::{DockLayout, PanelDrop};
 pub use panel::PanelHost;
 pub use panel_layout::PanelEdge;

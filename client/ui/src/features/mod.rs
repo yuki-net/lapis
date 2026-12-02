@@ -20,69 +20,43 @@ pub mod id {
 
 pub fn bundled_registry() -> FeatureRegistry {
     let mut registry = FeatureRegistry::default();
+    let shell = FeatureDescriptor::core(id::FEATURE_SHELL)
+        .contributes(
+            types::extension_ui::UiContribution::panel_view(
+                id::VIEW_NOTIFICATIONS,
+                types::extension_ui::ZonePosition::Right,
+                [types::extension_ui::ZonePosition::Right],
+                "view.notifications",
+                "problems",
+                0,
+            )
+            .hidden_in_picker(),
+        )
+        .contributes(
+            types::extension_ui::UiContribution::settings_view(
+                id::VIEW_SETTINGS,
+                "view.settings",
+                "settings",
+            )
+            .feature_owned_scroll(),
+        );
+    let shell = client_shell::chrome::declaration::BUILTIN_COMMANDS
+        .iter()
+        .filter(|command| command.palette)
+        .fold(shell, |descriptor, command| {
+            let mut contribution = types::extension_ui::UiContribution::command(
+                command.id,
+                command.label,
+                command.icon,
+                command.order,
+            );
+            if let Some(category) = command.category {
+                contribution = contribution.category(category);
+            }
+            descriptor.contributes(contribution)
+        });
     let descriptors = vec![
-        FeatureDescriptor::core(id::FEATURE_SHELL)
-            .contributes(
-                types::extension_ui::UiContribution::panel_view(
-                    id::VIEW_NOTIFICATIONS,
-                    types::extension_ui::ZonePosition::Right,
-                    [types::extension_ui::ZonePosition::Right],
-                    "view.notifications",
-                    "problems",
-                    0,
-                )
-                .hidden_in_picker(),
-            )
-            .contributes(
-                types::extension_ui::UiContribution::settings_view(
-                    id::VIEW_SETTINGS,
-                    "view.settings",
-                    "settings",
-                )
-                .feature_owned_scroll(),
-            )
-            .contributes(types::extension_ui::UiContribution::command(
-                id::COMMAND_TOGGLE_PANEL_CONTROLS,
-                "command.toggle-panel-controls",
-                "panel",
-                40,
-            ))
-            .contributes(types::extension_ui::UiContribution::command(
-                id::COMMAND_BIND_VIEW_SHARED,
-                "command.bind-view-shared",
-                "panel",
-                41,
-            ))
-            .contributes(types::extension_ui::UiContribution::command(
-                id::COMMAND_ACCEPT_REMOTE_WORKBENCH,
-                "command.accept-remote-workbench",
-                "panel",
-                42,
-            ))
-            .contributes(types::extension_ui::UiContribution::command(
-                id::COMMAND_RETRY_LOCAL_WORKBENCH,
-                "command.retry-local-workbench",
-                "panel",
-                43,
-            ))
-            .contributes(types::extension_ui::UiContribution::command(
-                id::COMMAND_TOGGLE_BOTTOM_ZONE,
-                "command.toggle-bottom-zone",
-                "bottom-panel",
-                50,
-            ))
-            .contributes(types::extension_ui::UiContribution::command(
-                id::COMMAND_TOGGLE_LEFT_ZONE,
-                "command.toggle-left-zone",
-                "left-panel",
-                51,
-            ))
-            .contributes(types::extension_ui::UiContribution::command(
-                id::COMMAND_TOGGLE_RIGHT_ZONE,
-                "command.toggle-right-zone",
-                "right-panel",
-                52,
-            )),
+        shell,
         FeatureDescriptor::core(id::FEATURE_COMMAND_SEARCH).contributes(
             types::extension_ui::UiContribution::view(
                 id::VIEW_COMMAND_SEARCH,
@@ -107,20 +81,13 @@ pub fn bundled_registry() -> FeatureRegistry {
     #[cfg(debug_assertions)]
     let descriptors = {
         let mut descriptors = descriptors;
-        descriptors.push(
-            FeatureDescriptor::bundled(
-                id::FEATURE_DEVTOOLS,
-                [types::extension_ui::ActivationCondition::OnCommand(
-                    id::COMMAND_TOGGLE_DEVTOOL.into(),
-                )],
-            )
-            .contributes(types::extension_ui::UiContribution::command(
-                id::COMMAND_TOGGLE_DEVTOOL,
-                "command.dev.toggle-devtool",
-                "search",
-                900,
-            )),
-        );
+        // コマンド宣言はコアの宣言表が持つ。ここでは有効化条件だけを足す。
+        descriptors.push(FeatureDescriptor::bundled(
+            id::FEATURE_DEVTOOLS,
+            [types::extension_ui::ActivationCondition::OnCommand(
+                id::COMMAND_TOGGLE_DEVTOOL.into(),
+            )],
+        ));
         descriptors
     };
     for descriptor in descriptors {

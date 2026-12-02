@@ -15,6 +15,25 @@ fn hidden_contributions_remain_available_for_layout() {
     assert!(registry.tool_contributions(ZonePosition::Right).is_empty());
 }
 
+#[test]
+fn registration_rejects_contributions_without_an_icon() {
+    let mut registry = FeatureRegistry::default();
+    assert!(
+        registry
+            .register(
+                FeatureDescriptor::core("core.no-icon").contributes(UiContribution::view(
+                    "view.no-icon",
+                    UiSlot::ToolDock,
+                    "title",
+                    "",
+                    0,
+                )),
+            )
+            .is_err()
+    );
+    assert!(registry.declaration(&ViewId::new("view.no-icon")).is_none());
+}
+
 use types::extension_ui::{IconId, MessageId};
 
 struct InstanceCounter(usize);

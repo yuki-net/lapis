@@ -22,6 +22,8 @@
     "host/transport/remote/src/server.rs": 684,
     "host/transport/remote/src/sync_client.rs": 659,
     "protocol/types/src/settings/catalog.rs": 526,
+    "protocol/types/src/terminal/mod.rs": 641,
+    "protocol/types/terminal-renderer/src/engine/tests.rs": 684,
     "tools/dev-session/src/main.rs": 590,
     "client/core/src/browser.rs": 602,
     "client/core/src/lib.rs": 574,
@@ -38,7 +40,7 @@
     "client/runtime/src/settings_coordinator.rs": 503,
     "client/ui/src/desktop/window_host/close.rs": 514,
     "client/ui/src/features/editor/syntax.rs": 544,
-    "client/ui/src/keymap/mod.rs": 535,
+    "client/ui/src/keymap/mod.rs": 505,
     "client/ui/src/root/command.rs": 527
   }
 }
