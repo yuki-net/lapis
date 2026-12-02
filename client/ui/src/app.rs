@@ -11,7 +11,7 @@ use crate::root::DesktopRoot;
 pub use client_runtime::session_view::SessionViewHandle;
 
 pub(crate) use client_shell::actions::*;
-pub(crate) use client_shell::commands::{EXTRA_COMMANDS, InvokeCommand};
+pub(crate) use client_shell::commands::InvokeCommand;
 pub use client_shell::{ConnectionIdentity, WorkspaceOption};
 pub(crate) fn shortcut_label(cx: &gpui::App, command: &types::extension_ui::CommandId) -> String {
     cx.try_global::<crate::keymap::KeymapRegistry>()

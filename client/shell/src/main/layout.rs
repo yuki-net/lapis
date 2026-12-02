@@ -15,7 +15,7 @@ impl Shell {
                 Some(self.shell.layout_profile.get()),
                 f32::from(viewport.width),
             ));
-        let geometry = crate::dock_geometry::DockGeometry::calculate(
+        let geometry = crate::dock_geometry::DockGeometry::calculate_with_chrome(
             &self.shell.layout,
             (f32::from(viewport.width), f32::from(viewport.height)),
             self.detached,
@@ -23,12 +23,13 @@ impl Shell {
                 self.shell.bottom_spans_left_layout(now),
                 self.shell.bottom_spans_right_layout(now),
             ),
+            self.shell.chrome.metrics(now, &self.shell.layout),
             now,
         );
         let mut frame = div()
             .debug_selector(|| "dock-frame".into())
             .relative()
-            .mt(px(geometry.frame.y) - tokens::size::TITLE_BAR_HEIGHT)
+            .mt(px(geometry.frame_margin))
             .flex_1()
             .min_w(px(0.0))
             .min_h(px(0.0))

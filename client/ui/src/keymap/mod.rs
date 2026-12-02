@@ -25,7 +25,6 @@ pub fn unregister_preset(cx: &mut ::gpui::App, id: &KeymapId) -> Result<(), Stri
     })
 }
 
-use crate::features::id;
 use types::extension_ui::{CommandId, KeymapId};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -162,46 +161,16 @@ impl KeymapRegistry {
     }
 
     pub fn bundled() -> Self {
+        // 既定ショートカットはコアコマンド宣言を唯一の正本にする。
         let fallback = KeymapDefinition::new(
             "lapis.default-keymap",
-            [
-                KeyBindingDefinition::new(id::COMMAND_NEW_DOCUMENT, "ctrl-n", "Ctrl N"),
-                KeyBindingDefinition::new(id::COMMAND_OPEN_DOCUMENT, "ctrl-o", "Ctrl O"),
-                KeyBindingDefinition::new(id::COMMAND_SAVE_AS, "ctrl-shift-s", "Ctrl Shift S"),
-                KeyBindingDefinition::new(id::COMMAND_UNDO, "ctrl-z", "Ctrl Z"),
-                KeyBindingDefinition::new(id::COMMAND_REDO, "ctrl-y", "Ctrl Y"),
-                KeyBindingDefinition::new(id::COMMAND_FIND, "ctrl-f", "Ctrl F"),
-                KeyBindingDefinition::new(
-                    id::COMMAND_FIND_WORKSPACE,
-                    "ctrl-shift-f",
-                    "Ctrl Shift F",
-                ),
-                KeyBindingDefinition::new(id::COMMAND_FIND_NEXT, "f3", "F3"),
-                KeyBindingDefinition::new(
-                    id::COMMAND_SHOW_COMMANDS,
-                    "ctrl-shift-k",
-                    "Ctrl Shift K",
-                ),
-                KeyBindingDefinition::new(id::COMMAND_QUIT, "ctrl-q", "Ctrl Q"),
-                KeyBindingDefinition::new(id::COMMAND_SAVE_DOCUMENT, "ctrl-s", "Ctrl S"),
-                KeyBindingDefinition::new(id::COMMAND_TOGGLE_PREVIEW, "ctrl-alt-p", "Ctrl Alt P"),
-                KeyBindingDefinition::new(id::COMMAND_TOGGLE_BOTTOM_ZONE, "ctrl-j", "Ctrl J"),
-                KeyBindingDefinition::new(id::COMMAND_TOGGLE_LEFT_ZONE, "ctrl-alt-l", "Ctrl Alt L"),
-                KeyBindingDefinition::new(
-                    id::COMMAND_TOGGLE_RIGHT_ZONE,
-                    "ctrl-alt-r",
-                    "Ctrl Alt R",
-                ),
-                KeyBindingDefinition::new(id::COMMAND_OPEN_DOCUMENT, "cmd-o", "Cmd O"),
-                KeyBindingDefinition::new(id::COMMAND_SAVE_DOCUMENT, "cmd-s", "Cmd S"),
-                KeyBindingDefinition::new(id::COMMAND_NEW_DOCUMENT, "cmd-n", "Cmd N"),
-                KeyBindingDefinition::new(id::COMMAND_UNDO, "cmd-z", "Cmd Z"),
-                KeyBindingDefinition::new(id::COMMAND_REDO, "cmd-shift-z", "Cmd Shift Z"),
-                KeyBindingDefinition::new(id::COMMAND_FIND, "cmd-f", "Cmd F"),
-                KeyBindingDefinition::new(id::COMMAND_FIND_NEXT, "cmd-g", "Cmd G"),
-                KeyBindingDefinition::new(id::COMMAND_SHOW_COMMANDS, "cmd-shift-k", "Cmd Shift K"),
-                KeyBindingDefinition::new(id::COMMAND_QUIT, "cmd-q", "Cmd Q"),
-            ],
+            client_shell::chrome::declaration::BUILTIN_COMMANDS
+                .iter()
+                .flat_map(|command| {
+                    command.shortcuts.iter().map(move |shortcut| {
+                        KeyBindingDefinition::new(command.id, *shortcut, *shortcut)
+                    })
+                }),
         );
         let id = fallback.id.clone();
         Self {
@@ -247,7 +216,7 @@ impl KeymapRegistry {
 
     pub fn shortcut_for(&self, command: &CommandId) -> Option<&Shortcut> {
         if self.default_binding(command).is_none()
-            && !crate::app::EXTRA_COMMANDS.contains(&command.as_str())
+            && !client_shell::chrome::declaration::is_invoke_command(command.as_str())
         {
             return None;
         }
@@ -329,6 +298,7 @@ impl KeymapRegistry {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::features::id;
 
     fn shortcut(key: &str) -> Shortcut {
         Shortcut {

@@ -3,36 +3,32 @@ pub(super) mod controls;
 mod left;
 mod menu;
 mod menu_actions;
-mod menu_definition;
 mod right;
+mod top_bar;
 
 use super::*;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum HeaderPopup {
+pub(crate) enum HeaderPopup {
     Main,
     Workspace,
     Settings,
 }
 
 impl Shell {
-    /// Composes the persistent application header, separating app content (left/center/right)
-    /// from OS window controls (minimize/maximize/close).
+    /// Composes the persistent application header. Window controls are rendered by the
+    /// independent overlay, not inside this bar.
     pub(super) fn render_header(
         &self,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        crate::chrome::title_bar(
-            self.render_app_header(window, cx),
-            cx.listener(|_, _, _, cx| cx.emit(UiCommand::CloseWindow)),
-            cx,
-        )
+        crate::chrome::bare_title_bar(self.render_app_header(window, cx), cx)
     }
 
     /// Renders the application header sections, or only the workspace title in detached windows.
     fn render_app_header(&self, window: &Window, cx: &mut Context<Self>) -> gpui::Div {
-        div()
+        let header = div()
             .flex_1()
             .h_full()
             .flex()
@@ -51,7 +47,11 @@ impl Shell {
                 header
                     .child(self.render_header_left(window, cx))
                     .child(self.render_header_center(window, cx))
-                    .child(self.render_header_right(cx))
-            })
+                    .child(self.render_header_right(window, cx))
+            });
+        // 独立オーバーレイのボタンと重ならないよう、右端だけ空ける。
+        #[cfg(any(target_os = "windows", target_os = "linux"))]
+        let header = header.pr(tokens::size::WINDOW_CONTROL_WIDTH * 3.0);
+        header
     }
 }

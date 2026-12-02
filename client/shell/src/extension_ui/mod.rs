@@ -10,6 +10,6 @@ mod activation;
 mod registry;
 
 pub use activation::ActivationEvent;
-pub use registry::{FeatureRegistry, FeatureState};
+pub use registry::{FeatureRegistrationError, FeatureRegistry, FeatureState};
 
 pub use registry::{ViewLifecycle, ViewNotifier, ViewRequest, shared_tool_instance};

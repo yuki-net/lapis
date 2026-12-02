@@ -117,6 +117,38 @@ impl Shell {
                 self.execute_toggle_zone(ZonePosition::Right, window, cx)
             }
             id::COMMAND_TOGGLE_PANEL_CONTROLS => self.toggle_panel_controls(cx),
+            id::COMMAND_TOGGLE_TOP_BAR => {
+                self.shell.chrome.toggle_top_bar();
+                cx.notify();
+            }
+            id::COMMAND_TOGGLE_BOTTOM_BAR => {
+                self.shell.chrome.toggle_bottom_bar();
+                cx.notify();
+            }
+            id::COMMAND_NEW_FOLDER => self.create_new_folder(window, cx),
+            id::COMMAND_NEW_WINDOW => self.open_new_window(cx),
+            id::COMMAND_CONNECT_HOST => cx.emit(UiCommand::ConnectHost),
+            id::COMMAND_CLOSE_PROJECT => self.close_project(window, cx),
+            id::COMMAND_CLOSE_WINDOW => cx.emit(UiCommand::CloseWindow),
+            id::COMMAND_CUT => self.cut(&Cut, window, cx),
+            id::COMMAND_COPY => self.copy(&Copy, window, cx),
+            id::COMMAND_PASTE => self.paste(&Paste, window, cx),
+            id::COMMAND_OPEN_HEADER_MENU => {
+                self.toggle_header_popup(super::header::HeaderPopup::Main, cx);
+            }
+            id::COMMAND_OPEN_SETTINGS_MENU => {
+                self.toggle_header_popup(super::header::HeaderPopup::Settings, cx);
+            }
+            id::COMMAND_OPEN_SETTINGS_PAGE => self.open_settings_view(cx),
+            id::COMMAND_OPEN_QUICK_SEARCH => self.open_quick_search(window, cx),
+            id::COMMAND_OPEN_NOTIFICATIONS => {
+                self.focus_view_in_zone(
+                    ZonePosition::Right,
+                    id::VIEW_NOTIFICATIONS.into(),
+                    window,
+                    cx,
+                );
+            }
             id::COMMAND_BIND_VIEW_SHARED => {
                 self.emit_view_binding(ViewScope::SharedWorkbench, cx);
             }
@@ -130,6 +162,8 @@ impl Shell {
             }
             #[cfg(debug_assertions)]
             id::COMMAND_TOGGLE_DEVTOOL => self.toggle_devtool_window(window, cx),
+            #[cfg(not(debug_assertions))]
+            id::COMMAND_TOGGLE_DEVTOOL => {}
             _ => {
                 if let Some(view) = self.feature_registry.view_for_open_command(&command) {
                     self.shell.command_palette_open = false;

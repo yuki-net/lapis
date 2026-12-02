@@ -8,14 +8,6 @@ use crate::workbench::{ViewInstanceKey, ViewScope};
 #[action(namespace = lapis, no_json)]
 pub struct InvokeCommand(pub String);
 
-pub const EXTRA_COMMANDS: &[&str] = &[
-    crate::ids::COMMAND_OPEN_WORKSPACE,
-    crate::ids::COMMAND_TOGGLE_PANEL_CONTROLS,
-    crate::ids::COMMAND_BIND_VIEW_SHARED,
-    #[cfg(debug_assertions)]
-    crate::ids::COMMAND_TOGGLE_DEVTOOL,
-];
-
 #[derive(Clone)]
 pub enum UiCommand {
     NewDocument,

@@ -264,7 +264,11 @@ fn resolved_bindings(registry: &crate::keymap::KeymapRegistry) -> Result<Vec<Key
         Some("!Terminal"),
         crate::features::id::COMMAND_QUIT
     );
-    for &id in EXTRA_COMMANDS {
+    for command in client_shell::chrome::declaration::BUILTIN_COMMANDS
+        .iter()
+        .filter(|command| command.invoke)
+    {
+        let id = command.id;
         for binding in registry.bindings_for(&id.into()) {
             if binding.keystroke.trim().is_empty()
                 || binding

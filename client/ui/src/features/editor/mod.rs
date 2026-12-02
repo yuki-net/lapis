@@ -26,39 +26,8 @@ mod widths;
 use canvas::{EditorElement, EditorLineLayout};
 
 pub(super) fn descriptor() -> types::extension_ui::FeatureDescriptor {
-    use types::extension_ui::UiContribution;
-
+    // コマンド宣言はコアの宣言表が持つ。ここでは Editor feature の有効化だけを表す。
     types::extension_ui::FeatureDescriptor::core(id::FEATURE_EDITOR)
-        .contributes(UiContribution::command(
-            id::COMMAND_NEW_DOCUMENT,
-            "command.new-document",
-            "document-new",
-            10,
-        ))
-        .contributes(UiContribution::command(
-            id::COMMAND_OPEN_DOCUMENT,
-            "command.open-document",
-            "folder-open",
-            19,
-        ))
-        .contributes(UiContribution::command(
-            id::COMMAND_OPEN_WORKSPACE,
-            "command.open-workspace",
-            "folder-open",
-            20,
-        ))
-        .contributes(UiContribution::command(
-            id::COMMAND_SAVE_DOCUMENT,
-            "command.save-document",
-            "document-save",
-            30,
-        ))
-        .contributes(UiContribution::command(
-            id::COMMAND_TOGGLE_PREVIEW,
-            "command.toggle-preview",
-            "preview",
-            40,
-        ))
 }
 
 pub(super) fn rust_descriptor() -> types::extension_ui::FeatureDescriptor {

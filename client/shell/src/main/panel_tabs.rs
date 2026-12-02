@@ -1,5 +1,20 @@
 use super::*;
 
+/// アイコンのみ表示でもタブ名を確認できるようにするホバー表示。
+struct TabLabelTooltip {
+    label: String,
+}
+
+impl Render for TabLabelTooltip {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        ui_kit::components::floating_panel("tab-label-tooltip", SurfaceVariant::Popover, cx)
+            .px_2()
+            .py_1()
+            .text_size(tokens::typography::FONT_SM)
+            .child(self.label.clone())
+    }
+}
+
 impl Shell {
     pub(super) fn tab_title(&self, position: ZonePosition, tab: &PanelTab) -> String {
         match tab {
@@ -88,6 +103,21 @@ impl Shell {
                         }),
                     PanelTab::Tool { .. } => None,
                 };
+                let tool_icon = tab.view_id().and_then(|view| {
+                    self.feature_registry
+                        .zone_contributions(position)
+                        .into_iter()
+                        .find(|contribution| contribution.view.as_ref() == Some(view))
+                        .map(|contribution| IconName::for_tool(contribution.icon.as_str()))
+                });
+                let tab_display = self.shell.chrome.layout().tab_display;
+                let show_icon = tab_display != types::extension_ui::TabDisplay::Text;
+                let show_label = tab_display != types::extension_ui::TabDisplay::Icon;
+                let has_icon = file_icon.is_some() || tool_icon.is_some();
+                let show_label = show_label || !has_icon;
+                let file_icon = show_icon.then_some(file_icon).flatten();
+                let tool_icon = show_icon.then_some(tool_icon).flatten();
+                let tooltip_label = label.clone();
                 let tab = tab.clone();
                 let close_tab = tab.clone();
                 let context_tab = tab.clone();
@@ -240,7 +270,18 @@ impl Shell {
                     .when_some(file_icon, |tab_el, icon| {
                         tab_el.child(ui_kit::components::FileIcon::new(icon).size(px(12.0)))
                     })
-                    .child(label)
+                    .when_some(tool_icon, |tab_el, icon| {
+                        tab_el.child(ui_kit::components::Icon::new(icon).size(px(12.0)))
+                    })
+                    .when(!show_label, |tab_el| {
+                        tab_el.tooltip(move |_, cx| {
+                            cx.new(|_| TabLabelTooltip {
+                                label: tooltip_label.clone(),
+                            })
+                            .into()
+                        })
+                    })
+                    .when(show_label, |tab_el| tab_el.child(label))
                     .when(!pinned, |element| {
                         element.child(
                             div()

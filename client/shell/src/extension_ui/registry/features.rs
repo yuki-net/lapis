@@ -161,7 +161,7 @@ impl FeatureRegistry {
         &mut self,
         provider: &str,
         views: impl IntoIterator<Item = (ContributedView, UiContribution)>,
-    ) -> Result<(), FeatureId> {
+    ) -> Result<(), FeatureRegistrationError> {
         self.remove_provider(provider);
         let mut views = views.into_iter();
         let first = views.next();
@@ -238,7 +238,7 @@ impl FeatureRegistry {
     pub fn sync_providers(
         &mut self,
         declarations: impl IntoIterator<Item = (String, Vec<(ContributedView, UiContribution)>)>,
-    ) -> Result<Vec<ViewId>, FeatureId> {
+    ) -> Result<Vec<ViewId>, FeatureRegistrationError> {
         let declarations = declarations.into_iter().collect::<Vec<_>>();
         let active = declarations
             .iter()

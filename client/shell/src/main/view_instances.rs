@@ -37,7 +37,7 @@ impl Shell {
             ),
         >,
         cx: &mut Context<Self>,
-    ) -> Result<(), types::extension_ui::FeatureId> {
+    ) -> Result<(), crate::extension_ui::FeatureRegistrationError> {
         let declarations = declarations.into_iter().collect::<Vec<_>>();
         let removed = self
             .feature_registry

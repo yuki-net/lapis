@@ -9,7 +9,7 @@
     "protocol/types/src/settings/catalog.rs": 526,
     "client/core/src/browser.rs": 602,
     "client/core/src/lib.rs": 574,
-    "client/shell/src/main/layout.rs": 570,
+    "client/shell/src/main/layout.rs": 571,
     "client/shell/src/zone.rs": 522,
     "client/state/src/extension_contributions.rs": 664,
     "client/state/src/web_cache.rs": 578,
@@ -22,7 +22,7 @@
     "client/runtime/src/settings_coordinator.rs": 503,
     "client/ui/src/desktop/window_host/close.rs": 514,
     "client/ui/src/features/editor/syntax.rs": 544,
-    "client/ui/src/keymap/mod.rs": 535,
+    "client/ui/src/keymap/mod.rs": 505,
     "client/ui/src/root/command.rs": 527
   }
 }
