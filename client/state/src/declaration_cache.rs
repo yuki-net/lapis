@@ -67,9 +67,15 @@ impl DeclarationCacheRecord {
         let version_reset = self.cache_version != DECLARATION_CACHE_VERSION || scope_reset;
         let expired = !version_reset
             && now_unix.saturating_sub(self.saved_at_unix) > DECLARATION_CACHE_TTL_SECONDS;
-        let response = (!version_reset && !expired)
+        let mut response = (!version_reset && !expired)
             .then_some(self.response)
             .flatten();
+        if let Some(response) = response.as_mut() {
+            // キャッシュは停止状態を確定できない。active を知らない値として扱う。
+            for extension in &mut response.extensions {
+                extension.active = None;
+            }
+        }
         RestoredDeclarations {
             response,
             chrome_layout: self.chrome_layout.normalized(),
@@ -132,6 +138,14 @@ impl DeclarationCache {
         self.update(true, |record| {
             record.response = Some(response.clone());
         })
+    }
+
+    /// 取得に成功した時点で宣言の有効期限だけを更新する。
+    ///
+    /// 内容が変わらない取得でも呼ぶ。呼び出し側で間隔を絞り、file を毎回
+    /// 書き換えないようにする。
+    pub fn touch_declarations(&self) -> Result<(), String> {
+        self.update(true, |_| {})
     }
 
     /// 利用者の配置だけを更新する。宣言の取得前でも保存できる。
@@ -213,6 +227,14 @@ mod tests {
         .unwrap()
     }
 
+    fn cached_response() -> HostExtensionsListResponse {
+        let mut response = response();
+        for extension in &mut response.extensions {
+            extension.active = None;
+        }
+        response
+    }
+
     #[test]
     fn declarations_and_layout_are_stored_independently() {
         let memory = Arc::new(Memory(Mutex::new(None)));
@@ -227,7 +249,7 @@ mod tests {
 
         cache.store_declarations(&response()).unwrap();
         let restored = cache.load().unwrap().unwrap();
-        assert_eq!(restored.response, Some(response()));
+        assert_eq!(restored.response, Some(cached_response()));
         assert_eq!(restored.chrome_layout, layout);
         assert!(!restored.expired);
     }
@@ -299,7 +321,10 @@ mod tests {
         });
         let cache = DeclarationCache::new(repository);
         cache.store_declarations(&response()).unwrap();
-        assert_eq!(cache.load().unwrap().unwrap().response, Some(response()));
+        assert_eq!(
+            cache.load().unwrap().unwrap().response,
+            Some(cached_response())
+        );
     }
 
     #[test]
@@ -322,6 +347,24 @@ mod tests {
         assert!(record.expired);
         assert!(record.response.is_none());
         assert!(!record.chrome_layout.top_bar);
+    }
+
+    #[test]
+    fn touching_an_unchanged_fetch_extends_the_declaration_ttl() {
+        let memory = Arc::new(Memory(Mutex::new(Some(DeclarationCacheRecord {
+            cache_version: DECLARATION_CACHE_VERSION,
+            scope: None,
+            saved_at_unix: now_unix().saturating_sub(DECLARATION_CACHE_TTL_SECONDS + 60),
+            response: Some(response()),
+            chrome_layout: ChromeLayout::default(),
+        }))));
+        let cache = DeclarationCache::new(memory);
+        assert!(cache.load().unwrap().unwrap().expired);
+        cache.touch_declarations().unwrap();
+        assert!(
+            !cache.load().unwrap().unwrap().expired,
+            "同じ内容の取得でも有効期限を更新する"
+        );
     }
 
     #[test]

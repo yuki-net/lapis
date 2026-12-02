@@ -311,6 +311,8 @@ fn build_snapshot(
             {
                 return Err(SettingsError::new("パネル外宣言の既定文言がありません"));
             }
+            // 提供元内の重複は StaticChrome::validate が正本。ここでは複数
+            // 提供元をまたぐ ID 衝突だけを検査する。
             for command in &chrome.commands {
                 if !chrome_commands.insert(command.id.clone()) {
                     return Err(SettingsError::new(format!(

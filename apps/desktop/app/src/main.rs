@@ -184,10 +184,20 @@ fn main() {
     if host_profile.is_none() {
         host_profile = host.host_info();
     }
-    let cache_scope = host_profile
-        .as_ref()
-        .map(|info| info.host_id.clone().unwrap_or_else(|| info.name.clone()))
-        .or_else(|| (!is_remote).then(|| "local".to_owned()));
+    // Host の識別情報が無い remote でも、接続ごとの views ディレクトリを
+    // scope にして別 Host の宣言を混ぜない。
+    let cache_scope = Some(
+        host_profile
+            .as_ref()
+            .map(|info| info.host_id.clone().unwrap_or_else(|| info.name.clone()))
+            .unwrap_or_else(|| {
+                if is_remote {
+                    format!("state:{}", startup.directory.display())
+                } else {
+                    "local".to_owned()
+                }
+            }),
+    );
     let declaration_cache = client_state::DeclarationCache::scoped(
         std::sync::Arc::new(persistence::LocalDeclarationCacheRepository::user_default()),
         cache_scope,

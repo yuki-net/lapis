@@ -21,10 +21,13 @@ pub(super) fn start_background(
                 .background_executor()
                 .spawn(async move { loader.load() })
                 .await;
-            let layout = restored
-                .ok()
-                .flatten()
-                .map(|restored| restored.chrome_layout);
+            let layout = match restored {
+                Ok(restored) => restored.map(|restored| restored.chrome_layout),
+                Err(error) => {
+                    tracing::warn!(target: "lapis::chrome", "バー配置キャッシュを読めません: {error}");
+                    None
+                }
+            };
             let _ = root.update(cx, |root, cx| {
                 if let Some(layout) = layout {
                     root.shell.update(cx, |shell, cx| {

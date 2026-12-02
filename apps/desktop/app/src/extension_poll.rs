@@ -4,6 +4,9 @@ use std::{sync::mpsc, time::Duration};
 use client_state::ExtensionContributionSession;
 use wire::HostExtensionsListResponse;
 
+/// 内容が変わらない取得でも、この間隔で宣言キャッシュの有効期限を更新する。
+const CACHE_TOUCH_INTERVAL: Duration = Duration::from_secs(60 * 60);
+
 pub(crate) fn run(
     session: ExtensionContributionSession,
     generation: u64,
@@ -15,7 +18,13 @@ pub(crate) fn run(
     // 再接続前の最初の取得が失敗しても、直近の宣言で画面枠を維持する。
     let mut previous = declaration_cache
         .as_ref()
-        .and_then(|cache| cache.load().ok().flatten())
+        .and_then(|cache| match cache.load() {
+            Ok(restored) => restored,
+            Err(error) => {
+                eprintln!("宣言キャッシュを読めません: {error}");
+                None
+            }
+        })
         .and_then(|restored| restored.response);
     if let Some(cached) = previous.clone()
         && session.apply(generation, cached).is_err()
@@ -23,10 +32,19 @@ pub(crate) fn run(
         previous = None;
     }
     let mut failed = false;
+    let mut last_touch: Option<std::time::Instant> = None;
     while let Err(mpsc::TryRecvError::Empty) = cancelled.try_recv() {
         match fetch() {
             Ok(response) => {
                 failed = false;
+                if last_touch.is_none_or(|last| last.elapsed() >= CACHE_TOUCH_INTERVAL) {
+                    if let Some(cache) = &declaration_cache
+                        && let Err(error) = cache.touch_declarations()
+                    {
+                        eprintln!("宣言キャッシュの有効期限を更新できません: {error}");
+                    }
+                    last_touch = Some(std::time::Instant::now());
+                }
                 if previous.as_ref() != Some(&response) {
                     match session.apply(generation, response.clone()) {
                         Ok(true) => {
