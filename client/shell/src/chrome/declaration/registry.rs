@@ -19,6 +19,8 @@ pub struct ChromeRegistry {
     items: Vec<ChromeItemDeclaration>,
     menus: Vec<MenuDeclaration>,
     menu_items: Vec<MenuItemDeclaration>,
+    /// バー項目の提供元。コアと拡張を描画側で分けるために使う。
+    item_owners: std::collections::BTreeMap<String, String>,
     /// メニュー項目の提供元。外部拡張の未実装コマンドを描画しないために使う。
     menu_item_owners: std::collections::BTreeMap<String, String>,
 }
@@ -76,6 +78,10 @@ impl ChromeRegistry {
             .iter()
             .map(|item| format!("{}/{}", item.menu, item.id))
             .collect::<BTreeSet<_>>();
+        let mut item_owners = items
+            .iter()
+            .map(|item| (item.id.clone(), CORE_OWNER.to_owned()))
+            .collect::<std::collections::BTreeMap<_, _>>();
         let mut menu_item_owners = menu_items
             .iter()
             .map(|item| (format!("{}/{}", item.menu, item.id), CORE_OWNER.to_owned()))
@@ -95,6 +101,7 @@ impl ChromeRegistry {
                 if !item_ids.insert(item.id.clone()) {
                     return Err(format!("パネル外バー項目 ID が重複しています: {}", item.id));
                 }
+                item_owners.insert(item.id.clone(), owner.clone());
                 items.push(item.clone());
             }
             for menu in &chrome.menus {
@@ -120,6 +127,7 @@ impl ChromeRegistry {
             items,
             menus,
             menu_items,
+            item_owners,
             menu_item_owners,
         })
     }
@@ -146,17 +154,46 @@ impl ChromeRegistry {
             .iter()
             .filter(|item| item.surface == surface && item.region == region)
             // 外部拡張コマンドの実行経路ができるまでは、押しても動かない項目を出さない。
-            .filter(|item| find_command(item.command.as_str()).is_some())
+            .filter(|item| {
+                item.source
+                    .command()
+                    .is_none_or(|command| find_command(command.as_str()).is_some())
+            })
             .collect::<Vec<_>>();
         items.sort_by_key(|item| {
             (
-                order
-                    .iter()
-                    .position(|command| command == &item.command)
+                item.source
+                    .command()
+                    .and_then(|command| order.iter().position(|candidate| candidate == command))
                     .unwrap_or(usize::MAX),
                 item.order,
             )
         });
+        items
+    }
+
+    /// 拡張が追加した項目。コア項目は ChromeState が利用者配置を持つため除く。
+    pub fn extension_items(
+        &self,
+        surface: ChromeSurface,
+        region: ChromeRegion,
+    ) -> Vec<&ChromeItemDeclaration> {
+        let mut items = self
+            .items
+            .iter()
+            .filter(|item| item.surface == surface && item.region == region)
+            .filter(|item| {
+                self.item_owners
+                    .get(&item.id)
+                    .is_some_and(|owner| owner != CORE_OWNER)
+            })
+            .filter(|item| {
+                item.source
+                    .command()
+                    .is_none_or(|command| find_command(command.as_str()).is_some())
+            })
+            .collect::<Vec<_>>();
+        items.sort_by_key(|item| item.order);
         items
     }
 
@@ -205,7 +242,9 @@ mod tests {
             )],
             items: vec![ChromeItemDeclaration {
                 id: format!("{owner}.save"),
-                command: format!("{owner}.save").into(),
+                source: types::extension_ui::ChromeSlotSource::Command(
+                    format!("{owner}.save").into(),
+                ),
                 surface: ChromeSurface::TopBar,
                 region: ChromeRegion::End,
                 order: 500,

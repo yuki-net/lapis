@@ -12,7 +12,7 @@ use gpui::WindowControlArea;
 use gpui::px;
 
 pub mod declaration;
-mod state;
+pub(crate) mod state;
 
 pub use state::ChromeState;
 

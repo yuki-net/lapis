@@ -45,6 +45,9 @@ impl Shell {
             drag_preview: None,
             tab_context: None,
             tab_mutations_blocked: false,
+            customize_open: false,
+            customize_surface: types::extension_ui::ChromeSurface::TopBar,
+            custom_shortcut_picker: None,
             tab_bounds: Default::default(),
             _drag_keys: drag_keys,
             _notifications: notifications,
@@ -415,6 +418,8 @@ impl Shell {
         self.shell.header_menu_open = false;
         self.shell.workspace_menu_open = false;
         self.shell.settings_menu_open = false;
+        self.customize_open = false;
+        self.custom_shortcut_picker = None;
         cx.notify();
     }
 }

@@ -140,6 +140,12 @@ impl Shell {
                             }),
                     ),
             )
+            .when(self.customize_open, |root| {
+                root.child(self.render_chrome_customizer(cx))
+            })
+            .when_some(self.custom_shortcut_picker, |root, surface| {
+                root.child(self.render_custom_shortcut_picker(surface, cx))
+            })
             .when_some(self.tab_context.clone(), |root, context| {
                 root.child(self.render_tab_context(context, cx))
             })

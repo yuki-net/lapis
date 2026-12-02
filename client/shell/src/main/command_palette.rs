@@ -125,6 +125,11 @@ impl Shell {
                 self.shell.chrome.toggle_bottom_bar();
                 cx.notify();
             }
+            id::COMMAND_CUSTOMIZE_CHROME
+            | id::COMMAND_CYCLE_TAB_DISPLAY
+            | id::COMMAND_TOGGLE_SIDEBAR_COLUMNS => {
+                self.customize_chrome_command(&command, cx);
+            }
             id::COMMAND_NEW_FOLDER => self.create_new_folder(window, cx),
             id::COMMAND_NEW_WINDOW => self.open_new_window(cx),
             id::COMMAND_CONNECT_HOST => cx.emit(UiCommand::ConnectHost),

@@ -44,37 +44,23 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> gpui::Div {
         let is_panel_focused = self.shell.focused_panel.as_ref() == Some(panel_id);
+        let sidebar_surface = match position {
+            ZonePosition::Left => Some(types::extension_ui::ChromeSurface::LeftBar),
+            ZonePosition::Right => Some(types::extension_ui::ChromeSurface::RightBar),
+            ZonePosition::Bottom | ZonePosition::Main => None,
+        };
+        // 2 列表示は左右サイドバーだけ。固定幅 24px のアイコンを 2 列に並べる。
+        let two_columns = sidebar_surface.is_some()
+            && self.shell.chrome.sidebar_columns() == types::extension_ui::SidebarColumns::Two;
+        // 同じ Zone の分割パネルでバー項目を重複して描画しない。
+        let show_sidebar_chrome = sidebar_surface.is_some()
+            && self.shell.layout.first_panel_in_zone(position).as_ref() == Some(panel_id);
         let scroll_state = self.scroll_states.panel_tabs(panel_id);
         let max_offset = ui_kit::gpui_compat::max_offset(&scroll_state.handle());
         let offset = scroll_state.handle().offset();
         let has_overflow = max_offset.width > px(0.0);
         let show_right_gradient = has_overflow && -offset.x < max_offset.width - px(1.0);
         let show_left_gradient = has_overflow && -offset.x > px(1.0);
-
-        let add_button = |id_suffix: &'static str| {
-            let target = panel_id.clone();
-            div()
-                .id(ElementId::Name(
-                    format!("open-tool-{}-{id_suffix}", panel_id.as_str()).into(),
-                ))
-                .flex_shrink_0()
-                .size(px(24.0))
-                .rounded(tokens::radius::CONTROL)
-                .flex()
-                .items_center()
-                .justify_center()
-                .text_color(theme::colors(cx).text_secondary)
-                .cursor(CursorStyle::PointingHand)
-                .hover(|style| {
-                    style
-                        .bg(theme::colors(cx).button_background_hover)
-                        .text_color(theme::colors(cx).text_primary)
-                })
-                .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                    this.open_tool_picker(target.clone(), event.position(), window, cx);
-                }))
-                .child("+")
-        };
 
         let mut tab_items: Vec<gpui::AnyElement> = panel
             .tabs
@@ -110,11 +96,18 @@ impl Shell {
                         .find(|contribution| contribution.view.as_ref() == Some(view))
                         .map(|contribution| IconName::for_tool(contribution.icon.as_str()))
                 });
-                let tab_display = self.shell.chrome.layout().tab_display;
-                let show_icon = tab_display != types::extension_ui::TabDisplay::Text;
-                let show_label = tab_display != types::extension_ui::TabDisplay::Icon;
+                let tab_display = self.shell.chrome.tab_display();
                 let has_icon = file_icon.is_some() || tool_icon.is_some();
-                let show_label = show_label || !has_icon;
+                let show_icon = if two_columns {
+                    true
+                } else {
+                    tab_display.shows_icon()
+                };
+                let show_label = if two_columns {
+                    !has_icon
+                } else {
+                    tab_display.shows_label() || !has_icon
+                };
                 let file_icon = show_icon.then_some(file_icon).flatten();
                 let tool_icon = show_icon.then_some(tool_icon).flatten();
                 let tooltip_label = label.clone();
@@ -164,7 +157,8 @@ impl Shell {
                         format!("panel-tab-{}-{index}", panel_id.as_str()).into(),
                     ))
                     .debug_selector(move || debug_id.clone())
-                    .h(px(26.0))
+                    .h(px(if two_columns { 22.0 } else { 26.0 }))
+                    .when(two_columns, |tab_el| tab_el.w(px(24.0)).justify_center())
                     .relative()
                     .child(
                         gpui::canvas(
@@ -282,7 +276,7 @@ impl Shell {
                         })
                     })
                     .when(show_label, |tab_el| tab_el.child(label))
-                    .when(!pinned, |element| {
+                    .when(!pinned && !two_columns, |element| {
                         element.child(
                             div()
                                 .id(ElementId::Name(
@@ -319,63 +313,159 @@ impl Shell {
             .collect();
 
         if !has_overflow && !self.detached {
-            tab_items.push(add_button("inline").into_any_element());
+            tab_items.push(add_tool_button(panel_id, "inline", cx).into_any_element());
         }
 
-        let mut tab_container = div()
-            .relative()
-            .flex_1()
-            .min_w(px(0.0))
-            .h_full()
-            .flex()
-            .items_center()
-            .child(
-                scroll_viewport(
-                    ElementId::Name(format!("panel-tabs-{}", panel_id.as_str()).into()),
-                    ScrollAxis::Horizontal,
-                    &scroll_state,
+        let mut grid_rows = 0;
+        let tab_container = if two_columns {
+            if !self.detached {
+                tab_items.push(add_tool_button(panel_id, "grid", cx).into_any_element());
+            }
+            // 1 列目へ上から詰め、あふれた分を 2 列目へ置く（列優先）。
+            let rows = tab_items.len().div_ceil(2);
+            grid_rows = rows;
+            let mut columns = [Vec::new(), Vec::new()];
+            for (index, item) in tab_items.into_iter().enumerate() {
+                let column = usize::from(index >= rows);
+                columns[column].push(item);
+            }
+            let mut grid = div()
+                .w(px(50.0))
+                .flex_shrink_0()
+                .flex()
+                .flex_row()
+                .items_start()
+                .gap(px(2.0));
+            for column in columns {
+                grid = grid.child(
                     div()
+                        .w(px(24.0))
                         .flex()
+                        .flex_col()
                         .items_center()
-                        .gap(tokens::spacing::XS)
-                        .children(tab_items),
-                    cx,
-                )
+                        .gap(px(2.0))
+                        .children(column),
+                );
+            }
+            div().flex_shrink_0().child(grid)
+        } else {
+            let mut container = div()
+                .relative()
                 .flex_1()
-                .min_w(px(0.0)),
-            );
+                .min_w(px(0.0))
+                .h_full()
+                .flex()
+                .items_center()
+                .child(
+                    scroll_viewport(
+                        ElementId::Name(format!("panel-tabs-{}", panel_id.as_str()).into()),
+                        ScrollAxis::Horizontal,
+                        &scroll_state,
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(tokens::spacing::XS)
+                            .children(tab_items),
+                        cx,
+                    )
+                    .flex_1()
+                    .min_w(px(0.0)),
+                );
 
-        if show_left_gradient {
-            tab_container =
-                tab_container.child(div().absolute().top_0().bottom_0().left_0().w(px(20.0)).bg(
-                    gpui::linear_gradient(
-                        270.0,
-                        gpui::linear_color_stop(gpui::rgba(0x00000000), 0.0),
-                        gpui::linear_color_stop(theme::colors(cx).background_secondary, 1.0),
-                    ),
-                ));
+            if show_left_gradient {
+                container =
+                    container.child(div().absolute().top_0().bottom_0().left_0().w(px(20.0)).bg(
+                        gpui::linear_gradient(
+                            270.0,
+                            gpui::linear_color_stop(gpui::rgba(0x00000000), 0.0),
+                            gpui::linear_color_stop(theme::colors(cx).background_secondary, 1.0),
+                        ),
+                    ));
+            }
+
+            if show_right_gradient {
+                container = container.child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .bottom_0()
+                        .right_0()
+                        .w(px(20.0))
+                        .bg(gpui::linear_gradient(
+                            90.0,
+                            gpui::linear_color_stop(gpui::rgba(0x00000000), 0.0),
+                            gpui::linear_color_stop(theme::colors(cx).background_secondary, 1.0),
+                        )),
+                );
+            }
+            container
+        };
+
+        let mut header = ui_kit::components::panel_header();
+        if two_columns {
+            let rows = grid_rows.max(1) as f32;
+            header = header.h(px(rows * 22.0 + (rows - 1.0) * 2.0 + 6.0));
         }
-
-        if show_right_gradient {
-            tab_container = tab_container.child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .bottom_0()
-                    .right_0()
-                    .w(px(20.0))
-                    .bg(gpui::linear_gradient(
-                        90.0,
-                        gpui::linear_color_stop(gpui::rgba(0x00000000), 0.0),
-                        gpui::linear_color_stop(theme::colors(cx).background_secondary, 1.0),
-                    )),
+        if show_sidebar_chrome && let Some(surface) = sidebar_surface {
+            header = header.child(self.render_chrome_region(
+                surface,
+                types::extension_ui::ChromeRegion::Start,
+                cx,
+            ));
+            header = header.child(self.render_chrome_region(
+                surface,
+                types::extension_ui::ChromeRegion::Center,
+                cx,
+            ));
+        }
+        header = header.child(tab_container);
+        if show_sidebar_chrome && let Some(surface) = sidebar_surface {
+            header = header.child(self.render_chrome_region(
+                surface,
+                types::extension_ui::ChromeRegion::End,
+                cx,
+            ));
+        }
+        if let Some(surface) = sidebar_surface {
+            header = header.on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, _, _, cx| {
+                    this.open_chrome_customizer(surface, cx);
+                }),
             );
         }
-
-        ui_kit::components::panel_header()
-            .child(tab_container)
-            .when(has_overflow && !self.detached, |bar| {
-                bar.child(add_button("fixed"))
-            })
+        header.when(has_overflow && !self.detached && !two_columns, |bar| {
+            bar.child(add_tool_button(panel_id, "fixed", cx))
+        })
     }
+}
+
+/// タブ列へ足す「ツールを開く」ボタン。`cx` の借用を保持しないよう関数へ切り出す。
+fn add_tool_button(
+    panel_id: &PanelId,
+    id_suffix: &'static str,
+    cx: &mut Context<Shell>,
+) -> gpui::Stateful<gpui::Div> {
+    let target = panel_id.clone();
+    div()
+        .id(ElementId::Name(
+            format!("open-tool-{}-{id_suffix}", panel_id.as_str()).into(),
+        ))
+        .flex_shrink_0()
+        .size(px(24.0))
+        .rounded(tokens::radius::CONTROL)
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_color(theme::colors(cx).text_secondary)
+        .cursor(CursorStyle::PointingHand)
+        .hover(|style| {
+            style
+                .bg(theme::colors(cx).button_background_hover)
+                .text_color(theme::colors(cx).text_primary)
+        })
+        .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+            this.open_tool_picker(target.clone(), event.position(), window, cx);
+        }))
+        .child("+")
 }

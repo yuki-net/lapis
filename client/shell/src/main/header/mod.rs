@@ -24,6 +24,14 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         crate::chrome::bare_title_bar(self.render_app_header(window, cx), cx)
+            .debug_selector(|| "app-header".into())
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|this, _, _, cx| {
+                    let surface = types::extension_ui::ChromeSurface::TopBar;
+                    this.open_chrome_customizer(surface, cx);
+                }),
+            )
     }
 
     /// Renders the application header sections, or only the workspace title in detached windows.

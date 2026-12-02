@@ -1,12 +1,19 @@
-//! 上バー項目の宣言。
+//! パネル外バー項目の宣言。
 
 use types::extension_ui::{
-    ChromeItemDeclaration, ChromeItemVisibility, ChromeRegion, ChromeSurface,
+    ChromeItemDeclaration, ChromeItemVisibility, ChromeRegion, ChromeSlotSource, ChromeSurface,
+    ChromeWidget,
 };
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BuiltinChromeSource {
+    Command(&'static str),
+    Widget(ChromeWidget),
+}
 
 pub struct BuiltinChromeItem {
     pub id: &'static str,
-    pub command: &'static str,
+    pub source: BuiltinChromeSource,
     pub surface: ChromeSurface,
     pub region: ChromeRegion,
     pub order: i32,
@@ -17,7 +24,7 @@ impl BuiltinChromeItem {
     pub fn declaration(&self) -> ChromeItemDeclaration {
         ChromeItemDeclaration {
             id: self.id.into(),
-            command: self.command.into(),
+            source: self.source.declared(),
             surface: self.surface,
             region: self.region,
             order: self.order,
@@ -26,7 +33,16 @@ impl BuiltinChromeItem {
     }
 }
 
-const fn bar(
+impl BuiltinChromeSource {
+    pub fn declared(self) -> ChromeSlotSource {
+        match self {
+            Self::Command(command) => ChromeSlotSource::Command(command.into()),
+            Self::Widget(widget) => ChromeSlotSource::Widget(widget),
+        }
+    }
+}
+
+const fn command(
     id: &'static str,
     command: &'static str,
     region: ChromeRegion,
@@ -35,7 +51,7 @@ const fn bar(
 ) -> BuiltinChromeItem {
     BuiltinChromeItem {
         id,
-        command,
+        source: BuiltinChromeSource::Command(command),
         surface: ChromeSurface::TopBar,
         region,
         order,
@@ -43,75 +59,101 @@ const fn bar(
     }
 }
 
-pub const TOP_BAR_ITEMS: &[BuiltinChromeItem] = &[
-    bar(
-        "header-menu",
+const fn widget(
+    id: &'static str,
+    widget: ChromeWidget,
+    region: ChromeRegion,
+    order: i32,
+) -> BuiltinChromeItem {
+    BuiltinChromeItem {
+        id,
+        source: BuiltinChromeSource::Widget(widget),
+        surface: ChromeSurface::BottomBar,
+        region,
+        order,
+        visibility: ChromeItemVisibility::Always,
+    }
+}
+
+/// 組み込み項目の推奨位置。利用者配置が空のときはこの位置を使う。
+pub const CHROME_ITEMS: &[BuiltinChromeItem] = &[
+    command(
+        "chrome.header-menu",
         crate::ids::COMMAND_OPEN_HEADER_MENU,
         ChromeRegion::Start,
         10,
         ChromeItemVisibility::Always,
     ),
-    bar(
-        "toggle-left-zone",
+    command(
+        "chrome.toggle-left-zone",
         crate::ids::COMMAND_TOGGLE_LEFT_ZONE,
         ChromeRegion::Start,
         20,
         ChromeItemVisibility::PanelControls,
     ),
-    bar(
-        "toggle-bottom-zone",
+    command(
+        "chrome.toggle-bottom-zone",
         crate::ids::COMMAND_TOGGLE_BOTTOM_ZONE,
         ChromeRegion::Start,
         21,
         ChromeItemVisibility::PanelControls,
     ),
-    bar(
-        "toggle-right-zone",
+    command(
+        "chrome.toggle-right-zone",
         crate::ids::COMMAND_TOGGLE_RIGHT_ZONE,
         ChromeRegion::Start,
         22,
         ChromeItemVisibility::PanelControls,
     ),
-    bar(
-        "open-search",
+    command(
+        "chrome.open-search",
         crate::ids::COMMAND_OPEN_QUICK_SEARCH,
         ChromeRegion::End,
         40,
         ChromeItemVisibility::Always,
     ),
-    bar(
-        "open-notifications",
+    command(
+        "chrome.open-notifications",
         crate::ids::COMMAND_OPEN_NOTIFICATIONS,
         ChromeRegion::End,
         41,
         ChromeItemVisibility::Always,
     ),
-    bar(
-        "open-settings-menu",
+    command(
+        "chrome.open-settings-menu",
         crate::ids::COMMAND_OPEN_SETTINGS_MENU,
         ChromeRegion::End,
         42,
         ChromeItemVisibility::Always,
     ),
+    widget(
+        "chrome.breadcrumb",
+        ChromeWidget::Breadcrumb,
+        ChromeRegion::Start,
+        10,
+    ),
+    widget(
+        "chrome.status",
+        ChromeWidget::Status,
+        ChromeRegion::Center,
+        10,
+    ),
+    widget(
+        "chrome.cursor-position",
+        ChromeWidget::CursorPosition,
+        ChromeRegion::End,
+        10,
+    ),
+    widget(
+        "chrome.line-ending",
+        ChromeWidget::LineEnding,
+        ChromeRegion::End,
+        20,
+    ),
+    widget(
+        "chrome.encoding",
+        ChromeWidget::Encoding,
+        ChromeRegion::End,
+        30,
+    ),
 ];
-
-/// 描画順。利用者順があれば先に並べ、宣言に無い ID は無視する。
-pub fn top_bar_items(
-    region: ChromeRegion,
-    order: &[types::extension_ui::CommandId],
-) -> Vec<&'static BuiltinChromeItem> {
-    let mut items = TOP_BAR_ITEMS
-        .iter()
-        .filter(|item| item.surface == ChromeSurface::TopBar && item.region == region)
-        .collect::<Vec<_>>();
-    items.sort_by_key(|item| {
-        (
-            order
-                .iter()
-                .position(|command| command.as_str() == item.command)
-                .unwrap_or(usize::MAX),
-            item.order,
-        )
-    });
-    items
-}

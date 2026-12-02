@@ -17,8 +17,9 @@ mod static_views;
 pub use crate::localization::MessageId;
 pub use activation::ActivationCondition;
 pub use chrome::{
-    ChromeItemDeclaration, ChromeItemVisibility, ChromeLayout, ChromeRegion, ChromeSurface,
-    CommandDeclaration, MenuDeclaration, MenuItemDeclaration, TabDisplay,
+    ChromeItemDeclaration, ChromeItemVisibility, ChromeLayout, ChromeRegion, ChromeSlotPlacement,
+    ChromeSlotSource, ChromeSlotSourceKind, ChromeSurface, ChromeWidget, CommandDeclaration,
+    CustomShortcut, MenuDeclaration, MenuItemDeclaration, SidebarColumns, TabDisplay,
 };
 pub use contribution::{
     PanelScrollPolicy, ScrollAxis, TabReference, ToolInstancePolicy, UiContribution, UiSlot,
