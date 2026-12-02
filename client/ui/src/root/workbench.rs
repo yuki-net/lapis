@@ -253,17 +253,30 @@ impl DesktopRoot {
         } else {
             Some(Vec::new())
         };
+        let chrome_layout = self.shell.read(cx).shell.chrome.layout().clone();
         let signature = (
             versions,
             self.editor.read(cx).view_state(),
             layout,
             owner,
             summaries,
+            chrome_layout.clone(),
         );
         if self.persist_signature.as_ref() == Some(&signature) {
             return;
         }
         self.persist_signature = Some(signature);
+        if self.chrome_layout_restored
+            && let Some(cache) = self.declaration_cache.clone()
+        {
+            cx.background_executor()
+                .spawn(async move {
+                    if let Err(error) = cache.store_chrome_layout(&chrome_layout) {
+                        tracing::warn!(target: "lapis::chrome", "バー配置を保存できません: {error}");
+                    }
+                })
+                .detach();
+        }
         self.persist_task = Some(cx.spawn(async move |this, cx| {
             crate::timer::Timer::after(std::time::Duration::from_millis(500)).await;
             let _ = this.update(cx, |root, cx| {

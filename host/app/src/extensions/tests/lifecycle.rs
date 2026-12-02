@@ -6,6 +6,7 @@ fn runtime_contributions_require_a_successfully_active_instance() {
         payload: wire::HostExtensionContributions {
             extension_id: "dev.example.extension".into(),
             views: None,
+            chrome: None,
             declaration: types::extension_ui::StaticContributions {
                 schema: 1,
                 default_locale: "en-US".into(),

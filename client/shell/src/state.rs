@@ -178,6 +178,8 @@ pub struct ShellState {
     pub layout_profile: std::cell::Cell<ui_kit::layout_profile::LayoutProfile>,
     /// パネル外バーの利用者配置と表示アニメーション。
     pub chrome: crate::chrome::ChromeState,
+    /// 組み込みと稼働中拡張のパネル外宣言。タブ・バーと同じ Window 状態が所有する。
+    pub chrome_declarations: crate::chrome::declaration::ChromeRegistry,
 }
 
 impl Default for ShellState {
@@ -207,6 +209,7 @@ impl Default for ShellState {
             panel_resize: None,
             layout_profile: std::cell::Cell::new(ui_kit::layout_profile::LayoutProfile::Wide),
             chrome: Default::default(),
+            chrome_declarations: Default::default(),
         }
     }
 }

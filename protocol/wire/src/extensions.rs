@@ -205,6 +205,9 @@ pub struct HostExtensionContributions {
     /// 独立した版付き表示契約。旧クライアントはこの項目を無視する。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub views: Option<types::extension_ui::StaticViews>,
+    /// パネル外 UI の公開宣言。旧クライアントはこの項目を無視する。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chrome: Option<types::extension_ui::StaticChrome>,
 }
 
 #[cfg(test)]
@@ -388,6 +391,7 @@ mod tests {
             contributions: vec![HostExtensionContributions {
                 extension_id: "dev.example.terminal".to_owned(),
                 views: None,
+                chrome: None,
                 declaration: types::extension_ui::StaticContributions {
                     schema: 1,
                     default_locale: "en-US".to_owned(),

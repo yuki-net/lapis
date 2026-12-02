@@ -40,18 +40,20 @@ pub fn bundled_registry() -> FeatureRegistry {
             )
             .feature_owned_scroll(),
         );
-    let shell = client_shell::chrome::declaration::BUILTIN_COMMANDS
+    let builtin = client_shell::chrome::declaration::builtin_chrome();
+    let shell = builtin
+        .commands
         .iter()
         .filter(|command| command.palette)
         .fold(shell, |descriptor, command| {
             let mut contribution = types::extension_ui::UiContribution::command(
-                command.id,
-                command.label,
-                command.icon,
+                command.id.as_str(),
+                command.label.as_str(),
+                command.icon.as_str(),
                 command.order,
             );
-            if let Some(category) = command.category {
-                contribution = contribution.category(category);
+            if let Some(category) = &command.category {
+                contribution = contribution.category(category.as_str());
             }
             descriptor.contributes(contribution)
         });

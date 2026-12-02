@@ -98,6 +98,17 @@ impl BuiltinMenuItem {
     }
 }
 
+pub fn menu_section(id: &str) -> Option<HeaderMenuSection> {
+    match id {
+        "file" => Some(HeaderMenuSection::File),
+        "edit" => Some(HeaderMenuSection::Edit),
+        "view" => Some(HeaderMenuSection::View),
+        "window" => Some(HeaderMenuSection::Window),
+        "help" => Some(HeaderMenuSection::Help),
+        _ => None,
+    }
+}
+
 pub fn menu_name(menu: HeaderMenuSection) -> &'static str {
     match menu {
         HeaderMenuSection::File => "file",

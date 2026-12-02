@@ -100,6 +100,7 @@ type PersistSignature = (
     client_state::ConversationViewState,
     Option<types::editor_core::ConversationId>,
     Option<Vec<terminal_state::RestoredTerminal>>,
+    types::extension_ui::ChromeLayout,
 );
 
 pub(crate) struct DesktopRoot {
@@ -158,6 +159,10 @@ pub(crate) struct DesktopRoot {
     workbench: WorkbenchState,
     connection: Option<ConnectionIdentity>,
     window_title: Option<String>,
+    /// 直近の公開宣言とバー配置。取得・保存は background で行う。
+    declaration_cache: Option<client_state::DeclarationCache>,
+    /// キャッシュからバー配置を読み終えるまで、既定値での上書き保存を止める。
+    chrome_layout_restored: bool,
 }
 
 struct TerminalContextTarget<'a> {

@@ -70,6 +70,69 @@ fn view_declarations_require_their_own_contract_and_are_published() {
 }
 
 #[test]
+fn chrome_declarations_require_their_own_contract_and_are_published() {
+    use sha2::Digest as _;
+    let state = tempfile::tempdir().unwrap();
+    let host =
+        BackendHost::start_development_with_state_directory(state.path().to_owned()).unwrap();
+    for (id, command) in [
+        ("dev.example.badchrome", "dev.example.other.save"),
+        ("dev.example.goodchrome", "dev.example.goodchrome.save"),
+    ] {
+        let data = serde_json::to_vec(&serde_json::json!({
+            "schema":1,
+            "translations":[{"target":id,"locale":"en-US","messages":{"save":"Save"}}]
+        }))
+        .unwrap();
+        let chrome = serde_json::to_vec(&serde_json::json!({
+            "schema":1,
+            "commands":[{"id":command,"label":"save","icon":"save"}],
+            "menu_items":[{"id":format!("{id}.menu-save"),"menu":"file","label":"save","command":command,"order":0}]
+        }))
+        .unwrap();
+        let manifest = serde_json::json!({
+            "schema":1,"kind":"extension","id":id,"version":"1.0.0",
+            "requires":[
+                {"contract":"lapis.extension.contributions","minimum":"1.0.0","maximum":"1.0.0"},
+                {"contract":"lapis.extension.chrome","minimum":"1.0.0","maximum":"1.0.0"}
+            ],
+            "files":[
+                {"path":"contributions.json","sha256":format!("{:x}",sha2::Sha256::digest(&data))},
+                {"path":"chrome.json","sha256":format!("{:x}",sha2::Sha256::digest(&chrome))}
+            ]
+        });
+        let package = write_package(
+            state.path(),
+            &[("contributions.json", &data), ("chrome.json", &chrome)],
+            &manifest,
+        );
+        host.install_extension(&package, true).unwrap();
+    }
+    drop(host);
+    let restarted =
+        BackendHost::start_development_with_state_directory(state.path().to_owned()).unwrap();
+    assert!(
+        restarted
+            .extension_startup_errors()
+            .contains_key("dev.example.badchrome")
+    );
+    let published = restarted.extensions().unwrap().contributions;
+    let good = published
+        .iter()
+        .find(|item| item.extension_id == "dev.example.goodchrome")
+        .unwrap();
+    assert_eq!(
+        good.chrome.as_ref().unwrap().commands[0].id.as_str(),
+        "dev.example.goodchrome.save"
+    );
+    assert!(
+        !published
+            .iter()
+            .any(|item| item.extension_id == "dev.example.badchrome")
+    );
+}
+
+#[test]
 fn contributions_without_versioned_contract_or_over_the_limit_are_not_published() {
     use sha2::Digest as _;
     let state = tempfile::tempdir().unwrap();
