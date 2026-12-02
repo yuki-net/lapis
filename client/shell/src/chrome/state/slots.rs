@@ -314,6 +314,7 @@ impl ChromeState {
     pub fn add_custom_shortcut(
         &mut self,
         label: types::extension_ui::MessageId,
+        resolved_label: Option<String>,
         command: types::extension_ui::CommandId,
         icon: types::extension_ui::IconId,
         surface: ChromeSurface,
@@ -335,6 +336,7 @@ impl ChromeState {
         let shortcut = CustomShortcut {
             id: id.clone(),
             label,
+            resolved_label,
             command,
             icon,
         };
@@ -434,6 +436,7 @@ mod tests {
         let id = chrome
             .add_custom_shortcut(
                 "command.save-document".into(),
+                None,
                 "lapis.command.save-document".into(),
                 "save".into(),
                 ChromeSurface::TopBar,

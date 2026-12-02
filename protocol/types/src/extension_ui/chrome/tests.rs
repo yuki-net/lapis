@@ -128,6 +128,7 @@ fn layout_round_trips_through_json() {
         custom_shortcuts: vec![CustomShortcut {
             id: "chrome.custom.1".into(),
             label: "command.save-document".into(),
+            resolved_label: None,
             command: "lapis.command.save-document".into(),
             icon: "save".into(),
         }],

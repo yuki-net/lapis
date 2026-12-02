@@ -10,37 +10,41 @@ impl Shell {
         let rows = candidates
             .into_iter()
             .enumerate()
-            .map(|(index, (label, label_key, command, icon))| {
-                let icon_name = IconName::for_tool(icon.as_str());
-                let icon_id = icon.clone();
-                let row_label = label.clone();
-                let shortcut_label = label_key.clone();
-                div()
-                    .id(("chrome-shortcut-candidate", index))
-                    .debug_selector(move || format!("chrome-shortcut-candidate-{index}"))
-                    .h(px(28.0))
-                    .px_1()
-                    .rounded(tokens::radius::MENU_ITEM)
-                    .flex()
-                    .items_center()
-                    .gap_1()
-                    .text_size(tokens::typography::FONT_SM)
-                    .hover(|style| style.bg(theme::colors(cx).button_background_hover))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        let _ = this.shell.chrome.add_custom_shortcut(
-                            shortcut_label.clone(),
-                            command.clone(),
-                            icon_id.clone(),
-                            surface,
-                        );
-                        this.custom_shortcut_picker = None;
-                        this.customize_open = true;
-                        this.customize_surface = surface;
-                        cx.notify();
-                    }))
-                    .child(Icon::new(icon_name).size(px(12.0)))
-                    .child(row_label)
-            })
+            .map(
+                |(index, (label, label_key, resolved_label, command, icon))| {
+                    let icon_name = IconName::for_tool(icon.as_str());
+                    let icon_id = icon.clone();
+                    let row_label = label.clone();
+                    let shortcut_label = label_key.clone();
+                    let resolved_label = resolved_label.clone();
+                    div()
+                        .id(("chrome-shortcut-candidate", index))
+                        .debug_selector(move || format!("chrome-shortcut-candidate-{index}"))
+                        .h(px(28.0))
+                        .px_1()
+                        .rounded(tokens::radius::MENU_ITEM)
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .text_size(tokens::typography::FONT_SM)
+                        .hover(|style| style.bg(theme::colors(cx).button_background_hover))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            let _ = this.shell.chrome.add_custom_shortcut(
+                                shortcut_label.clone(),
+                                resolved_label.clone(),
+                                command.clone(),
+                                icon_id.clone(),
+                                surface,
+                            );
+                            this.custom_shortcut_picker = None;
+                            this.customize_open = true;
+                            this.customize_surface = surface;
+                            cx.notify();
+                        }))
+                        .child(Icon::new(icon_name).size(px(12.0)))
+                        .child(row_label)
+                },
+            )
             .collect::<Vec<_>>();
         ui_kit::components::floating_panel("chrome-shortcut-picker", SurfaceVariant::Popover, cx)
             .debug_selector(|| "chrome-shortcut-picker".into())

@@ -86,7 +86,12 @@ impl Shell {
                 .chrome
                 .layout()
                 .custom_shortcut(id)
-                .map(|shortcut| self.t(shortcut.label.as_str()))
+                .map(|shortcut| {
+                    shortcut
+                        .resolved_label
+                        .clone()
+                        .unwrap_or_else(|| self.t(shortcut.label.as_str()))
+                })
                 .unwrap_or_else(|| id.clone()),
         }
     }
@@ -315,6 +320,7 @@ impl Shell {
     ) -> Vec<(
         String,
         types::extension_ui::MessageId,
+        Option<String>,
         types::extension_ui::CommandId,
         types::extension_ui::IconId,
     )> {
@@ -324,6 +330,7 @@ impl Shell {
             candidates.push((
                 self.t(declaration.label.as_str()),
                 declaration.label,
+                None,
                 declaration.id,
                 declaration.icon,
             ));
@@ -333,9 +340,15 @@ impl Shell {
             .contributions(types::extension_ui::UiSlot::CommandPalette)
         {
             if let Some(command) = contribution.command.clone() {
+                let label = self.locale.resolve(&contribution.title);
+                // 組み込みコマンドはコア Localizer に追従させる。拡張由来だけ解決結果を持つ。
+                let resolved = declaration::find_command(command.as_str())
+                    .is_none()
+                    .then(|| label.clone());
                 candidates.push((
-                    self.locale.resolve(&contribution.title),
+                    label,
                     contribution.title.clone(),
+                    resolved,
                     command,
                     contribution.icon.clone(),
                 ));
@@ -343,16 +356,22 @@ impl Shell {
         }
         for (view, command) in self.feature_registry.view_open_commands() {
             if let Some(declaration) = self.feature_registry.declaration(view) {
+                let label = self.contribution_title(declaration);
+                // 拡張 View だけ作成時の解決結果を保持し、組み込み View はコアで解決する。
+                let resolved = (self.extension_view_titles.contains_key(view)
+                    || !view.as_str().starts_with("lapis.view."))
+                .then(|| label.clone());
                 candidates.push((
-                    self.contribution_title(declaration),
+                    label,
                     declaration.title.clone(),
+                    resolved,
                     command.clone(),
                     declaration.icon.clone(),
                 ));
             }
         }
         let mut seen = std::collections::HashSet::new();
-        candidates.retain(|(_, _, command, _)| seen.insert(command.as_str().to_owned()));
+        candidates.retain(|(_, _, _, command, _)| seen.insert(command.as_str().to_owned()));
         candidates.sort_by(|a, b| a.0.cmp(&b.0));
         candidates
     }

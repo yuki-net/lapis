@@ -9,15 +9,17 @@ impl Render for DocumentFixture {
 }
 
 fn fixture(cx: &mut gpui::TestAppContext) -> (gpui::Entity<Shell>, &mut gpui::VisualTestContext) {
+    fixture_with_registry(crate::test_support::registry(), cx)
+}
+
+fn fixture_with_registry(
+    registry: crate::extension_ui::FeatureRegistry,
+    cx: &mut gpui::TestAppContext,
+) -> (gpui::Entity<Shell>, &mut gpui::VisualTestContext) {
     cx.update(|cx| ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
     cx.add_window_view(|_, cx| {
         let document = cx.new(|_| DocumentFixture);
-        Shell::new(
-            document.into(),
-            HashMap::new(),
-            crate::test_support::registry(),
-            cx,
-        )
+        Shell::new(document.into(), HashMap::new(), registry, cx)
     })
 }
 
@@ -130,6 +132,86 @@ fn two_column_sidebar_uses_the_documented_height(cx: &mut gpui::TestAppContext) 
         .expect("left panel header");
     // files + a + b + c + add = 5 セル → 3 行。
     assert_eq!(f32::from(header.size.height), 3.0 * 22.0 + 2.0 * 2.0 + 6.0);
+}
+
+#[gpui::test]
+fn extension_view_custom_shortcut_keeps_the_resolved_label(cx: &mut gpui::TestAppContext) {
+    let (shell, visual) = fixture(cx);
+    visual.update(|_, cx| {
+        shell.update(cx, |shell, _| {
+            let id = shell
+                .shell
+                .chrome
+                .add_custom_shortcut(
+                    "extensions.example.view-title".into(),
+                    Some("Extension View".into()),
+                    "extensions.example.open".into(),
+                    "panel".into(),
+                    ChromeSurface::TopBar,
+                )
+                .expect("custom shortcut");
+            let slot = shell
+                .shell
+                .chrome
+                .slots(ChromeSurface::TopBar, ChromeRegion::End)
+                .into_iter()
+                .find(|slot| slot.id == id)
+                .expect("placed slot");
+            assert_eq!(shell.chrome_slot_label(&slot), "Extension View");
+        });
+    });
+}
+
+#[gpui::test]
+fn picker_candidate_for_an_extension_view_keeps_the_resolved_label(cx: &mut gpui::TestAppContext) {
+    let mut registry = crate::test_support::registry();
+    let descriptor = types::extension_ui::FeatureDescriptor::core("dev.example.extension")
+        .contributes(types::extension_ui::UiContribution::view(
+            "dev.example.view",
+            types::extension_ui::UiSlot::ToolDock,
+            "dev.example.view-title",
+            "panel",
+            0,
+        ));
+    registry.register(descriptor).unwrap();
+    assert!(
+        registry.set_view_open_command("dev.example.view".into(), Some("dev.example.open".into()))
+    );
+    let (shell, visual) = fixture_with_registry(registry, cx);
+    visual.update(|_, cx| {
+        let view = cx.new(|_| DocumentFixture);
+        shell.update(cx, |shell, cx| {
+            shell
+                .feature_registry
+                .register_shared_view("dev.example.view".into(), view.into());
+            cx.notify();
+        });
+        shell.update(cx, |shell, _| {
+            let candidate = shell
+                .shortcut_candidates()
+                .into_iter()
+                .find(|(_, _, _, command, _)| command.as_str() == "dev.example.open")
+                .expect("extension view candidate");
+            let (display, label, resolved, command, icon) = candidate;
+            assert!(
+                resolved.is_some(),
+                "extension view keeps its resolved display label"
+            );
+            let id = shell
+                .shell
+                .chrome
+                .add_custom_shortcut(label, resolved, command, icon, ChromeSurface::TopBar)
+                .expect("custom shortcut");
+            let slot = shell
+                .shell
+                .chrome
+                .slots(ChromeSurface::TopBar, ChromeRegion::End)
+                .into_iter()
+                .find(|slot| slot.id == id)
+                .expect("placed slot");
+            assert_eq!(shell.chrome_slot_label(&slot), display);
+        });
+    });
 }
 
 #[gpui::test]

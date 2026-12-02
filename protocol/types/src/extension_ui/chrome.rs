@@ -314,6 +314,10 @@ pub struct CustomShortcut {
     pub id: String,
     /// 参照先コマンドの翻訳キー。作成時の表示言語へ固定しない。
     pub label: MessageId,
+    /// 拡張 View のようにコア Localizer では解決できない表示名。
+    /// 作成時に解決した文字列を保持し、無ければ `label` をコアで解決する。
+    #[serde(default)]
+    pub resolved_label: Option<String>,
     pub command: CommandId,
     pub icon: IconId,
 }
