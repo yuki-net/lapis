@@ -149,6 +149,7 @@ mod platform {
     use super::*;
 
     // OS ネイティブの操作は Desktop entry が登録した adapter に委譲する。
+    #[cfg(target_os = "windows")]
     pub(super) fn disable_input(window: &Window) {
         if let Some(adapter) = crate::platform::adapter() {
             (adapter.drag_preview_disable_input)(window);
@@ -161,6 +162,7 @@ mod platform {
         }
     }
 
+    #[cfg(target_os = "windows")]
     pub(super) fn show(window: &Window, point: crate::ScreenPoint, size: gpui::Size<gpui::Pixels>) {
         if let Some(adapter) = crate::platform::adapter() {
             (adapter.drag_preview_show)(window, point, size);
