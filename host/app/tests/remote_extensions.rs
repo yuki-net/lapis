@@ -239,11 +239,86 @@ fn extension_requests_require_the_matching_capability() {
     ));
 }
 
-/// `host.extensions.event`（拡張イベントの発行）は extensions.execute を要求する。
-///
-/// 認可を通過した要求は runtime の検証へ進み、未登録の拡張なら NOT_FOUND になる。
+/// dispatch は package の承認だけでなく、呼び出し元 Session の git 能力も要求する。
 #[test]
-fn extension_event_publish_requires_execute_capability() {
+fn git_dispatch_requires_the_session_capability() {
+    let env = env();
+    let rt = runtime();
+    let dispatch = |operation: &str| {
+        RequestBody::HostExtensionDispatch(HostExtensionDispatchRequest {
+            id: "lapis.git".into(),
+            operation: operation.into(),
+            payload: "{}".into(),
+        })
+    };
+    let dispatch_action = |action: &str| {
+        RequestBody::HostExtensionDispatch(HostExtensionDispatchRequest {
+            id: "lapis.git".into(),
+            operation: "git.v1.action".into(),
+            payload: serde_json::json!({
+                "request": { "action": { "action": action, "path": "note.txt" } },
+            })
+            .to_string(),
+        })
+    };
+
+    // extensions.execute だけでは git の読み取りはできない。
+    let (_executor_credential, executor) = grant(
+        &env,
+        Scope::Workspace,
+        "git-executor",
+        &extension_capabilities(&[capability::EXTENSIONS_EXECUTE]),
+    );
+    let denied = handle(&rt, &env, &executor, 1, dispatch("git.v1.status"));
+    assert!(
+        matches!(denied, ResponseBody::Error(ref error)
+            if error.detail.as_deref().is_some_and(|detail| detail.contains("workspace.git.read"))),
+        "read 能力の無い Session は status を dispatch できない: {denied:?}"
+    );
+    let denied = handle(&rt, &env, &executor, 2, dispatch("git.v1.create_worktree"));
+    assert!(
+        matches!(denied, ResponseBody::Error(ref error)
+            if error.detail.as_deref().is_some_and(|detail| detail.contains("workspace.git.write"))),
+        "write 能力の無い Session は worktree を作れない: {denied:?}"
+    );
+
+    // 能力を持つ Session は Session の関門を通過し、拡張の有無の判定へ進む。
+    let (_reader_credential, reader) = grant(
+        &env,
+        Scope::Workspace,
+        "git-reader",
+        &extension_capabilities(&[capability::EXTENSIONS_EXECUTE, "workspace.git.read"]),
+    );
+    let passed = handle(&rt, &env, &reader, 3, dispatch("git.v1.status"));
+    assert!(
+        matches!(passed, ResponseBody::Error(ref error)
+            if error.detail.as_deref().is_some_and(|detail| !detail.contains("workspace.git.read"))),
+        "能力を持つ Session は Session の関門を通過する: {passed:?}"
+    );
+
+    // read-only の action は read 承認だけで通る。
+    let diff = handle(&rt, &env, &reader, 4, dispatch_action("diff"));
+    assert!(
+        matches!(diff, ResponseBody::Error(ref error)
+            if error.detail.as_deref().is_some_and(|detail| !detail.contains("workspace.git.read"))),
+        "read-only action は read 承認で通過する: {diff:?}"
+    );
+    // 変更する action は write 承認を要求する。
+    let stage = handle(&rt, &env, &reader, 5, dispatch_action("stage"));
+    assert!(
+        matches!(stage, ResponseBody::Error(ref error)
+            if error.detail.as_deref().is_some_and(|detail| detail.contains("workspace.git.write"))),
+        "write 能力の無い Session は変更 action を dispatch できない: {stage:?}"
+    );
+}
+
+/// `host.extensions.event`（拡張イベントの発行）は host.manage を要求する。
+///
+/// extension_id を呼び出し元が自由に選べるため、extensions.execute だけでは他の拡張に
+/// なりすませてしまう。認可を通過した要求は runtime の検証へ進み、未登録の拡張なら
+/// NOT_FOUND になる (#491)。
+#[test]
+fn extension_event_publish_requires_host_manage() {
     let env = env();
     let rt = runtime();
 
@@ -272,30 +347,87 @@ fn extension_event_publish_requires_execute_capability() {
     );
     assert!(forbidden(handle(&rt, &env, &manager, 2, event_request())));
 
-    // extensions.execute なら capability 検証を通過して runtime の検証結果が返る。
+    // extensions.execute でも発行できない。発行元を拡張に束縛できないため、
+    // Web のような Session に発行を許すと他の拡張の名前を借りられてしまう。
     let (_executor_credential, executor) = grant(
         &env,
         Scope::Workspace,
         "event-executor",
         &extension_capabilities(&[capability::EXTENSIONS_EXECUTE]),
     );
+    assert!(forbidden(handle(&rt, &env, &executor, 3, event_request())));
+
+    // host.manage を持つ Session だけが capability 検証を通過し、runtime の検証結果が返る。
+    let (_owner_credential, owner) =
+        grant(&env, Scope::Owner, "event-owner", &owner_capabilities());
     assert!(matches!(
         handle(
             &rt,
             &env,
-            &executor,
-            3,
+            &owner,
+            4,
             RequestBody::WorkspaceConnect(WorkspaceConnectRequest {
                 workspace_id: env.workspace.clone(),
             })
         ),
         ResponseBody::WorkspaceConnect(_)
     ));
-    let result = handle(&rt, &env, &executor, 4, event_request());
+    let result = handle(&rt, &env, &owner, 5, event_request());
     assert!(
         matches!(result, ResponseBody::Error(ref error) if error.code.as_str() == NOT_FOUND),
         "この環境には発行可能な拡張が無いため未登録扱いで拒否される: {result:?}"
     );
+}
+
+/// Web の capability（extensions.execute を含む）だけを持つ Session は、`lapis.git` を
+/// 名乗って拡張イベントを発行できない。
+///
+/// workspace.git.read を持つ Session には Git 拡張のイベントが伏せ字なしで届くため、
+/// 発行を許すと偽の `git.status_changed` で本物の status を捨てさせられる (#491)。
+#[test]
+fn web_session_cannot_publish_as_the_git_extension() {
+    let env = env();
+    let rt = runtime();
+    // protocol/wire-client/src/web_capabilities.rs の Web Session と同じ集合。
+    let (_web_credential, web) = grant(
+        &env,
+        Scope::Workspace,
+        "web-session",
+        &extension_capabilities(&[
+            capability::WORKSPACES,
+            capability::WORKSPACES_CONNECT,
+            capability::WORKSPACES_SWITCH,
+            capability::WORKSPACE_SYNC,
+            capability::WORKSPACE_TERMINAL,
+            capability::WORKBENCH_WRITE,
+            capability::DOCUMENTS_READ,
+            capability::DOCUMENTS_WRITE,
+            capability::FILES_READ,
+            capability::FILES_WRITE,
+            capability::EXTENSIONS_READ,
+            capability::EXTENSIONS_MANAGE,
+            capability::EXTENSIONS_EXECUTE,
+        ]),
+    );
+    let publish = |number: u64, payload: serde_json::Value| {
+        handle(
+            &rt,
+            &env,
+            &web,
+            number,
+            RequestBody::HostExtensionEvent(HostExtensionEventRequest {
+                workspace_id: env.workspace.clone(),
+                extension_id: "lapis.git".into(),
+                topic: "git.status_changed".into(),
+                payload: ExtensionEventPayload::try_new(payload).unwrap(),
+            }),
+        )
+    };
+    // revision を巨大値にすれば、Desktop 側の購読が以後の本物の status を捨てる。
+    assert!(forbidden(publish(
+        1,
+        serde_json::json!({"revision": u64::MAX, "status": {"branch": "forged"}})
+    )));
 }
 
 /// 署名済みの `.lapis` package を組み立てる。開発 mode の Host が署名なしも受け付ける。

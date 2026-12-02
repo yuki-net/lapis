@@ -14,7 +14,8 @@ pub struct HostRemoteHandler {
 }
 impl HostRemoteHandler {
     pub fn new(host: BackendHost) -> Self {
-        let inner = BackendRemoteHandler::new(host.service());
+        let inner =
+            BackendRemoteHandler::new(host.service()).with_git_extensions(host.git_extension_ids());
         Self {
             host,
             inner,
@@ -30,15 +31,15 @@ impl HostRemoteHandler {
 }
 impl RemoteRequestHandler for HostRemoteHandler {
     fn handle(&self, grant: SessionGrant, request: RequestEnvelope) -> RemoteResponseFuture<'_> {
-        // 拡張イベントの発行は handler でも capability を検証してから backend へ渡す。
-        // session 層の authorize_request と同じく extensions.execute（または host.manage）。
+        // 拡張イベントの発行は extension_id を呼び出し元が自由に選べる。extensions.execute
+        // だけを条件にすると、Web のように git 能力を持たない Session が `lapis.git` を
+        // 名乗って Git UI を騙せるため、wire からの発行は host.manage に限る。
+        // 拡張自身は broker（extension.event.v1.publish）から発行するので影響しない (#491)。
         if matches!(request.body, RequestBody::HostExtensionEvent(_)) {
-            let allowed = grant.capabilities().iter().any(|capability| {
-                matches!(
-                    capability.as_str(),
-                    capability::EXTENSIONS_EXECUTE | capability::HOST_MANAGE
-                )
-            });
+            let allowed = grant
+                .capabilities()
+                .iter()
+                .any(|capability| capability.as_str() == capability::HOST_MANAGE);
             if !allowed {
                 let id = request.request_id.clone();
                 return Box::pin(async move {
@@ -48,6 +49,9 @@ impl RemoteRequestHandler for HostRemoteHandler {
                     }
                 });
             }
+            // Git 拡張のイベントは拡張ホストの broker だけが発行する。wire の
+            // 発行口は host.manage に限っているため、Client が lapis.git を名乗って
+            // Git UI に任意の status を流すことはできない。
             return self.inner.handle(grant, request);
         }
         if !matches!(
@@ -216,13 +220,41 @@ impl RemoteRequestHandler for HostRemoteHandler {
                         }
                     }
                     RequestBody::HostExtensionDispatch(request) => {
+                        // 拡張 package の能力承認に加え、呼び出し元 Session がその能力を
+                        // 持つことを要求する。read 無しの Session に status、write 無しの
+                        // Session に変更操作を許さない（イベント redaction と同じ境界）。
+                        if let Some(required) =
+                            crate::extension_capabilities::required_capability(&request)
+                            && !grant
+                                .capabilities()
+                                .iter()
+                                .any(|capability| capability.as_str() == required)
+                        {
+                            return web_error(format!("{required} is not granted to this session"));
+                        }
+                        // worktree の絶対 path は Host の管理操作だけが取得できる。
+                        if request.operation == crate::extension_capabilities::WORKTREE_OPERATION
+                            && !grant
+                                .capabilities()
+                                .iter()
+                                .any(|capability| capability.as_str() == capability::HOST_MANAGE)
+                        {
+                            return error(FORBIDDEN);
+                        }
                         match host.dispatch_extension(
                             &request,
                             grant.session_id(),
                             grant.workspace_id(),
                         ) {
                             Ok(response) => ResponseBody::HostExtensionDispatch(response),
-                            Err(message) => web_error(message),
+                            Err(message) => {
+                                let public = if request.operation.starts_with("git.v1.") {
+                                    public_git_error(&request.operation, &message)
+                                } else {
+                                    public_dispatch_error(&message)
+                                };
+                                web_error(public)
+                            }
                         }
                     }
                     RequestBody::Terminal(request) => crate::host_terminals::dispatch(
@@ -247,17 +279,17 @@ impl RemoteRequestHandler for HostRemoteHandler {
                         }
                     }
                     RequestBody::HostWorktree(worktree) => {
-                        // worktree の解決も git 拡張へのディスパッチ経由 (#446 part 2)。
-                        let session = BackendSession::new(
-                            grant.session_id().clone(),
-                            grant.workspace_id().clone(),
-                        );
-                        match host.service().worktree_path(&session, worktree) {
+                        // worktree の解決は git 拡張への汎用 dispatch 経由。
+                        match host.worktree_path(
+                            grant.session_id(),
+                            grant.workspace_id(),
+                            &worktree,
+                        ) {
                             Ok(path) => match path.to_str() {
                                 Some(path) => ResponseBody::HostWorktree(path.to_owned()),
                                 None => error(INVALID_PATH),
                             },
-                            Err(problem) => service_error(problem),
+                            Err(_) => error(NOT_FOUND),
                         }
                     }
                     RequestBody::HostRegister(input) => {
@@ -364,5 +396,87 @@ fn service_error(problem: BackendServiceError) -> ResponseBody {
             error("document_conflict")
         }
         _ => error(INTERNAL),
+    }
+}
+
+/// Git 拡張のエラー文字列を remote の wire 向けの固定文言へ写す。
+///
+/// message は Host 内部の診断にだけ使い、wire の detail には出さない。
+/// embedded/local の呼び出しはこの関数を通らず、詳細をそのまま受け取る。
+fn public_git_error(operation: &str, message: &str) -> String {
+    eprintln!("Git 拡張のエラー ({operation}): {message}");
+    let kind = serde_json::from_str::<serde_json::Value>(message)
+        .ok()
+        .and_then(|value| value.get("kind")?.as_str().map(str::to_owned));
+    match kind.as_deref() {
+        Some("not_repository") => "Git リポジトリではありません",
+        Some("conflict") => "Git の操作が競合しています",
+        Some("invalid_output") => "Git 拡張の応答が不正です",
+        Some("forbidden") => "Git 操作が許可されていません",
+        _ => "Git 操作に失敗しました",
+    }
+    .to_owned()
+}
+
+/// 拡張のエラー文字列を client 向けの固定文言へ写す。
+///
+/// 拡張は `{"kind": "...", "message": "<git stderr や絶対 path>"}` を返す。
+/// message は Host 内部の診断にだけ使い、wire の detail には出さない。
+fn public_dispatch_error(message: &str) -> String {
+    let kind = serde_json::from_str::<serde_json::Value>(message)
+        .ok()
+        .and_then(|value| {
+            value
+                .get("kind")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned)
+        });
+    match kind.as_deref() {
+        Some("not_repository") => "対象は Git リポジトリではありません".to_owned(),
+        Some("conflict") => "操作が競合しています".to_owned(),
+        Some("invalid_output") => "拡張の応答が不正です".to_owned(),
+        Some("forbidden") => "この操作は承認されていません".to_owned(),
+        Some("io") => "操作に失敗しました".to_owned(),
+        Some(_) => "拡張の操作に失敗しました".to_owned(),
+        // Host が作った固定文言（未登録・未接続など）はそのまま返す。
+        None => message.to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{public_dispatch_error, public_git_error};
+
+    #[test]
+    fn extension_error_details_are_not_forwarded() {
+        let leaked = r#"{"kind":"io","message":"C:\\secret\\repo: fatal: not a git repository"}"#;
+        let public = public_dispatch_error(leaked);
+        assert_eq!(public, "操作に失敗しました");
+        assert!(!public.contains("secret"));
+
+        assert_eq!(
+            public_dispatch_error(
+                r#"{"kind":"forbidden","message":"workspace.git.read is not approved"}"#
+            ),
+            "この操作は承認されていません"
+        );
+        // Host 自身の固定文言はそのまま返す。
+        assert_eq!(
+            public_dispatch_error("拡張が dispatch 契約を宣言していません"),
+            "拡張が dispatch 契約を宣言していません"
+        );
+    }
+
+    #[test]
+    fn git_extension_error_details_are_not_forwarded_to_remote_clients() {
+        let leaked = r#"{"kind":"io","message":"C:\\secret\\repo: fatal: not a git repository"}"#;
+        let public = public_git_error("git.v1.status", leaked);
+        assert_eq!(public, "Git 操作に失敗しました");
+        assert!(!public.contains("secret"));
+        // 非 JSON の詳細も remote には出さない。
+        assert_eq!(
+            public_git_error("git.v1.action", "fatal: C:\\secret\\repo"),
+            "Git 操作に失敗しました"
+        );
     }
 }

@@ -9,11 +9,23 @@ pub trait BackendEventSink: Send + Sync + 'static {
 
 pub struct BackendEventReceiver {
     pub(crate) receiver: mpsc::Receiver<EventEnvelope>,
+    /// 購読を作った接続を購読の寿命まで保持する。Embedded の Client は Drop で
+    /// Session を切断するため、receiver より先に落ちてはならない。
+    _keep_alive: Option<Box<dyn Send>>,
 }
 
 impl BackendEventReceiver {
     pub fn from_receiver(receiver: mpsc::Receiver<EventEnvelope>) -> Self {
-        Self { receiver }
+        Self {
+            receiver,
+            _keep_alive: None,
+        }
+    }
+
+    /// receiver と一緒に保持する値（接続そのものなど）を紐づける。
+    pub fn keep_alive<T: Send + 'static>(mut self, value: T) -> Self {
+        self._keep_alive = Some(Box::new(value));
+        self
     }
     pub fn recv(&self) -> Result<EventEnvelope, mpsc::RecvError> {
         self.receiver.recv()

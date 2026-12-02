@@ -195,6 +195,7 @@ fn extension_event_is_broadcast_only_to_subscribed_sessions_of_the_workspace() {
         extension_id,
         topic,
         payload,
+        ..
     } = body
     else {
         panic!("extension.event が届くはず: {body:?}")

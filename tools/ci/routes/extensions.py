@@ -75,13 +75,8 @@ STEPS = (
         ["cargo", "build", "--locked", "-p", "git-extension-native",
          "--target-dir", "target/git-extension"],
         timeout_minutes=15,
-        paths=(
-            "extensions/git/",
-            "protocol/types/git/", "protocol/types/editor-core/",
-            "protocol/extension-api/native/",
-            "host/adapters/fs/",
-            "Cargo.toml", "Cargo.lock", ".cargo/",
-        ),
+        # route 内で常に実行する。消費側 step の paths は route 間で独立に評価されるため、
+        # host/ だけを触る PR で e2e が選ばれても build が走らないと fixture が欠ける。
     ),
     Step(
         "Test git extension native unit",
@@ -95,6 +90,8 @@ STEPS = (
         env={
             "LAPIS_GIT_EXTENSION_DLL": "{root}/target/git-extension/debug/git_extension_native.dll",
             "LAPIS_DEV_EXTENSION_HOST": "{root}/target/debug/lapis-extension-host.exe",
+            # fixture の欠落を skip ではなく失敗にする。route の緑 = 実 git の実行。
+            "LAPIS_REQUIRE_GIT_FIXTURE": "1",
         },
         paths=(
             "host/app/tests/git_extension_e2e.rs",
@@ -112,6 +109,8 @@ STEPS = (
         env={
             "LAPIS_GIT_EXTENSION_DLL": "{root}/target/git-extension/debug/git_extension_native.dll",
             "LAPIS_DEV_EXTENSION_HOST": "{root}/target/debug/lapis-extension-host.exe",
+            # fixture の欠落を skip ではなく失敗にする。route の緑 = 実 git の実行。
+            "LAPIS_REQUIRE_GIT_FIXTURE": "1",
         },
         paths=(
             "apps/desktop/app/tests/git_extension_worktrees.rs",

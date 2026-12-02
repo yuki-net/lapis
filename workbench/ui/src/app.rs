@@ -1,10 +1,10 @@
 use desktop_client::{
     ConversationSession, EditorSession, ProcessSession, SettingsSession, WorkspaceSearchSession,
 };
-use git_state::GitSession;
 use gpui::{App, AppContext, Application};
 use terminal_state::TerminalSession;
 
+use crate::features::git::GitHost;
 use crate::root::DesktopRoot;
 
 /// Workspace の view state 共有のハンドル。Desktop は購読 session、Web は watch。
@@ -41,7 +41,7 @@ pub type ExtensionCapabilityManager = std::sync::Arc<
 pub struct DesktopServices {
     pub(crate) connect_host: Option<std::sync::Arc<dyn Fn() -> Result<(), String> + Send + Sync>>,
     pub(crate) connection: Option<ConnectionIdentity>,
-    pub(crate) git: GitSession,
+    pub(crate) git: std::sync::Arc<dyn GitHost>,
     pub(crate) terminal: TerminalSession,
     pub(crate) extension_terminal: bool,
     pub(crate) search: WorkspaceSearchSession,
@@ -103,7 +103,7 @@ impl UpdaterHandle {
 
 impl DesktopServices {
     pub fn new(
-        git: GitSession,
+        git: std::sync::Arc<dyn GitHost>,
         terminal: TerminalSession,
         search: WorkspaceSearchSession,
         conversation: ConversationSession,
@@ -312,7 +312,7 @@ pub(crate) struct WindowFactory {
     dialog: std::sync::Arc<dyn desktop_client::WorkspaceDialog>,
     state: std::sync::Arc<dyn desktop_client::WorkspaceStateRepository>,
     documents: std::sync::Arc<dyn document::DocumentConnection>,
-    git: std::sync::Arc<dyn git::GitConnection>,
+    git: std::sync::Arc<dyn GitHost>,
     terminal: std::sync::Arc<dyn terminal::TerminalBackend>,
     extension_terminal: bool,
     search: std::sync::Arc<dyn workspace::WorkspaceSearchBackend>,
@@ -342,7 +342,7 @@ impl WindowFactory {
             dialog: editor.file_dialog(),
             state: editor.state_repository(),
             documents: editor.document_connection(),
-            git: services.git.backend(),
+            git: services.git.clone(),
             terminal: services.terminal.backend(),
             extension_terminal: services.extension_terminal,
             search: services.search.backend(),
@@ -366,7 +366,7 @@ impl WindowFactory {
             EditorSession::new_empty(self.repository, self.dialog, self.state, self.documents);
         let conversation = ConversationSession::new(self.conversation, editor.snapshot());
         let mut services = DesktopServices::new(
-            GitSession::new(self.git),
+            self.git,
             TerminalSession::new(self.terminal),
             WorkspaceSearchSession::new(self.search),
             conversation,

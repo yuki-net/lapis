@@ -1,19 +1,23 @@
 //! `git.v1.*` dispatch 操作と Host 専用通知の実装。
 //!
-//! payload / result は Host の橋渡し層（host/runtime/src/operations/git.rs）が定める JSON。
-//! 絶対 path は Host と拡張の間だけでやり取りし、wire の結果へは相対 path しか出さない。
+//! payload の `root` と `workspace_id` は Host が dispatch 時に付与する。Client は
+//! 相対 path と worktree ID だけを送り、絶対 path は拡張の中だけで扱う。
 
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
+};
 
 use git::{GitActionRequest, GitBackend, TaskWorktree, WorktreeSnapshot};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::paths::{relative, require_path_within, require_within};
 use crate::state::{
     ExtensionState, error_json, git_error, project_status, relative_path, repository_snapshot,
 };
 
-/// dispatch の操作名。host/runtime/src/operations/git.rs の OP_* と同じ。
+/// dispatch の操作名。
 pub(crate) const OP_REPOSITORIES: &str = "git.v1.repositories";
 pub(crate) const OP_STATUS: &str = "git.v1.status";
 pub(crate) const OP_DIFF: &str = "git.v1.diff";
@@ -30,6 +34,8 @@ pub(crate) const WORKSPACE_EVENT_OPERATION: &str = "lapis.system.workspace_event
 pub(crate) const SESSION_DETACHED_OPERATION: &str = "lapis.system.session-detached";
 pub(crate) const RELEASE_CLAIMS_OPERATION: &str = "lapis.system.release-claims";
 
+static NEXT_WORKTREE: AtomicU64 = AtomicU64::new(1);
+
 #[derive(Deserialize)]
 struct Common {
     workspace_id: String,
@@ -40,7 +46,7 @@ struct Common {
 struct StatusRequest {
     #[serde(flatten)]
     common: Common,
-    directory: String,
+    repository_id: Option<String>,
     worktree_id: Option<String>,
 }
 
@@ -48,7 +54,8 @@ struct StatusRequest {
 struct DiffRequest {
     #[serde(flatten)]
     common: Common,
-    directory: String,
+    repository_id: Option<String>,
+    worktree_id: Option<String>,
     path: String,
 }
 
@@ -56,7 +63,8 @@ struct DiffRequest {
 struct ActionRequest {
     #[serde(flatten)]
     common: Common,
-    directory: String,
+    repository_id: Option<String>,
+    worktree_id: Option<String>,
     request: GitActionRequest,
 }
 
@@ -71,7 +79,7 @@ struct WorktreeRequest {
 struct WorktreeMutationRequest {
     #[serde(flatten)]
     common: Common,
-    worktree: TaskWorktree,
+    worktree_id: String,
     path: Option<String>,
 }
 
@@ -87,12 +95,16 @@ fn root_of(common: &Common) -> Result<PathBuf, String> {
     Ok(path)
 }
 
-fn directory_of(text: &str) -> Result<PathBuf, String> {
-    let path = PathBuf::from(text);
-    if !path.is_absolute() {
-        return Err("directory must be absolute".to_owned());
+fn require_safe_id(text: &str) -> Result<(), String> {
+    if text.is_empty()
+        || text.len() > 128
+        || !text
+            .bytes()
+            .all(|value| value.is_ascii_alphanumeric() || value == b'-' || value == b'_')
+    {
+        return Err("invalid worktree id".to_owned());
     }
-    Ok(path)
+    Ok(())
 }
 
 fn worktree_snapshot(tree: &TaskWorktree, workspace_id: &str) -> WorktreeSnapshot {
@@ -112,6 +124,60 @@ fn repository_root(directory: &Path) -> Value {
         .to_string_lossy()
         .into_owned()
         .into()
+}
+
+fn worktree(
+    state: &ExtensionState,
+    root: &Path,
+    worktree_id: &str,
+) -> Result<TaskWorktree, String> {
+    require_safe_id(worktree_id)?;
+    let task = editor_core::TaskId::new(worktree_id);
+    state
+        .backend()
+        .worktrees(root)
+        .map_err(git_error)?
+        .into_iter()
+        .find(|tree| tree.task_id == task && same_root(&tree.repository_root, root))
+        .ok_or_else(|| error_json("invalid_output", "worktree not found"))
+}
+
+fn directory(
+    state: &ExtensionState,
+    root: &Path,
+    repository_id: Option<&str>,
+    worktree_id: Option<&str>,
+) -> Result<PathBuf, String> {
+    if let Some(worktree_id) = worktree_id {
+        return Ok(worktree(state, root, worktree_id)?.path);
+    }
+    match repository_id {
+        None | Some("root") => Ok(root.to_owned()),
+        Some(id) => {
+            let relative = relative(
+                id.strip_prefix("path:")
+                    .ok_or_else(|| "invalid repository id".to_owned())?,
+            )?;
+            let directory = root.join(relative);
+            require_within(root, &directory)?;
+            Ok(directory)
+        }
+    }
+}
+
+fn allocate_worktree_id(trees: &[TaskWorktree]) -> editor_core::TaskId {
+    loop {
+        let sequence = NEXT_WORKTREE.fetch_add(1, Ordering::Relaxed);
+        let millis = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis();
+        let id =
+            editor_core::TaskId::new(format!("task-{millis}-{}-{sequence}", std::process::id()));
+        if !trees.iter().any(|tree| tree.task_id == id) {
+            return id;
+        }
+    }
 }
 
 /// git.v1.* と Host 専用通知を処理する。
@@ -141,12 +207,17 @@ pub(crate) fn handle(
             let request: StatusRequest =
                 serde_json::from_value(payload.clone()).map_err(|_| "invalid payload")?;
             let root = root_of(&request.common)?;
-            let directory = directory_of(&request.directory)?;
             state.watch_workspace(&request.common.workspace_id, &root);
+            let directory = directory(
+                state,
+                &root,
+                request.repository_id.as_deref(),
+                request.worktree_id.as_deref(),
+            )?;
             let status = state.backend().status(&directory).map_err(git_error)?;
             let worktree = request.worktree_id.as_deref().map(editor_core::TaskId::new);
             let mut snapshot =
-                project_status(&status, &request.common.workspace_id, worktree.clone());
+                project_status(&status, &request.common.workspace_id, worktree.clone())?;
             // worktree の status は repository 一覧の id にはならないため event としては出さず、
             // 応答だけに載せる（worktree の変化は worktrees_changed で届く）。
             if worktree.is_none()
@@ -164,11 +235,16 @@ pub(crate) fn handle(
             let request: DiffRequest =
                 serde_json::from_value(payload.clone()).map_err(|_| "invalid payload")?;
             let root = root_of(&request.common)?;
-            let directory = directory_of(&request.directory)?;
             state.watch_workspace(&request.common.workspace_id, &root);
+            let directory = directory(
+                state,
+                &root,
+                request.repository_id.as_deref(),
+                request.worktree_id.as_deref(),
+            )?;
             let diff = state
                 .backend()
-                .diff(&directory, Path::new(&request.path))
+                .diff(&directory, &require_path_within(&directory, &request.path)?)
                 .map_err(git_error)?;
             Ok(json!({
                 "diff": {
@@ -185,9 +261,17 @@ pub(crate) fn handle(
             let request: ActionRequest =
                 serde_json::from_value(payload.clone()).map_err(|_| "invalid payload")?;
             let root = root_of(&request.common)?;
-            let directory = directory_of(&request.directory)?;
             state.watch_workspace(&request.common.workspace_id, &root);
+            let directory = directory(
+                state,
+                &root,
+                request.repository_id.as_deref(),
+                request.worktree_id.as_deref(),
+            )?;
             let mutation = request.request.action.is_mutation();
+            if let Some(path) = request.request.action.path() {
+                require_path_within(&directory, path)?;
+            }
             let result = state
                 .backend()
                 .execute(&directory, request.request)
@@ -196,7 +280,7 @@ pub(crate) fn handle(
                 && let Ok(status) = state.backend().status(&directory)
                 && let Ok(id) = ExtensionState::repository_id(&root, &directory)
             {
-                let snapshot = project_status(&status, &request.common.workspace_id, None);
+                let snapshot = project_status(&status, &request.common.workspace_id, None)?;
                 state.publish_status(&request.common.workspace_id, id, snapshot);
             }
             Ok(json!({
@@ -214,6 +298,7 @@ pub(crate) fn handle(
                 .map_err(git_error)?
                 .into_iter()
                 .filter(|tree| same_root(&tree.repository_root, &root))
+                .map(|tree| worktree_snapshot(&tree, &request.workspace_id))
                 .collect::<Vec<_>>();
             Ok(json!({
                 "worktrees": trees,
@@ -224,34 +309,33 @@ pub(crate) fn handle(
             let request: WorktreeRequest =
                 serde_json::from_value(payload.clone()).map_err(|_| "invalid payload")?;
             let root = root_of(&request.common)?;
-            let task = editor_core::TaskId::new(&request.worktree_id);
-            let tree = state
-                .backend()
-                .worktrees(&root)
-                .map_err(git_error)?
-                .into_iter()
-                .find(|tree| tree.task_id == task && same_root(&tree.repository_root, &root))
-                .ok_or_else(|| error_json("invalid_output", "worktree not found"))?;
+            let tree = worktree(state, &root, &request.worktree_id)?;
             Ok(json!({
                 "worktree": tree,
                 "repository_root": request.common.root,
             }))
         }
         OP_CREATE_WORKTREE => {
-            let request: WorktreeRequest =
-                serde_json::from_value(payload.clone()).map_err(|_| "invalid payload")?;
-            let root = root_of(&request.common)?;
-            state.watch_workspace(&request.common.workspace_id, &root);
-            let task = editor_core::TaskId::new(&request.worktree_id);
+            let request = common(payload)?;
+            let root = root_of(&request)?;
+            state.watch_workspace(&request.workspace_id, &root);
+            let trees = state
+                .backend()
+                .worktrees(&root)
+                .map_err(git_error)?
+                .into_iter()
+                .filter(|tree| same_root(&tree.repository_root, &root))
+                .collect::<Vec<_>>();
+            let task = allocate_worktree_id(&trees);
             let tree = state
                 .backend()
                 .create_worktree(&root, &task)
                 .map_err(git_error)?;
-            let snapshot = worktree_snapshot(&tree, &request.common.workspace_id);
-            state.publish_worktree(&request.common.workspace_id, snapshot);
+            let snapshot = worktree_snapshot(&tree, &request.workspace_id);
+            state.publish_worktree(&request.workspace_id, snapshot.clone());
             Ok(json!({
-                "worktree": tree,
-                "repository_root": request.common.root,
+                "worktree": snapshot,
+                "repository_root": request.root,
             }))
         }
         OP_IMPORT_FILE => {
@@ -263,14 +347,19 @@ pub(crate) fn handle(
                 .path
                 .as_deref()
                 .ok_or_else(|| "invalid payload".to_owned())?;
+            let tree = worktree(state, &root, &request.worktree_id)?;
+            // source（worktree）と destination（repository_root）の両方を、symlink を
+            // 解決した ancestor まで含めて検証する。
+            require_path_within(&tree.path, path)?;
+            let path = require_path_within(&tree.repository_root, path)?;
             let tree = state
                 .backend()
-                .import_file(&request.worktree, Path::new(path))
+                .import_file(&tree, &path)
                 .map_err(git_error)?;
             let snapshot = worktree_snapshot(&tree, &request.common.workspace_id);
-            state.publish_worktree(&request.common.workspace_id, snapshot);
+            state.publish_worktree(&request.common.workspace_id, snapshot.clone());
             Ok(json!({
-                "worktree": tree,
+                "worktree": snapshot,
                 "repository_root": request.common.root,
             }))
         }
@@ -279,14 +368,12 @@ pub(crate) fn handle(
                 serde_json::from_value(payload.clone()).map_err(|_| "invalid payload")?;
             let root = root_of(&request.common)?;
             state.watch_workspace(&request.common.workspace_id, &root);
-            let tree = state
-                .backend()
-                .discard_worktree(&request.worktree)
-                .map_err(git_error)?;
+            let tree = worktree(state, &root, &request.worktree_id)?;
+            let tree = state.backend().discard_worktree(&tree).map_err(git_error)?;
             let snapshot = worktree_snapshot(&tree, &request.common.workspace_id);
-            state.publish_worktree(&request.common.workspace_id, snapshot);
+            state.publish_worktree(&request.common.workspace_id, snapshot.clone());
             Ok(json!({
-                "worktree": tree,
+                "worktree": snapshot,
                 "repository_root": request.common.root,
             }))
         }
@@ -307,4 +394,46 @@ fn same_root(left: &Path, right: &Path) -> bool {
         || left
             .canonicalize()
             .is_ok_and(|left| right.canonicalize().is_ok_and(|right| left == right))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn relative_paths_only_reject_escaping_forms() {
+        // POSIX の正当なファイル名（`:` を含む）は許可する。
+        assert!(relative("notes:draft.txt").is_ok());
+        assert!(relative("sub/notes:draft.txt").is_ok());
+        // drive prefix と `..` は拒否する。
+        assert!(relative("C:/outside").is_err());
+        assert!(relative("../outside").is_err());
+        assert!(relative("sub/../outside").is_err());
+        assert!(relative("sub\\child").is_err());
+    }
+
+    #[test]
+    fn action_paths_stay_inside_the_working_directory() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().canonicalize().unwrap();
+        std::fs::create_dir_all(root.join("sub")).unwrap();
+        std::fs::write(root.join("note.txt"), "base").unwrap();
+        std::fs::write(root.join("sub/child.txt"), "base").unwrap();
+
+        assert!(require_path_within(&root, "note.txt").is_ok());
+        assert!(require_path_within(&root, "sub/child.txt").is_ok());
+        // 削除済みファイルも、親が Workspace 内なら stage / unstage できる。
+        assert!(require_path_within(&root, "deleted.txt").is_ok());
+        for path in [
+            "../outside.txt",
+            "/absolute.txt",
+            "C:/outside.txt",
+            "sub/../../x",
+        ] {
+            assert!(
+                require_path_within(&root, path).is_err(),
+                "{path} must be rejected"
+            );
+        }
+    }
 }

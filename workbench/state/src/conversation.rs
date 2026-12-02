@@ -1,6 +1,6 @@
 use super::*;
+use crate::WorktreeEnvironments;
 use editor_core::{ConversationId, ProjectId, TaskId, WorkspaceId};
-use git::GitConnection;
 use serde::{Deserialize, Serialize};
 use std::{
     path::{Path, PathBuf},
@@ -739,14 +739,14 @@ impl ConversationSession {
     pub fn discard_worktree(
         &mut self,
         editor: &mut EditorSession,
-        git: &dyn GitConnection,
+        environments: &dyn WorktreeEnvironments,
         id: &TaskId,
     ) -> Result<(), WorkspaceError> {
         let workspace = editor
             .workspace_id()
             .cloned()
             .ok_or_else(|| WorkspaceError::new("Workspaceがありません"))?;
-        let root = git
+        let root = environments
             .open_worktree(&workspace, id)
             .map_err(|error| WorkspaceError::new(error.to_string()))?;
         // 別Windowが保存した会話と、まだ保存していない手元の状態の両方を保護する。
@@ -818,7 +818,7 @@ impl ConversationSession {
                 "会話の保存状態が更新されました。Worktree削除をやり直してください",
             ));
         }
-        if let Err(error) = git.discard_worktree(&workspace, id) {
+        if let Err(error) = environments.discard_worktree(&workspace, id) {
             previous.persisted = self.persisted.clone();
             let restored = previous.save(editor);
             *self = previous;
@@ -836,7 +836,7 @@ impl ConversationSession {
     pub fn set_worktree(
         &mut self,
         editor: &mut EditorSession,
-        git: &dyn GitConnection,
+        environments: &dyn WorktreeEnvironments,
         worktree: Option<&TaskId>,
     ) -> Result<(), WorkspaceError> {
         let record = self
@@ -858,7 +858,7 @@ impl ConversationSession {
             .cloned()
             .ok_or_else(|| WorkspaceError::new("Workspaceがありません"))?;
         let root = match worktree {
-            Some(id) => git
+            Some(id) => environments
                 .open_worktree(&workspace, id)
                 .map_err(|error| WorkspaceError::new(error.to_string()))?,
             None => {

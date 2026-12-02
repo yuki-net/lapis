@@ -8,7 +8,6 @@ license.workspace = true
 [dependencies]
 document = { path = "../../../protocol/types/document" }
 editor-core = { path = "../../../protocol/types/editor-core" }
-git = { path = "../../../protocol/types/git" }
 local-credentials = { path = "../credentials" }
 local-search = { path = "../search" }
 local-workbench = { path = "../workbench" }

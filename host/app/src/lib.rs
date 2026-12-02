@@ -14,12 +14,14 @@ pub use profile::{
 pub use remote_handler::HostRemoteHandler;
 mod document;
 pub use client::{BackendClient, ExtensionConnection};
+mod extension_capabilities;
 mod extension_events;
 #[cfg(windows)]
 mod extension_pty;
+mod extension_routes;
 mod extensions;
+mod extensions_identity;
 mod features;
-mod git_bridge;
 mod host_terminals;
 mod session_view;
 mod workbench;
@@ -39,8 +41,9 @@ pub fn supported_capabilities() -> client_api::CapabilitySet {
             FILES_WRITE,
             DOCUMENTS_READ,
             DOCUMENTS_WRITE,
-            "workspace.git.read",
-            "workspace.git.write",
+            // 拡張イベントの配信可否（redaction）と Git 操作の承認を判断する wire capability。
+            crate::extension_capabilities::READ_CAPABILITY,
+            crate::extension_capabilities::WRITE_CAPABILITY,
             "workspace.process.read",
             "workspace.process.control",
             "workspace.terminal",
@@ -80,8 +83,10 @@ pub(crate) struct HostInner {
     store: Option<Mutex<platform::WorkspaceStore>>,
     /// 導入済み拡張の目録。state directory が無い Host は持たない。
     extensions: Arc<crate::extensions::HostExtensions>,
-    /// 実行中の拡張のうち git 契約を宣言した git 拡張の ID (#446 part 2)。
+    /// 起動時に検証した git 拡張の ID。worktree の path 解決にだけ使う。
     git_extension: Option<String>,
+    /// `workspace.git.read` を宣言した全 package。イベント redaction の対象。
+    git_extension_ids: Vec<String>,
     /// 拡張の有効状態と実行中のプロセスは Host 起動時に固定する。
     extension_host: Option<extension_runtime::supervisor::ExtensionSupervisor>,
     #[cfg(windows)]
@@ -98,58 +103,6 @@ pub(crate) struct HostInner {
 }
 
 impl HostInner {
-    /// 呼び出し元の認可は transport が行う。実行中の契約宣言を必ず確認する。
-    pub(crate) fn dispatch_extension(
-        &self,
-        request: &client_api::HostExtensionDispatchRequest,
-        session: &client_api::SessionId,
-        workspace: &client_api::WorkspaceId,
-    ) -> Result<client_api::HostExtensionDispatchResponse, String> {
-        if request
-            .operation
-            .starts_with(extension_runtime::SYSTEM_OPERATION_PREFIX)
-        {
-            return Err("reserved extension operation".into());
-        }
-        if !self.extensions.declares_dispatch(&request.id)? {
-            return Err("拡張が dispatch 契約を宣言していません".into());
-        }
-        // git 拡張への git.v1.* 操作は拡張単位の能力承認を要する (#446 part 3)。
-        // wire の workspace.git.read / write がこの承認へ写像され、書き込み操作は
-        // 「承認済みコマンド実行」として扱う。未承認なら dispatch しない。
-        if self.git_extension.as_deref() == Some(request.id.as_str())
-            && let Some(capability) = crate::git_bridge::required_capability(&request.operation)
-            && !self
-                .extensions
-                .git_capability_granted(&request.id, capability)?
-        {
-            return Err(serde_json::json!({
-                "kind": "forbidden",
-                "message": format!("{capability} is not approved for {}", request.id),
-            })
-            .to_string());
-        }
-        let host = self
-            .extension_host
-            .as_ref()
-            .ok_or("拡張ホストが停止しています")?;
-        let context = extension_runtime::InvocationContext {
-            session: session.as_str().to_owned(),
-            workspace: workspace.as_str().to_owned(),
-        };
-        let result = host.dispatch_with_context(
-            &request.id,
-            &request.operation,
-            &request.payload,
-            &context,
-        )?;
-        Ok(client_api::HostExtensionDispatchResponse {
-            id: request.id.clone(),
-            operation: request.operation.clone(),
-            result,
-        })
-    }
-
     /// パスから永続 ID を得る。state directory が無い場合はパスから導出する。
     fn workspace_id(&self, root: &Path) -> Result<WorkspaceId, BackendServiceError> {
         let Some(store) = &self.store else {
@@ -293,10 +246,29 @@ impl BackendHost {
         }
         // 拡張イベントの発行を許すのは、起動時に検証した導入済み・有効化済みの拡張だけ。
         state.set_extension_publishers(extension_runtime_ids.iter().cloned());
-        // git 拡張の extension.event は既存の git.* event へ再配信する (#446 part 2)。
-        let git_extension = extensions.git_extension_id();
-        if let Some(id) = &git_extension {
-            state.set_git_event_extension(id.clone());
+        let git_extensions = extensions.git_extensions().map_err(|message| {
+            BackendServiceError::State(backend_state::BackendStateError::Operation(message))
+        })?;
+        let git_extension = git_extensions.primary;
+        let git_extension_ids = git_extensions.declared;
+        let terminals = Arc::new(local_terminal::TerminalService::new(
+            local_terminal::LocalTerminalHost::new(Arc::new(
+                local_process::pty::LocalPtyService::default(),
+            )),
+        ));
+        {
+            // Terminal は ResourceGuard の対象外なので、破棄予約時に稼働中 PTY を見る。
+            let terminals = Arc::downgrade(&terminals);
+            state
+                .resource_guard()
+                .add_check(Arc::new(move |root| {
+                    terminals
+                        .upgrade()
+                        .ok_or_else(|| "Terminal service unavailable".to_owned())?
+                        .active_in(root)
+                        .map_err(|error| error.to_string())
+                }))
+                .map_err(|_| BackendServiceError::Unavailable)?;
         }
         let service = BackendService::start(state)?;
         // 拡張プロセスからの broker 呼び出しを受ける handler。監視通知の送信 queue は
@@ -351,11 +323,6 @@ impl BackendHost {
             let _ = watch_slot.set(supervisor.watch_events());
         }
         let processes = local_process::LocalProcessRegistry::new(process::ProcessOrigin::Host);
-        let terminals = Arc::new(local_terminal::TerminalService::new(
-            local_terminal::LocalTerminalHost::new(Arc::new(
-                local_process::pty::LocalPtyService::default(),
-            )),
-        ));
         let host = Self {
             inner: Arc::new(HostInner {
                 service,
@@ -365,6 +332,7 @@ impl BackendHost {
                 store,
                 extensions,
                 git_extension,
+                git_extension_ids,
                 extension_host,
                 #[cfg(windows)]
                 extension_pty,
@@ -466,14 +434,6 @@ impl BackendHost {
             Arc::new(LocalWorkspaceRepository::new(root.clone())),
         )
         .with_processes(self.inner.processes.clone());
-        // git wire 操作は git 拡張へのディスパッチで実行する (#446 part 2)。
-        if let Some(id) = &self.inner.git_extension {
-            registration =
-                registration.with_git_executor(crate::git_bridge::GitExtensionExecutor::new(
-                    Arc::downgrade(&self.inner),
-                    id.clone(),
-                ));
-        }
         if let Some(directory) = &self.inner.state_directory {
             let path = directory
                 .join("workbench")
@@ -509,6 +469,11 @@ impl BackendHost {
         store.host_id().ok()
     }
 
+    /// `workspace.git.read` を宣言した全 package id。イベント redaction の対象。
+    pub(crate) fn git_extension_ids(&self) -> Vec<String> {
+        self.inner.git_extension_ids.clone()
+    }
+
     /// Workspace ID が Host に登録されているか。
     pub fn workspace_exists(&self, workspace_id: &WorkspaceId) -> bool {
         if let Some(store) = &self.inner.store
@@ -542,9 +507,6 @@ impl BackendHost {
         EmbeddedClient::connect(self.service(), session_id, workspace_id)
     }
 
-    pub fn git(&self) -> Arc<dyn git::GitConnection> {
-        BackendClient::from(self.clone()).git()
-    }
     pub fn processes(&self) -> Arc<dyn process::ProcessConnection> {
         BackendClient::from(self.clone()).processes()
     }
@@ -633,19 +595,6 @@ impl BackendHost {
         request: &client_api::HostExtensionSetCapabilityRequest,
     ) -> Result<client_api::HostExtensionSetCapabilityResponse, String> {
         match request.capability.as_str() {
-            // git 能力（#446 part 3）。wire の workspace.git.read / write の承認へ写像する。
-            capability @ (crate::git_bridge::GIT_READ_CAPABILITY
-            | crate::git_bridge::GIT_WRITE_CAPABILITY)
-                if request.version == crate::git_bridge::GIT_CAPABILITY_VERSION =>
-            {
-                self.inner.extensions.set_capability_approval(
-                    &request.id,
-                    capability,
-                    &request.version,
-                    request.approved,
-                    &request.manifest_digest,
-                )?;
-            }
             "process.pty" if request.version == "1.0.0" => {
                 #[cfg(windows)]
                 self.inner.extension_pty.set_approval(
@@ -665,7 +614,15 @@ impl BackendHost {
                     self.inner.extensions.revoke_capability(&id, &capability)?;
                 }
             }
-            _ => return Err("未対応の能力です".into()),
+            // package が宣言した能力は拡張単位で承認する。宣言の検証は
+            // `set_capability_approval` が manifest と照合して行う。
+            _ => self.inner.extensions.set_capability_approval(
+                &request.id,
+                &request.capability,
+                &request.version,
+                request.approved,
+                &request.manifest_digest,
+            )?,
         }
         Ok(client_api::HostExtensionSetCapabilityResponse {
             id: request.id.clone(),

@@ -125,10 +125,13 @@ impl Client {
         }
     }
     pub(crate) fn subscribe(&self) -> Result<BackendEventReceiver, BackendServiceError> {
-        match self {
-            Self::Embedded(client) => client.subscribe(),
-            Self::Quic(client) => client.subscribe(),
-        }
+        let receiver = match self {
+            Self::Embedded(client) => client.subscribe()?,
+            Self::Quic(client) => client.subscribe()?,
+        };
+        // 購読を作った接続を receiver と一緒に保持する。Embedded の Client は Drop で
+        // Session を切断するため、ここで手放すと receiver が最初から切断済みになる。
+        Ok(receiver.keep_alive(self.clone()))
     }
 }
 
@@ -226,11 +229,15 @@ impl BackendClient {
     pub fn session_view(&self) -> Arc<dyn workbench::SessionViewConnection> {
         Arc::new(crate::session_view::HostSessionView::new(self.clone()))
     }
-    pub fn git(&self) -> Arc<dyn git::GitConnection> {
-        Arc::new(crate::features::HostGit::new(self.clone()))
-    }
     pub fn processes(&self) -> Arc<dyn process::ProcessConnection> {
         Arc::new(crate::features::HostProcesses::new(self.clone()))
+    }
+    /// Workspace の event を購読する。拡張の `extension.event` もここへ届く。
+    pub fn subscribe_workspace(
+        &self,
+        workspace: WorkspaceId,
+    ) -> Result<BackendEventReceiver, BackendServiceError> {
+        self.connect_workspace(workspace)?.subscribe()
     }
     /// Host が所有する Terminal。Desktop の in-process 接続とリモート接続で共有する。
     pub fn terminals(&self) -> Arc<dyn terminal::TerminalBackend> {
@@ -480,37 +487,6 @@ impl BackendClient {
         let (root, _) = self.directory(directory)?;
         let workspace = self.register_workspace(&root)?;
         Ok((root, workspace))
-    }
-    pub(crate) fn open_worktree(
-        &self,
-        workspace: WorkspaceId,
-        worktree: editor_core::TaskId,
-    ) -> Result<PathBuf, BackendServiceError> {
-        let path = match &self.source {
-            Source::Embedded(host) => {
-                let client = self.connect_workspace(workspace.clone())?;
-                let session = backend_state::BackendSession::new(
-                    client
-                        .session_id()
-                        .ok_or(BackendServiceError::Unavailable)?,
-                    workspace.clone(),
-                );
-                host.service().worktree_path(&session, worktree)?
-            }
-            Source::Local(_) => {
-                match self
-                    .connect_workspace(workspace)?
-                    .request(RequestBody::HostWorktree(worktree))?
-                {
-                    ResponseBody::HostWorktree(path) => PathBuf::from(path),
-                    _ => return Err(BackendServiceError::Unavailable),
-                }
-            }
-            // Remote credentialに管理権限や任意Workspaceへの接続権限を追加しない。
-            Source::Quic { .. } => return Err(BackendServiceError::Unavailable),
-        };
-        self.register_workspace(&path)?;
-        Ok(path)
     }
     pub(crate) fn roots(&self) -> Result<Vec<(PathBuf, WorkspaceId)>, BackendServiceError> {
         match &self.source {

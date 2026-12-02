@@ -5,6 +5,28 @@ use std::sync::Arc;
 use editor_core::{TaskId, WorkspaceId};
 use git::GitError;
 
+/// `WorktreeEnvironments` を Git 接続へ橋渡しする拡張内部の adapter。
+struct WorktreeAdapter(Arc<dyn git::GitConnection>);
+
+impl desktop_client::WorktreeEnvironments for WorktreeAdapter {
+    fn open_worktree(
+        &self,
+        workspace: &WorkspaceId,
+        worktree: &TaskId,
+    ) -> Result<std::path::PathBuf, String> {
+        self.0
+            .open_worktree(workspace, worktree)
+            .map_err(|error| error.to_string())
+    }
+
+    fn discard_worktree(&self, workspace: &WorkspaceId, worktree: &TaskId) -> Result<(), String> {
+        self.0
+            .discard_worktree(workspace, worktree)
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    }
+}
+
 pub(crate) fn apply_git_status(
     current: &mut Option<git::GitSnapshot>,
     incoming: git::GitSnapshot,
@@ -302,6 +324,11 @@ impl GitSession {
 
     pub fn backend(&self) -> Arc<dyn git::GitConnection> {
         self.backend.clone()
+    }
+
+    /// 会話の作業環境切替と破棄に使う port。Git の型を本体へ出さない。
+    pub fn worktree_environments(&self) -> Arc<dyn desktop_client::WorktreeEnvironments> {
+        Arc::new(WorktreeAdapter(self.backend.clone()))
     }
 
     pub fn clear_inspection(&mut self) {

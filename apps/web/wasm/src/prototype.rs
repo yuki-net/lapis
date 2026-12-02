@@ -17,8 +17,7 @@ use desktop_client::{
 use document::{
     Document, DocumentCache, DocumentConnection, DocumentError, FileData, FileFingerprint, Revision,
 };
-use editor_core::{ConversationId, DocumentId, TaskId, WorkspaceId};
-use git::{GitConnection, GitDiffSnapshot, GitError, GitErrorKind, GitSnapshot, WorktreeSnapshot};
+use editor_core::{ConversationId, DocumentId, WorkspaceId};
 use settings::{SettingsDocument, SettingsError, SettingsRepository, SettingsScope};
 use terminal::{TerminalBackend, TerminalError, TerminalEvent, TerminalId};
 use workspace::{
@@ -415,37 +414,6 @@ impl WorkspaceSearchBackend for PrototypeBackend {
             }
         }
         Ok(hits)
-    }
-}
-
-impl GitConnection for PrototypeBackend {
-    fn status(&self, _: &WorkspaceId, _: Option<&TaskId>) -> Result<GitSnapshot, GitError> {
-        Err(GitError::new(GitErrorKind::Io, UNAVAILABLE))
-    }
-    fn diff(
-        &self,
-        _: &WorkspaceId,
-        _: Option<&TaskId>,
-        _: &str,
-    ) -> Result<GitDiffSnapshot, GitError> {
-        Err(GitError::new(GitErrorKind::Io, UNAVAILABLE))
-    }
-    fn worktrees(&self, _: &WorkspaceId) -> Result<Vec<WorktreeSnapshot>, GitError> {
-        Ok(Vec::new())
-    }
-    fn create_worktree(&self, _: &WorkspaceId) -> Result<WorktreeSnapshot, GitError> {
-        Err(GitError::new(GitErrorKind::Io, UNAVAILABLE))
-    }
-    fn import_file(
-        &self,
-        _: &WorkspaceId,
-        _: &TaskId,
-        _: &str,
-    ) -> Result<WorktreeSnapshot, GitError> {
-        Err(GitError::new(GitErrorKind::Io, UNAVAILABLE))
-    }
-    fn discard_worktree(&self, _: &WorkspaceId, _: &TaskId) -> Result<WorktreeSnapshot, GitError> {
-        Err(GitError::new(GitErrorKind::Io, UNAVAILABLE))
     }
 }
 

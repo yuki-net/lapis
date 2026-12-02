@@ -461,7 +461,6 @@ mod tests {
                             name: "test".into(),
                         },
                         documents: vec![],
-                        git_repositories: vec![],
                     },
                 }),
             }))
@@ -522,6 +521,7 @@ mod tests {
             ServerMessage::Event(EventEnvelope {
                 event_sequence: EventSequence::new(sequence),
                 body: EventBody::ExtensionEvent {
+                    workspace_id: client_api::WorkspaceId::try_new("workspace-1").unwrap(),
                     extension_id: "dev.example.git".into(),
                     topic: "status.changed".into(),
                     payload: ExtensionEventPayload::try_new(serde_json::json!({"branch":"main"}))
@@ -563,7 +563,6 @@ mod tests {
                         name: "other".into(),
                     },
                     documents: vec![],
-                    git_repositories: vec![],
                 },
             }),
         }));

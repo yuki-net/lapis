@@ -1,6 +1,7 @@
 mod connection;
 mod desktop;
 mod extension_poll;
+mod git_host;
 mod install;
 mod update_fetch;
 mod updater;
@@ -15,7 +16,6 @@ use desktop_client::{
     ConversationRepository, ConversationSession, EditorSession, ProcessSession, SettingsSession,
     WorkspaceSearchSession,
 };
-use git_state::GitSession;
 use persistence::{
     HostConversationRepository, LocalConversationRepository, LocalUserSettingsRepository,
     LocalWorkspaceStateRepository,
@@ -182,7 +182,8 @@ fn main() {
     if host_profile.is_none() {
         host_profile = host.host_info();
     }
-    let git_session = GitSession::new(host.git());
+    let git_host: std::sync::Arc<dyn git_state::GitHost> =
+        std::sync::Arc::new(git_host::DesktopGitHost::new(host.clone(), !is_remote));
     let local_processes = local_process::LocalProcessRegistry::new(process::ProcessOrigin::Desktop);
     let terminal_backend: Arc<dyn terminal::TerminalBackend> = host.terminals();
     let terminal_session = TerminalSession::new(terminal_backend);
@@ -214,7 +215,7 @@ fn main() {
             })
         });
     let mut desktop_services = desktop_ui::DesktopServices::new(
-        git_session,
+        git_host,
         terminal_session,
         search_session,
         conversation_session,

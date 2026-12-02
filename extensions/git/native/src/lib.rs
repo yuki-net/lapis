@@ -11,15 +11,16 @@
 //!
 //! ABI v1 の message は 64 KiB までなので、巨大な status / diff は応答できない（既知の上限）。
 
+mod dispatch;
 mod host;
 mod ops;
+mod paths;
 mod state;
 
 use extension_native_api::{
     ABI_VERSION, ByteView, ExtensionApiV1, HostApiV1, MAX_MESSAGE_BYTES, OwnedBytes, STATUS_ERROR,
     STATUS_OK,
 };
-use serde_json::Value;
 use std::{
     ffi::c_void,
     panic::{AssertUnwindSafe, catch_unwind},
@@ -31,15 +32,6 @@ use state::ExtensionState;
 /// 拡張のインスタンス。activate で作り、deactivate で捨てる。
 struct GitExtension {
     state: ExtensionState,
-}
-
-impl GitExtension {
-    fn dispatch(&mut self, operation: &str, payload: &str) -> Result<String, String> {
-        let payload: Value =
-            serde_json::from_str(payload).map_err(|_| "invalid payload".to_owned())?;
-        let result = ops::handle(&mut self.state, operation, &payload)?;
-        serde_json::to_string(&result).map_err(|error| error.to_string())
-    }
 }
 
 // ABI の呼び出し元は有効な領域を渡す。長さと null の組み合わせは境界で検証する。
@@ -132,12 +124,15 @@ unsafe extern "C" fn dispatch(
     boundary(out, || {
         let logic = unsafe { instance.cast::<GitExtension>().as_mut() }
             .ok_or("invalid extension instance")?;
-        // session / workspace も ABI 境界の検証を通す（内容は契約が検証する）。
+        // session / workspace も ABI 境界の検証を通す。workspace は git.v1.* の
+        // payload に書かれた値より優先する。
         let _ = unsafe { read_view(&session)? };
-        let _ = unsafe { read_view(&workspace)? };
-        logic.dispatch(unsafe { read_view(&operation)? }, unsafe {
-            read_view(&payload)?
-        })
+        let workspace = unsafe { read_view(&workspace)? };
+        logic.dispatch(
+            unsafe { read_view(&operation)? },
+            unsafe { read_view(&payload)? },
+            workspace,
+        )
     })
 }
 
@@ -172,200 +167,4 @@ pub extern "C" fn lapis_extension_v1() -> *const ExtensionApiV1 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    unsafe extern "C" fn host_call(
-        context: *mut c_void,
-        method: ByteView,
-        payload: ByteView,
-        out: *mut OwnedBytes,
-    ) -> i32 {
-        let calls = unsafe { &mut *context.cast::<Vec<String>>() };
-        let method = unsafe { read_view(&method) }.unwrap().to_owned();
-        let payload = unsafe { read_view(&payload) }.unwrap().to_owned();
-        calls.push(format!("{method} {payload}"));
-        return_bytes(b"{}".to_vec(), out);
-        STATUS_OK
-    }
-
-    unsafe extern "C" fn host_release(_: *mut c_void, value: OwnedBytes) {
-        unsafe { release(value) };
-    }
-
-    unsafe fn take(value: OwnedBytes) -> String {
-        let bytes = unsafe { copy_output_for_test(value) }.unwrap();
-        unsafe { release(value) };
-        String::from_utf8(bytes).unwrap()
-    }
-
-    unsafe fn copy_output_for_test(value: OwnedBytes) -> Result<Vec<u8>, String> {
-        if value.len > MAX_MESSAGE_BYTES || (value.len == 0) != value.ptr.is_null() {
-            return Err("invalid ABI output".into());
-        }
-        if value.len == 0 {
-            return Ok(Vec::new());
-        }
-        Ok(unsafe { std::slice::from_raw_parts(value.ptr, value.len) }.to_vec())
-    }
-
-    fn host_api(calls: &mut Vec<String>) -> HostApiV1 {
-        HostApiV1 {
-            abi_version: ABI_VERSION,
-            struct_size: std::mem::size_of::<HostApiV1>() as u32,
-            context: (calls as *mut Vec<String>).cast(),
-            call: Some(host_call),
-            release: Some(host_release),
-        }
-    }
-
-    #[test]
-    fn abi_rejects_incompatible_host_and_unknown_operations() {
-        let mut calls = Vec::new();
-        let api = unsafe { &*lapis_extension_v1() };
-        let mut instance = std::ptr::null_mut();
-        let mut out = OwnedBytes::EMPTY;
-
-        let mut host = host_api(&mut calls);
-        host.abi_version = 2;
-        assert_eq!(
-            unsafe { api.activate.unwrap()(&host, &mut instance, &mut out) },
-            STATUS_ERROR
-        );
-        assert!(instance.is_null());
-        assert!(unsafe { take(out) }.contains("incompatible"));
-
-        host.abi_version = ABI_VERSION;
-        assert_eq!(
-            unsafe { api.activate.unwrap()(&host, &mut instance, &mut out) },
-            STATUS_OK
-        );
-        assert!(!instance.is_null());
-
-        let unknown = ByteView::from_bytes(b"git.v1.nope");
-        let payload = ByteView::from_bytes(br#"{"workspace_id":"w","root":"/tmp/x"}"#);
-        let session = ByteView::from_bytes(b"s");
-        let workspace = ByteView::from_bytes(b"w");
-        assert_eq!(
-            unsafe {
-                api.dispatch.unwrap()(instance, unknown, payload, session, workspace, &mut out)
-            },
-            STATUS_ERROR
-        );
-        assert!(unsafe { take(out) }.contains("unknown operation"));
-
-        assert_eq!(
-            unsafe { api.deactivate.unwrap()(instance, &mut out) },
-            STATUS_OK
-        );
-    }
-
-    #[test]
-    fn status_operation_reports_invalid_payload_and_absolute_root_requirement() {
-        // 実 git repo を作って status 経由の往復と event 発行を確認する。
-        let directory = tempfile::tempdir().unwrap();
-        let repo = directory.path().join("repo");
-        std::fs::create_dir_all(&repo).unwrap();
-        let git = |args: &[&str]| {
-            let status = std::process::Command::new("git")
-                .arg("-C")
-                .arg(&repo)
-                .args(args)
-                .env("GIT_CONFIG_GLOBAL", "/dev/null")
-                .env("GIT_CONFIG_SYSTEM", "/dev/null")
-                .status()
-                .unwrap();
-            assert!(status.success(), "git {args:?}");
-        };
-        git(&["init", "-q", "-b", "main"]);
-        git(&["config", "user.email", "lapis@example.invalid"]);
-        git(&["config", "user.name", "Snowfairy Test"]);
-        std::fs::write(repo.join("note.txt"), "base\n").unwrap();
-        git(&["add", "note.txt"]);
-        git(&["commit", "-q", "-m", "initial"]);
-
-        let mut calls = Vec::new();
-        let host = host_api(&mut calls);
-        let api = unsafe { &*lapis_extension_v1() };
-        let mut instance = std::ptr::null_mut();
-        let mut out = OwnedBytes::EMPTY;
-        assert_eq!(
-            unsafe { api.activate.unwrap()(&host, &mut instance, &mut out) },
-            STATUS_OK
-        );
-        let mut dispatch = |operation: &str, payload: &str| {
-            let result = unsafe {
-                api.dispatch.unwrap()(
-                    instance,
-                    ByteView::from_bytes(operation.as_bytes()),
-                    ByteView::from_bytes(payload.as_bytes()),
-                    ByteView::from_bytes(b"session"),
-                    ByteView::from_bytes(b"workspace-1"),
-                    &mut out,
-                )
-            };
-            let text = unsafe { take(out) };
-            (result, text)
-        };
-
-        let root = repo.canonicalize().unwrap();
-        let root_text = root.to_string_lossy().replace('\\', "/");
-        let payload = json!({
-            "workspace_id": "workspace-1",
-            "root": root_text,
-            "directory": root_text,
-        })
-        .to_string();
-        let (status, body) = dispatch("git.v1.status", &payload);
-        assert_eq!(status, STATUS_OK, "{body}");
-        let result: Value = serde_json::from_str(&body).unwrap();
-        assert_eq!(result["snapshot"]["branch"], "main");
-        assert_eq!(result["snapshot"]["files"].as_array().unwrap().len(), 0);
-        assert_eq!(result["repository_root"], root.to_string_lossy().as_ref());
-        // 監視購読と status 発行の 2 回の broker 呼び出し。
-        assert!(
-            calls
-                .iter()
-                .any(|call| call.starts_with("workspace.watch.v1.subscribe"))
-        );
-        assert!(
-            calls
-                .iter()
-                .any(|call| call.starts_with("extension.event.v1.publish")
-                    && call.contains("git.status_changed"))
-        );
-
-        // 変更を加えると次の status で発行される event の revision が進み、files が載る。
-        std::fs::write(repo.join("new.txt"), "new\n").unwrap();
-        let (status, body) = dispatch("git.v1.status", &payload);
-        assert_eq!(status, STATUS_OK, "{body}");
-        let result: Value = serde_json::from_str(&body).unwrap();
-        assert_eq!(result["snapshot"]["revision"], 2);
-        assert_eq!(result["snapshot"]["files"][0]["path"], "new.txt");
-
-        // repositories は root 1 件を返す。
-        let (status, body) = dispatch(
-            "git.v1.repositories",
-            &json!({"workspace_id": "workspace-1", "root": root_text}).to_string(),
-        );
-        assert_eq!(status, STATUS_OK, "{body}");
-        let result: Value = serde_json::from_str(&body).unwrap();
-        assert_eq!(
-            result["repositories"],
-            json!([{"id": "root", "path": null}])
-        );
-
-        // workspace_event 通知で再計算される。
-        let (status, body) = dispatch(
-            "lapis.system.workspace_event",
-            &json!({"workspace_id": "workspace-1", "event": {"type": "files.changed", "payload": {}}}).to_string(),
-        );
-        assert_eq!(status, STATUS_OK, "{body}");
-
-        assert_eq!(
-            unsafe { api.deactivate.unwrap()(instance, &mut out) },
-            STATUS_OK
-        );
-    }
-}
+mod tests;

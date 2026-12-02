@@ -164,10 +164,12 @@ impl ExtensionState {
 
     /// Workspace root から repository id を作る。worktree は含まない。
     pub(crate) fn repository_id(root: &Path, directory: &Path) -> Result<String, String> {
-        let root = root.canonicalize().map_err(|error| error.to_string())?;
+        let root = root
+            .canonicalize()
+            .map_err(|_| "repository is outside the workspace".to_owned())?;
         let directory = directory
             .canonicalize()
-            .map_err(|error| error.to_string())?;
+            .map_err(|_| "repository is outside the workspace".to_owned())?;
         if directory == root {
             return Ok("root".to_owned());
         }
@@ -196,7 +198,7 @@ impl ExtensionState {
         for path in &repositories {
             if let Ok(status) = self.backend.status(path) {
                 let id = Self::repository_id(&root, path)?;
-                let snapshot = project_status(&status, workspace_id, None);
+                let snapshot = project_status(&status, workspace_id, None)?;
                 self.publish_status(workspace_id, id, snapshot);
             }
         }
@@ -207,6 +209,28 @@ impl ExtensionState {
 /// Workspace root からの相対 path を wire 形式（forward slash）にする。
 pub(crate) fn relative_path(path: &Path) -> String {
     path.to_string_lossy().replace('\\', "/")
+}
+
+/// 拡張が返す file path が Workspace 相対であることを検証する。
+///
+/// git の出力は通常すでに相対だが、絶対 path・`..`・空要素は受け入れない。
+pub(crate) fn require_relative_wire_path(path: &Path) -> Result<String, String> {
+    if path.is_absolute() {
+        return Err(error_json("invalid_output", "absolute path is not allowed"));
+    }
+    let text = relative_path(path);
+    if text.is_empty()
+        || text.starts_with('/')
+        || text
+            .split('/')
+            .any(|part| part.is_empty() || part == "." || part == "..")
+    {
+        return Err(error_json(
+            "invalid_output",
+            "path is outside the workspace",
+        ));
+    }
+    Ok(text)
 }
 
 /// discover_repositories の結果を wire の repository 一覧へ写す。
@@ -228,25 +252,31 @@ pub(crate) fn project_status(
     status: &git::RepositoryStatus,
     workspace_id: &str,
     worktree_id: Option<editor_core::TaskId>,
-) -> GitSnapshot {
+) -> Result<GitSnapshot, String> {
     let files = status
         .files
         .iter()
-        .map(|file| git::GitFileSnapshot {
-            path: relative_path(&file.path),
-            old_path: file.old_path.as_deref().map(relative_path),
-            kind: file.kind,
-            staged: file.staged,
+        .map(|file| {
+            Ok(git::GitFileSnapshot {
+                path: require_relative_wire_path(&file.path)?,
+                old_path: file
+                    .old_path
+                    .as_deref()
+                    .map(require_relative_wire_path)
+                    .transpose()?,
+                kind: file.kind,
+                staged: file.staged,
+            })
         })
-        .collect();
-    GitSnapshot {
+        .collect::<Result<Vec<_>, String>>()?;
+    Ok(GitSnapshot {
         workspace_id: editor_core::WorkspaceId::new(workspace_id),
         worktree_id,
         revision: 0,
         branch: status.branch.clone(),
         head: status.head.clone(),
         files,
-    }
+    })
 }
 
 fn same_status(left: &GitSnapshot, right: &GitSnapshot) -> bool {

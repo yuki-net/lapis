@@ -6,4 +6,5 @@ description.workspace = true
 license.workspace = true
 
 [dependencies]
-git = { path = "../../../protocol/types/git" }
+editor-core = { path = "../../../protocol/types/editor-core" }
+serde.workspace = true

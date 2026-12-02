@@ -1237,7 +1237,6 @@ dependencies = [
  "document",
  "editor-core",
  "extension-ui-contract",
- "git",
  "process",
  "serde",
  "serde_json",
@@ -2080,8 +2079,6 @@ dependencies = [
  "futures-channel",
  "futures-util",
  "getrandom 0.3.4",
- "git-contract",
- "git-state",
  "gloo-timers",
  "localization",
  "process",
@@ -2117,8 +2114,6 @@ dependencies = [
  "extension-ui-contract",
  "futures-util",
  "getrandom 0.3.4",
- "git-contract",
- "git-state",
  "git-ui",
  "gloo-timers",
  "gpui",
@@ -3225,18 +3220,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "git"
+name = "git-contract"
 version = "0.1.0"
 dependencies = [
  "editor-core",
  "serde",
-]
-
-[[package]]
-name = "git-contract"
-version = "0.1.0"
-dependencies = [
- "git",
 ]
 
 [[package]]
@@ -3245,7 +3233,7 @@ version = "0.1.0"
 dependencies = [
  "editor-core",
  "extension-native-api",
- "git",
+ "git-contract",
  "local-git",
  "serde",
  "serde_json",
@@ -3256,8 +3244,12 @@ dependencies = [
 name = "git-state"
 version = "0.1.0"
 dependencies = [
+ "client-api",
+ "desktop-client",
  "editor-core",
  "git-contract",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -4290,7 +4282,6 @@ dependencies = [
  "futures-channel",
  "futures-util",
  "getrandom 0.3.4",
- "git",
  "libc",
  "local-identity",
  "local-process",
@@ -5169,7 +5160,7 @@ version = "0.1.0"
 dependencies = [
  "app-identity",
  "editor-core",
- "git",
+ "git-contract",
  "local-fs",
  "notify",
  "serde_json",
@@ -6631,7 +6622,6 @@ version = "0.1.0"
 dependencies = [
  "document",
  "editor-core",
- "git",
  "local-credentials",
  "local-search",
  "local-workbench",
@@ -8384,6 +8374,7 @@ name = "snowfairy"
 version = "0.1.0"
 dependencies = [
  "app-identity",
+ "backend-state",
  "base64",
  "client-api",
  "desktop-client",
@@ -9699,7 +9690,6 @@ dependencies = [
  "document",
  "editor-core",
  "extension-ui-contract",
- "git-contract",
  "gpui",
  "gpui-pre",
  "serde_json",
@@ -10614,7 +10604,6 @@ dependencies = [
  "editor-core",
  "futures-channel",
  "futures-util",
- "git-contract",
  "git-state",
  "gloo-timers",
  "gpui-pre",
