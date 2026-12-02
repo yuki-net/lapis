@@ -122,6 +122,8 @@ PATH_RULES = [
     # 実行する。fixture 自体は repository の検査対象でもある。外部拡張の
     # 実体と同じ領域に置き、generic の external-extensions/ より先に評価する。
     (["external-extensions/examples/"], {"repository", "rust_core", "extensions"}),
+    # 領域の README はコード変更ではないため repository だけで検証する。
+    (["external-extensions/README.md"], {"repository"}),
     # 未登録の拡張・宣言・アセットも Client へ影響し得るため、既知の Host
     # 専用箇所以外は広く検証する。native / PTY は extensions route も見る。
     (["external-extensions/"], {"repository", "rust_core", "host", "desktop", "web", "extensions"}),

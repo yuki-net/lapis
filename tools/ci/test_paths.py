@@ -181,6 +181,12 @@ class TestPathRouting(unittest.TestCase):
         ):
             self.assertEqual(jobs_for_paths([old]), jobs_for_paths([new]), old)
 
+    def test_extension_readme_runs_only_repository(self):
+        """外部拡張領域の README は記述だけなので、コードの job を起こさない。"""
+        self.assertEqual(
+            jobs_for_paths(["external-extensions/README.md"]), {"repository"}
+        )
+
     def test_extension_packaging_scripts_also_run_host_tests(self):
         self.assertEqual(jobs_for_paths(["tools/extensions/package.py"]), {"repository", "rust_core", "host", "extensions"})
 

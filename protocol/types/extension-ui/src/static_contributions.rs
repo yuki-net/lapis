@@ -175,16 +175,4 @@ mod tests {
         declaration.themes[0].definition["id"] = "lapis.dark".into();
         assert!(declaration.validate("dev.example").is_err());
     }
-
-    #[test]
-    fn bundled_japanese_package_has_valid_core_translations() {
-        let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../external-extensions/language-ja/contributions.json");
-        let declaration: StaticContributions =
-            serde_json::from_slice(&std::fs::read(source).unwrap()).unwrap();
-        declaration.validate("lapis.language.ja").unwrap();
-        assert!(declaration.translations.iter().any(|translation| {
-            translation.target == "lapis.core" && translation.locale == "ja-JP"
-        }));
-    }
 }

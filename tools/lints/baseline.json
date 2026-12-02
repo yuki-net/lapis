@@ -24,7 +24,7 @@
     "host/adapters/platform/src/credentials.rs": 552,
     "host/app/src/client.rs": 757,
     "host/app/src/document.rs": 718,
-    "host/app/src/extensions.rs": 2059,
+    "host/app/src/extensions.rs": 2087,
     "host/app/src/host_terminals.rs": 805,
     "host/app/src/lib.rs": 642,
     "host/app/src/local.rs": 744,

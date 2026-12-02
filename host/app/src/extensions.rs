@@ -1576,6 +1576,34 @@ mod tests {
         let state = tempfile::tempdir().unwrap();
         let bundled = tempfile::tempdir().unwrap();
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let source = state.path().join("language-ja-source");
+        std::fs::create_dir_all(&source).unwrap();
+        std::fs::write(
+            source.join("extension.json"),
+            serde_json::to_vec(&serde_json::json!({
+                "id": "lapis.language.ja", "version": "1.0.0",
+                "requires": [
+                    {"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"},
+                    {"contract": "lapis.extension.contributions", "minimum": "1.0.0", "maximum": "1.0.0"}
+                ],
+                "files": ["contributions.json"]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        std::fs::write(
+            source.join("contributions.json"),
+            serde_json::to_vec(&serde_json::json!({
+                "schema": 1,
+                "translations": [{
+                    "target": "lapis.core",
+                    "locale": "ja-JP",
+                    "messages": {"title": "タイトル"}
+                }]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
         let seed = [23u8; 32];
         let seed_file = state.path().join("test-seed");
         std::fs::write(&seed_file, seed).unwrap();
@@ -1591,7 +1619,7 @@ mod tests {
         command
             .current_dir(&root)
             .args(["-m", "tools.extensions.package"])
-            .arg(root.join("external-extensions/language-ja"))
+            .arg(&source)
             .arg(bundled.path().join("language.lapis"))
             .arg("--seed-file")
             .arg(seed_file)
