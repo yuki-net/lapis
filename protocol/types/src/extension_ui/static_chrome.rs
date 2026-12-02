@@ -9,7 +9,8 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use crate::extension_ui::{
-    ChromeItemDeclaration, CommandDeclaration, MenuDeclaration, MenuItemDeclaration,
+    ChromeItemDeclaration, ChromeSlotSource, CommandDeclaration, MenuDeclaration,
+    MenuItemDeclaration,
 };
 
 pub const STATIC_CHROME_CONTRACT: &str = "lapis.extension.chrome";
@@ -93,10 +94,18 @@ impl StaticChrome {
                     item.id
                 ));
             }
-            if !commands.contains(item.command.as_str()) {
+            if matches!(item.source, ChromeSlotSource::Custom(_)) {
+                return Err(format!(
+                    "バー項目の Custom 供給元は宣言できません: {}",
+                    item.id
+                ));
+            }
+            if let Some(command) = item.source.command()
+                && !commands.contains(command.as_str())
+            {
                 return Err(format!(
                     "バー項目のコマンドがありません: {}",
-                    item.command.as_str()
+                    command.as_str()
                 ));
             }
         }
@@ -124,7 +133,9 @@ impl StaticChrome {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::extension_ui::{ChromeItemVisibility, ChromeRegion, ChromeSurface};
+    use crate::extension_ui::{
+        ChromeItemVisibility, ChromeRegion, ChromeSlotSource, ChromeSurface,
+    };
 
     fn command(id: &str) -> CommandDeclaration {
         CommandDeclaration::new(id, "menu.file.save", "save", 0)
@@ -136,7 +147,7 @@ mod tests {
             commands: vec![command("dev.example.one.save")],
             items: vec![ChromeItemDeclaration {
                 id: "dev.example.one.save-button".into(),
-                command: "dev.example.one.save".into(),
+                source: ChromeSlotSource::Command("dev.example.one.save".into()),
                 surface: ChromeSurface::TopBar,
                 region: ChromeRegion::End,
                 order: 0,
@@ -162,7 +173,7 @@ mod tests {
         assert!(valid.validate("dev.example.two").is_err());
         let mut foreign = chrome();
         foreign.commands[0].id = "lapis.command.save".into();
-        foreign.items[0].command = "lapis.command.save".into();
+        foreign.items[0].source = ChromeSlotSource::Command("lapis.command.save".into());
         foreign.menu_items[0].command = Some("lapis.command.save".into());
         assert!(foreign.validate("dev.example.one").is_err());
     }
@@ -174,7 +185,7 @@ mod tests {
         assert!(duplicate.validate("dev.example.one").is_err());
 
         let mut missing = chrome();
-        missing.items[0].command = "dev.example.one.missing".into();
+        missing.items[0].source = ChromeSlotSource::Command("dev.example.one.missing".into());
         assert!(missing.validate("dev.example.one").is_err());
 
         let mut unknown_menu = chrome();
@@ -204,5 +215,12 @@ mod tests {
         };
         assert!(core.validate(CORE_OWNER).is_ok());
         assert!(core.validate("dev.example.one").is_err());
+    }
+
+    #[test]
+    fn custom_chrome_items_cannot_be_declared() {
+        let mut chrome = chrome();
+        chrome.items[0].source = ChromeSlotSource::Custom("chrome.custom.1".into());
+        assert!(chrome.validate("dev.example.one").is_err());
     }
 }

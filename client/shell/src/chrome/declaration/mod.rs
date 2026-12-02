@@ -3,15 +3,17 @@
 //! ラベル・必須アイコン・推奨位置・既定ショートカットをここに集約する。
 //! 描画側と Keymap はこの表を読み、同じコマンドを別々に定義しない。
 
-use types::extension_ui::{ChromeItemDeclaration, MenuDeclaration, MenuItemDeclaration};
-use types::extension_ui::{CommandDeclaration, StaticChrome};
+use types::extension_ui::{
+    ChromeItemDeclaration, ChromeSlotSource, CommandDeclaration, MenuDeclaration,
+    MenuItemDeclaration, StaticChrome,
+};
 
 mod bar;
 mod menus;
 mod registry;
 mod tab_context;
 
-pub use bar::{BuiltinChromeItem, TOP_BAR_ITEMS, top_bar_items};
+pub use bar::{BuiltinChromeItem, BuiltinChromeSource, CHROME_ITEMS};
 pub use menus::{
     BUILTIN_MENUS, BuiltinMenu, BuiltinMenuItem, BuiltinSettingsItem, MENU_ITEMS, MenuShortcut,
     SETTINGS_MENU_ITEMS, menu, menu_items, menu_name, menu_section,
@@ -227,6 +229,27 @@ pub const BUILTIN_COMMANDS: &[BuiltinCommand] = &[
         &[],
     ))),
     palette(invoke(command(
+        crate::ids::COMMAND_CUSTOMIZE_CHROME,
+        "command.customize-chrome",
+        "settings",
+        62,
+        &[],
+    ))),
+    palette(invoke(command(
+        crate::ids::COMMAND_CYCLE_TAB_DISPLAY,
+        "command.cycle-tab-display",
+        "panel",
+        63,
+        &[],
+    ))),
+    palette(invoke(command(
+        crate::ids::COMMAND_TOGGLE_SIDEBAR_COLUMNS,
+        "command.toggle-sidebar-columns",
+        "panel",
+        64,
+        &[],
+    ))),
+    palette(invoke(command(
         crate::ids::COMMAND_OPEN_WORKSPACE,
         "command.open-workspace",
         "files",
@@ -344,7 +367,7 @@ pub fn builtin_chrome() -> &'static StaticChrome {
             .iter()
             .map(|command| command.declaration())
             .collect(),
-        items: TOP_BAR_ITEMS
+        items: CHROME_ITEMS
             .iter()
             .map(|item| item.declaration())
             .collect::<Vec<ChromeItemDeclaration>>(),
@@ -402,9 +425,18 @@ pub fn validate() -> Result<(), String> {
             return Err(format!("メニュー項目のコマンドがありません: {command}"));
         }
     }
-    for item in TOP_BAR_ITEMS {
-        if command_declaration(item.command).is_none() {
-            return Err(format!("バー項目のコマンドがありません: {}", item.command));
+    let mut chrome_ids = std::collections::HashSet::new();
+    for item in CHROME_ITEMS {
+        if !chrome_ids.insert(item.id) {
+            return Err(format!("バー項目 ID が重複しています: {}", item.id));
+        }
+        if let ChromeSlotSource::Command(command) = item.source.declared()
+            && command_declaration(command.as_str()).is_none()
+        {
+            return Err(format!(
+                "バー項目のコマンドがありません: {}",
+                command.as_str()
+            ));
         }
     }
     for item in SETTINGS_MENU_ITEMS {
@@ -426,58 +458,4 @@ pub fn validate() -> Result<(), String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn builtin_declarations_are_consistent() {
-        validate().expect("組み込み宣言は整合している");
-    }
-
-    #[test]
-    fn every_menu_item_has_a_command_or_is_an_explicit_placeholder() {
-        for item in MENU_ITEMS {
-            assert!(!item.id.is_empty());
-            assert!(!item.label.is_empty());
-            if item.command.is_none() {
-                assert!(
-                    matches!(
-                        item.id,
-                        "open-recent"
-                            | "command-palette"
-                            | "switch-window"
-                            | "keyboard-shortcuts"
-                            | "documentation"
-                            | "about"
-                    ),
-                    "{}",
-                    item.id
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn zone_toggle_commands_resolve_to_the_panel_icon() {
-        for id in [
-            crate::ids::COMMAND_TOGGLE_LEFT_ZONE,
-            crate::ids::COMMAND_TOGGLE_BOTTOM_ZONE,
-            crate::ids::COMMAND_TOGGLE_RIGHT_ZONE,
-        ] {
-            let icon = find_command(id).unwrap().icon;
-            assert_eq!(
-                ui_kit::components::IconName::for_tool(icon),
-                ui_kit::components::IconName::PanelLeft,
-                "{id}"
-            );
-        }
-    }
-
-    #[test]
-    fn command_shortcuts_are_unique_per_command_and_keep_declared_order() {
-        let save = find_command(crate::ids::COMMAND_SAVE_DOCUMENT).unwrap();
-        assert_eq!(save.shortcuts, ["ctrl-s", "cmd-s"]);
-        let redo = find_command(crate::ids::COMMAND_REDO).unwrap();
-        assert_eq!(redo.shortcuts, ["ctrl-y", "cmd-shift-z"]);
-    }
-}
+mod tests;

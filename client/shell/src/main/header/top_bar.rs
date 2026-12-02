@@ -1,83 +1,123 @@
 use super::*;
-use types::extension_ui::{
-    ChromeItemDeclaration, ChromeItemVisibility, ChromeRegion, ChromeSurface,
-};
+use crate::chrome::declaration;
+use crate::chrome::state::ChromeSlot;
+use types::extension_ui::{ChromeItemVisibility, ChromeRegion, ChromeSlotSource};
 use ui_kit::components::{Popup, PopupPlacement, PopupScope, icon_button};
 
 impl Shell {
-    /// 上バーの宣言から Start / End の項目を並べる。
+    /// 上バーの利用者配置から Start / Center / End の項目を並べる。
     pub(super) fn render_top_bar_region(
         &self,
         region: ChromeRegion,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
-        let order = &self.shell.chrome.layout().top_items;
         let mut row = div().flex().items_center().gap(tokens::spacing::XS);
+        for slot in self
+            .shell
+            .chrome
+            .slots(types::extension_ui::ChromeSurface::TopBar, region)
+        {
+            if slot.visibility == ChromeItemVisibility::PanelControls
+                && !self.shell.show_panel_controls
+            {
+                continue;
+            }
+            let content = self.render_top_bar_slot(&slot, window, cx);
+            row = row.child(self.chrome_slot_wrapper(content, &slot, cx));
+        }
+        // 拡張が宣言した項目は ChromeRegistry から読む。コア項目は ChromeState が所有する。
         for item in self
             .shell
             .chrome_declarations
-            .items(ChromeSurface::TopBar, region, order)
+            .extension_items(types::extension_ui::ChromeSurface::TopBar, region)
         {
             if item.visibility == ChromeItemVisibility::PanelControls
                 && !self.shell.show_panel_controls
             {
                 continue;
             }
-            row = row.child(self.render_top_bar_item(item, window, cx));
+            let slot = ChromeSlot {
+                id: item.id.clone(),
+                source: item.source.clone(),
+                surface: item.surface,
+                region: item.region,
+                order: item.order,
+                hidden: false,
+                visibility: item.visibility,
+            };
+            let content = self.render_top_bar_slot(&slot, window, cx);
+            // 拡張項目は ChromeState の利用者配置を持たないため、表示だけ行う。
+            row = row.child(content);
+        }
+        if self.customize_open {
+            row = row.child(self.render_chrome_drop_zone(
+                types::extension_ui::ChromeSurface::TopBar,
+                region,
+                None,
+                cx,
+            ));
         }
         row
     }
 
-    fn render_top_bar_item(
+    fn render_top_bar_slot(
         &self,
-        item: &ChromeItemDeclaration,
+        slot: &ChromeSlot,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
-        let command = item.command.clone();
-        match command.as_str() {
-            id::COMMAND_OPEN_HEADER_MENU => self.render_header_menu_trigger(window, cx),
-            id::COMMAND_OPEN_SETTINGS_MENU => self.render_settings_menu_trigger(cx),
-            id::COMMAND_TOGGLE_LEFT_ZONE
-            | id::COMMAND_TOGGLE_BOTTOM_ZONE
-            | id::COMMAND_TOGGLE_RIGHT_ZONE => {
-                let position = zone_for_command(command.as_str()).expect("zone command");
-                let zone = match position {
-                    controls::ZonePosition::Left => types::extension_ui::ZonePosition::Left,
-                    controls::ZonePosition::Bottom => types::extension_ui::ZonePosition::Bottom,
-                    controls::ZonePosition::Right => types::extension_ui::ZonePosition::Right,
-                };
-                let open = self.shell.layout.zone_open(zone);
-                panel_toggle_button(item.id.clone(), position, panel_state(open), cx)
+        match &slot.source {
+            ChromeSlotSource::Command(command) => match command.as_str() {
+                id::COMMAND_OPEN_HEADER_MENU => self.render_header_menu_trigger(window, cx),
+                id::COMMAND_OPEN_SETTINGS_MENU => self.render_settings_menu_trigger(cx),
+                id::COMMAND_TOGGLE_LEFT_ZONE
+                | id::COMMAND_TOGGLE_BOTTOM_ZONE
+                | id::COMMAND_TOGGLE_RIGHT_ZONE => {
+                    let position = zone_for_command(command.as_str()).expect("zone command");
+                    let zone = match position {
+                        controls::ZonePosition::Left => types::extension_ui::ZonePosition::Left,
+                        controls::ZonePosition::Bottom => types::extension_ui::ZonePosition::Bottom,
+                        controls::ZonePosition::Right => types::extension_ui::ZonePosition::Right,
+                    };
+                    let open = self.shell.layout.zone_open(zone);
+                    let command = command.clone();
+                    panel_toggle_button(
+                        ElementId::Name(slot.id.clone().into()),
+                        position,
+                        panel_state(open),
+                        cx,
+                    )
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.execute_command(command.clone(), window, cx);
                     }))
                     .into_any_element()
-            }
-            _ => {
-                let command_declaration = self
-                    .shell
-                    .chrome_declarations
-                    .command(command.as_str())
-                    .expect("バー項目のコマンド宣言は登録済み");
-                let debug_id = match item.id.as_str() {
-                    "open-search" => "header-search",
-                    "open-notifications" => "header-notifications",
-                    other => other,
-                };
-                let debug_id = debug_id.to_owned();
-                icon_button(
-                    ElementId::Name(item.id.clone().into()),
-                    IconName::for_tool(command_declaration.icon.as_str()),
-                    cx,
-                )
-                .debug_selector(move || debug_id.clone())
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.execute_command(command.clone(), window, cx);
-                }))
-                .into_any_element()
-            }
+                }
+                _ => {
+                    let command_declaration = declaration::find_command(command.as_str())
+                        .expect("バー項目のコマンド宣言は登録済み");
+                    let debug_id = if slot.id == "chrome.open-search" {
+                        "header-search".to_owned()
+                    } else if slot.id == "chrome.open-notifications" {
+                        "header-notifications".to_owned()
+                    } else {
+                        slot.id.clone()
+                    };
+                    let command = command.clone();
+                    icon_button(
+                        ElementId::Name(slot.id.clone().into()),
+                        IconName::for_tool(command_declaration.icon),
+                        cx,
+                    )
+                    .debug_selector(move || debug_id.clone())
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.execute_command(command.clone(), window, cx);
+                    }))
+                    .into_any_element()
+                }
+            },
+            ChromeSlotSource::Widget(widget) => self.render_chrome_widget(*widget, cx),
+            ChromeSlotSource::Custom(_) => self.render_chrome_slot(slot, cx),
         }
     }
 
@@ -158,15 +198,11 @@ fn panel_state(open: bool) -> controls::PanelState {
 }
 
 fn panel_toggle_button(
-    id: String,
+    id: ElementId,
     position: controls::ZonePosition,
     state: controls::PanelState,
     cx: &gpui::App,
 ) -> gpui::Stateful<gpui::Div> {
-    ui_kit::components::header_button(
-        ElementId::Name(id.into()),
-        controls::PanelToggleIcon::new(position, state),
-        cx,
-    )
-    .w(tokens::size::HEADER_BUTTON)
+    ui_kit::components::header_button(id, controls::PanelToggleIcon::new(position, state), cx)
+        .w(tokens::size::HEADER_BUTTON)
 }

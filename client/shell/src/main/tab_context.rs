@@ -68,6 +68,50 @@ impl Shell {
                                     | TabContextAction::SplitVertical => {
                                         this.split_tab_in_panel(panel_id.clone(), tab.clone(), cx);
                                     }
+                                    TabContextAction::Customize => {
+                                        let surface = this
+                                            .shell
+                                            .layout
+                                            .zone_for_panel(&panel_id)
+                                            .map(|position| match position {
+                                                ZonePosition::Left => {
+                                                    types::extension_ui::ChromeSurface::LeftBar
+                                                }
+                                                ZonePosition::Right => {
+                                                    types::extension_ui::ChromeSurface::RightBar
+                                                }
+                                                ZonePosition::Bottom => {
+                                                    types::extension_ui::ChromeSurface::BottomBar
+                                                }
+                                                ZonePosition::Main => {
+                                                    types::extension_ui::ChromeSurface::TopBar
+                                                }
+                                            })
+                                            .unwrap_or(types::extension_ui::ChromeSurface::TopBar);
+                                        this.open_chrome_customizer(surface, cx);
+                                    }
+                                    TabContextAction::CustomShortcut => {
+                                        let surface = this
+                                            .shell
+                                            .layout
+                                            .zone_for_panel(&panel_id)
+                                            .map(|position| match position {
+                                                ZonePosition::Left => {
+                                                    types::extension_ui::ChromeSurface::LeftBar
+                                                }
+                                                ZonePosition::Right => {
+                                                    types::extension_ui::ChromeSurface::RightBar
+                                                }
+                                                ZonePosition::Bottom => {
+                                                    types::extension_ui::ChromeSurface::BottomBar
+                                                }
+                                                ZonePosition::Main => {
+                                                    types::extension_ui::ChromeSurface::TopBar
+                                                }
+                                            })
+                                            .unwrap_or(types::extension_ui::ChromeSurface::TopBar);
+                                        this.open_custom_shortcut_picker(surface, cx);
+                                    }
                                     _ => {
                                         let tabs = this
                                             .shell
@@ -90,7 +134,11 @@ impl Shell {
                                                                 TabContextAction::CloseAll => true,
                                                                 TabContextAction::SplitHorizontal
                                                                 | TabContextAction::SplitVertical
-                                                                | TabContextAction::Pin => false,
+                                                                | TabContextAction::Pin
+                                                                | TabContextAction::Customize
+                                                                | TabContextAction::CustomShortcut => {
+                                                                    false
+                                                                }
                                                             }
                                                     })
                                                     .cloned()

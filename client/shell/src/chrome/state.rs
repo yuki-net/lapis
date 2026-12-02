@@ -10,6 +10,10 @@ use types::extension_ui::ChromeLayout;
 use ui_kit::time::Instant;
 use ui_kit::tokens;
 
+mod slots;
+
+pub use slots::ChromeSlot;
+
 const BAR_ANIMATION_DURATION: Duration = Duration::from_millis(160);
 const CONTROLS_ANIMATION_DURATION: Duration = Duration::from_millis(140);
 

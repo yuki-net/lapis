@@ -1,12 +1,60 @@
 use super::*;
+use types::extension_ui::{ChromeRegion, ChromeSurface, ChromeWidget};
 use ui_kit::components::{ButtonSize, button};
 
 impl Shell {
     pub(super) fn render_footer(&self, height: f32, cx: &mut Context<Self>) -> impl IntoElement {
-        let (line, column) = self.session.cursor;
+        div()
+            .debug_selector(|| "footer".into())
+            .h(px(height))
+            .w_full()
+            .flex_shrink_0()
+            .px(tokens::spacing::GAP)
+            .flex()
+            .items_center()
+            .gap(tokens::spacing::XS)
+            .child(
+                self.render_chrome_region(ChromeSurface::BottomBar, ChromeRegion::Start, cx)
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .overflow_hidden(),
+            )
+            .child(self.render_chrome_region(ChromeSurface::BottomBar, ChromeRegion::Center, cx))
+            .child(self.render_chrome_region(ChromeSurface::BottomBar, ChromeRegion::End, cx))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|this, _, _, cx| {
+                    this.open_chrome_customizer(ChromeSurface::BottomBar, cx);
+                }),
+            )
+    }
+
+    /// 下部バーのウィジェット。コマンドと同じスロットとして上下左右の面へ移せる。
+    pub(super) fn render_chrome_widget(
+        &self,
+        widget: ChromeWidget,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
+        match widget {
+            ChromeWidget::Breadcrumb => self.render_breadcrumb(cx),
+            ChromeWidget::Status => self.render_status_widget(cx),
+            ChromeWidget::CursorPosition => {
+                let (line, column) = self.session.cursor;
+                self.footer_button("footer-position", format!("{line}:{column}"), cx)
+                    .into_any_element()
+            }
+            ChromeWidget::LineEnding => self
+                .footer_button("footer-line-ending", self.footer_line_ending(), cx)
+                .into_any_element(),
+            ChromeWidget::Encoding => self
+                .footer_button("footer-encoding", self.footer_encoding(), cx)
+                .into_any_element(),
+        }
+    }
+
+    fn render_breadcrumb(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let mut path = div()
             .flex()
-            .flex_1()
             .items_center()
             .gap(tokens::spacing::XS)
             .overflow_hidden();
@@ -23,43 +71,25 @@ impl Shell {
                     .text_size(tokens::typography::FONT_SM),
             );
         }
+        path.into_any_element()
+    }
 
-        let right = div()
+    fn render_status_widget(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        div()
             .flex()
-            .flex_shrink_0()
             .items_center()
             .gap(tokens::spacing::XS)
             .text_size(tokens::typography::FONT_SM)
-            .child(self.footer_button("footer-position", format!("{line}:{column}"), cx))
-            .child(self.footer_button("footer-line-ending", self.footer_line_ending(), cx))
-            .child(self.footer_button("footer-encoding", self.footer_encoding(), cx));
-
-        div()
-            .debug_selector(|| "footer".into())
-            .h(px(height))
-            .w_full()
-            .flex_shrink_0()
-            .px(tokens::spacing::GAP)
-            .flex()
-            .items_center()
-            .justify_between()
-            .child(path)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(tokens::spacing::XS)
-                    .text_color(theme::colors(cx).text_secondary)
-                    .child(self.status.clone())
-                    .when(!self.warning.is_empty(), |row| {
-                        row.child(
-                            div()
-                                .text_color(theme::colors(cx).text_warning)
-                                .child(self.warning.clone()),
-                        )
-                    }),
-            )
-            .child(right)
+            .text_color(theme::colors(cx).text_secondary)
+            .child(self.status.clone())
+            .when(!self.warning.is_empty(), |row| {
+                row.child(
+                    div()
+                        .text_color(theme::colors(cx).text_warning)
+                        .child(self.warning.clone()),
+                )
+            })
+            .into_any_element()
     }
 
     fn footer_path_parts(&self) -> Vec<String> {

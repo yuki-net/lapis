@@ -11,7 +11,7 @@ use crate::{
     ids as id,
 };
 use gpui::{
-    AnyView, App, ClickEvent, Context, CursorStyle, ElementId, FocusHandle, Focusable,
+    AnyElement, AnyView, App, ClickEvent, Context, CursorStyle, ElementId, FocusHandle, Focusable,
     KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, Render, SharedString,
     Window, div, point, prelude::*, px, relative,
 };
@@ -32,6 +32,7 @@ use ui_kit::{
 mod actions;
 mod command_palette;
 mod content;
+mod customize;
 mod footer;
 mod header;
 mod layout;
@@ -55,6 +56,12 @@ pub struct Shell {
     drag_preview: Option<gpui::AnyWindowHandle>,
     tab_context: Option<(PanelId, PanelTab, Point<Pixels>)>,
     tab_mutations_blocked: bool,
+    /// パネル外バーのカスタマイズ画面を開いているか。
+    customize_open: bool,
+    /// カスタマイズ画面で選択中の面。
+    customize_surface: types::extension_ui::ChromeSurface,
+    /// カスタムショートカット作成画面を開いている面。
+    custom_shortcut_picker: Option<types::extension_ui::ChromeSurface>,
     tab_bounds: std::rc::Rc<RefCell<HashMap<PanelTab, gpui::Bounds<Pixels>>>>,
     _drag_keys: gpui::Subscription,
     _notifications: gpui::Subscription,
@@ -141,6 +148,9 @@ struct ShellScrollStates {
     panel_empty: RefCell<HashMap<super::PanelId, ScrollState>>,
     panel_tabs: RefCell<HashMap<super::PanelId, ScrollState>>,
     tool_picker: ScrollState,
+    chrome_customizer: ScrollState,
+    chrome_palette: ScrollState,
+    chrome_shortcuts: ScrollState,
 }
 impl Default for ShellScrollStates {
     fn default() -> Self {
@@ -149,6 +159,9 @@ impl Default for ShellScrollStates {
             panel_empty: RefCell::new(HashMap::new()),
             panel_tabs: RefCell::new(HashMap::new()),
             tool_picker: ScrollState::new(),
+            chrome_customizer: ScrollState::new(),
+            chrome_palette: ScrollState::new(),
+            chrome_shortcuts: ScrollState::new(),
         }
     }
 }
@@ -173,6 +186,15 @@ impl ShellScrollStates {
             .entry(panel_id.clone())
             .or_default()
             .clone()
+    }
+    fn chrome_customizer(&self) -> ScrollState {
+        self.chrome_customizer.clone()
+    }
+    fn chrome_palette(&self) -> ScrollState {
+        self.chrome_palette.clone()
+    }
+    fn chrome_shortcuts(&self) -> ScrollState {
+        self.chrome_shortcuts.clone()
     }
 }
 impl gpui::EventEmitter<UiCommand> for Shell {}

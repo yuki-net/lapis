@@ -321,6 +321,29 @@ pub const MENU_ITEMS: &[BuiltinMenuItem] = &[
         sep none
     ),
     item!(
+        "customize-chrome",
+        View,
+        "menu.view.customize",
+        Some(crate::ids::COMMAND_CUSTOMIZE_CHROME),
+        5,
+        sep none
+    ),
+    item!(
+        "cycle-tab-display",
+        View,
+        "menu.view.tab-display",
+        Some(crate::ids::COMMAND_CYCLE_TAB_DISPLAY),
+        6
+    ),
+    item!(
+        "toggle-sidebar-columns",
+        View,
+        "menu.view.sidebar-columns",
+        Some(crate::ids::COMMAND_TOGGLE_SIDEBAR_COLUMNS),
+        7,
+        none
+    ),
+    item!(
         "new-window",
         Window,
         "menu.window.new-window",

@@ -1,4 +1,5 @@
 use super::*;
+use types::extension_ui::ChromeRegion;
 use ui_kit::components::{
     Menu, MenuEntry, MenuItemSpec, Popup, PopupPlacement, PopupScope, header_button,
 };
@@ -44,6 +45,7 @@ impl Shell {
             .text_size(tokens::typography::FONT_SM)
             .child(popup)
             .child(Icon::new(IconName::ChevronRight).size(px(12.)))
+            .child(self.render_top_bar_region(ChromeRegion::Center, window, cx))
             .when_some(self.branch_picker.clone(), |header, picker| {
                 header.child(picker)
             })

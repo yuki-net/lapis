@@ -20,12 +20,23 @@ pub enum ChromeSurface {
 }
 
 impl ChromeSurface {
+    pub const ALL: [Self; 4] = [Self::TopBar, Self::BottomBar, Self::LeftBar, Self::RightBar];
+
     pub const fn id(self) -> &'static str {
         match self {
             Self::TopBar => "top-bar",
             Self::BottomBar => "bottom-bar",
             Self::LeftBar => "left-bar",
             Self::RightBar => "right-bar",
+        }
+    }
+
+    pub const fn label_key(self) -> &'static str {
+        match self {
+            Self::TopBar => "chrome.surface.top",
+            Self::BottomBar => "chrome.surface.bottom",
+            Self::LeftBar => "chrome.surface.left",
+            Self::RightBar => "chrome.surface.right",
         }
     }
 }
@@ -42,6 +53,10 @@ pub enum ChromeRegion {
     End,
 }
 
+impl ChromeRegion {
+    pub const ALL: [Self; 3] = [Self::Start, Self::Center, Self::End];
+}
+
 /// バー項目を出す条件。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -52,14 +67,125 @@ pub enum ChromeItemVisibility {
     PanelControls,
 }
 
-/// タブの表示形式。アイコン所持を必須にした上で切り替える。
+/// コマンドではない下部バー等のウィジェット。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ChromeWidget {
+    Breadcrumb,
+    Status,
+    CursorPosition,
+    LineEnding,
+    Encoding,
+}
+
+impl ChromeWidget {
+    pub const ALL: [Self; 5] = [
+        Self::Breadcrumb,
+        Self::Status,
+        Self::CursorPosition,
+        Self::LineEnding,
+        Self::Encoding,
+    ];
+
+    pub const fn label_key(self) -> &'static str {
+        match self {
+            Self::Breadcrumb => "chrome.widget.breadcrumb",
+            Self::Status => "chrome.widget.status",
+            Self::CursorPosition => "chrome.widget.cursor-position",
+            Self::LineEnding => "chrome.widget.line-ending",
+            Self::Encoding => "chrome.widget.encoding",
+        }
+    }
+}
+
+/// バー項目の供給元。コマンド・組み込みウィジェット・利用者作成ショートカット。
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ChromeSlotSource {
+    Command(CommandId),
+    Widget(ChromeWidget),
+    /// 利用者が作成したカスタムショートカット。ID は [`CustomShortcut`] を参照する。
+    Custom(String),
+}
+
+impl ChromeSlotSource {
+    pub fn kind(&self) -> ChromeSlotSourceKind {
+        match self {
+            Self::Command(_) => ChromeSlotSourceKind::Command,
+            Self::Widget(_) => ChromeSlotSourceKind::Widget,
+            Self::Custom(_) => ChromeSlotSourceKind::Custom,
+        }
+    }
+
+    pub fn command(&self) -> Option<&CommandId> {
+        match self {
+            Self::Command(command) => Some(command),
+            Self::Widget(_) | Self::Custom(_) => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChromeSlotSourceKind {
+    Command,
+    Widget,
+    Custom,
+}
+
+/// タブの表示形式。`Default` はメイン・下バーをアイコン＋テキスト、
+/// 左右サイドバーをアイコンのみにする。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum TabDisplay {
     #[default]
+    Default,
     Text,
     Icon,
     Both,
+}
+
+impl TabDisplay {
+    pub const ALL: [Self; 4] = [Self::Default, Self::Text, Self::Icon, Self::Both];
+
+    pub const fn label_key(self) -> &'static str {
+        match self {
+            Self::Default => "chrome.tab-display.default",
+            Self::Text => "chrome.tab-display.text",
+            Self::Icon => "chrome.tab-display.icon",
+            Self::Both => "chrome.tab-display.both",
+        }
+    }
+
+    pub const fn shows_icon(self) -> bool {
+        matches!(self, Self::Default | Self::Icon | Self::Both)
+    }
+
+    /// `Default` は Fleet 型に合わせ、左右サイドバーだけアイコンのみにする。
+    pub const fn shows_label(self, sidebar: bool) -> bool {
+        match self {
+            Self::Default => !sidebar,
+            Self::Text | Self::Both => true,
+            Self::Icon => false,
+        }
+    }
+}
+
+/// 左右サイドバーのタブ列数。2 列は固定幅のアイコングリッドにする。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SidebarColumns {
+    #[default]
+    One,
+    Two,
+}
+
+impl SidebarColumns {
+    pub const fn label_key(self) -> &'static str {
+        match self {
+            Self::One => "chrome.sidebar.one-column",
+            Self::Two => "chrome.sidebar.two-columns",
+        }
+    }
 }
 
 /// 1 コマンドの宣言。アイコンとラベルは必須で、空にできない。
@@ -131,16 +257,93 @@ impl CommandDeclaration {
     }
 }
 
-/// バーに置く項目。アイコンとラベルは参照先コマンドから解決する。
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// バーに置く項目。コマンドのアイコンとラベルは参照先から解決する。
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ChromeItemDeclaration {
     pub id: String,
+    pub source: ChromeSlotSource,
+    pub surface: ChromeSurface,
+    pub region: ChromeRegion,
+    pub order: i32,
+    pub visibility: ChromeItemVisibility,
+}
+
+impl<'de> Deserialize<'de> for ChromeItemDeclaration {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        struct Wire {
+            id: String,
+            #[serde(default)]
+            source: Option<ChromeSlotSource>,
+            /// Stage 1A の `command` だけを持つ旧形式。
+            #[serde(default)]
+            command: Option<CommandId>,
+            surface: ChromeSurface,
+            region: ChromeRegion,
+            order: i32,
+            #[serde(default)]
+            visibility: ChromeItemVisibility,
+        }
+
+        let wire = Wire::deserialize(deserializer)?;
+        let source = wire
+            .source
+            .or_else(|| wire.command.map(ChromeSlotSource::Command))
+            .ok_or_else(|| {
+                <D::Error as serde::de::Error>::custom(
+                    "ChromeItemDeclaration には source か command が必要です",
+                )
+            })?;
+        Ok(Self {
+            id: wire.id,
+            source,
+            surface: wire.surface,
+            region: wire.region,
+            order: wire.order,
+            visibility: wire.visibility,
+        })
+    }
+}
+
+/// 利用者が作成したショートカット。表示位置は [`ChromeSlotPlacement`] が持つ。
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CustomShortcut {
+    pub id: String,
+    /// 参照先コマンドの翻訳キー。作成時の表示言語へ固定しない。
+    pub label: MessageId,
+    /// 拡張 View のようにコア Localizer では解決できない表示名。
+    /// 作成時に解決した文字列を保持し、無ければ `label` をコアで解決する。
+    #[serde(default)]
+    pub resolved_label: Option<String>,
     pub command: CommandId,
+    pub icon: IconId,
+}
+
+impl CustomShortcut {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.id.is_empty() || self.label.as_str().is_empty() || self.command.as_str().is_empty()
+        {
+            return Err("カスタムショートカットの ID・ラベル・コマンドは必須です".into());
+        }
+        if self.icon.as_str().is_empty() {
+            return Err("カスタムショートカットのアイコンは必須です".into());
+        }
+        Ok(())
+    }
+}
+
+/// 1 項目の利用者配置。宣言に無い ID は描画時に無視する。
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChromeSlotPlacement {
+    pub id: String,
     pub surface: ChromeSurface,
     pub region: ChromeRegion,
     pub order: i32,
     #[serde(default)]
-    pub visibility: ChromeItemVisibility,
+    pub hidden: bool,
 }
 
 /// ドロップダウンメニューの宣言。
@@ -176,9 +379,18 @@ pub struct ChromeLayout {
     pub bottom_bar: bool,
     /// フッターだけ高さを可変にする。上・左・右は固定。
     pub bottom_bar_height: f32,
-    /// 上バーの項目順。宣言に無い項目は無視し、載っていない項目は宣言順で後ろに置く。
-    pub top_items: Vec<CommandId>,
+    /// 全バーのタブ表示形式。`Default` は Fleet 型の面ごとの既定を使う。
     pub tab_display: TabDisplay,
+    /// 左右サイドバーのタブ列数。
+    pub sidebar_columns: SidebarColumns,
+    /// 配置の実体。空の間は宣言の推奨位置をそのまま使う。
+    /// 一度でも編集すると全項目を実体化し、並び順をここで所有する。
+    pub slots: Vec<ChromeSlotPlacement>,
+    /// 利用者が作成したショートカット。
+    pub custom_shortcuts: Vec<CustomShortcut>,
+    /// Stage 1A の上バー順。読み込み時だけ使い、保存は `slots` へ一本化する。
+    #[serde(default, rename = "top_items", skip_serializing)]
+    pub legacy_top_items: Vec<CommandId>,
 }
 
 impl Default for ChromeLayout {
@@ -187,9 +399,12 @@ impl Default for ChromeLayout {
             top_bar: true,
             bottom_bar: true,
             bottom_bar_height: 31.0,
-            top_items: Vec::new(),
             // 既存のファイルアイコンを維持し、ツールタブにもアイコンを出す。
-            tab_display: TabDisplay::Both,
+            tab_display: TabDisplay::Default,
+            sidebar_columns: SidebarColumns::One,
+            slots: Vec::new(),
+            custom_shortcuts: Vec::new(),
+            legacy_top_items: Vec::new(),
         }
     }
 }
@@ -208,7 +423,20 @@ impl ChromeLayout {
         self.bottom_bar_height =
             height.clamp(Self::MIN_BOTTOM_BAR_HEIGHT, Self::MAX_BOTTOM_BAR_HEIGHT);
         let mut seen = std::collections::HashSet::new();
-        self.top_items.retain(|item| seen.insert(item.clone()));
+        self.slots.retain(|slot| !slot.id.is_empty());
+        self.slots.retain(|slot| seen.insert(slot.id.clone()));
+        self.custom_shortcuts.retain(|shortcut| {
+            !shortcut.id.is_empty()
+                && !shortcut.label.as_str().is_empty()
+                && !shortcut.command.as_str().is_empty()
+                && !shortcut.icon.as_str().is_empty()
+        });
+        let mut custom_ids = std::collections::HashSet::new();
+        self.custom_shortcuts
+            .retain(|shortcut| custom_ids.insert(shortcut.id.clone()));
+        let mut legacy_ids = std::collections::HashSet::new();
+        self.legacy_top_items
+            .retain(|command| legacy_ids.insert(command.clone()));
         self
     }
 
@@ -221,69 +449,13 @@ impl ChromeLayout {
         self.bottom_bar = !self.bottom_bar;
         self.bottom_bar
     }
+
+    pub fn custom_shortcut(&self, id: &str) -> Option<&CustomShortcut> {
+        self.custom_shortcuts
+            .iter()
+            .find(|shortcut| shortcut.id == id)
+    }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn command_requires_id_label_and_icon() {
-        assert!(
-            CommandDeclaration::new("lapis.command.save", "command.save", "save", 0)
-                .validate()
-                .is_ok()
-        );
-        assert!(
-            CommandDeclaration::new("", "command.save", "save", 0)
-                .validate()
-                .is_err()
-        );
-        assert!(
-            CommandDeclaration::new("lapis.command.save", "command.save", "", 0)
-                .validate()
-                .is_err()
-        );
-    }
-
-    #[test]
-    fn layout_defaults_keep_icons_and_clamps_bottom_height() {
-        let layout: ChromeLayout = serde_json::from_str("{}").unwrap();
-        assert!(layout.top_bar);
-        assert!(layout.bottom_bar);
-        assert_eq!(layout.tab_display, TabDisplay::Both);
-        let mut layout = ChromeLayout {
-            bottom_bar_height: 10_000.0,
-            top_items: vec![
-                CommandId::new("a"),
-                CommandId::new("a"),
-                CommandId::new("b"),
-            ],
-            ..Default::default()
-        }
-        .normalized();
-        assert_eq!(
-            layout.bottom_bar_height,
-            ChromeLayout::MAX_BOTTOM_BAR_HEIGHT
-        );
-        assert_eq!(layout.top_items, ["a".into(), "b".into()]);
-        assert!(!layout.toggle_top_bar());
-        assert!(!layout.toggle_bottom_bar());
-    }
-
-    #[test]
-    fn layout_round_trips_through_json() {
-        let layout = ChromeLayout {
-            top_bar: false,
-            bottom_bar_height: 48.0,
-            top_items: vec!["lapis.command.open-search".into()],
-            tab_display: TabDisplay::Both,
-            ..Default::default()
-        };
-        let encoded = serde_json::to_string(&layout).unwrap();
-        assert_eq!(
-            serde_json::from_str::<ChromeLayout>(&encoded).unwrap(),
-            layout
-        );
-    }
-}
+mod tests;

@@ -8,6 +8,10 @@ pub enum TabContextAction {
     SplitHorizontal,
     SplitVertical,
     Pin,
+    /// パネル外バーのカスタマイズ画面を開く。
+    Customize,
+    /// 登録済みコマンドへ結び付けたカスタムショートカットを作る。
+    CustomShortcut,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -106,5 +110,21 @@ pub const TAB_CONTEXT_ITEMS: &[TabContextItem] = &[
         TabContextEnabled::Always,
         TabContextVisibility::WhenPinned,
         true,
+    ),
+    tab_item(
+        "tab.context.customize",
+        "tab.context.customize",
+        Some(TabContextAction::Customize),
+        TabContextEnabled::Always,
+        TabContextVisibility::Always,
+        true,
+    ),
+    tab_item(
+        "tab.context.custom-shortcut",
+        "tab.context.custom-shortcut",
+        Some(TabContextAction::CustomShortcut),
+        TabContextEnabled::Always,
+        TabContextVisibility::Always,
+        false,
     ),
 ];

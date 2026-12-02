@@ -16,6 +16,18 @@ impl Shell {
         let drag_keys = cx.intercept_keystrokes(move |event, window, cx| {
             if event.keystroke.key == "escape" {
                 let _ = shell.update(cx, |shell, cx| {
+                    if shell.custom_shortcut_picker.is_some() {
+                        shell.custom_shortcut_picker = None;
+                        cx.stop_propagation();
+                        cx.notify();
+                        return;
+                    }
+                    if shell.customize_open {
+                        shell.customize_open = false;
+                        cx.stop_propagation();
+                        cx.notify();
+                        return;
+                    }
                     if shell.tab_drag.cancel() {
                         shell.drop_target = None;
                         shell.close_drag_preview(cx);
@@ -45,6 +57,9 @@ impl Shell {
             drag_preview: None,
             tab_context: None,
             tab_mutations_blocked: false,
+            customize_open: false,
+            customize_surface: types::extension_ui::ChromeSurface::TopBar,
+            custom_shortcut_picker: None,
             tab_bounds: Default::default(),
             _drag_keys: drag_keys,
             _notifications: notifications,
@@ -415,6 +430,8 @@ impl Shell {
         self.shell.header_menu_open = false;
         self.shell.workspace_menu_open = false;
         self.shell.settings_menu_open = false;
+        self.customize_open = false;
+        self.custom_shortcut_picker = None;
         cx.notify();
     }
 }
