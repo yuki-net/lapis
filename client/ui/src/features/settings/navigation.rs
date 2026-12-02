@@ -14,18 +14,25 @@ impl SettingsFeature {
             self.content_scroll.handle().scroll_to_top_of_item(index);
             self.pending_scroll = true;
         }
-        if self.page != page {
-            self.page = page;
-            self.web_message.clear();
-            if types::settings::catalog()
-                .page(page)
-                .and_then(|page| page.on_open)
-                == Some(types::settings::PageAction::RefreshWeb)
-            {
-                self.web_request(WebOperation::Refresh, cx);
-            }
-        }
+        self.activate_page(page, cx);
         cx.notify();
+    }
+
+    /// ページの選択状態と on_open を一箇所で処理する。同じページなら何もしない。
+    pub(super) fn activate_page(&mut self, page: &'static str, cx: &mut Context<Self>) -> bool {
+        if self.page == page {
+            return false;
+        }
+        self.page = page;
+        self.web_message.clear();
+        if types::settings::catalog()
+            .page(page)
+            .and_then(|page| page.on_open)
+            == Some(types::settings::PageAction::RefreshWeb)
+        {
+            self.web_request(WebOperation::Refresh, cx);
+        }
+        true
     }
 
     pub(super) fn visible_pages(&self) -> Vec<&'static str> {

@@ -131,8 +131,8 @@ impl SettingsFeature {
             this.content_scroll
                 .handle()
                 .set_offset(gpui::point(px(0.0), px(0.0)));
-            if let Some(page) = this.visible_pages().first() {
-                this.page = page;
+            if let Some(page) = this.visible_pages().first().copied() {
+                this.activate_page(page, cx);
             }
             cx.notify();
         });
