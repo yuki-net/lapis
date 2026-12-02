@@ -11,7 +11,7 @@ struct SmokeRecordingConversation {
 }
 
 impl desktop_client::ConversationRepository for SmokeRecordingConversation {
-    fn load(&self) -> Result<desktop_client::ConversationState, workspace::WorkspaceError> {
+    fn load(&self) -> Result<desktop_client::ConversationState, types::workspace::WorkspaceError> {
         self.inner.load()
     }
 
@@ -20,8 +20,8 @@ impl desktop_client::ConversationRepository for SmokeRecordingConversation {
         expected: &desktop_client::ConversationState,
         projects: &[desktop_client::Project],
         records: &[desktop_client::ConversationRecord],
-        active: &editor_core::ConversationId,
-    ) -> Result<(), workspace::WorkspaceError> {
+        active: &types::editor_core::ConversationId,
+    ) -> Result<(), types::workspace::WorkspaceError> {
         self.inner.save(expected, projects, records, active)?;
         *self.saved.lock().unwrap() =
             Some((projects.to_vec(), records.to_vec(), Some(active.clone())));
@@ -30,7 +30,7 @@ impl desktop_client::ConversationRepository for SmokeRecordingConversation {
 }
 
 impl desktop_client::ConversationRepository for SmokeFailConversation {
-    fn load(&self) -> Result<desktop_client::ConversationState, workspace::WorkspaceError> {
+    fn load(&self) -> Result<desktop_client::ConversationState, types::workspace::WorkspaceError> {
         Ok(Default::default())
     }
 
@@ -39,9 +39,9 @@ impl desktop_client::ConversationRepository for SmokeFailConversation {
         _: &desktop_client::ConversationState,
         _: &[desktop_client::Project],
         _: &[desktop_client::ConversationRecord],
-        _: &editor_core::ConversationId,
-    ) -> Result<(), workspace::WorkspaceError> {
-        Err(workspace::WorkspaceError::new(
+        _: &types::editor_core::ConversationId,
+    ) -> Result<(), types::workspace::WorkspaceError> {
+        Err(types::workspace::WorkspaceError::new(
             "smoke view persistence failure",
         ))
     }

@@ -15,10 +15,10 @@ path = "src/bin/lapis-extension-host.rs"
 required-features = ["worker"]
 
 [dependencies]
+types = { path = "../../../protocol/types" }
 base64 = "0.22"
 serde.workspace = true
 serde_json.workspace = true
-process = { path = "../../../protocol/types/process" }
 extension-native-api = { path = "../../../protocol/extension-api/native", optional = true }
 libloading = { version = "0.8.9", optional = true }
 tempfile = { workspace = true, optional = true }

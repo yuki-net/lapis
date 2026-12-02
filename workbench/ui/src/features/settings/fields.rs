@@ -2,7 +2,7 @@ use super::*;
 use crate::components::{Icon, IconName, ScrollAxis, scroll_viewport};
 use crate::features::settings_coordinator::Change;
 use gpui::{Context, Focusable, Window, div, px};
-use settings::{
+use types::settings::{
     Label, OptionSource, SettingControl, SettingDefinition, SettingKey, SettingOption, SettingValue,
 };
 use ui_kit::theme;
@@ -59,7 +59,7 @@ impl SettingsFeature {
         cx: &mut Context<Self>,
     ) -> Option<gpui::Div> {
         let edit = self.editing.as_ref()?;
-        let catalog = settings::catalog();
+        let catalog = types::settings::catalog();
         if !catalog
             .settings_of(page_id)
             .any(|definition| definition.key == edit.key)
@@ -135,12 +135,12 @@ impl SettingsFeature {
     /// ごとに変わるため、別の取得元へ古い path/URL を流用しない。同じ取得元の再選択では
     /// 保存済みの場所を残す。
     pub(crate) fn choose(&mut self, key: SettingKey, value: SettingValue, cx: &mut Context<Self>) {
-        let source_changed = key == settings::UPDATE_SOURCE
-            && self.values.text(settings::UPDATE_SOURCE) != value.as_text();
+        let source_changed = key == types::settings::UPDATE_SOURCE
+            && self.values.text(types::settings::UPDATE_SOURCE) != value.as_text();
         let changes = if source_changed {
             Change::update(vec![
                 (key, Some(value)),
-                (settings::UPDATE_SOURCE_LOCATION, None),
+                (types::settings::UPDATE_SOURCE_LOCATION, None),
             ])
         } else {
             Change::set(key, value)
@@ -401,8 +401,8 @@ impl SettingsFeature {
         {
             return Some(value);
         }
-        if definition.key == settings::TERMINAL_CARET_SHAPE {
-            let default = settings::TerminalCaretShape::default();
+        if definition.key == types::settings::TERMINAL_CARET_SHAPE {
+            let default = types::settings::TerminalCaretShape::default();
             return Some(SettingValue::text(default.as_id()));
         }
         None

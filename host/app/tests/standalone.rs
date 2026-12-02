@@ -1,10 +1,10 @@
-use client_api::*;
 use remote::*;
 use std::{
     io::{BufRead, BufReader, Write},
     process::{Child, Command, Stdio},
     time::{Duration, Instant},
 };
+use wire::*;
 
 struct HostProcess(Child);
 impl Drop for HostProcess {

@@ -2,13 +2,13 @@
 
 use std::{path::Path, sync::Arc};
 
-use client_api::{
-    CapabilityId, CapabilitySet, EventBody, RequestBody, RequestEnvelope, RequestId, ResponseBody,
-    SessionId, WorkspaceConnectRequest, WorkspaceId,
-};
-use document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
 use runtime::{
     BackendService, BackendState, WorkspaceEntry, WorkspaceFileBackend, WorkspaceRegistration,
+};
+use types::document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
+use wire::{
+    CapabilityId, CapabilitySet, EventBody, RequestBody, RequestEnvelope, RequestId, ResponseBody,
+    SessionId, WorkspaceConnectRequest, WorkspaceId,
 };
 
 use crate::{BackendRemoteHandler, RemoteRequestHandler, SessionGrant};
@@ -62,7 +62,7 @@ fn git_extension_events_reach_sessions_with_git_read_capability() {
         SessionId::try_new("reader").unwrap(),
         workspace_id.clone(),
         CapabilitySet::try_new([
-            CapabilityId::try_new(client_api::capability::WORKSPACES_CONNECT).unwrap(),
+            CapabilityId::try_new(wire::capability::WORKSPACES_CONNECT).unwrap(),
             CapabilityId::try_new("workspace.git.read").unwrap(),
         ])
         .unwrap(),
@@ -92,7 +92,7 @@ fn git_extension_events_reach_sessions_with_git_read_capability() {
             workspace_id.clone(),
             "lapis.git".to_owned(),
             "git.status_changed".to_owned(),
-            client_api::ExtensionEventPayload::try_new(serde_json::json!({
+            wire::ExtensionEventPayload::try_new(serde_json::json!({
                 "repository_id": "root",
                 "status": {"branch": "main"},
             }))

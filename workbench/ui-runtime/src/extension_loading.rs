@@ -2,7 +2,7 @@
 use std::sync::{Arc, mpsc};
 
 use desktop_client::ExtensionContributionSession;
-use editor_core::WorkspaceId;
+use types::editor_core::WorkspaceId;
 
 pub type Loader =
     Arc<dyn Fn(WorkspaceId, u64, ExtensionContributionSession, mpsc::Receiver<()>) + Send + Sync>;
@@ -51,8 +51,8 @@ impl Drop for ExtensionLoading {
 mod tests {
     use super::*;
     use desktop_client::SettingsSession;
-    use settings::{SettingsDocument, SettingsError, SettingsRepository, SettingsScope};
     use std::sync::mpsc;
+    use types::settings::{SettingsDocument, SettingsError, SettingsRepository, SettingsScope};
 
     struct Memory;
     impl SettingsRepository for Memory {

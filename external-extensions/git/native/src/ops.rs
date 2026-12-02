@@ -109,7 +109,7 @@ fn require_safe_id(text: &str) -> Result<(), String> {
 
 fn worktree_snapshot(tree: &TaskWorktree, workspace_id: &str) -> WorktreeSnapshot {
     WorktreeSnapshot {
-        workspace_id: editor_core::WorkspaceId::new(workspace_id),
+        workspace_id: types::editor_core::WorkspaceId::new(workspace_id),
         worktree_id: tree.task_id.clone(),
         base_commit: tree.base_commit.clone(),
         state: tree.state,
@@ -132,7 +132,7 @@ fn worktree(
     worktree_id: &str,
 ) -> Result<TaskWorktree, String> {
     require_safe_id(worktree_id)?;
-    let task = editor_core::TaskId::new(worktree_id);
+    let task = types::editor_core::TaskId::new(worktree_id);
     state
         .backend()
         .worktrees(root)
@@ -165,15 +165,17 @@ fn directory(
     }
 }
 
-fn allocate_worktree_id(trees: &[TaskWorktree]) -> editor_core::TaskId {
+fn allocate_worktree_id(trees: &[TaskWorktree]) -> types::editor_core::TaskId {
     loop {
         let sequence = NEXT_WORKTREE.fetch_add(1, Ordering::Relaxed);
         let millis = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .as_millis();
-        let id =
-            editor_core::TaskId::new(format!("task-{millis}-{}-{sequence}", std::process::id()));
+        let id = types::editor_core::TaskId::new(format!(
+            "task-{millis}-{}-{sequence}",
+            std::process::id()
+        ));
         if !trees.iter().any(|tree| tree.task_id == id) {
             return id;
         }
@@ -215,7 +217,10 @@ pub(crate) fn handle(
                 request.worktree_id.as_deref(),
             )?;
             let status = state.backend().status(&directory).map_err(git_error)?;
-            let worktree = request.worktree_id.as_deref().map(editor_core::TaskId::new);
+            let worktree = request
+                .worktree_id
+                .as_deref()
+                .map(types::editor_core::TaskId::new);
             let mut snapshot =
                 project_status(&status, &request.common.workspace_id, worktree.clone())?;
             // worktree の status は repository 一覧の id にはならないため event としては出さず、

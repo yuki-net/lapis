@@ -13,7 +13,7 @@ pub use ui_runtime::session_view::SessionViewHandle;
 pub(crate) use workbench_shell::actions::*;
 pub(crate) use workbench_shell::commands::{EXTRA_COMMANDS, InvokeCommand};
 pub use workbench_shell::{ConnectionIdentity, WorkspaceOption};
-pub(crate) fn shortcut_label(cx: &gpui::App, command: &extension_ui_contract::CommandId) -> String {
+pub(crate) fn shortcut_label(cx: &gpui::App, command: &types::extension_ui::CommandId) -> String {
     cx.try_global::<crate::keymap::KeymapRegistry>()
         .map(|registry| registry.shortcut_label(command))
         .unwrap_or_default()
@@ -24,13 +24,13 @@ pub type WebAccessSource =
 
 #[cfg(not(target_family = "wasm"))]
 pub type ExtensionManager = std::sync::Arc<
-    dyn Fn(editor_core::WorkspaceId, String, bool) -> Result<(), String> + Send + Sync,
+    dyn Fn(types::editor_core::WorkspaceId, String, bool) -> Result<(), String> + Send + Sync,
 >;
 
 #[cfg(not(target_family = "wasm"))]
 pub type ExtensionCapabilityManager = std::sync::Arc<
     dyn Fn(
-            editor_core::WorkspaceId,
+            types::editor_core::WorkspaceId,
             String,
             Option<desktop_client::HostExtensionSetCapabilityRequest>,
         ) -> Result<desktop_client::HostExtensionCapabilitiesResponse, String>
@@ -178,7 +178,7 @@ impl DesktopServices {
     pub fn with_extension_loader(
         mut self,
         loader: impl Fn(
-            editor_core::WorkspaceId,
+            types::editor_core::WorkspaceId,
             u64,
             desktop_client::ExtensionContributionSession,
             std::sync::mpsc::Receiver<()>,
@@ -192,7 +192,7 @@ impl DesktopServices {
     #[cfg(not(target_family = "wasm"))]
     pub fn with_extension_manager(
         mut self,
-        manager: impl Fn(editor_core::WorkspaceId, String, bool) -> Result<(), String>
+        manager: impl Fn(types::editor_core::WorkspaceId, String, bool) -> Result<(), String>
         + Send
         + Sync
         + 'static,
@@ -204,7 +204,7 @@ impl DesktopServices {
     pub fn with_extension_capability_manager(
         mut self,
         manager: impl Fn(
-            editor_core::WorkspaceId,
+            types::editor_core::WorkspaceId,
             String,
             Option<desktop_client::HostExtensionSetCapabilityRequest>,
         ) -> Result<desktop_client::HostExtensionCapabilitiesResponse, String>
@@ -261,7 +261,7 @@ pub fn init_tracing() {
 pub fn initialize(cx: &mut App, services: &DesktopServices) {
     let settings = services.settings.settings();
     ui_kit::theme::init(
-        &extension_ui_contract::ThemeId::new(settings.theme().to_owned()),
+        &types::extension_ui::ThemeId::new(settings.theme().to_owned()),
         settings.syntax_theme(),
         cx,
     );
@@ -308,14 +308,14 @@ pub(crate) fn init_release_tracing() {
 pub(crate) struct WindowFactory {
     connect_host: Option<std::sync::Arc<dyn Fn() -> Result<(), String> + Send + Sync>>,
     connection: Option<ConnectionIdentity>,
-    repository: std::sync::Arc<dyn workspace::WorkspaceRepository>,
+    repository: std::sync::Arc<dyn types::workspace::WorkspaceRepository>,
     dialog: std::sync::Arc<dyn desktop_client::WorkspaceDialog>,
     state: std::sync::Arc<dyn desktop_client::WorkspaceStateRepository>,
-    documents: std::sync::Arc<dyn document::DocumentConnection>,
+    documents: std::sync::Arc<dyn types::document::DocumentConnection>,
     git: std::sync::Arc<dyn GitHost>,
-    terminal: std::sync::Arc<dyn terminal::TerminalBackend>,
+    terminal: std::sync::Arc<dyn types::terminal::TerminalBackend>,
     extension_terminal: bool,
-    search: std::sync::Arc<dyn workspace::WorkspaceSearchBackend>,
+    search: std::sync::Arc<dyn types::workspace::WorkspaceSearchBackend>,
     conversation: std::sync::Arc<dyn desktop_client::ConversationRepository>,
     settings: SettingsSession,
     process: ProcessSession,
@@ -420,7 +420,9 @@ pub fn open_desktop_window(
         tracing::error!(target: "lapis::app", "Windowを開けませんでした: {error}");
         let mut locale = ui_kit::localization::Localizer::bundled();
         locale.set_active(&locale_id);
-        let title = locale.resolve(&localization::MessageId::new("notification.error.window"));
+        let title = locale.resolve(&types::localization::MessageId::new(
+            "notification.error.window",
+        ));
         ui_kit::notification::publish_error(
             cx,
             "window.creation_failed",

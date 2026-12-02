@@ -3,15 +3,15 @@ use crate::client_adapter::PersistedView;
 use crate::commands::UiCommand;
 use crate::features::id;
 use crate::workbench::{ViewInstanceKey, ViewScope};
-use extension_ui_contract::ViewId;
 use gpui::{Context, Window};
+use types::extension_ui::ViewId;
 
 /// 保存された Resource のうち Terminal 種別のものだけをサマリーへ戻す。
 ///
 /// 他機能の Resource は中身を解釈せずに飛ばす。Terminal 種別の payload を読めない
 /// ときだけエラーを返し、種別と破損を取り違えない。
 pub(super) fn terminal_summaries(
-    resources: Vec<extension_ui_contract::PersistedResource>,
+    resources: Vec<types::extension_ui::PersistedResource>,
 ) -> Result<Vec<terminal_state::RestoredTerminal>, String> {
     let kind = crate::features::terminal::PERSISTED_RESOURCE_KIND;
     let mut summaries = Vec::new();
@@ -138,7 +138,7 @@ impl DesktopRoot {
     fn terminal_owner_for_persistence(
         &self,
         cx: &gpui::App,
-    ) -> Option<editor_core::ConversationId> {
+    ) -> Option<types::editor_core::ConversationId> {
         self.shell
             .read(cx)
             .view_resource_owner(&self.terminal_view, cx)

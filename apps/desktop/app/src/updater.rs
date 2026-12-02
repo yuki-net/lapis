@@ -16,8 +16,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use desktop_client::{SettingsSession, UpdateController, UpdateStatus, UpdateWatch};
-use settings::{UpdateMode, UpdateSource};
 use snowfairy_launcher::{StageOptions, Verifier};
+use types::settings::{UpdateMode, UpdateSource};
 
 use crate::update_fetch::{ManifestSource, RemoteManifest, fetch_and_stage, fetch_manifest};
 
@@ -728,14 +728,19 @@ mod tests {
 
     struct MemorySettings;
 
-    impl settings::SettingsRepository for MemorySettings {
-        fn load(&self) -> Result<settings::SettingsDocument, settings::SettingsError> {
-            Ok(settings::SettingsDocument::empty(
-                settings::SettingsScope::User,
+    impl types::settings::SettingsRepository for MemorySettings {
+        fn load(
+            &self,
+        ) -> Result<types::settings::SettingsDocument, types::settings::SettingsError> {
+            Ok(types::settings::SettingsDocument::empty(
+                types::settings::SettingsScope::User,
             ))
         }
 
-        fn save(&self, _: &settings::SettingsDocument) -> Result<(), settings::SettingsError> {
+        fn save(
+            &self,
+            _: &types::settings::SettingsDocument,
+        ) -> Result<(), types::settings::SettingsError> {
             Ok(())
         }
     }

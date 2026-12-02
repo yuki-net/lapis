@@ -1,6 +1,6 @@
 //! Terminal 拡張の版付き DTO（v1）と、クライアント側の出力カーソル・描画器。
 
-pub use terminal_session_api::v1;
+pub use types::terminal_session_api::v1;
 
 #[cfg(any(target_arch = "wasm32", test))]
 pub mod web_channel;
@@ -41,7 +41,7 @@ pub struct NativeRenderer {
 
 #[cfg(not(target_arch = "wasm32"))]
 pub struct NativeOutput {
-    pub delta: Option<terminal::TerminalDelta>,
+    pub delta: Option<types::terminal::TerminalDelta>,
     pub exit: Option<v1::Exit>,
     pub read_error: Option<String>,
     pub write_error: Option<String>,
@@ -55,7 +55,7 @@ pub struct PortableRenderer {
 }
 
 pub struct PortableOutput {
-    pub screen: terminal::TerminalScreen,
+    pub screen: types::terminal::TerminalScreen,
     pub reply: Vec<u8>,
     pub exit: Option<v1::Exit>,
     pub read_error: Option<String>,
@@ -64,13 +64,13 @@ pub struct PortableOutput {
 }
 
 impl PortableRenderer {
-    pub fn new(id: String, size: terminal::TerminalSize) -> Result<Self, String> {
+    pub fn new(id: String, size: types::terminal::TerminalSize) -> Result<Self, String> {
         Self::with_pty(id, size, v1::PtyFlavor::Posix)
     }
 
     pub fn with_pty(
         id: String,
-        size: terminal::TerminalSize,
+        size: types::terminal::TerminalSize,
         pty: v1::PtyFlavor,
     ) -> Result<Self, String> {
         Ok(Self {
@@ -115,13 +115,13 @@ impl PortableRenderer {
 
     pub fn resize(
         &mut self,
-        size: terminal::TerminalSize,
-    ) -> Result<terminal::TerminalScreen, String> {
+        size: types::terminal::TerminalSize,
+    ) -> Result<types::terminal::TerminalScreen, String> {
         self.engine.resize(size)?;
         Ok(self.engine.snapshot())
     }
 
-    pub fn input(&self, input: &terminal::TerminalInput) -> Result<Vec<u8>, String> {
+    pub fn input(&self, input: &types::terminal::TerminalInput) -> Result<Vec<u8>, String> {
         self.engine.input(input)
     }
 }
@@ -131,7 +131,7 @@ impl NativeRenderer {
     /// writer は非同期に Host へ送る入力キューとする。
     pub fn new(
         id: String,
-        size: terminal::TerminalSize,
+        size: types::terminal::TerminalSize,
         writer: Box<dyn std::io::Write + Send>,
         pty_flavor: v1::PtyFlavor,
     ) -> Self {
@@ -178,18 +178,21 @@ impl NativeRenderer {
         })
     }
 
-    pub fn snapshot(&self) -> &terminal::TerminalScreen {
+    pub fn snapshot(&self) -> &types::terminal::TerminalScreen {
         self.engine.snapshot()
     }
 
-    pub fn resize(&mut self, size: terminal::TerminalSize) -> terminal::TerminalDelta {
+    pub fn resize(
+        &mut self,
+        size: types::terminal::TerminalSize,
+    ) -> types::terminal::TerminalDelta {
         self.engine.resize(size)
     }
 
     pub fn input(
         &mut self,
-        input: &terminal::TerminalInput,
-    ) -> Result<(), terminal::TerminalError> {
+        input: &types::terminal::TerminalInput,
+    ) -> Result<(), types::terminal::TerminalError> {
         self.engine.input(input)
     }
 
@@ -407,7 +410,7 @@ mod tests {
     fn native_renderer_applies_only_contiguous_extension_output() {
         let mut renderer = NativeRenderer::new(
             "pty-1".into(),
-            terminal::TerminalSize::new(20, 3),
+            types::terminal::TerminalSize::new(20, 3),
             Box::new(std::io::sink()),
             v1::PtyFlavor::Posix,
         );
@@ -438,7 +441,8 @@ mod tests {
     #[test]
     fn portable_renderer_checks_order_and_replies_to_cursor_queries() {
         let mut renderer =
-            PortableRenderer::new("pty-1".into(), terminal::TerminalSize::new(20, 3)).unwrap();
+            PortableRenderer::new("pty-1".into(), types::terminal::TerminalSize::new(20, 3))
+                .unwrap();
         let (ticket, _) = renderer.begin(32, 0).unwrap();
         let applied = renderer
             .accept(ticket, output(b"abc\x1b[6n", 7, None))
@@ -471,7 +475,7 @@ mod tests {
             sync::mpsc,
             time::Duration,
         };
-        use terminal::{TerminalInput, TerminalKey, TerminalKeyEvent, TerminalModifiers};
+        use types::terminal::{TerminalInput, TerminalKey, TerminalKeyEvent, TerminalModifiers};
         struct Capture(mpsc::Sender<Vec<u8>>);
         impl Write for Capture {
             fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
@@ -483,7 +487,7 @@ mod tests {
             }
         }
         let (sender, receiver) = mpsc::channel();
-        let size = terminal::TerminalSize::new(80, 24);
+        let size = types::terminal::TerminalSize::new(80, 24);
         let conpty = cfg!(windows);
         let mut native = terminal_renderer::TerminalEngine::with_conpty_quirks(
             size,
@@ -547,7 +551,7 @@ mod tests {
         let (sender, receiver) = std::sync::mpsc::channel();
         let mut renderer = NativeRenderer::new(
             "pty-1".into(),
-            terminal::TerminalSize::new(20, 3),
+            types::terminal::TerminalSize::new(20, 3),
             Box::new(Capture(sender)),
             v1::PtyFlavor::Conpty,
         );

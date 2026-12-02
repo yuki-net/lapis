@@ -10,9 +10,9 @@ use std::{
 use serde_json::Value;
 #[cfg(test)]
 use sessions::{EnvironmentEntry, Size, SpawnRequest};
-use terminal::{TerminalError, TerminalProfile, TerminalProfileId, TerminalProfiles};
+use types::terminal::{TerminalError, TerminalProfile, TerminalProfileId, TerminalProfiles};
 #[cfg(test)]
-use terminal_session_api::v1::{
+use types::terminal_session_api::v1::{
     self, Exit, IdRequest, ListRequest, ListResponse, ReadRequest, ReadResponse, ResizeRequest,
     Session as SessionInfo, StartRequest, StartResponse, WriteRequest,
 };

@@ -10,13 +10,12 @@ license.workspace = true
 testing = []
 
 [dependencies]
-client-api = { path = "../../../protocol/wire/client-api" }
+wire = { path = "../../../protocol/wire" }
+types = { path = "../../../protocol/types" }
 futures-channel = "0.3"
 futures-util.workspace = true
 serde.workspace = true
-terminal = { package = "terminal-types", path = "../../../protocol/types/terminal" }
 # セッション操作 DTO の契約 crate。host 側（local-terminal）も同じ crate を参照する（#462 で移動）。
-terminal-session-api = { path = "../../../protocol/types/terminal-session-api" }
 # Host と共有する画面モデル。wasm では portable 描画器だけをビルドする。
 terminal-renderer = { path = "../../../protocol/types/terminal-renderer" }
 

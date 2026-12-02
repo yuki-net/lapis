@@ -4,20 +4,17 @@ use std::{
     time::Duration,
 };
 
-use client_api::{
-    CREDENTIAL_EXPIRED, CURRENT_PROTOCOL, ErrorCode, FORBIDDEN, HOST_MISMATCH, HelloResponse,
-    INTERNAL, INVALID_REQUEST, PROTOCOL_ERROR, ProtocolError, ProtocolRange, RATE_LIMITED,
-    RequestBody, RequestEnvelope, RequestId, ResponseBody, ResponseEnvelope, UNAUTHORIZED,
-    WORKSPACE_MISMATCH, WORKSPACE_UNAVAILABLE,
+use wire::{
+    AuthMethod, AuthRequired, AuthenticateRequest, CREDENTIAL_EXPIRED, CURRENT_PROTOCOL,
+    ClientMessage, ErrorCode, FORBIDDEN, HOST_MISMATCH, HelloRequest, HelloResponse, INTERNAL,
+    INVALID_REQUEST, OidcRequest, PROTOCOL_ERROR, PairRequest, PairedResponse, ProtocolError,
+    ProtocolRange, RATE_LIMITED, RequestBody, RequestEnvelope, RequestId, ResponseBody,
+    ResponseEnvelope, ServerMessage, UNAUTHORIZED, WORKSPACE_MISMATCH, WORKSPACE_UNAVAILABLE,
 };
 
 use crate::{
     AccessError, AuthError, CredentialHandle, PairingToken, RemoteAuth, RemoteRequestHandler,
-    SessionGrant,
-    wire::{
-        AuthMethod, AuthRequired, AuthenticateRequest, ClientMessage, HelloRequest, OidcRequest,
-        PairRequest, PairedResponse, ServerMessage, protocol_error,
-    },
+    SessionGrant, protocol_error,
 };
 
 pub type SharedRemoteAuth = Arc<Mutex<RemoteAuth>>;
@@ -349,9 +346,7 @@ impl ConnectionSession {
     }
 }
 
-fn negotiate(
-    hello: &client_api::HelloRequest,
-) -> Result<client_api::ProtocolVersion, client_api::VersionMismatch> {
+fn negotiate(hello: &wire::HelloRequest) -> Result<wire::ProtocolVersion, wire::VersionMismatch> {
     ProtocolRange::exact(CURRENT_PROTOCOL).negotiate(hello.protocol)
 }
 
@@ -363,7 +358,7 @@ fn protocol_rejected() -> SessionReply {
 }
 
 fn server_hello(
-    protocol: client_api::ProtocolVersion,
+    protocol: wire::ProtocolVersion,
     grant: &SessionGrant,
     auth: &SharedRemoteAuth,
 ) -> HelloResponse {
@@ -423,10 +418,10 @@ fn error_response(request: &RequestEnvelope, code: &str) -> ResponseEnvelope {
 mod tests {
     use super::*;
     use crate::RemoteResponseFuture;
-    use client_api::OidcClientConfig;
     use std::time::Duration;
+    use wire::OidcClientConfig;
 
-    use client_api::{
+    use wire::{
         CapabilityId, CapabilitySet, ClientId, ClientKind, HelloRequest, ProtocolRange,
         RequestBody, RequestId, ResponseBody, WorkspaceId, WorkspaceListRequest,
         WorkspaceListResponse, capability,
@@ -719,7 +714,7 @@ mod tests {
                 .receive(
                     ClientMessage::Request(RequestEnvelope {
                         request_id: RequestId::try_new("switch").unwrap(),
-                        body: RequestBody::WorkspaceConnect(client_api::WorkspaceConnectRequest {
+                        body: RequestBody::WorkspaceConnect(wire::WorkspaceConnectRequest {
                             workspace_id: WorkspaceId::try_new("workspace-2").unwrap(),
                         }),
                     }),
@@ -990,25 +985,23 @@ mod tests {
             Box::pin(async move {
                 let body = match request.body {
                     RequestBody::WorkspaceConnect(connect) => {
-                        ResponseBody::WorkspaceConnect(client_api::WorkspaceConnectResponse {
-                            workspace: client_api::WorkspaceSummary {
+                        ResponseBody::WorkspaceConnect(wire::WorkspaceConnectResponse {
+                            workspace: wire::WorkspaceSummary {
                                 workspace_id: connect.workspace_id.clone(),
                                 name: "ws".to_owned(),
                             },
-                            identity: client_api::WorkspaceIdentitySnapshot {
+                            identity: wire::WorkspaceIdentitySnapshot {
                                 workspace_id: connect.workspace_id,
                                 name: "ws".to_owned(),
                                 root_name: "ws".to_owned(),
                             },
                         })
                     }
-                    RequestBody::FileTree(tree) => {
-                        ResponseBody::FileTree(client_api::FileTreeResponse {
-                            workspace_id: tree.workspace_id,
-                            path: tree.path,
-                            entries: Vec::new(),
-                        })
-                    }
+                    RequestBody::FileTree(tree) => ResponseBody::FileTree(wire::FileTreeResponse {
+                        workspace_id: tree.workspace_id,
+                        path: tree.path,
+                        entries: Vec::new(),
+                    }),
                     _ => ResponseBody::WorkspaceList(WorkspaceListResponse {
                         workspaces: Vec::new(),
                     }),
@@ -1189,7 +1182,7 @@ mod tests {
                 .receive(
                     request(
                         "switch",
-                        RequestBody::WorkspaceConnect(client_api::WorkspaceConnectRequest {
+                        RequestBody::WorkspaceConnect(wire::WorkspaceConnectRequest {
                             workspace_id: other.clone(),
                         }),
                     ),
@@ -1210,7 +1203,7 @@ mod tests {
                 .receive(
                     request(
                         "old",
-                        RequestBody::FileTree(client_api::FileTreeRequest {
+                        RequestBody::FileTree(wire::FileTreeRequest {
                             workspace_id: workspace,
                             path: None,
                         }),
@@ -1232,7 +1225,7 @@ mod tests {
                 .receive(
                     request(
                         "new",
-                        RequestBody::FileTree(client_api::FileTreeRequest {
+                        RequestBody::FileTree(wire::FileTreeRequest {
                             workspace_id: other,
                             path: None,
                         }),

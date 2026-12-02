@@ -67,12 +67,12 @@ impl sessions::Host for WorkerState {
                 return Err("duplicate environment name".into());
             }
         }
-        let command = process::pty::PtySpawn {
+        let command = types::process::pty::PtySpawn {
             program: command.program,
             args: command.arguments,
             env,
             cwd: command.working_directory,
-            size: process::pty::PtySize {
+            size: types::process::pty::PtySize {
                 columns: command.initial_size.columns,
                 rows: command.initial_size.rows,
             },
@@ -109,7 +109,7 @@ impl sessions::Host for WorkerState {
             "pty.v1.read",
             json!({"id":id,"offset":offset,"max_bytes":max_bytes,"timeout_ms":timeout_ms}),
         )?;
-        let output: process::pty::PtyOutput =
+        let output: types::process::pty::PtyOutput =
             serde_json::from_value(result).map_err(|_| "invalid Host result".to_owned())?;
         Ok(Output {
             bytes: output.bytes,

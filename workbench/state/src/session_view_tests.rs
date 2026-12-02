@@ -1,7 +1,7 @@
 use super::*;
 use std::sync::Mutex;
 use std::time::Duration;
-use workbench::{SessionViewConnection, SessionViewEvent, SessionViewEvents, SessionViewSnapshot};
+use types::workbench::{SessionViewConnection, SessionViewEvent, SessionViewEvents, SessionViewSnapshot};
 
 /// 1 つの Workspace の view を保持する、Host 相当の共有先。
 struct SharedView {
@@ -33,13 +33,13 @@ impl SharedView {
 
     fn view(active: &str) -> WorkspaceView {
         WorkspaceView {
-            open_documents: vec![workbench::WorkspaceDocumentView {
-                document_id: Some(editor_core::DocumentId::new(active)),
-                path: Some(workspace::WorkspaceRelativePath::parse("src/main.rs").unwrap()),
+            open_documents: vec![types::workbench::WorkspaceDocumentView {
+                document_id: Some(types::editor_core::DocumentId::new(active)),
+                path: Some(types::workspace::WorkspaceRelativePath::parse("src/main.rs").unwrap()),
                 ..Default::default()
             }],
-            active_path: Some(workspace::WorkspaceRelativePath::parse("src/main.rs").unwrap()),
-            active_document_id: Some(editor_core::DocumentId::new(active)),
+            active_path: Some(types::workspace::WorkspaceRelativePath::parse("src/main.rs").unwrap()),
+            active_document_id: Some(types::editor_core::DocumentId::new(active)),
         }
     }
 
@@ -169,7 +169,7 @@ fn update_is_applied_to_other_subscribers_as_the_latest_value() {
     let (_, view) = wait_for(&reader_watch, &workspace, 0);
     assert_eq!(
         view.active_document_id,
-        Some(editor_core::DocumentId::new("document-a"))
+        Some(types::editor_core::DocumentId::new("document-a"))
     );
     // 自分の更新は自分の watch へ戻さない。loop しない。
     assert!(writer_watch.take_if_changed(&workspace, 0).is_none());
@@ -242,7 +242,7 @@ fn resync_replaces_a_stale_local_revision_with_the_host_value() {
     let (_, view) = wait_for(&watch, &workspace, last);
     assert_eq!(
         view.active_document_id,
-        Some(editor_core::DocumentId::new("document-b"))
+        Some(types::editor_core::DocumentId::new("document-b"))
     );
     session.close();
 }
@@ -262,7 +262,7 @@ fn failed_update_reports_an_error_and_keeps_the_current_view() {
     assert!(session.publish(SharedView::view("document-b")).is_err());
     assert_eq!(
         shared.state.lock().unwrap().view.as_ref().unwrap().active_document_id,
-        Some(editor_core::DocumentId::new("document-a"))
+        Some(types::editor_core::DocumentId::new("document-a"))
     );
     session.close();
 }

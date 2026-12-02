@@ -5,14 +5,14 @@ use std::{collections::HashMap, path::PathBuf};
 
 use std::path::Path;
 
-use client_api::{
+use types::document::{Document, DocumentCache, Encoding, ExternalChange, Revision};
+use types::editor_core::{DocumentId, SessionId, WorkspaceId};
+use types::workbench::{SharedWorkspaceView, VersionedViewState, WorkbenchReplica};
+use types::workspace::{FileEntry, FileEntryKind};
+use wire::{
     DocumentEncoding, DocumentId as ApiDocumentId, DocumentSnapshot, Revision as ApiRevision,
     WorkbenchSnapshot, WorkspaceRelativePath,
 };
-use document::{Document, DocumentCache, Encoding, ExternalChange, Revision};
-use editor_core::{DocumentId, SessionId, WorkspaceId};
-use workbench::{SharedWorkspaceView, VersionedViewState, WorkbenchReplica};
-use workspace::{FileEntry, FileEntryKind};
 
 /// Web は Host の OS に依存しない仮想 root を使う。
 pub const ROOT: &str = "/Snowfairy Host";
@@ -211,7 +211,7 @@ pub(crate) fn diff_chars(previous: &str, next: &str) -> (u64, u64, String) {
 
 #[cfg(test)]
 mod tests {
-    use workbench::{ConversationViewState, SharedDocumentView, SharedWorkspaceView};
+    use types::workbench::{ConversationViewState, SharedDocumentView, SharedWorkspaceView};
 
     use super::*;
 

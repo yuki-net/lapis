@@ -9,8 +9,8 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use extension_ui_contract::ViewInstanceId;
 use gpui::{AnyView, App, Subscription};
+use types::extension_ui::ViewInstanceId;
 
 use super::{TerminalFeature, TerminalFeatureEvent, TerminalProfileCatalog};
 use workbench_shell::extension_ui::{ViewLifecycle, ViewNotifier, ViewRequest};
@@ -19,7 +19,7 @@ use workbench_shell::extension_ui::{ViewLifecycle, ViewNotifier, ViewRequest};
 #[derive(Clone, Debug)]
 pub struct TerminalContext {
     pub root: Option<std::path::PathBuf>,
-    pub conversation: editor_core::ConversationId,
+    pub conversation: types::editor_core::ConversationId,
 }
 
 /// ターミナルタブの実体を作るための情報。
@@ -29,7 +29,7 @@ pub struct TerminalContext {
 /// Task 切替後に開いたタブも現在のコンテキストで起動する。
 #[derive(Clone)]
 pub struct TerminalTabSource {
-    pub backend: std::sync::Arc<dyn terminal::TerminalBackend>,
+    pub backend: std::sync::Arc<dyn types::terminal::TerminalBackend>,
     pub context: Rc<RefCell<TerminalContext>>,
     /// Host から取得した profile 一覧を設定の供給元へ公開するため。
     pub settings: Rc<RefCell<TerminalProfileCatalog>>,
@@ -177,7 +177,7 @@ impl ViewLifecycle for TerminalLifecycle {
             return;
         };
         if let Some(resource) = resource {
-            let resource = terminal::TerminalId::new(resource);
+            let resource = types::terminal::TerminalId::new(resource);
             view.update(cx, |tab, cx| tab.show_resource(resource, cx));
         }
         view.update(cx, |tab, cx| tab.sync_tab_presence(visible, cx));
@@ -207,12 +207,12 @@ impl ViewLifecycle for TerminalLifecycle {
         std::mem::take(&mut *self.requests.borrow_mut())
     }
 
-    fn persisted_resources(&self, cx: &gpui::App) -> Vec<extension_ui_contract::PersistedResource> {
+    fn persisted_resources(&self, cx: &gpui::App) -> Vec<types::extension_ui::PersistedResource> {
         self.instances
             .values()
             .flat_map(|tab| tab.read(cx).persistence_summaries())
             .filter_map(|summary| {
-                match extension_ui_contract::PersistedResource::new(
+                match types::extension_ui::PersistedResource::new(
                     crate::PERSISTED_RESOURCE_KIND,
                     &summary,
                 ) {
@@ -231,7 +231,7 @@ impl ViewLifecycle for TerminalLifecycle {
             .collect()
     }
 
-    fn resource_owner(&self, cx: &gpui::App) -> Option<editor_core::ConversationId> {
+    fn resource_owner(&self, cx: &gpui::App) -> Option<types::editor_core::ConversationId> {
         self.instances
             .values()
             .find_map(|tab| tab.read(cx).persistence_owner())
@@ -246,8 +246,8 @@ pub fn terminal_lifecycle(source: TerminalTabSource) -> Rc<RefCell<TerminalLifec
 #[cfg(test)]
 mod tests {
     use super::*;
-    use extension_ui_contract::ViewInstanceId;
     use std::sync::Arc;
+    use types::extension_ui::ViewInstanceId;
 
     #[derive(Default)]
     struct Backend {
@@ -255,13 +255,13 @@ mod tests {
         terminated: std::sync::Mutex<Vec<String>>,
     }
 
-    impl terminal::TerminalBackend for Backend {
+    impl types::terminal::TerminalBackend for Backend {
         fn start(
             &self,
             cwd: &std::path::Path,
             columns: u16,
             rows: u16,
-        ) -> Result<terminal::TerminalId, terminal::TerminalError> {
+        ) -> Result<types::terminal::TerminalId, types::terminal::TerminalError> {
             self.start_profile(cwd, columns, rows, None)
         }
         fn start_profile(
@@ -269,35 +269,38 @@ mod tests {
             _: &std::path::Path,
             _: u16,
             _: u16,
-            _: Option<&terminal::TerminalProfileId>,
-        ) -> Result<terminal::TerminalId, terminal::TerminalError> {
-            Ok(terminal::TerminalId::new(format!(
+            _: Option<&types::terminal::TerminalProfileId>,
+        ) -> Result<types::terminal::TerminalId, types::terminal::TerminalError> {
+            Ok(types::terminal::TerminalId::new(format!(
                 "terminal-{}",
                 self.next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
             )))
         }
         fn input(
             &self,
-            _: &terminal::TerminalId,
-            _: &terminal::TerminalInput,
-        ) -> Result<(), terminal::TerminalError> {
+            _: &types::terminal::TerminalId,
+            _: &types::terminal::TerminalInput,
+        ) -> Result<(), types::terminal::TerminalError> {
             Ok(())
         }
         fn resize(
             &self,
-            _: &terminal::TerminalId,
+            _: &types::terminal::TerminalId,
             _: u16,
             _: u16,
-        ) -> Result<(), terminal::TerminalError> {
+        ) -> Result<(), types::terminal::TerminalError> {
             Ok(())
         }
         fn poll(
             &self,
-            _: &terminal::TerminalId,
-        ) -> Result<Vec<terminal::TerminalEvent>, terminal::TerminalError> {
+            _: &types::terminal::TerminalId,
+        ) -> Result<Vec<types::terminal::TerminalEvent>, types::terminal::TerminalError> {
             Ok(Vec::new())
         }
-        fn terminate(&self, id: &terminal::TerminalId) -> Result<(), terminal::TerminalError> {
+        fn terminate(
+            &self,
+            id: &types::terminal::TerminalId,
+        ) -> Result<(), types::terminal::TerminalError> {
             self.terminated.lock().unwrap().push(id.as_str().to_owned());
             Ok(())
         }
@@ -308,7 +311,7 @@ mod tests {
             backend: Arc::new(Backend::default()),
             context: Rc::new(RefCell::new(TerminalContext {
                 root: Some("workspace".into()),
-                conversation: editor_core::ConversationId::new("task-a"),
+                conversation: types::editor_core::ConversationId::new("task-a"),
             })),
             settings: Rc::new(RefCell::new(TerminalProfileCatalog::default())),
             extension_settings: None,

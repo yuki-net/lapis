@@ -9,12 +9,12 @@
 
 use std::sync::Mutex;
 
-use client_api::{HostExtension, HostExtensionsListResponse};
 use extension_runtime::supervisor::ComponentImage;
 use extensions_entry::{
     ContractId, ExtensionCatalog, ExtensionDeclarations, ExtensionLoader, ExtensionPackageId,
     HostContracts, InstallOutcome, Registration, TrustedKeys,
 };
+use wire::{HostExtension, HostExtensionsListResponse};
 
 /// Host が起動時に読み込んだ拡張の目録。
 pub(crate) struct HostExtensions {
@@ -47,7 +47,7 @@ enum Loader {
 }
 
 pub(crate) struct StartupContribution {
-    pub(crate) payload: client_api::HostExtensionContributions,
+    pub(crate) payload: wire::HostExtensionContributions,
     pub(crate) requires_runtime: bool,
 }
 
@@ -233,8 +233,7 @@ impl HostExtensions {
                     });
                     let view_bytes = package.files.remove("views.json");
                     let views_declared = package.manifest.requires.iter().any(|requirement| {
-                        requirement.contract.as_str()
-                            == extension_ui_contract::STATIC_VIEWS_CONTRACT
+                        requirement.contract.as_str() == types::extension_ui::STATIC_VIEWS_CONTRACT
                     });
                     if view_bytes.is_some() != views_declared
                         || (view_bytes.is_some()
@@ -254,7 +253,7 @@ impl HostExtensions {
                         Some(bytes) => {
                             if !package.manifest.requires.iter().any(|requirement| {
                                 requirement.contract.as_str()
-                                    == extension_ui_contract::STATIC_CONTRIBUTIONS_CONTRACT
+                                    == types::extension_ui::STATIC_CONTRIBUTIONS_CONTRACT
                             }) {
                                 failures.insert(
                                     id.as_str().to_owned(),
@@ -269,14 +268,14 @@ impl HostExtensions {
                                 );
                                 continue;
                             }
-                            let parsed: Result<extension_ui_contract::StaticContributions, _> =
+                            let parsed: Result<types::extension_ui::StaticContributions, _> =
                                 serde_json::from_slice(&bytes);
                             match parsed {
                                 Ok(declaration) if declaration.validate(id.as_str()).is_ok() => {
                                     let views = match view_bytes {
                                         Some(bytes) => {
                                             let parsed: Result<
-                                                extension_ui_contract::StaticViews,
+                                                types::extension_ui::StaticViews,
                                                 _,
                                             > = serde_json::from_slice(&bytes);
                                             match parsed {
@@ -298,7 +297,7 @@ impl HostExtensions {
                                         }
                                         None => None,
                                     };
-                                    let payload = client_api::HostExtensionContributions {
+                                    let payload = wire::HostExtensionContributions {
                                         extension_id: id.as_str().to_owned(),
                                         declaration,
                                         views,
@@ -495,15 +494,15 @@ impl HostExtensions {
         let worker_executable = worker.map(|(path, _)| path);
         let mut contracts = HostContracts::current();
         contracts.add_version(
-            ContractId::try_new(extension_ui_contract::STATIC_CONTRIBUTIONS_CONTRACT)
+            ContractId::try_new(types::extension_ui::STATIC_CONTRIBUTIONS_CONTRACT)
                 .expect("valid contract id"),
-            semver::Version::parse(extension_ui_contract::STATIC_CONTRIBUTIONS_VERSION)
+            semver::Version::parse(types::extension_ui::STATIC_CONTRIBUTIONS_VERSION)
                 .expect("valid contract version"),
         );
         contracts.add_version(
-            ContractId::try_new(extension_ui_contract::STATIC_VIEWS_CONTRACT)
+            ContractId::try_new(types::extension_ui::STATIC_VIEWS_CONTRACT)
                 .expect("valid contract id"),
-            semver::Version::parse(extension_ui_contract::STATIC_VIEWS_VERSION)
+            semver::Version::parse(types::extension_ui::STATIC_VIEWS_VERSION)
                 .expect("valid contract version"),
         );
         if worker_executable.is_some() {
@@ -838,7 +837,7 @@ impl HostExtensions {
     pub(crate) fn capabilities(
         &self,
         id: &str,
-    ) -> Result<client_api::HostExtensionCapabilitiesResponse, String> {
+    ) -> Result<wire::HostExtensionCapabilitiesResponse, String> {
         let id = ExtensionPackageId::try_new(id).map_err(|error| error.to_string())?;
         let loader = self.loader()?;
         let mut catalog = self.catalog_mut()?;
@@ -869,7 +868,7 @@ impl HostExtensions {
                 }
                 _ => false,
             };
-            capabilities.push(client_api::HostExtensionCapability {
+            capabilities.push(wire::HostExtensionCapability {
                 id: capability.id.as_str().to_owned(),
                 version: capability.version.to_string(),
                 approved: approvals
@@ -878,7 +877,7 @@ impl HostExtensions {
                 supported,
             });
         }
-        Ok(client_api::HostExtensionCapabilitiesResponse {
+        Ok(wire::HostExtensionCapabilitiesResponse {
             id: id.as_str().to_owned(),
             manifest_digest: package.manifest_digest().to_owned(),
             capabilities,
@@ -1409,10 +1408,10 @@ mod tests {
     #[test]
     fn runtime_contributions_require_a_successfully_active_instance() {
         let contribution = StartupContribution {
-            payload: client_api::HostExtensionContributions {
+            payload: wire::HostExtensionContributions {
                 extension_id: "dev.example.extension".into(),
                 views: None,
-                declaration: extension_ui_contract::StaticContributions {
+                declaration: types::extension_ui::StaticContributions {
                     schema: 1,
                     default_locale: "en-US".into(),
                     settings: Vec::new(),
@@ -1907,7 +1906,7 @@ mod tests {
             .manifest_digest;
         let workspace_roots = Arc::new(std::sync::Mutex::new(std::collections::HashMap::from([(
             state.path().canonicalize().unwrap(),
-            client_api::WorkspaceId::try_new("host").unwrap(),
+            wire::WorkspaceId::try_new("host").unwrap(),
         )])));
         let broker = Arc::new(crate::extension_pty::PtyBroker::with_workspaces(
             Arc::new(extensions),

@@ -1,5 +1,5 @@
 use crate::features::id;
-use extension_ui_contract::{ActivationCondition, FeatureDescriptor, UiContribution, UiSlot};
+use types::extension_ui::{ActivationCondition, FeatureDescriptor, UiContribution, UiSlot};
 
 mod view;
 
@@ -19,8 +19,8 @@ pub(super) fn descriptor() -> FeatureDescriptor {
 use crate::{client_adapter::ClientSnapshot, commands::UiCommand};
 use gpui::{Context, Render, Window, div, prelude::*, px};
 use std::{collections::HashSet, path::PathBuf};
+use types::workspace::{FileEntry, FileEntryKind};
 use ui_kit::theme;
-use workspace::{FileEntry, FileEntryKind};
 
 pub(crate) struct FilesFeature {
     workspace_name: String,
@@ -28,7 +28,7 @@ pub(crate) struct FilesFeature {
     active_path: Option<PathBuf>,
     root: Option<PathBuf>,
     expanded_directories: HashSet<PathBuf>,
-    languages: language::LanguageRegistry,
+    languages: types::language::LanguageRegistry,
 }
 impl gpui::EventEmitter<UiCommand> for FilesFeature {}
 impl FilesFeature {
@@ -39,7 +39,7 @@ impl FilesFeature {
             active_path: None,
             root: None,
             expanded_directories: HashSet::new(),
-            languages: language::LanguageRegistry::bundled(),
+            languages: types::language::LanguageRegistry::bundled(),
         }
     }
     pub(crate) fn update(&mut self, snapshot: &ClientSnapshot, cx: &mut Context<Self>) {

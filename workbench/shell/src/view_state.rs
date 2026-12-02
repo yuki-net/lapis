@@ -2,7 +2,7 @@ use crate::{DockLayout, PanelTab, ShellState, ViewInstanceId, extension_ui::Feat
 use desktop_client::{
     ConversationViewState, DocumentTab, PanelLayoutViewState, TabRef, ZoneLayoutViewState,
 };
-use extension_ui_contract::{ViewId, ZonePosition};
+use types::extension_ui::{ViewId, ZonePosition};
 
 /// Host Terminal を参照する旧 Terminal タブの個体接頭辞。
 ///
@@ -182,7 +182,7 @@ fn deserialize_panel_tab(value: &TabRef, registry: &FeatureRegistry) -> Option<P
                     (value.legacy_terminal_id().is_some()
                         && registry.declaration(&terminal).is_some_and(|declaration| {
                             declaration.tab_reference
-                                == extension_ui_contract::TabReference::ExternalResource
+                                == types::extension_ui::TabReference::ExternalResource
                         }))
                     .then_some(terminal)
                 })?;
@@ -228,7 +228,7 @@ mod tests {
 
     #[test]
     fn arbitrary_instance_id_restores_with_its_declared_view() {
-        use extension_ui_contract::{FeatureDescriptor, UiContribution, UiSlot};
+        use types::extension_ui::{FeatureDescriptor, UiContribution, UiSlot};
         let mut registry = crate::test_support::registry();
         registry
             .register(
@@ -273,7 +273,7 @@ mod tests {
 
     #[test]
     fn pending_extension_tabs_survive_until_the_view_is_registered() {
-        use extension_ui_contract::{FeatureDescriptor, UiContribution, UiSlot};
+        use types::extension_ui::{FeatureDescriptor, UiContribution, UiSlot};
         let mut registry = crate::test_support::registry();
         let pending = PanelTab::tool_instance("example.later.view", "opaque-id");
         let resource = PanelTab::external("example.later.view", "other-id", Some("session".into()));
@@ -353,7 +353,7 @@ mod tests {
 
     #[test]
     fn external_resources_restore_per_view_and_legacy_terminal_keeps_its_owner() {
-        use extension_ui_contract::{FeatureDescriptor, UiContribution, UiSlot};
+        use types::extension_ui::{FeatureDescriptor, UiContribution, UiSlot};
 
         let mut registry = crate::test_support::registry();
         registry
@@ -391,11 +391,11 @@ mod tests {
     fn broken_layout_keeps_dirty_documents_in_the_default_zone() {
         let mut shell = ShellState::default();
         let document = DocumentTab {
-            id: editor_core::DocumentId::new("unsaved"),
+            id: types::editor_core::DocumentId::new("unsaved"),
             display_name: "Untitled".into(),
             path: None,
             dirty: true,
-            external_change: document::ExternalChange::Unchanged,
+            external_change: types::document::ExternalChange::Unchanged,
             encoding: Default::default(),
             active: true,
         };
@@ -508,11 +508,11 @@ mod tests {
 
     fn document(id: &str) -> DocumentTab {
         DocumentTab {
-            id: editor_core::DocumentId::new(id),
+            id: types::editor_core::DocumentId::new(id),
             display_name: id.into(),
             path: None,
             dirty: false,
-            external_change: document::ExternalChange::Unchanged,
+            external_change: types::document::ExternalChange::Unchanged,
             encoding: Default::default(),
             active: false,
         }
@@ -603,7 +603,7 @@ mod tests {
 
     fn document_ref(id: &str) -> TabRef {
         TabRef::Document {
-            id: editor_core::DocumentId::new(id),
+            id: types::editor_core::DocumentId::new(id),
         }
     }
 

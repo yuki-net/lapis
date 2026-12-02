@@ -10,14 +10,15 @@ use crate::{
     extension_ui::{ActivationEvent, FeatureRegistry},
     ids as id,
 };
-use extension_ui_contract::{PanelScrollPolicy, UiSlot, ViewId, ZonePosition};
 use gpui::{
     AnyView, App, ClickEvent, Context, CursorStyle, ElementId, FocusHandle, Focusable,
     KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, Render, SharedString,
     Window, div, point, prelude::*, px, relative,
 };
-use localization::Localizer;
 use std::{cell::RefCell, collections::HashMap, time::Duration};
+use types::extension_ui::{PanelScrollPolicy, UiSlot, ViewId, ZonePosition};
+use types::localization::Localizer;
+use types::workspace::FileEntryKind;
 use ui_kit::timer::Timer;
 pub use ui_kit::tokens;
 use ui_kit::{
@@ -27,7 +28,6 @@ use ui_kit::{
     },
     theme,
 };
-use workspace::FileEntryKind;
 
 mod actions;
 mod command_palette;
@@ -72,12 +72,12 @@ pub struct Shell {
         (
             desktop_client::ExtensionContributionSnapshot,
             String,
-            localization::MessageId,
+            types::localization::MessageId,
         ),
     >,
     notification_center: gpui::Entity<ui_kit::notification::Center>,
     locale: Localizer,
-    languages: language::LanguageRegistry,
+    languages: types::language::LanguageRegistry,
     scroll_states: ShellScrollStates,
     status: String,
     /// 通常の status とは独立した警告。共有状態が古い可能性の表示に使う。
@@ -99,7 +99,7 @@ pub struct ShellPresentation {
     pub workspace_name: String,
     pub workspace_id: Option<String>,
     pub connection: Option<crate::ConnectionIdentity>,
-    pub active: Option<editor_core::DocumentId>,
+    pub active: Option<types::editor_core::DocumentId>,
     pub cursor: (usize, usize),
     pub line_ending: &'static str,
     pub encoding: desktop_client::Encoding,
@@ -115,7 +115,7 @@ impl ShellPresentation {
     fn workspace_name(&self) -> &str {
         &self.workspace_name
     }
-    fn active_document_id(&self) -> Option<&editor_core::DocumentId> {
+    fn active_document_id(&self) -> Option<&types::editor_core::DocumentId> {
         self.active.as_ref()
     }
     fn active_path(&self) -> Option<&std::path::Path> {
@@ -255,7 +255,7 @@ impl Shell {
             extension_view_titles: HashMap::new(),
             notification_center: center,
             locale: Localizer::bundled(),
-            languages: language::LanguageRegistry::bundled(),
+            languages: types::language::LanguageRegistry::bundled(),
             scroll_states: ShellScrollStates::default(),
             status: String::new(),
             warning: String::new(),
@@ -279,7 +279,8 @@ impl Shell {
         cx.notify();
     }
     pub fn t(&self, key: &str) -> String {
-        self.locale.resolve(&localization::MessageId::new(key))
+        self.locale
+            .resolve(&types::localization::MessageId::new(key))
     }
 
     /// 個体を所有する機能へ、View 単位の操作を行う。
@@ -306,7 +307,7 @@ impl Shell {
         &self,
         view: &ViewId,
         cx: &gpui::App,
-    ) -> Vec<extension_ui_contract::PersistedResource> {
+    ) -> Vec<types::extension_ui::PersistedResource> {
         self.with_lifecycle(view, |lifecycle| lifecycle.persisted_resources(cx))
             .unwrap_or_default()
     }
@@ -316,7 +317,7 @@ impl Shell {
         &self,
         view: &ViewId,
         cx: &gpui::App,
-    ) -> Option<editor_core::ConversationId> {
+    ) -> Option<types::editor_core::ConversationId> {
         self.with_lifecycle(view, |lifecycle| lifecycle.resource_owner(cx))
             .flatten()
     }
@@ -364,7 +365,7 @@ impl Shell {
                     .declaration(&view)
                     .is_some_and(|declaration| {
                         declaration.instance_policy
-                            == extension_ui_contract::ToolInstancePolicy::Multiple
+                            == types::extension_ui::ToolInstancePolicy::Multiple
                     })
                 {
                     continue;
@@ -431,7 +432,7 @@ impl Shell {
         self.warning = warning;
         cx.notify();
     }
-    pub fn set_locale(&mut self, locale: localization::LocaleId, cx: &mut Context<Self>) {
+    pub fn set_locale(&mut self, locale: types::localization::LocaleId, cx: &mut Context<Self>) {
         let _ = self.locale.set_active(&locale);
         self.notification_center
             .update(cx, |center, cx| center.set_locale(&locale, cx));
@@ -502,7 +503,7 @@ impl Shell {
         view: ViewId,
         snapshot: desktop_client::ExtensionContributionSnapshot,
         owner: String,
-        title: localization::MessageId,
+        title: types::localization::MessageId,
         cx: &mut Context<Self>,
     ) {
         self.extension_view_titles
@@ -513,7 +514,7 @@ impl Shell {
     pub fn set_extension_view_command(
         &mut self,
         view: ViewId,
-        command: Option<extension_ui_contract::CommandId>,
+        command: Option<types::extension_ui::CommandId>,
         default_zone: ZonePosition,
         multiple_instances: bool,
         cx: &mut Context<Self>,
@@ -523,9 +524,9 @@ impl Shell {
         self.feature_registry.set_view_instance_policy(
             &view,
             if multiple_instances {
-                extension_ui_contract::ToolInstancePolicy::Multiple
+                types::extension_ui::ToolInstancePolicy::Multiple
             } else {
-                extension_ui_contract::ToolInstancePolicy::Shared
+                types::extension_ui::ToolInstancePolicy::Shared
             },
         );
         if !self.feature_registry.set_view_open_command(view, command) {
@@ -534,7 +535,7 @@ impl Shell {
         cx.notify();
     }
 
-    fn contribution_title(&self, contribution: &extension_ui_contract::UiContribution) -> String {
+    fn contribution_title(&self, contribution: &types::extension_ui::UiContribution) -> String {
         contribution
             .view
             .as_ref()
@@ -547,7 +548,7 @@ impl Shell {
 
     pub fn command_search_provider(
         &self,
-        shortcut: impl Fn(&extension_ui_contract::CommandId) -> String,
+        shortcut: impl Fn(&types::extension_ui::CommandId) -> String,
     ) -> crate::command_search::CommandSearchProvider {
         crate::command_search::CommandSearchProvider::from_registry(
             &self.feature_registry,
@@ -558,8 +559,8 @@ impl Shell {
     }
     pub fn set_locale_packs(
         &mut self,
-        packs: &[localization::LocalePack],
-        locale: &localization::LocaleId,
+        packs: &[types::localization::LocalePack],
+        locale: &types::localization::LocaleId,
         cx: &mut Context<Self>,
     ) {
         let _ = self.locale.replace_external(packs);
@@ -570,7 +571,7 @@ impl Shell {
     }
     pub fn request_document_close(
         &mut self,
-        id: editor_core::DocumentId,
+        id: types::editor_core::DocumentId,
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {

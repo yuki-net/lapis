@@ -41,7 +41,7 @@ pub fn boot(
         .expect("起動時にフォントを読み込めません");
     let settings = services.settings.settings();
     ui_kit::theme::init(
-        &extension_ui_contract::ThemeId::new(settings.theme().to_owned()),
+        &types::extension_ui::ThemeId::new(settings.theme().to_owned()),
         settings.syntax_theme(),
         cx,
     );

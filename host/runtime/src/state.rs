@@ -5,8 +5,9 @@ use std::{
 };
 
 use crate::domain::{DocumentRegistry, DocumentResource, workbench_state};
-use ::document::Document;
-use client_api::{
+use ::types::document::Document;
+use types::text::TextEdit;
+use wire::{
     DocumentCloseResponse, DocumentCreateResponse, DocumentEditResponse, DocumentEncoding,
     DocumentHistoryResponse, DocumentId, DocumentOpenResponse, DocumentSaveResponse, ErrorCode,
     EventBody, EventEnvelope, EventSequence, FORBIDDEN, FileTreeEntry, FileTreeKind,
@@ -16,7 +17,6 @@ use client_api::{
     WorkspaceIdentitySnapshot, WorkspaceListResponse, WorkspaceRelativePath, WorkspaceSnapshot,
     WorkspaceSummary,
 };
-use text::TextEdit;
 
 use crate::{BackendStateError, WorkspaceEntryKind, WorkspaceFileBackend, WorkspacePathResolver};
 
@@ -56,11 +56,11 @@ pub struct WorkspaceRegistration {
     pub root: PathBuf,
     pub files: Arc<dyn WorkspaceFileBackend>,
     /// Host が spawn したプロセスのレジストリ。
-    pub processes: Option<Arc<dyn process::ProcessRegistry>>,
+    pub processes: Option<Arc<dyn types::process::ProcessRegistry>>,
     pub workbench_persistence: Option<Arc<dyn crate::WorkbenchPersistence>>,
     /// Document の編集権を無操作で解放するまでの時間。`None` は既定値。
     pub document_owner_idle_timeout: Option<std::time::Duration>,
-    pub(crate) workbench_initial: workbench::VersionedViewState,
+    pub(crate) workbench_initial: types::workbench::VersionedViewState,
 }
 
 impl WorkspaceRegistration {
@@ -78,7 +78,7 @@ impl WorkspaceRegistration {
             processes: None,
             workbench_persistence: None,
             document_owner_idle_timeout: None,
-            workbench_initial: workbench::VersionedViewState::default(),
+            workbench_initial: types::workbench::VersionedViewState::default(),
         }
     }
 
@@ -88,7 +88,7 @@ impl WorkspaceRegistration {
         self
     }
 
-    pub fn with_processes(mut self, processes: Arc<dyn process::ProcessRegistry>) -> Self {
+    pub fn with_processes(mut self, processes: Arc<dyn types::process::ProcessRegistry>) -> Self {
         self.processes = Some(processes);
         self
     }
@@ -131,13 +131,11 @@ pub(crate) struct PublishedEvent {
 pub(crate) struct PreparedWorkspaceOperation {
     operations: Arc<Mutex<crate::operations::WorkspaceOperations>>,
     root: PathBuf,
-    operation: client_api::WorkspaceOperation,
+    operation: wire::WorkspaceOperation,
 }
 
 impl PreparedWorkspaceOperation {
-    pub(crate) fn execute(
-        self,
-    ) -> Result<client_api::WorkspaceOperationResponse, BackendStateError> {
+    pub(crate) fn execute(self) -> Result<wire::WorkspaceOperationResponse, BackendStateError> {
         self.operations
             .lock()
             .map_err(|_| BackendStateError::Operation("Workspace operation unavailable".into()))?
@@ -150,7 +148,7 @@ impl BackendState {
         &mut self,
         workspace_id: &WorkspaceId,
         expected: u64,
-        saved: workbench::VersionedViewState,
+        saved: types::workbench::VersionedViewState,
     ) -> Result<PublishedEvent, BackendStateError> {
         let workspace = self
             .workspaces
@@ -238,7 +236,7 @@ impl BackendState {
     pub(crate) fn prepare_workspace_operation(
         &mut self,
         session: &BackendSession,
-        request: client_api::WorkspaceOperationRequest,
+        request: wire::WorkspaceOperationRequest,
     ) -> Result<PreparedWorkspaceOperation, BackendStateError> {
         self.require_workspace(session, &request.workspace_id)?;
         self.require_connected(session)?;
@@ -262,8 +260,8 @@ impl BackendState {
         &mut self,
         workspace_id: WorkspaceId,
         changed: bool,
-        request_id: client_api::RequestId,
-        result: Result<client_api::WorkspaceOperationResponse, BackendStateError>,
+        request_id: wire::RequestId,
+        result: Result<wire::WorkspaceOperationResponse, BackendStateError>,
     ) -> DispatchOutcome {
         let result = result.and_then(|result| {
             let mut events = Vec::new();
@@ -329,13 +327,15 @@ impl BackendState {
         let absolute = self.document_target(&destination, &path)?;
         let path = canonical_document_path(&target.resolver, &absolute)?;
         if target.documents.contains_path(&absolute) {
-            return Err(::document::DocumentError::conflict(
+            return Err(::types::document::DocumentError::conflict(
                 "保存先は開いている文書と重複しています",
             )
             .into());
         }
         if target.files.fingerprint(&absolute)?.is_some() {
-            return Err(::document::DocumentError::conflict("保存先は既に存在します").into());
+            return Err(
+                ::types::document::DocumentError::conflict("保存先は既に存在します").into(),
+            );
         }
         let fingerprint =
             target
@@ -453,7 +453,7 @@ impl BackendState {
         workspace_id: &WorkspaceId,
         extension_id: &str,
         topic: &str,
-        payload: client_api::ExtensionEventPayload,
+        payload: wire::ExtensionEventPayload,
     ) -> Result<(Vec<PublishedEvent>, EventSequence), BackendStateError> {
         if !self.extension_publishers.contains(extension_id) {
             return Err(BackendStateError::UnknownExtension);
@@ -579,22 +579,22 @@ impl BackendState {
                             revision,
                         })?;
                         Ok((
-                            ResponseBody::WorkbenchPut(client_api::WorkbenchPutResponse::Updated(
+                            ResponseBody::WorkbenchPut(wire::WorkbenchPutResponse::Updated(
                                 snapshot,
                             )),
                             vec![event],
                         ))
                     }
-                    Err(workbench::ViewUpdateError::Conflict { .. }) => {
+                    Err(types::workbench::ViewUpdateError::Conflict { .. }) => {
                         let snapshot = workbench_state::snapshot(&workspace.workbench)?;
                         Ok((
-                            ResponseBody::WorkbenchPut(client_api::WorkbenchPutResponse::Conflict(
+                            ResponseBody::WorkbenchPut(wire::WorkbenchPutResponse::Conflict(
                                 snapshot,
                             )),
                             Vec::new(),
                         ))
                     }
-                    Err(workbench::ViewUpdateError::RevisionOverflow) => {
+                    Err(types::workbench::ViewUpdateError::RevisionOverflow) => {
                         Err(BackendStateError::CounterOverflow)
                     }
                 }
@@ -609,7 +609,7 @@ impl BackendState {
                     workspace_id: request.workspace_id,
                 })?;
                 Ok((
-                    ResponseBody::CreateDirectory(client_api::CreateDirectoryResponse {
+                    ResponseBody::CreateDirectory(wire::CreateDirectoryResponse {
                         path: request.path,
                     }),
                     vec![event],
@@ -626,7 +626,7 @@ impl BackendState {
                     request.payload,
                 )?;
                 Ok((
-                    ResponseBody::HostExtensionEvent(client_api::HostExtensionEventResponse {
+                    ResponseBody::HostExtensionEvent(wire::HostExtensionEventResponse {
                         workspace_id,
                         extension_id: request.extension_id,
                         topic: request.topic,
@@ -689,7 +689,7 @@ impl BackendState {
                 workspace.view.unsubscribe(&session.session_id);
                 Ok((
                     ResponseBody::WorkspaceViewUnsubscribe(
-                        client_api::WorkspaceViewUnsubscribeResponse {
+                        wire::WorkspaceViewUnsubscribeResponse {
                             workspace_id: request.workspace_id,
                         },
                     ),
@@ -703,7 +703,7 @@ impl BackendState {
                 let workspace = self.workspace_mut(session)?;
                 let update = workspace.view.update(request.view)?;
                 let response =
-                    ResponseBody::WorkspaceViewUpdate(client_api::WorkspaceViewUpdateResponse {
+                    ResponseBody::WorkspaceViewUpdate(wire::WorkspaceViewUpdateResponse {
                         revision: update.revision,
                     });
                 let events = match update.broadcast {
@@ -913,7 +913,7 @@ fn take_changed(slot: &mut Option<std::sync::mpsc::Receiver<()>>) -> bool {
 }
 
 struct WorkspaceState {
-    workbench: workbench::VersionedViewState,
+    workbench: types::workbench::VersionedViewState,
     view: view::SessionViewState,
     summary: WorkspaceSummary,
     identity: WorkspaceIdentitySnapshot,
@@ -994,7 +994,7 @@ pub(crate) fn protocol_error(error: BackendStateError) -> ProtocolError {
             .with_detail("他のClientが編集中です");
     }
     if let BackendStateError::Document(ref document) = error
-        && document.kind() == ::document::DocumentErrorKind::Conflict
+        && document.kind() == ::types::document::DocumentErrorKind::Conflict
     {
         return ProtocolError::new(ErrorCode::try_new("document_conflict").expect("valid code"));
     }

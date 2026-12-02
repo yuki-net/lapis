@@ -8,10 +8,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-use client_api::{
-    DocumentId, DocumentSnapshot, Revision, SessionId, WorkspaceId, WorkspaceRelativePath,
-};
-use document::Document;
+use types::document::Document;
+use wire::{DocumentId, DocumentSnapshot, Revision, SessionId, WorkspaceId, WorkspaceRelativePath};
 
 /// Document 資源の参照・attach で発生するエラー。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -189,7 +187,7 @@ impl DocumentResource {
             dirty: self.document.is_dirty(),
             can_undo: self.document.can_undo(),
             can_redo: self.document.can_redo(),
-            external_change: client_api::DocumentExternalChange::Unchanged,
+            external_change: wire::DocumentExternalChange::Unchanged,
             owner: self.owner.clone(),
         }
     }

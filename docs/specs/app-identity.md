@@ -4,7 +4,7 @@
 
 ## 定義元
 
-アプリごとの表示名・実行ファイル名・package 名・保存先ディレクトリ・クライアント名は `protocol/types/app-identity/src/lib.rs` の `AppIdentity` を正本とする。Desktop / Host / Launcher / Web はそれぞれ別の定数を持ち、現在値が同じでも共有しない。どれか 1 つだけを改名できる状態を保つため。
+アプリごとの表示名・実行ファイル名・package 名・保存先ディレクトリ・クライアント名は `protocol/types/src/app_identity.rs` の `AppIdentity` を正本とする。Desktop / Host / Launcher / Web はそれぞれ別の定数を持ち、現在値が同じでも共有しない。どれか 1 つだけを改名できる状態を保つため。
 
 | アプリ | 定数 | 表示名 | 実行ファイル | package 名 | 保存先 | client_name |
 | --- | --- | --- | --- | --- | --- | --- |

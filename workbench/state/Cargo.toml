@@ -6,20 +6,9 @@ description.workspace = true
 license.workspace = true
 
 [dependencies]
-app-identity = { path = "../../protocol/types/app-identity" }
-client-api = { path = "../../protocol/wire/client-api" }
-extension-ui-contract = { path = "../../protocol/types/extension-ui" }
-document = { path = "../../protocol/types/document" }
-editor-core = { path = "../../protocol/types/editor-core" }
-project = { path = "../../protocol/types/project" }
-process = { path = "../../protocol/types/process" }
-localization = { path = "../../protocol/types/localization" }
-settings = { path = "../../protocol/types/settings" }
-terminal = { package = "terminal-types", path = "../../protocol/types/terminal" }
+wire = { path = "../../protocol/wire" }
+types = { path = "../../protocol/types" }
 terminal-state = { path = "../terminal/state" }
-workspace = { path = "../../protocol/types/workspace" }
-workbench = { path = "../../protocol/types/workbench" }
-wire = { path = "../../protocol/wire/dto" }
 serde.workspace = true
 serde_json.workspace = true
 getrandom.workspace = true
@@ -28,8 +17,8 @@ futures-channel = "0.3"
 futures-util.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+client-core = { path = "../client-core" }
 getrandom = { workspace = true, features = ["wasm_js"] }
-client-core = { path = "../../protocol/wire-client" }
 gloo-timers = { version = "0.3", features = ["futures"] }
 wasm-bindgen = "=0.2.129"
 wasm-bindgen-futures = "=0.4.79"

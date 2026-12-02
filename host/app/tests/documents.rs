@@ -1,9 +1,9 @@
-use client_api::{
+use host::BackendHost;
+use types::document::{DocumentErrorKind, ExternalChange};
+use wire::{
     DocumentEditRequest, DocumentHistoryRequest, DocumentInspectRequest, DocumentSaveRequest,
     DocumentTextEdit, DocumentTransaction, RequestBody, ResponseBody, Revision as WireRevision,
 };
-use document::{DocumentErrorKind, ExternalChange};
-use host::BackendHost;
 
 #[test]
 fn document_claims_are_scoped_to_the_connection_session() {
@@ -125,9 +125,9 @@ fn overlapping_workspace_grants_cannot_create_a_second_document_owner() {
         .unwrap();
     let nested = host.connect(&child).unwrap();
     let response = nested
-        .request(RequestBody::DocumentOpen(client_api::DocumentOpenRequest {
+        .request(RequestBody::DocumentOpen(wire::DocumentOpenRequest {
             workspace_id: nested.workspace_id().clone(),
-            path: client_api::WorkspaceRelativePath::parse("shared.md").unwrap(),
+            path: wire::WorkspaceRelativePath::parse("shared.md").unwrap(),
         }))
         .unwrap();
     let ResponseBody::Error(error) = response else {
@@ -170,7 +170,7 @@ fn desktop_port_and_wire_share_identity_edits_history_and_saved_state() {
     let client = host.connect(root.path()).unwrap();
     let desktop = host.documents();
     let first = desktop.open(&path).unwrap();
-    let id = client_api::DocumentId::try_from(&first.id).unwrap();
+    let id = wire::DocumentId::try_from(&first.id).unwrap();
     let inspect = || match client
         .request(RequestBody::DocumentInspect(DocumentInspectRequest {
             document_id: id.clone(),
@@ -402,9 +402,9 @@ fn same_workspace_path_aliases_reuse_one_canonical_document() {
     let host = BackendHost::start().unwrap();
     let client = host.connect(root.path()).unwrap();
     let open = |path: &str| match client
-        .request(RequestBody::DocumentOpen(client_api::DocumentOpenRequest {
+        .request(RequestBody::DocumentOpen(wire::DocumentOpenRequest {
             workspace_id: client.workspace_id().clone(),
-            path: client_api::WorkspaceRelativePath::parse(path).unwrap(),
+            path: wire::WorkspaceRelativePath::parse(path).unwrap(),
         }))
         .unwrap()
     {

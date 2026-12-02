@@ -14,13 +14,13 @@ use std::{
     time::Duration,
 };
 
-use client_api::*;
-use document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
 use remote::*;
 use runtime::{
     BackendService, BackendState, WorkspaceEntry, WorkspaceFileBackend, WorkspaceRegistration,
 };
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
+use types::document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
+use wire::*;
 
 /// ファイル読み書きを伴わない workspace。dirty document は FS に触れないのでこれで足りる。
 pub struct EmptyFiles;

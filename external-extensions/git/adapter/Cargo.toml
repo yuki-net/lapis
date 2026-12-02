@@ -6,8 +6,7 @@ description.workspace = true
 license.workspace = true
 
 [dependencies]
-app-identity = { path = "../../../protocol/types/app-identity" }
-editor-core = { path = "../../../protocol/types/editor-core" }
+types = { path = "../../../protocol/types" }
 git = { package = "git-contract", path = "../contract" }
 notify = "8.2.0"
 serde.workspace = true

@@ -1,14 +1,14 @@
 use super::*;
 use crate::WorktreeEnvironments;
-use editor_core::{ConversationId, ProjectId, TaskId, WorkspaceId};
 use serde::{Deserialize, Serialize};
 use std::{
     path::{Path, PathBuf},
     sync::Arc,
 };
-use terminal::TerminalSnapshot;
 use terminal_state::RestoredTerminal;
-use workspace::WorkspaceError;
+use types::editor_core::{ConversationId, ProjectId, TaskId, WorkspaceId};
+use types::terminal::TerminalSnapshot;
+use types::workspace::WorkspaceError;
 
 fn new_conversation_id() -> Result<ConversationId, WorkspaceError> {
     let mut bytes = [0_u8; 16];
@@ -774,8 +774,8 @@ impl ConversationSession {
                             || source.terminals.iter().any(|terminal| {
                                 !matches!(
                                     terminal.status,
-                                    terminal::TerminalStatus::Exited
-                                        | terminal::TerminalStatus::Failed
+                                    types::terminal::TerminalStatus::Exited
+                                        | types::terminal::TerminalStatus::Failed
                                 )
                             }))
                 })

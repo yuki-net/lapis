@@ -7,13 +7,13 @@
 
 use std::path::Path;
 
-use client_api::{
+use futures_channel::oneshot;
+use types::editor_core::DocumentId;
+use types::workbench::ConversationViewState;
+use wire::{
     RequestBody, ResponseBody, WorkspaceCloseRequest, WorkspaceConnectRequest,
     WorkspaceId as ApiWorkspaceId,
 };
-use editor_core::DocumentId;
-use futures_channel::oneshot;
-use workbench::ConversationViewState;
 
 /// 送信待ちのCommand。
 /// Workbench保存のCommandだけが大きいが、送信待ちは短命なのでBox化はしない。
@@ -49,7 +49,7 @@ pub(crate) enum Command {
     RetryWorkbenchLocal,
     /// 自分のタブ構成とアクティブ文書を Workspace の view state として共有する。
     PublishView {
-        view: workbench::WorkspaceView,
+        view: types::workbench::WorkspaceView,
     },
     /// `workspace.view.subscribe` を取り直して共有状態を再同期する。
     ResyncView,
@@ -91,14 +91,14 @@ pub(crate) fn terminal_relative_cwd(path: &Path) -> Result<String, String> {
     if relative.as_os_str().is_empty() {
         return Ok(".".into());
     }
-    client_api::WorkspaceRelativePath::from_path(relative)
+    wire::WorkspaceRelativePath::from_path(relative)
         .map(|path| path.as_str().to_owned())
         .map_err(|_| "Terminal の作業パスが不正です".into())
 }
 
 /// Host の同名・巨大・範囲外 session を描画器へ渡さない。
 pub(crate) fn validate_terminal_sessions(
-    sessions: &[terminal::TerminalSnapshot],
+    sessions: &[types::terminal::TerminalSnapshot],
 ) -> Result<(), String> {
     let mut ids = std::collections::BTreeSet::new();
     if sessions.len() > 64
@@ -112,7 +112,7 @@ pub(crate) fn validate_terminal_sessions(
                 || session.screen.size.rows > 256
                 || !ids.insert(id)
                 || !(session.cwd.as_os_str().is_empty()
-                    || client_api::WorkspaceRelativePath::from_path(&session.cwd).is_ok())
+                    || wire::WorkspaceRelativePath::from_path(&session.cwd).is_ok())
         })
     {
         return Err("Terminal session 一覧が不正です".into());
@@ -179,7 +179,7 @@ mod tests {
     use super::*;
     use crate::web_cache::{CachedWorkspace, WorkspaceCache};
     use crate::web_replica::Replica;
-    use editor_core::WorkspaceId;
+    use types::editor_core::WorkspaceId;
 
     #[test]
     fn terminal_paths_stay_in_web_workspace() {
@@ -192,7 +192,7 @@ mod tests {
 
     #[test]
     fn terminal_session_listing_rejects_duplicates_and_unsafe_metadata() {
-        use terminal::{
+        use types::terminal::{
             TerminalId, TerminalScreen, TerminalSize, TerminalSnapshot, TerminalStatus,
         };
         let valid = TerminalSnapshot {
@@ -235,7 +235,7 @@ mod tests {
             Command::Close { local: document() },
             Command::RetryWorkbenchLocal,
             Command::PublishView {
-                view: workbench::WorkspaceView {
+                view: types::workbench::WorkspaceView {
                     open_documents: Vec::new(),
                     active_path: None,
                     active_document_id: None,

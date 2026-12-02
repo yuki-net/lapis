@@ -14,20 +14,20 @@ use desktop_client::{
     ConversationRecord, ConversationRepository, ConversationState, WorkspaceDialog,
     WorkspaceStateRepository, WorkspaceViewState,
 };
-use document::{
+use types::document::{
     Document, DocumentCache, DocumentConnection, DocumentError, FileData, FileFingerprint, Revision,
 };
-use editor_core::{ConversationId, DocumentId, WorkspaceId};
-use settings::{SettingsDocument, SettingsError, SettingsRepository, SettingsScope};
-use terminal::{TerminalBackend, TerminalError, TerminalEvent, TerminalId};
-use workspace::{
+use types::editor_core::{ConversationId, DocumentId, WorkspaceId};
+use types::settings::{SettingsDocument, SettingsError, SettingsRepository, SettingsScope};
+use types::terminal::{TerminalBackend, TerminalError, TerminalEvent, TerminalId};
+use types::workspace::{
     FileEntry, FileEntryKind, SearchError, SearchHit, WorkspaceError, WorkspaceRepository,
     WorkspaceSearchBackend,
 };
 
 /// プロトタイプ Workspace のルート。表示名は Web の定義から取る。
 pub(super) fn workspace_root() -> PathBuf {
-    Path::new("/").join(app_identity::WEB.display_name)
+    Path::new("/").join(types::app_identity::WEB.display_name)
 }
 const UNAVAILABLE: &str = "Webではこの機能に接続していません";
 const POISONED: &str = "プロトタイプの状態へのアクセスに失敗しました";
@@ -55,7 +55,7 @@ impl PrototypeBackend {
                 "README.md",
                 format!(
                     "# {}\n\nDesktopと同じRust/GPUIの画面をブラウザーで動かしています。\n\n## 試せること\n\n- テキスト編集、選択、Undo/Redo\n- ファイルツリーから文書を開く、タブ切替\n- Ctrl+Shift+K: コマンドパレット\n- Ctrl+F: エディター内検索\n- Ctrl+J: 下部パネルの切替\n- Markdownプレビューとテーマ変更\n- パネルとウィンドウのリサイズ\n\n## 範囲\n\nファイルと設定はメモリー上だけにあります。ページを再読み込みすると元に戻ります。\nTerminal、Git、外部runnerはまだ接続していません。\n",
-                    app_identity::WEB.display_name,
+                    types::app_identity::WEB.display_name,
                 ),
             ),
             (
@@ -421,7 +421,11 @@ impl TerminalBackend for PrototypeBackend {
     fn start(&self, _: &Path, _: u16, _: u16) -> Result<TerminalId, TerminalError> {
         Err(TerminalError::new(UNAVAILABLE))
     }
-    fn input(&self, _: &TerminalId, _: &terminal::TerminalInput) -> Result<(), TerminalError> {
+    fn input(
+        &self,
+        _: &TerminalId,
+        _: &types::terminal::TerminalInput,
+    ) -> Result<(), TerminalError> {
         Err(TerminalError::new(UNAVAILABLE))
     }
     fn resize(&self, _: &TerminalId, _: u16, _: u16) -> Result<(), TerminalError> {
@@ -438,7 +442,7 @@ impl TerminalBackend for PrototypeBackend {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use document::ExternalChange;
+    use types::document::ExternalChange;
 
     #[test]
     fn sample_files_are_listed_and_searchable() {

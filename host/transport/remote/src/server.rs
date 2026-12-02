@@ -18,21 +18,18 @@ use axum::{
     routing::any,
 };
 use axum_server::{Handle, tls_rustls::RustlsConfig};
-use client_api::{
-    ErrorCode, EventEnvelope, INTERNAL, PROTOCOL_ERROR, ProtocolError, ResponseBody,
-    ResponseEnvelope, UNAUTHORIZED,
-};
 use tokio::time::{Instant as TokioInstant, timeout};
+use wire::{
+    ClientMessage, ErrorCode, EventEnvelope, INTERNAL, PROTOCOL_ERROR, ProtocolError,
+    REMOTE_WEBSOCKET_PATH, REMOTE_WEBSOCKET_PROTOCOL, ResponseBody, ResponseEnvelope,
+    ServerMessage, UNAUTHORIZED,
+};
 
 use crate::{
-    RemoteEventReceiver, RemoteLimits, RemoteRequestHandler, Tls13ServerConfig,
+    RemoteEventReceiver, RemoteLimits, RemoteRequestHandler, Tls13ServerConfig, protocol_error,
     rate_limit::AuthenticationAttemptLimiter,
     session::{ConnectionSession, SharedRemoteAuth},
     socket::RemoteSocket,
-    wire::{
-        ClientMessage, REMOTE_WEBSOCKET_PATH, REMOTE_WEBSOCKET_PROTOCOL, ServerMessage,
-        protocol_error,
-    },
 };
 
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(10);
@@ -598,7 +595,7 @@ impl Drop for ConnectionGuard {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use client_api::CapabilitySet;
+    use wire::CapabilitySet;
 
     use crate::{
         AuthConfig, AuthPolicy, CredentialLifetime, PairingLifetime, RemoteAuth,
@@ -611,7 +608,7 @@ mod tests {
         fn handle(
             &self,
             _session: crate::SessionGrant,
-            _request: client_api::RequestEnvelope,
+            _request: wire::RequestEnvelope,
         ) -> RemoteResponseFuture<'_> {
             Box::pin(async { panic!("disabled server must not dispatch requests") })
         }

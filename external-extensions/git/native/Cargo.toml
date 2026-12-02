@@ -12,7 +12,7 @@ name = "git_extension_native"
 crate-type = ["cdylib"]
 
 [dependencies]
-editor-core = { path = "../../../protocol/types/editor-core" }
+types = { path = "../../../protocol/types" }
 extension-native-api = { path = "../../../protocol/extension-api/native" }
 git = { package = "git-contract", path = "../contract" }
 local-git = { path = "../adapter" }

@@ -1,6 +1,6 @@
 use std::{error::Error, fmt, fs, io::ErrorKind, path::PathBuf};
 
-use client_api::WorkspaceRelativePath;
+use wire::WorkspaceRelativePath;
 
 #[derive(Clone, Debug)]
 pub struct WorkspacePathResolver {

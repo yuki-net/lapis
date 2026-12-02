@@ -128,7 +128,7 @@ delta として受け取る。Desktop と Web の両方が購読する。
   `null` にし、Workspace 相対 path だけでタブ構成とアクティブ文書を伝える。適用側は
   ID が無ければ path で文書を解決する。
 - 購読は Session 単位で受けるが、event は同じ Workspace に接続している全 Session へ
-  同じ連番で配る。`protocol/wire-client` は event 連番の欠落を切断として扱うため、
+  同じ連番で配る。`workbench/client-core` は event 連番の欠落を切断として扱うため、
   Session ごとに配信自体を絞ると未購読 Session がずれを検出して切断される。
 - 内容は読取り権限で絞る。`workspace.sync` を持たない Session へは `view` を `null` に
   した `workspace.view_changed` を届け、文書 path とカーソル位置を渡さない。絞り込みは
@@ -189,7 +189,7 @@ Terminal とワークスペース検索は対象外で、Host 内部の実装の
 
 Host は git を実行せず、Git の型・状態・UI を知らない。Git は切り離し可能な native 拡張
 （id `lapis.git`）が所有し、本体との境界は汎用の `host.extensions.dispatch` と
-`extension.event` だけとする。`protocol/wire/client-api` に `git.*` の操作・DTO・event は無い。
+`extension.event` だけとする。`protocol/wire` に `git.*` の操作・DTO・event は無い。
 
 ### 要求（Client → Git 拡張）
 
@@ -272,7 +272,7 @@ Terminal はオプションの拡張ではなく、Host に組み込まれたバ
 
 Terminal のセッション操作は専用の `terminal` request（`TerminalRequest` / `TerminalResponse`）で Host へ送る。PTY と画面差分は Host の Terminal サービスが所有し、Client は snapshot と差分を受け取る。Desktop は in-process のサービス、Web は認証済み接続の wire を使う。
 
-接続断はセッションの終了を意味しない。再接続時は `terminal.list` と `terminal.attach` で復帰し、タブの明示的な終了では `terminal.terminate` を送る。詳細な操作と DTO は `protocol/types/terminal` を参照する。
+接続断はセッションの終了を意味しない。再接続時は `terminal.list` と `terminal.attach` で復帰し、タブの明示的な終了では `terminal.terminate` を送る。詳細な操作と DTO は `protocol/types` を参照する。
 
 ## Document の編集権
 

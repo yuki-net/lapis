@@ -10,12 +10,12 @@ use desktop_client::{
     ConversationRepository, ConversationSession, EditorSession, SettingsSession, WorkspaceDialog,
     WorkspaceRepository, WorkspaceSearchSession, WorkspaceStateRepository,
 };
-use document::DocumentConnection;
-use settings::SettingsRepository;
-use terminal::TerminalBackend;
 use terminal_state::TerminalSession;
+use types::document::DocumentConnection;
+use types::settings::SettingsRepository;
+use types::terminal::TerminalBackend;
+use types::workspace::WorkspaceSearchBackend;
 use wasm_bindgen::prelude::*;
-use workspace::WorkspaceSearchBackend;
 
 use desktop_ui::{DesktopServices, InitialView};
 
@@ -29,13 +29,18 @@ thread_local! {
 struct WebGitHost;
 
 impl git_state::GitHost for WebGitHost {
-    fn dispatch(&self, _: &editor_core::WorkspaceId, _: &str, _: String) -> Result<String, String> {
+    fn dispatch(
+        &self,
+        _: &types::editor_core::WorkspaceId,
+        _: &str,
+        _: String,
+    ) -> Result<String, String> {
         Err("Webではこの機能に接続していません".to_owned())
     }
 
     fn subscribe(
         &self,
-        _: &editor_core::WorkspaceId,
+        _: &types::editor_core::WorkspaceId,
     ) -> Result<Box<dyn git_state::GitEventStream>, String> {
         Err("Webではこの機能に接続していません".to_owned())
     }

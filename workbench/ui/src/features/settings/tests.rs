@@ -1,13 +1,13 @@
 use super::*;
 use crate::features::settings_coordinator::SettingsCoordinator;
 use desktop_client::{HostDevice, WebAccessControl};
-use extension_ui_contract::ThemeId;
 use gpui::px;
-use settings::{
-    SettingValue, SettingsDocument, SettingsError, SettingsRepository, SettingsScope, SyntaxTheme,
-};
 use std::path::PathBuf;
 use std::sync::Arc;
+use types::extension_ui::ThemeId;
+use types::settings::{
+    SettingValue, SettingsDocument, SettingsError, SettingsRepository, SettingsScope, SyntaxTheme,
+};
 use ui_kit::theme;
 
 struct MemorySettings;
@@ -29,9 +29,9 @@ fn extension_locale_is_selectable_and_falls_back_when_disconnected(cx: &mut gpui
         });
     cx.update(|cx| {
         feature.update(cx, |feature, cx| {
-            let definition = settings::catalog()
+            let definition = types::settings::catalog()
                 .settings_of("language.locale")
-                .find(|definition| definition.key == settings::UI_LOCALE)
+                .find(|definition| definition.key == types::settings::UI_LOCALE)
                 .unwrap();
             assert!(
                 feature
@@ -39,7 +39,7 @@ fn extension_locale_is_selectable_and_falls_back_when_disconnected(cx: &mut gpui
                     .iter()
                     .any(|(value, _)| value.as_text() == Some("fr-FR"))
             );
-            feature.choose(settings::UI_LOCALE, SettingValue::text("fr-FR"), cx);
+            feature.choose(types::settings::UI_LOCALE, SettingValue::text("fr-FR"), cx);
         });
     });
     wait_for_settings(cx);
@@ -377,14 +377,14 @@ fn search_filters_settings_and_restores_them_when_cleared(cx: &mut gpui::TestApp
     cx.update(|cx| {
         let feature = feature.read(cx);
         assert_eq!(feature.visible_pages(), vec!["terminal.font"]);
-        let catalog = settings::catalog();
+        let catalog = types::settings::catalog();
         let size = catalog
             .settings_of("terminal.font")
-            .find(|field| field.key == settings::TERMINAL_FONT_SIZE)
+            .find(|field| field.key == types::settings::TERMINAL_FONT_SIZE)
             .unwrap();
         let family = catalog
             .settings_of("terminal.font")
-            .find(|field| field.key == settings::TERMINAL_FONT_FAMILY)
+            .find(|field| field.key == types::settings::TERMINAL_FONT_FAMILY)
             .unwrap();
         assert!(feature.field_matches_search(size));
         assert!(!feature.field_matches_search(family));
@@ -416,7 +416,7 @@ fn custom_choice_opens_and_saves_a_value(cx: &mut gpui::TestAppContext) {
     let (feature, visual) = cx.add_window_view(|_, cx| SettingsFeature::new(cx));
     let expected = visual.update(|_, cx| {
         feature.update(cx, |feature, cx| {
-            let definition = settings::catalog()
+            let definition = types::settings::catalog()
                 .settings_of("appearance.theme")
                 .next()
                 .unwrap();
@@ -442,7 +442,7 @@ fn custom_choice_opens_and_saves_a_value(cx: &mut gpui::TestAppContext) {
     wait_for_settings(cx);
     cx.update(|cx| {
         assert_eq!(
-            feature.read(cx).values.value(settings::UI_THEME),
+            feature.read(cx).values.value(types::settings::UI_THEME),
             Some(&expected)
         )
     });
@@ -551,11 +551,15 @@ fn changes_from_different_windows_keep_the_other_theme_selection(cx: &mut gpui::
     cx.run_until_parked();
     cx.update(|cx| {
         first.update(cx, |feature, cx| {
-            feature.choose(settings::UI_THEME, SettingValue::text("lapis.white"), cx)
+            feature.choose(
+                types::settings::UI_THEME,
+                SettingValue::text("lapis.white"),
+                cx,
+            )
         });
         second.update(cx, |feature, cx| {
             feature.choose(
-                settings::UI_SYNTAX_THEME,
+                types::settings::UI_SYNTAX_THEME,
                 SettingValue::text(SyntaxTheme::Zed.as_id()),
                 cx,
             )
@@ -579,17 +583,21 @@ fn two_features_observe_shared_theme_syntax_and_locale(cx: &mut gpui::TestAppCon
     cx.run_until_parked();
     cx.update(|cx| {
         first.update(cx, |feature, cx| {
-            feature.choose(settings::UI_THEME, SettingValue::text("lapis.white"), cx)
+            feature.choose(
+                types::settings::UI_THEME,
+                SettingValue::text("lapis.white"),
+                cx,
+            )
         });
         second.update(cx, |feature, cx| {
             feature.choose(
-                settings::UI_SYNTAX_THEME,
+                types::settings::UI_SYNTAX_THEME,
                 SettingValue::text(SyntaxTheme::Zed.as_id()),
                 cx,
             )
         });
         first.update(cx, |feature, cx| {
-            feature.choose(settings::UI_LOCALE, SettingValue::text("ja-JP"), cx)
+            feature.choose(types::settings::UI_LOCALE, SettingValue::text("ja-JP"), cx)
         });
     });
     wait_for_settings(cx);
@@ -628,20 +636,24 @@ fn default_terminal_profile_options_come_from_the_published_catalog(cx: &mut gpu
         // Terminal は Host の profile 一覧を設定の供給元として公開する。
         let catalog = crate::features::terminal::register_settings_source(cx);
         crate::features::terminal::publish_test_profile_catalog(
-            &terminal::TerminalProfiles::new(
+            &types::terminal::TerminalProfiles::new(
                 vec![
-                    terminal::TerminalProfile::new("powershell", "PowerShell", "powershell.exe"),
-                    terminal::TerminalProfile::new("cmd", "Command Prompt", "cmd.exe"),
+                    types::terminal::TerminalProfile::new(
+                        "powershell",
+                        "PowerShell",
+                        "powershell.exe",
+                    ),
+                    types::terminal::TerminalProfile::new("cmd", "Command Prompt", "cmd.exe"),
                 ],
-                Some(terminal::TerminalProfileId::new("powershell")),
+                Some(types::terminal::TerminalProfileId::new("powershell")),
             ),
             &catalog,
             cx,
         );
     });
     let feature = cx.update(|cx| cx.new(SettingsFeature::new));
-    let definition = settings::catalog()
-        .definition(settings::TERMINAL_DEFAULT_PROFILE)
+    let definition = types::settings::catalog()
+        .definition(types::settings::TERMINAL_DEFAULT_PROFILE)
         .expect("定義がある");
     feature.update(cx, |feature, cx| {
         let options = feature.options(definition, cx);
@@ -749,7 +761,7 @@ fn web_invitation_uses_the_configured_page_url(cx: &mut gpui::TestAppContext) {
     // 保存したページ URL があればそちらが使われる。
     feature.update(cx, |feature, cx| {
         feature.choose(
-            settings::WEB_PAGE_URL,
+            types::settings::WEB_PAGE_URL,
             SettingValue::text("http://100.64.1.23:4747/"),
             cx,
         );
@@ -856,20 +868,20 @@ fn update_settings_render_from_the_catalog_and_save_the_location(cx: &mut gpui::
         assert_eq!(
             keys,
             vec![
-                settings::UPDATE_MODE,
-                settings::UPDATE_SOURCE,
-                settings::UPDATE_SOURCE_LOCATION
+                types::settings::UPDATE_MODE,
+                types::settings::UPDATE_SOURCE,
+                types::settings::UPDATE_SOURCE_LOCATION
             ]
         );
         // 候補を持つ項目は定義の候補から、持たない項目は入力を出す。
-        let location = settings::catalog()
-            .definition(settings::UPDATE_SOURCE_LOCATION)
+        let location = types::settings::catalog()
+            .definition(types::settings::UPDATE_SOURCE_LOCATION)
             .expect("定義がある");
         assert!(feature.options(location, cx).is_empty());
-        assert_eq!(location.value_kind, settings::ValueKind::Text);
+        assert_eq!(location.value_kind, types::settings::ValueKind::Text);
         assert_eq!(
             feature.values.update_mode(),
-            settings::UpdateMode::Auto,
+            types::settings::UpdateMode::Auto,
             "既定は自動"
         );
     });
@@ -888,12 +900,16 @@ fn changing_the_update_source_clears_the_previous_location(cx: &mut gpui::TestAp
 
     // まず Local と場所を保存し、保存が反映されるまで待つ。
     feature.update(cx, |feature, cx| {
-        feature.choose(settings::UPDATE_SOURCE, SettingValue::text("local"), cx);
+        feature.choose(
+            types::settings::UPDATE_SOURCE,
+            SettingValue::text("local"),
+            cx,
+        );
     });
     wait_for_settings(cx);
     feature.update(cx, |feature, cx| {
         feature.choose(
-            settings::UPDATE_SOURCE_LOCATION,
+            types::settings::UPDATE_SOURCE_LOCATION,
             SettingValue::text("C:/releases"),
             cx,
         );
@@ -901,7 +917,7 @@ fn changing_the_update_source_clears_the_previous_location(cx: &mut gpui::TestAp
     wait_for_settings(cx);
     cx.update(|cx| {
         let values = &feature.read(cx).values;
-        assert_eq!(values.update_source(), settings::UpdateSource::Local);
+        assert_eq!(values.update_source(), types::settings::UpdateSource::Local);
         assert_eq!(
             values.update_source_location().as_deref(),
             Some("C:/releases")
@@ -910,7 +926,11 @@ fn changing_the_update_source_clears_the_previous_location(cx: &mut gpui::TestAp
 
     // 同じ Local を選び直しても場所は消さない。
     feature.update(cx, |feature, cx| {
-        feature.choose(settings::UPDATE_SOURCE, SettingValue::text("local"), cx);
+        feature.choose(
+            types::settings::UPDATE_SOURCE,
+            SettingValue::text("local"),
+            cx,
+        );
     });
     wait_for_settings(cx);
     cx.update(|cx| {
@@ -923,12 +943,19 @@ fn changing_the_update_source_clears_the_previous_location(cx: &mut gpui::TestAp
 
     // Server へ変えたら場所を消し、再入力を促す。
     feature.update(cx, |feature, cx| {
-        feature.choose(settings::UPDATE_SOURCE, SettingValue::text("server"), cx);
+        feature.choose(
+            types::settings::UPDATE_SOURCE,
+            SettingValue::text("server"),
+            cx,
+        );
     });
     wait_for_settings(cx);
     cx.update(|cx| {
         let values = &feature.read(cx).values;
-        assert_eq!(values.update_source(), settings::UpdateSource::Server);
+        assert_eq!(
+            values.update_source(),
+            types::settings::UpdateSource::Server
+        );
         assert_eq!(values.update_source_location(), None);
     });
 }
@@ -939,7 +966,7 @@ fn connection_page_shows_the_default_page_url(cx: &mut gpui::TestAppContext) {
     let feature = web_feature(cx, Some("workspace-1".to_owned()));
     cx.update(|cx| {
         feature.update(cx, |feature, cx| {
-            feature.select_page(settings::catalog::CONNECTION_WEB_PAGE, cx);
+            feature.select_page(types::settings::catalog::CONNECTION_WEB_PAGE, cx);
         });
         assert!(feature.read(cx).web_access().is_some());
         assert_eq!(feature.read(cx).web_page_url(), "http://localhost:4747/");
@@ -952,7 +979,7 @@ fn connection_page_uses_the_saved_page_url(cx: &mut gpui::TestAppContext) {
     let feature = web_feature(cx, None);
     feature.update(cx, |feature, cx| {
         feature.choose(
-            settings::WEB_PAGE_URL,
+            types::settings::WEB_PAGE_URL,
             SettingValue::text("http://100.64.1.23:4747/"),
             cx,
         );
@@ -960,7 +987,7 @@ fn connection_page_uses_the_saved_page_url(cx: &mut gpui::TestAppContext) {
     wait_for_settings(cx);
     cx.update(|cx| {
         feature.update(cx, |feature, cx| {
-            feature.select_page(settings::catalog::CONNECTION_WEB_PAGE, cx);
+            feature.select_page(types::settings::catalog::CONNECTION_WEB_PAGE, cx);
         });
         assert_eq!(feature.read(cx).web_page_url(), "http://100.64.1.23:4747/");
     });
@@ -973,7 +1000,7 @@ fn connection_page_shows_the_connected_workspace_id(cx: &mut gpui::TestAppContex
     cx.update(|cx| {
         feature.update(cx, |feature, cx| {
             feature.set_workspace(None, Some("workspace-9".to_owned()), cx);
-            feature.select_page(settings::catalog::CONNECTION_WEB_PAGE, cx);
+            feature.select_page(types::settings::catalog::CONNECTION_WEB_PAGE, cx);
         });
         assert_eq!(
             feature
@@ -995,8 +1022,8 @@ fn connection_page_is_hidden_without_a_web_source(cx: &mut gpui::TestAppContext)
         SettingsCoordinator::init(settings, cx);
         cx.new(SettingsFeature::new)
     });
-    let page = settings::catalog()
-        .page(settings::catalog::CONNECTION_WEB_PAGE)
+    let page = types::settings::catalog()
+        .page(types::settings::catalog::CONNECTION_WEB_PAGE)
         .expect("接続ページの定義がある");
     cx.update(|cx| {
         assert!(!feature.read(cx).page_available(page));
@@ -1017,8 +1044,8 @@ fn connection_page_is_hidden_when_the_source_returns_none(cx: &mut gpui::TestApp
         let source: crate::app::WebAccessSource = Arc::new(|| None);
         cx.new(|cx| SettingsFeature::with_web_access(cx, Some(source), None))
     });
-    let page = settings::catalog()
-        .page(settings::catalog::CONNECTION_WEB_PAGE)
+    let page = types::settings::catalog()
+        .page(types::settings::catalog::CONNECTION_WEB_PAGE)
         .expect("接続ページの定義がある");
     cx.update(|cx| {
         assert!(feature.read(cx).web_access().is_none());
@@ -1041,7 +1068,7 @@ fn connection_page_buttons_copy_and_open_the_page_url(cx: &mut gpui::TestAppCont
         SettingsFeature::with_web_access(cx, Some(source), None)
     });
     feature.update(visual, |feature, cx| {
-        feature.select_page(settings::catalog::CONNECTION_WEB_PAGE, cx)
+        feature.select_page(types::settings::catalog::CONNECTION_WEB_PAGE, cx)
     });
     visual.update(|window, cx| {
         window.refresh();

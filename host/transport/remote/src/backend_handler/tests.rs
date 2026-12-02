@@ -1,14 +1,14 @@
 use std::{path::Path, sync::Arc};
 
-use client_api::CapabilityId;
-use client_api::{
+use runtime::{BackendState, WorkspaceEntry, WorkspaceFileBackend, WorkspaceRegistration};
+use types::document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
+use wire::CapabilityId;
+use wire::{
     CapabilitySet, DocumentCreateRequest, DocumentEncoding, EventBody, RequestBody, RequestId,
     ResponseBody, SessionId, SnapshotReason, SnapshotRequest, WorkspaceConnectRequest,
     WorkspaceDocumentView, WorkspaceId, WorkspaceRelativePath, WorkspaceView,
     WorkspaceViewSubscribeRequest, WorkspaceViewUpdateRequest,
 };
-use document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
-use runtime::{BackendState, WorkspaceEntry, WorkspaceFileBackend, WorkspaceRegistration};
 
 use super::*;
 
@@ -34,8 +34,8 @@ impl DocumentRepository for EmptyFiles {
 }
 
 impl WorkspaceFileBackend for EmptyFiles {
-    fn create_directory(&self, _: &std::path::Path) -> Result<(), document::DocumentError> {
-        Err(document::DocumentError::io("Unsupported"))
+    fn create_directory(&self, _: &std::path::Path) -> Result<(), types::document::DocumentError> {
+        Err(types::document::DocumentError::io("Unsupported"))
     }
     fn list_children(&self, _directory: &Path) -> Result<Vec<WorkspaceEntry>, DocumentError> {
         Ok(Vec::new())
@@ -131,15 +131,13 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
     let (sender, mut receiver) = tokio::sync::mpsc::channel(1);
     let workspace_id = WorkspaceId::try_new("workspace").unwrap();
     let event = EventEnvelope {
-        event_sequence: client_api::EventSequence::new(7),
+        event_sequence: wire::EventSequence::new(7),
         body: EventBody::ExtensionEvent {
             workspace_id: workspace_id.clone(),
             extension_id: "resolved.git".into(),
             topic: "git.status_changed".into(),
-            payload: client_api::ExtensionEventPayload::try_new(
-                serde_json::json!({"branch": "secret"}),
-            )
-            .unwrap(),
+            payload: wire::ExtensionEventPayload::try_new(serde_json::json!({"branch": "secret"}))
+                .unwrap(),
         },
     };
     let sink = TokioEventSink {
@@ -165,12 +163,12 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
     };
     assert!(
         sink.try_send(EventEnvelope {
-            event_sequence: client_api::EventSequence::new(8),
+            event_sequence: wire::EventSequence::new(8),
             body: EventBody::ExtensionEvent {
                 workspace_id: workspace_id.clone(),
                 extension_id: "other.git".into(),
                 topic: "git.status_changed".into(),
-                payload: client_api::ExtensionEventPayload::try_new(
+                payload: wire::ExtensionEventPayload::try_new(
                     serde_json::json!({"branch": "secret"}),
                 )
                 .unwrap(),
@@ -192,12 +190,12 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
     };
     assert!(
         sink.try_send(EventEnvelope {
-            event_sequence: client_api::EventSequence::new(11),
+            event_sequence: wire::EventSequence::new(11),
             body: EventBody::ExtensionEvent {
                 workspace_id: workspace_id.clone(),
                 extension_id: "other.git".into(),
                 topic: "git.status_changed".into(),
-                payload: client_api::ExtensionEventPayload::try_new(
+                payload: wire::ExtensionEventPayload::try_new(
                     serde_json::json!({"branch": "secret"}),
                 )
                 .unwrap(),
@@ -219,12 +217,12 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
     };
     assert!(
         sink.try_send(EventEnvelope {
-            event_sequence: client_api::EventSequence::new(9),
+            event_sequence: wire::EventSequence::new(9),
             body: EventBody::ExtensionEvent {
                 workspace_id: workspace_id.clone(),
                 extension_id: "renamed.git".into(),
                 topic: "git.status_changed".into(),
-                payload: client_api::ExtensionEventPayload::try_new(
+                payload: wire::ExtensionEventPayload::try_new(
                     serde_json::json!({"branch": "secret"}),
                 )
                 .unwrap(),
@@ -246,20 +244,16 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
         can_read_view: true,
         git_extensions: Vec::new(),
     };
-    assert!(
-        sink.try_send(EventEnvelope {
-            event_sequence: client_api::EventSequence::new(10),
-            body: EventBody::ExtensionEvent {
-                workspace_id: workspace_id.clone(),
-                extension_id: "dev.notes".into(),
-                topic: "notes.changed".into(),
-                payload: client_api::ExtensionEventPayload::try_new(
-                    serde_json::json!({"count": 1}),
-                )
-                .unwrap(),
-            },
-        })
-    );
+    assert!(sink.try_send(EventEnvelope {
+        event_sequence: wire::EventSequence::new(10),
+        body: EventBody::ExtensionEvent {
+            workspace_id: workspace_id.clone(),
+            extension_id: "dev.notes".into(),
+            topic: "notes.changed".into(),
+            payload:
+                wire::ExtensionEventPayload::try_new(serde_json::json!({"count": 1}),).unwrap(),
+        },
+    }));
     assert!(matches!(
         receiver.try_recv().unwrap().body,
         EventBody::ExtensionEvent { .. }
@@ -271,7 +265,7 @@ fn view_events_are_redacted_without_workspace_sync_capability() {
     let (sender, mut receiver) = tokio::sync::mpsc::channel(2);
     let workspace_id = WorkspaceId::try_new("workspace").unwrap();
     let event = EventEnvelope {
-        event_sequence: client_api::EventSequence::new(8),
+        event_sequence: wire::EventSequence::new(8),
         body: EventBody::WorkspaceViewChanged {
             workspace_id: workspace_id.clone(),
             revision: 3,
@@ -330,16 +324,16 @@ fn view_state_content_reaches_only_sessions_with_workspace_sync() {
         "viewer",
         &workspace_id,
         &[
-            client_api::capability::WORKSPACES_CONNECT,
-            client_api::capability::WORKSPACE_SYNC,
-            client_api::capability::WORKBENCH_WRITE,
+            wire::capability::WORKSPACES_CONNECT,
+            wire::capability::WORKSPACE_SYNC,
+            wire::capability::WORKBENCH_WRITE,
         ],
     );
     // 共有を購読できない Session も接続でき、event の連番は同じものを受け取る。
     let blind = session_grant(
         "blind",
         &workspace_id,
-        &[client_api::capability::WORKSPACES_CONNECT],
+        &[wire::capability::WORKSPACES_CONNECT],
     );
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()

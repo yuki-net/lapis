@@ -7,17 +7,14 @@
 
 use std::time::Duration;
 
-use editor_core::{TaskId, WorkspaceId};
 use git::{GitDiffSnapshot, GitError, GitErrorKind, GitSnapshot, WorktreeSnapshot};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
+use types::editor_core::{TaskId, WorkspaceId};
 
 /// 状態変化を購読するストリーム。実装はアプリの接続が持つ。
 pub trait GitEventStream: Send {
-    fn recv_timeout(
-        &mut self,
-        timeout: Duration,
-    ) -> Result<Option<client_api::EventEnvelope>, String>;
+    fn recv_timeout(&mut self, timeout: Duration) -> Result<Option<wire::EventEnvelope>, String>;
 }
 
 /// Git 拡張を呼ぶための接続。workspace ごとの dispatch と event 購読を提供する。
@@ -269,7 +266,7 @@ impl git::GitSubscription for ExtensionGitSubscription {
             }
             self.watermark = Some(sequence);
             match event.body {
-                client_api::EventBody::ExtensionEvent {
+                wire::EventBody::ExtensionEvent {
                     extension_id,
                     topic,
                     payload,
@@ -288,7 +285,7 @@ impl git::GitSubscription for ExtensionGitSubscription {
                     }
                     _ => {}
                 },
-                client_api::EventBody::SnapshotRequired { .. } => {
+                wire::EventBody::SnapshotRequired { .. } => {
                     return Err(error("Git snapshot required"));
                 }
                 _ => {}
@@ -302,8 +299,8 @@ mod tests {
     use std::collections::VecDeque;
     use std::sync::{Arc, Mutex};
 
-    use client_api::{EventEnvelope, EventSequence, WorkspaceId};
     use git::GitConnection as _;
+    use wire::{EventEnvelope, EventSequence, WorkspaceId};
 
     use super::*;
 
@@ -335,7 +332,7 @@ mod tests {
     impl GitHost for FakeHost {
         fn dispatch(
             &self,
-            _: &editor_core::WorkspaceId,
+            _: &types::editor_core::WorkspaceId,
             operation: &str,
             payload: String,
         ) -> Result<String, String> {
@@ -366,7 +363,7 @@ mod tests {
 
         fn subscribe(
             &self,
-            _: &editor_core::WorkspaceId,
+            _: &types::editor_core::WorkspaceId,
         ) -> Result<Box<dyn GitEventStream>, String> {
             Ok(Box::new(FakeStream {
                 events: std::mem::take(&mut *self.events.lock().unwrap()),
@@ -387,11 +384,11 @@ mod tests {
     fn event(sequence: u64, workspace: &WorkspaceId, topic: &str) -> EventEnvelope {
         EventEnvelope {
             event_sequence: EventSequence::new(sequence),
-            body: client_api::EventBody::ExtensionEvent {
+            body: wire::EventBody::ExtensionEvent {
                 workspace_id: workspace.clone(),
                 extension_id: "lapis.git".into(),
                 topic: topic.into(),
-                payload: client_api::ExtensionEventPayload::try_new(serde_json::json!({
+                payload: wire::ExtensionEventPayload::try_new(serde_json::json!({
                     "repository_id": "root",
                     "status": {
                         "workspace_id": "workspace-1",
@@ -409,7 +406,7 @@ mod tests {
 
     #[test]
     fn operations_send_only_relative_fields_and_parse_results() {
-        let workspace = editor_core::WorkspaceId::new("workspace-1");
+        let workspace = types::editor_core::WorkspaceId::new("workspace-1");
         let host = Arc::new(FakeHost::new(Vec::new()));
         let git = ExtensionGit::new("lapis.git", host.clone());
         assert_eq!(git.repositories(&workspace).unwrap().len(), 1);
@@ -427,7 +424,7 @@ mod tests {
 
     #[test]
     fn worktree_operations_parse_client_snapshots() {
-        let workspace = editor_core::WorkspaceId::new("workspace-1");
+        let workspace = types::editor_core::WorkspaceId::new("workspace-1");
         let host = Arc::new(FakeHost::new(Vec::new()));
         let git = ExtensionGit::new("lapis.git", host.clone());
         let listed = git.worktrees(&workspace).unwrap();
@@ -463,7 +460,7 @@ mod tests {
 
     #[test]
     fn subscription_detects_gaps_and_ignores_stale_events() {
-        let workspace = editor_core::WorkspaceId::new("workspace-1");
+        let workspace = types::editor_core::WorkspaceId::new("workspace-1");
         let api_workspace = WorkspaceId::try_new("workspace-1").unwrap();
         let host = FakeHost::new(vec![
             event(1, &api_workspace, TOPIC_STATUS_CHANGED),

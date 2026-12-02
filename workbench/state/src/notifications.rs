@@ -13,7 +13,7 @@ use futures_util::stream::{Stream, StreamExt};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::SessionViewSync;
 use crate::{SessionViewWatch, WorkbenchWatch, WorkspaceViewState};
-use editor_core::WorkspaceId;
+use types::editor_core::WorkspaceId;
 
 /// 同期元の種類。UI は種類ごとに決まった適用処理を呼ぶ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -250,7 +250,7 @@ impl SessionViewHandle {
 
     /// 接続時に取得した Host の Workbench から UI へ復元するレイアウト。
     /// Desktop は起動時の別経路で復元するため `None`。
-    pub fn restore_view() -> Option<workbench::ConversationViewState> {
+    pub fn restore_view() -> Option<types::workbench::ConversationViewState> {
         #[cfg(target_arch = "wasm32")]
         {
             crate::web_host::restore_view()
@@ -268,11 +268,11 @@ mod tests {
     use futures_util::future::FutureExt;
     use std::time::Duration;
 
-    fn sample_view() -> workbench::WorkspaceView {
-        workbench::WorkspaceView {
+    fn sample_view() -> types::workbench::WorkspaceView {
+        types::workbench::WorkspaceView {
             open_documents: vec![],
             active_path: None,
-            active_document_id: Some(editor_core::DocumentId::new("doc-a")),
+            active_document_id: Some(types::editor_core::DocumentId::new("doc-a")),
         }
     }
 
@@ -304,7 +304,7 @@ mod tests {
             "session view の通知が最初に届きません"
         );
 
-        workbench.publish(2, workbench::ConversationViewState::default());
+        workbench.publish(2, types::workbench::ConversationViewState::default());
         assert_eq!(
             recv_event(&mut notifications),
             Some(SyncEvent::Workbench),

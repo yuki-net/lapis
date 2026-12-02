@@ -10,7 +10,11 @@ type ClosedGroup = (
     Vec<PanelTab>,
 );
 
-type Decision = (DocumentId, DocumentCloseDisposition, document::Revision);
+type Decision = (
+    DocumentId,
+    DocumentCloseDisposition,
+    types::document::Revision,
+);
 
 struct CloseRequest {
     group: Entity<WindowGroup>,

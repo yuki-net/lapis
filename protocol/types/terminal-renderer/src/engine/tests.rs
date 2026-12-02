@@ -53,7 +53,7 @@ fn engine_tracks_alternate_screen_and_answers_terminal_queries() {
 }
 
 use std::time::Duration;
-use terminal::TerminalKeyEvent;
+use types::terminal::TerminalKeyEvent;
 
 struct Capture(mpsc::Sender<Vec<u8>>);
 impl Write for Capture {
@@ -471,7 +471,7 @@ fn screen_survives_scrollback_wrap_and_keeps_row_order_and_colors() {
     for row in &screen.scrollback {
         assert_eq!(
             row.cells[0].foreground,
-            terminal::TerminalColor::Indexed(1),
+            types::terminal::TerminalColor::Indexed(1),
             "scrollback rows must keep their color attributes: {:?}",
             row.plain_text().trim_end()
         );
@@ -607,7 +607,10 @@ fn scrollback_grows_and_delta_appends() {
     );
 }
 
-fn assert_scrollback_roundtrip(old: &[&str], new: &[&str]) -> terminal::TerminalScrollbackDelta {
+fn assert_scrollback_roundtrip(
+    old: &[&str],
+    new: &[&str],
+) -> types::terminal::TerminalScrollbackDelta {
     let size = TerminalSize::new(40, 4);
     let rows = |texts: &[&str]| {
         texts

@@ -6,15 +6,15 @@ use std::{
     time::Duration,
 };
 
-use client_api::{
-    CreateDirectoryRequest, EventBody, ExtensionEventPayload, FORBIDDEN, HostExtensionEventRequest,
-    INVALID_REQUEST, NOT_FOUND, RequestBody, RequestEnvelope, RequestId, ResponseBody, SessionId,
-    WorkspaceConnectRequest, WorkspaceId, WorkspaceRelativePath,
-};
-use document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
 use runtime::{
     BackendEventReceiver, BackendService, BackendSession, BackendState, WorkspaceEntry,
     WorkspaceFileBackend, WorkspaceRegistration,
+};
+use types::document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
+use wire::{
+    CreateDirectoryRequest, EventBody, ExtensionEventPayload, FORBIDDEN, HostExtensionEventRequest,
+    INVALID_REQUEST, NOT_FOUND, RequestBody, RequestEnvelope, RequestId, ResponseBody, SessionId,
+    WorkspaceConnectRequest, WorkspaceId, WorkspaceRelativePath,
 };
 
 /// 監視通知を出せる file backend。create_directory は成功させ、changes は test 側が握る。

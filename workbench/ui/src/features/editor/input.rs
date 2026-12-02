@@ -1,6 +1,6 @@
 //! IMEの置換対象と選択状態を計算する。文書への反映成功後にだけ状態を確定する。
-use document::{Document, DocumentError, DocumentErrorKind};
 use std::ops::Range;
+use types::document::{Document, DocumentError, DocumentErrorKind};
 
 pub(super) enum InputKind {
     Commit,

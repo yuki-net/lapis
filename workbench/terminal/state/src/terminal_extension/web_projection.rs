@@ -1,6 +1,6 @@
 //! Web の Terminal UI に渡す表示状態とイベント。
 
-use terminal::{TerminalEvent, TerminalRevision, TerminalSnapshot, TerminalStatus};
+use types::terminal::{TerminalEvent, TerminalRevision, TerminalSnapshot, TerminalStatus};
 
 /// wire の出力イベントを受け取り、UI へ渡す最新の snapshot とイベントを保持する。
 ///
@@ -152,7 +152,7 @@ impl Projection {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use terminal::{TerminalDelta, TerminalId, TerminalSize};
+    use types::terminal::{TerminalDelta, TerminalId, TerminalSize};
 
     fn snapshot(id: &str) -> TerminalSnapshot {
         TerminalSnapshot::empty(
@@ -164,12 +164,12 @@ mod tests {
     }
 
     fn delta(revision: u64, text: &str) -> TerminalEvent {
-        let mut row = terminal::TerminalRow::empty(8);
+        let mut row = types::terminal::TerminalRow::empty(8);
         row.cells[0].text = text.to_owned();
         TerminalEvent::Delta(TerminalDelta {
             revision,
             size: TerminalSize::new(8, 2),
-            changed_rows: vec![terminal::TerminalRowUpdate { row: 0, value: row }],
+            changed_rows: vec![types::terminal::TerminalRowUpdate { row: 0, value: row }],
             cursor: Default::default(),
             modes: Default::default(),
             scrollback: None,

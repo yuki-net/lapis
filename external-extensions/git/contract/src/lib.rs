@@ -2,8 +2,8 @@
 
 use std::{fmt, path::PathBuf};
 
-use editor_core::TaskId;
 use serde::{Deserialize, Serialize};
+use types::editor_core::TaskId;
 
 mod action;
 mod connection;

@@ -1,6 +1,6 @@
 //! dx（Hot Reload）が読む `Dioxus.toml` のアイコンが解決できることを保証する。
 //!
-//! 表示名の一致は `protocol/types/app-identity` の
+//! 表示名の一致は `protocol/types/src/app_identity.rs` の
 //! `dioxus_manifest_uses_the_desktop_display_name` が正本として検証する。
 //! 同じ assert をここへ置くと、片方だけ直したときに drift する。
 

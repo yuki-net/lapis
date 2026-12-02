@@ -1,7 +1,7 @@
-use editor_core::DocumentId;
-use extension_ui_contract::ViewId;
+use types::editor_core::DocumentId;
+use types::extension_ui::ViewId;
 
-pub use extension_ui_contract::ViewInstanceId;
+pub use types::extension_ui::ViewInstanceId;
 
 /// Panel内のTabの所属を識別する。ZoneやResourceの識別子とは独立する。
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]

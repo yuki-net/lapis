@@ -2,7 +2,7 @@
 
 use std::collections::VecDeque;
 
-use client_api::{DocumentId, EventBody, EventEnvelope, EventSequence, Revision, RevisionConflict};
+use wire::{DocumentId, EventBody, EventEnvelope, EventSequence, Revision, RevisionConflict};
 
 use crate::BackendStateError;
 
@@ -63,7 +63,7 @@ pub(crate) fn require_revision(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use client_api::WorkspaceId;
+    use wire::WorkspaceId;
 
     #[test]
     fn sequence_increments_and_watermark_tracks_last_event() {

@@ -19,12 +19,12 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-use editor_core::WorkspaceId;
-use process::{
+use sysinfo::{Pid, ProcessesToUpdate, System};
+use types::editor_core::WorkspaceId;
+use types::process::{
     ProcessError, ProcessErrorKind, ProcessNode, ProcessOrigin, ProcessOwner, ProcessRegistry,
     ProcessRoot, ProcessRootId, ProcessRootSpec, ProcessSample, ProcessSnapshot, ProcessState,
 };
-use sysinfo::{Pid, ProcessesToUpdate, System};
 
 pub mod pty;
 
@@ -589,13 +589,13 @@ impl LocalProcessRegistry {
             .register(ProcessRootSpec {
                 workspace: None,
                 kind: match origin {
-                    ProcessOrigin::Host => process::ProcessKind::Host,
-                    ProcessOrigin::Desktop => process::ProcessKind::Desktop,
+                    ProcessOrigin::Host => types::process::ProcessKind::Host,
+                    ProcessOrigin::Desktop => types::process::ProcessKind::Desktop,
                 },
                 owner: ProcessOwner::new(
                     match origin {
-                        ProcessOrigin::Host => process::ProcessKind::Host,
-                        ProcessOrigin::Desktop => process::ProcessKind::Desktop,
+                        ProcessOrigin::Host => types::process::ProcessKind::Host,
+                        ProcessOrigin::Desktop => types::process::ProcessKind::Desktop,
                     },
                     None,
                 ),
@@ -1027,8 +1027,8 @@ fn parse_starttime_ticks(stat: &str) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use process::ProcessKind;
     use std::{process::Command, time::Instant};
+    use types::process::ProcessKind;
 
     fn spawn_sleeper() -> std::process::Child {
         #[cfg(windows)]

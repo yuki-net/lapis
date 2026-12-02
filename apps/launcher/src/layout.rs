@@ -506,7 +506,7 @@ pub(crate) fn is_newer(candidate: &str, current: &str) -> bool {
 
 /// 実行する app の file 名。package は Desktop と同梱 Host を含む。
 pub(crate) fn app_executable(root: &Path, version: &str) -> Result<PathBuf> {
-    Ok(app_identity::DESKTOP.executable_path(&version_dir(root, version)?))
+    Ok(types::app_identity::DESKTOP.executable_path(&version_dir(root, version)?))
 }
 
 /// `versions/<version>/` の manifest が pointer の version と一致するか。

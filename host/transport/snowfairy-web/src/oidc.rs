@@ -9,7 +9,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use app_identity::WEB;
 use axum::{
     extract::{Query, State},
     http::{HeaderValue, StatusCode, header},
@@ -17,6 +16,7 @@ use axum::{
 };
 use client_core::pkce::{Pkce, authorization_url};
 use serde::Deserialize;
+use types::app_identity::WEB;
 
 use crate::AppState;
 

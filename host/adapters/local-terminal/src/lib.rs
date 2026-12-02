@@ -23,7 +23,7 @@ use std::{
 };
 
 use futures_channel::mpsc as futures_mpsc;
-use terminal::{
+use types::terminal::{
     TerminalBackend, TerminalDelta, TerminalError, TerminalEvent, TerminalId, TerminalInput,
     TerminalProfile, TerminalProfileId, TerminalProfiles, TerminalSize,
 };
@@ -384,7 +384,7 @@ fn shell_directory(cwd: &Path, program: &str) -> Result<PathBuf, TerminalError> 
 mod tests {
     use super::*;
     use std::time::{Duration, Instant};
-    use terminal::TerminalScreen;
+    use types::terminal::TerminalScreen;
 
     #[test]
     fn default_profiles_are_platform_specific_and_have_a_default() {

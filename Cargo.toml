@@ -7,22 +7,22 @@ members = [
     # glob 展開からは exclude で外す。
     "workbench/terminal/state",
     "workbench/terminal/ui",
-    "protocol/wire-client",
     "apps/web/wasm",
     "host/runtime",
     "host/app",
     "host/adapters/*",
     "host/extensions-entry",
     "host/transport/*",
-    "protocol/types/*",
-    "protocol/wire/*",
+    "protocol/types",
+    "protocol/types/terminal-renderer",
+    "protocol/wire",
     "protocol/extension-api/native",
-    # Dependabot は `members` の glob を末尾1階層しか展開できない。`external-extensions/*/*` の
+    # Dependabot は `members` の glob を末尾1階層しか展開できない。`extensions/*/*` の
     # ように階層の途中に `*` を置くとメンバーが解決されず、Dependabot が生成する
     # Cargo.lock から workspace メンバーが脱落する（`--locked` が失敗する）。
     # 拡張グループごとに列挙し、新しいグループを追加したときはここに足す。
-    # バンドル拡張 Terminal の api crate は #462 で `protocol/types/terminal-session-api` へ
-    # 移したため、ここには載らない（`protocol/types/*` の glob でメンバーになる）。
+    # バンドル拡張 Terminal の api crate は #462 で `protocol/types` の
+    # `terminal_session_api` モジュールへ移したため、ここには載らない。
     "external-extensions/git/adapter",
     "external-extensions/git/contract",
     "external-extensions/git/native",

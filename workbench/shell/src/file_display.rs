@@ -1,7 +1,7 @@
 use std::path::Path;
 
-use language::{LanguageId, LanguageRegistry};
-use workspace::FileEntryKind;
+use types::language::{LanguageId, LanguageRegistry};
+use types::workspace::FileEntryKind;
 
 use ui_kit::components::FileIconId;
 

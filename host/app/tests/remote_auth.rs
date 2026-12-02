@@ -5,8 +5,8 @@
 
 mod common;
 
-use client_api::*;
 use common::{Scope, env, forbidden, grant, handle, hello, owner_capabilities, runtime};
+use wire::*;
 
 /// Workspace 限定の client は host 管理操作を一切使えない。
 #[test]
@@ -30,7 +30,7 @@ fn workspace_client_cannot_use_host_management_requests() {
         ),
         (
             4,
-            RequestBody::HostWorktree(editor_core::TaskId::new("unknown")),
+            RequestBody::HostWorktree(types::editor_core::TaskId::new("unknown")),
         ),
         (
             5,
@@ -302,6 +302,6 @@ fn user_session_lists_and_registers_workspaces_without_host_management() {
         &env,
         &grant,
         4,
-        RequestBody::HostWorktree(editor_core::TaskId::new("untrusted"))
+        RequestBody::HostWorktree(types::editor_core::TaskId::new("untrusted"))
     )));
 }

@@ -2,9 +2,9 @@
 
 use std::path::{Path, PathBuf};
 
-use editor_core::WorkspaceId;
-use settings::{SettingsDocument, SettingsError, SettingsRepository, SettingsScope};
-use workspace::{
+use types::editor_core::WorkspaceId;
+use types::settings::{SettingsDocument, SettingsError, SettingsRepository, SettingsScope};
+use types::workspace::{
     FileEntry, SearchError, SearchHit, WorkspaceError, WorkspaceIdentity, WorkspaceRepository,
     WorkspaceSearchBackend,
 };

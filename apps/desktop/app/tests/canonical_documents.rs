@@ -188,13 +188,13 @@ struct ViewStore(std::sync::Mutex<Option<desktop_client::WorkspaceViewState>>);
 impl desktop_client::WorkspaceStateRepository for ViewStore {
     fn load(
         &self,
-    ) -> Result<Option<desktop_client::WorkspaceViewState>, workspace::WorkspaceError> {
+    ) -> Result<Option<desktop_client::WorkspaceViewState>, types::workspace::WorkspaceError> {
         Ok(self.0.lock().unwrap().clone())
     }
     fn save(
         &self,
         snapshot: &desktop_client::WorkspaceViewState,
-    ) -> Result<(), workspace::WorkspaceError> {
+    ) -> Result<(), types::workspace::WorkspaceError> {
         *self.0.lock().unwrap() = Some(snapshot.clone());
         Ok(())
     }

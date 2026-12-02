@@ -4,7 +4,7 @@
 fn supported_capabilities_include_git_read_and_write() {
     let capabilities = host::supported_capabilities();
     for id in ["workspace.git.read", "workspace.git.write"] {
-        let capability = client_api::CapabilityId::try_new(id).unwrap();
+        let capability = wire::CapabilityId::try_new(id).unwrap();
         assert!(
             capabilities.contains(&capability),
             "{id} が supported_capabilities に含まれる"

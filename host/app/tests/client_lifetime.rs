@@ -1,8 +1,8 @@
-use client_api::*;
 use host::{BackendClient, BackendHost};
 use remote::*;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use wire::*;
 
 /// `subscribe_workspace` が購読用の一時 Client を保持し、Session を切断しないことを確かめる。
 ///

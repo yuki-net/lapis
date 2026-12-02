@@ -1,11 +1,9 @@
-use client_api::{
-    CURRENT_PROTOCOL, ClientId, ClientKind, HelloRequest, ProtocolRange, WorkspaceId,
-};
 use host::BackendClient;
 use std::{
     ffi::OsString,
     path::{Path, PathBuf},
 };
+use wire::{CURRENT_PROTOCOL, ClientId, ClientKind, HelloRequest, ProtocolRange, WorkspaceId};
 type Error = Box<dyn std::error::Error + Send + Sync>;
 
 fn create_oidc_client_id() -> Result<String, Error> {
@@ -82,7 +80,7 @@ impl Startup {
                     let hello = HelloRequest {
                         protocol: ProtocolRange::exact(CURRENT_PROTOCOL),
                         client_id: ClientId::try_new(&client)?,
-                        client_name: app_identity::DESKTOP.hello_client_name().to_owned(),
+                        client_name: types::app_identity::DESKTOP.hello_client_name().to_owned(),
                         client_kind: ClientKind::Desktop,
                         requested_capabilities: host::supported_capabilities(),
                     };

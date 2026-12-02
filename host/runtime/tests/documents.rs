@@ -7,18 +7,18 @@ use std::{
     time::Duration,
 };
 
-use client_api::{
+use runtime::{
+    BackendService, BackendSession, BackendState, FileMetadata, WorkspaceEntry, WorkspaceEntryKind,
+    WorkspaceFileBackend, WorkspaceRegistration,
+};
+use types::document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
+use wire::{
     DocumentClaimRequest, DocumentCloseRequest, DocumentCreateRequest, DocumentEditRequest,
     DocumentEncoding, DocumentExternalChange, DocumentHistoryRequest, DocumentOpenRequest,
     DocumentSaveRequest, DocumentTextEdit, DocumentTransaction, EventBody, FileTreeRequest,
     REVISION_CONFLICT, RequestBody, RequestEnvelope, RequestId, ResponseBody, Revision, SessionId,
     SnapshotReason, SnapshotRequest, WorkspaceCloseRequest, WorkspaceConnectRequest, WorkspaceId,
     WorkspaceRelativePath,
-};
-use document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
-use runtime::{
-    BackendService, BackendSession, BackendState, FileMetadata, WorkspaceEntry, WorkspaceEntryKind,
-    WorkspaceFileBackend, WorkspaceRegistration,
 };
 
 #[derive(Default)]
@@ -57,8 +57,8 @@ impl DocumentRepository for TestFiles {
 }
 
 impl WorkspaceFileBackend for TestFiles {
-    fn create_directory(&self, _: &std::path::Path) -> Result<(), document::DocumentError> {
-        Err(document::DocumentError::io("Unsupported"))
+    fn create_directory(&self, _: &std::path::Path) -> Result<(), types::document::DocumentError> {
+        Err(types::document::DocumentError::io("Unsupported"))
     }
     fn list_children(&self, directory: &Path) -> Result<Vec<WorkspaceEntry>, DocumentError> {
         let mut entries = fs::read_dir(directory)
@@ -732,7 +732,7 @@ fn reconnect_snapshot_requires_document_inspect_to_reattach() {
             &service,
             &session,
             7,
-            RequestBody::DocumentInspect(client_api::DocumentInspectRequest {
+            RequestBody::DocumentInspect(wire::DocumentInspectRequest {
                 document_id: document_id.clone(),
             }),
         ),
@@ -950,7 +950,7 @@ fn fingerprint(path: &Path, bytes: &[u8]) -> Result<FileFingerprint, DocumentErr
 fn workbench_save_finishes_after_client_disconnect_without_blocking_other_requests() {
     use runtime::{WorkbenchPersistence, WorkbenchStoreResult};
     use std::sync::{Mutex, mpsc};
-    use workbench::{ConversationViewState, VersionedViewState};
+    use types::workbench::{ConversationViewState, VersionedViewState};
 
     struct BlockingStore {
         entered: mpsc::SyncSender<()>,
@@ -1006,7 +1006,7 @@ fn workbench_save_finishes_after_client_disconnect_without_blocking_other_reques
             &writer_service,
             &writer_session,
             3,
-            RequestBody::WorkbenchPut(client_api::WorkbenchPutRequest {
+            RequestBody::WorkbenchPut(wire::WorkbenchPutRequest {
                 workspace_id: writer_workspace,
                 expected_revision: 0,
                 view: serde_json::json!({"show_panel_controls": false}),
@@ -1019,7 +1019,7 @@ fn workbench_save_finishes_after_client_disconnect_without_blocking_other_reques
         &service,
         &reader,
         4,
-        RequestBody::WorkbenchGet(client_api::WorkbenchGetRequest {
+        RequestBody::WorkbenchGet(wire::WorkbenchGetRequest {
             workspace_id: workspace_id.clone(),
         }),
     );
@@ -1027,13 +1027,13 @@ fn workbench_save_finishes_after_client_disconnect_without_blocking_other_reques
     release.send(()).unwrap();
     assert!(matches!(
         pending.join().unwrap(),
-        ResponseBody::WorkbenchPut(client_api::WorkbenchPutResponse::Updated(_))
+        ResponseBody::WorkbenchPut(wire::WorkbenchPutResponse::Updated(_))
     ));
     let after = dispatch(
         &service,
         &reader,
         5,
-        RequestBody::WorkbenchGet(client_api::WorkbenchGetRequest { workspace_id }),
+        RequestBody::WorkbenchGet(wire::WorkbenchGetRequest { workspace_id }),
     );
     assert!(
         matches!(after, ResponseBody::WorkbenchGet(snapshot) if snapshot.revision == 1 && snapshot.view["show_panel_controls"] == false)
@@ -1071,7 +1071,7 @@ fn claim_transfers_the_edit_lease_and_keeps_revision_conflict_detection() {
             &service,
             &other,
             4,
-            RequestBody::DocumentInspect(client_api::DocumentInspectRequest {
+            RequestBody::DocumentInspect(wire::DocumentInspectRequest {
                 document_id: document_id.clone(),
             }),
         ),
@@ -1107,7 +1107,7 @@ fn claim_transfers_the_edit_lease_and_keeps_revision_conflict_detection() {
         }),
     );
     assert!(
-        matches!(rejected, ResponseBody::Error(ref error) if error.code.as_str() == client_api::INVALID_REQUEST)
+        matches!(rejected, ResponseBody::Error(ref error) if error.code.as_str() == wire::INVALID_REQUEST)
     );
 
     assert!(matches!(
@@ -1199,7 +1199,7 @@ fn disconnect_releases_document_ownership_for_other_sessions() {
         &service,
         &other,
         4,
-        RequestBody::DocumentInspect(client_api::DocumentInspectRequest {
+        RequestBody::DocumentInspect(wire::DocumentInspectRequest {
             document_id: document_id.clone(),
         }),
     );
@@ -1297,7 +1297,7 @@ fn idle_document_owner_is_released_and_notified() {
         &service,
         &session,
         4,
-        RequestBody::DocumentInspect(client_api::DocumentInspectRequest { document_id }),
+        RequestBody::DocumentInspect(wire::DocumentInspectRequest { document_id }),
     ) else {
         panic!("expected inspected document");
     };
@@ -1314,7 +1314,7 @@ fn transaction(start: u64, end: u64, replacement: &str) -> DocumentTransaction {
 #[test]
 fn failed_workbench_save_does_not_advance_the_host_state() {
     use runtime::{WorkbenchPersistence, WorkbenchStoreResult};
-    use workbench::{ConversationViewState, VersionedViewState};
+    use types::workbench::{ConversationViewState, VersionedViewState};
     struct FailingStore;
     impl WorkbenchPersistence for FailingStore {
         fn load(&self) -> std::io::Result<VersionedViewState> {
@@ -1349,7 +1349,7 @@ fn failed_workbench_save_does_not_advance_the_host_state() {
         session.clone(),
         RequestEnvelope {
             request_id: RequestId::try_new("write-failure").unwrap(),
-            body: RequestBody::WorkbenchPut(client_api::WorkbenchPutRequest {
+            body: RequestBody::WorkbenchPut(wire::WorkbenchPutRequest {
                 workspace_id: workspace.clone(),
                 expected_revision: 0,
                 view: serde_json::json!({"show_panel_controls": false}),
@@ -1362,7 +1362,7 @@ fn failed_workbench_save_does_not_advance_the_host_state() {
         &service,
         &session,
         2,
-        RequestBody::WorkbenchGet(client_api::WorkbenchGetRequest {
+        RequestBody::WorkbenchGet(wire::WorkbenchGetRequest {
             workspace_id: workspace,
         }),
     );

@@ -2,7 +2,7 @@ use crate::{client_adapter::ClientWorker, commands::UiCommand};
 use desktop_client::WorkspaceSearchSession;
 use gpui::Context;
 use std::path::PathBuf;
-use workspace::SearchHit;
+use types::workspace::SearchHit;
 
 pub(crate) struct SearchFeature {
     worker: ClientWorker<WorkspaceSearchSession>,

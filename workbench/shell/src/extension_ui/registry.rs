@@ -3,7 +3,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
-use extension_ui_contract::{
+use types::extension_ui::{
     ActivationCondition, CommandId, ContributedView, FeatureDescriptor, FeatureId, FeatureKind,
     PersistedResource, ToolInstancePolicy, UiContribution, UiSlot, ViewId, ViewInstanceId,
     ViewVisibility, WorkspaceCapabilityId, ZonePosition,
@@ -74,7 +74,7 @@ pub trait ViewLifecycle {
     }
 
     /// 機能が所有する Resource の所有者（Task）。
-    fn resource_owner(&self, _cx: &App) -> Option<editor_core::ConversationId> {
+    fn resource_owner(&self, _cx: &App) -> Option<types::editor_core::ConversationId> {
         None
     }
 }
@@ -119,7 +119,7 @@ pub struct FeatureRegistry {
     workspace_open: bool,
     capabilities: HashSet<WorkspaceCapabilityId>,
     active_commands: HashSet<CommandId>,
-    active_language: Option<language::LanguageId>,
+    active_language: Option<types::language::LanguageId>,
 }
 
 /// 宣言の表示条件を、Client が持つ現在の状態で評価する。
@@ -831,7 +831,7 @@ mod tests {
         assert!(registry.tool_contributions(ZonePosition::Right).is_empty());
     }
 
-    use extension_ui_contract::{IconId, MessageId};
+    use types::extension_ui::{IconId, MessageId};
 
     struct InstanceCounter(usize);
 
@@ -1142,7 +1142,7 @@ mod tests {
                 id: id.into(),
                 content_type: content_type.into(),
                 title: "title".into(),
-                default_zone: extension_ui_contract::ContributedZone::Bottom,
+                default_zone: types::extension_ui::ContributedZone::Bottom,
                 multiple_instances: true,
                 open_command: Some(format!("{owner}.open")),
             };

@@ -1,10 +1,10 @@
 use std::path::PathBuf;
 
-pub use client_api::{
+pub use types::document::Encoding;
+pub use wire::{
     HostExtension, HostExtensionCapabilitiesResponse, HostExtensionCapability,
     HostExtensionSetCapabilityRequest,
 };
-pub use document::Encoding;
 
 mod connection_display;
 mod extension_contributions;
@@ -89,17 +89,17 @@ pub trait WorkspaceDialog: Send + Sync {
 pub trait WorktreeEnvironments: Send + Sync {
     fn open_worktree(
         &self,
-        workspace: &editor_core::WorkspaceId,
-        worktree: &editor_core::TaskId,
+        workspace: &types::editor_core::WorkspaceId,
+        worktree: &types::editor_core::TaskId,
     ) -> Result<PathBuf, String>;
     fn discard_worktree(
         &self,
-        workspace: &editor_core::WorkspaceId,
-        worktree: &editor_core::TaskId,
+        workspace: &types::editor_core::WorkspaceId,
+        worktree: &types::editor_core::TaskId,
     ) -> Result<(), String>;
 }
 
-pub use workspace::WorkspaceRepository;
+pub use types::workspace::WorkspaceRepository;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DocumentAction {
@@ -113,7 +113,7 @@ pub enum DocumentCloseDisposition {
     DiscardChanges,
 }
 
-pub use workbench::{
+pub use types::workbench::{
     ConversationViewState, PanelLayoutViewState, SharedDocumentView, SharedWorkspaceView, TabRef,
     ViewBindingState, ViewScopeState, WorkbenchViewState, WorkspaceView, ZONE_LAYOUT_VERSION,
     ZoneLayoutViewState, ZonePanelViewState, ZoneViewState,
@@ -123,4 +123,4 @@ mod conversation;
 pub use conversation::{
     ConversationRecord, ConversationRepository, ConversationSession, ConversationState,
 };
-pub use project::{Project, SourceRole};
+pub use types::project::{Project, SourceRole};

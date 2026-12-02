@@ -6,7 +6,7 @@ use std::{
     io::{self, Read, Write},
     path::{Path, PathBuf},
 };
-use workbench::{ConversationViewState, VersionedViewState, ViewUpdateError};
+use types::workbench::{ConversationViewState, VersionedViewState, ViewUpdateError};
 
 /// 画面配置と未保存下書きを1つの状態として扱うため、Remoteのmessage上限と同じ16 MiBまで許す。
 const MAX_FILE_BYTES: u64 = 16 * 1024 * 1024;
@@ -222,9 +222,9 @@ mod tests {
         let store = LocalWorkbenchStore::new(path.clone());
         let draft = "x".repeat(3 * 1024 * 1024);
         let view = ConversationViewState {
-            workspace: Some(workbench::SharedWorkspaceView {
-                workspace_id: editor_core::WorkspaceId::new("workspace-1"),
-                open_documents: vec![workbench::SharedDocumentView {
+            workspace: Some(types::workbench::SharedWorkspaceView {
+                workspace_id: types::editor_core::WorkspaceId::new("workspace-1"),
+                open_documents: vec![types::workbench::SharedDocumentView {
                     document_id: None,
                     path: None,
                     cursor_char: 0,
@@ -261,10 +261,13 @@ mod tests {
             panic!("initial save")
         };
         let mut large = ConversationViewState::default();
-        large.workbench.bindings.push(workbench::ViewBindingState {
-            view: "x".repeat(MAX_FILE_BYTES as usize),
-            scope: workbench::ViewScopeState::SharedWorkbench,
-        });
+        large
+            .workbench
+            .bindings
+            .push(types::workbench::ViewBindingState {
+                view: "x".repeat(MAX_FILE_BYTES as usize),
+                scope: types::workbench::ViewScopeState::SharedWorkbench,
+            });
         assert!(store.compare_and_save(saved.revision, large).is_err());
         assert_eq!(store.load().unwrap(), saved);
     }

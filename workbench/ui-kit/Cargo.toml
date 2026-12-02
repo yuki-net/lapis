@@ -6,12 +6,10 @@ description.workspace = true
 license.workspace = true
 
 [dependencies]
+types = { path = "../../protocol/types" }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
-extension-ui-contract = { path = "../../protocol/types/extension-ui" }
-localization = { path = "../../protocol/types/localization" }
 serde.workspace = true
 serde_json.workspace = true
-settings = { path = "../../protocol/types/settings" }
 syntect = { version = "5.3", default-features = false, features = ["default-syntaxes", "regex-fancy"] }
 tracing.workspace = true
 web-time = "1.1"

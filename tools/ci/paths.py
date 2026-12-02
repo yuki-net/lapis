@@ -50,6 +50,8 @@ PATH_RULES = [
     # host/adapters/local-terminal からも参照するため host 面も、wasm でビルド
     # される state/ui があるため web 面も検証する。
     (["workbench/terminal/"], {"rust_core", "host", "desktop", "web"}),
+    # protocol から移した Client 共通の通信実装。Host の remote/web からも参照する。
+    (["workbench/client-core/"], {"rust_core", "host", "desktop", "web"}),
     (["workbench/state/"], {"desktop", "rust_core", "web"}),
     # devtools は debug の desktop-ui 内の module（wasm ではビルドしない）。
     (["workbench/ui/src/devtools/"], {"desktop"}),
@@ -96,9 +98,7 @@ PATH_RULES = [
     (["protocol/extension-api/native/"], {"rust_core", "host", "desktop", "extensions"}),
     (["protocol/extension-api/"], {"rust_core", "host", "desktop", "web", "extensions"}),
     (["protocol/types/"], {"rust_core", "host", "desktop", "web"}),
-    (["protocol/wire/client-api/"], {"rust_core", "host", "desktop", "web"}),
-    (["protocol/wire/dto/"], {"rust_core", "host", "desktop", "web"}),
-    (["protocol/wire-client/"], {"rust_core", "host", "desktop", "web"}),
+    (["protocol/wire/"], {"rust_core", "host", "desktop", "web"}),
     # 移設前の path は削除差分として現れるため、全 route を起こさず元の面へ割り当てる。
     (["contracts/extension-api/native/"], {"rust_core", "host", "desktop"}),
     (["contracts/"], {"rust_core", "host", "desktop", "web"}),

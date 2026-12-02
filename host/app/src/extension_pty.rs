@@ -5,12 +5,14 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use client_api::WorkspaceId;
 use extension_runtime::InvocationContext;
 use extension_runtime::supervisor::HostCallHandler;
-use process::pty::{PtyAttachmentId, PtyOwnerId, PtyService, PtySessionId, PtySize, PtySpawn};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use types::process::pty::{
+    PtyAttachmentId, PtyOwnerId, PtyService, PtySessionId, PtySize, PtySpawn,
+};
+use wire::WorkspaceId;
 
 use crate::extensions::HostExtensions;
 

@@ -1,12 +1,12 @@
 //! Web の拡張管理応答を、要求と接続に結び付けて検証する。
 
-use client_api::ResponseBody;
+use wire::ResponseBody;
 
 pub(crate) fn validate_dispatch_response(
     response: Result<ResponseBody, String>,
     current: bool,
-    request: &client_api::HostExtensionDispatchRequest,
-) -> Result<client_api::HostExtensionDispatchResponse, String> {
+    request: &wire::HostExtensionDispatchRequest,
+) -> Result<wire::HostExtensionDispatchResponse, String> {
     if !current {
         return Err("Host の接続が変更されました".into());
     }
@@ -24,7 +24,7 @@ pub(crate) fn validate_capabilities_response(
     response: Result<ResponseBody, String>,
     current: bool,
     id: &str,
-) -> Result<client_api::HostExtensionCapabilitiesResponse, String> {
+) -> Result<wire::HostExtensionCapabilitiesResponse, String> {
     if !current {
         return Err("Host の接続が変更されました".into());
     }
@@ -37,7 +37,7 @@ pub(crate) fn validate_capabilities_response(
 pub(crate) fn validate_capability_update_response(
     response: Result<ResponseBody, String>,
     current: bool,
-    request: &client_api::HostExtensionSetCapabilityRequest,
+    request: &wire::HostExtensionSetCapabilityRequest,
 ) -> Result<(), String> {
     if !current {
         return Err("Host の接続が変更されました".into());
@@ -78,18 +78,18 @@ pub(crate) fn validate_response(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use client_api::HostExtensionSetEnabledResponse;
+    use wire::HostExtensionSetEnabledResponse;
 
     #[test]
     fn dispatch_response_requires_current_connection_and_matching_request() {
-        let input = client_api::HostExtensionDispatchRequest {
+        let input = wire::HostExtensionDispatchRequest {
             id: "dev.example".into(),
             operation: "inspect".into(),
             payload: "{}".into(),
         };
         let reply = || {
             Ok(ResponseBody::HostExtensionDispatch(
-                client_api::HostExtensionDispatchResponse {
+                wire::HostExtensionDispatchResponse {
                     id: input.id.clone(),
                     operation: input.operation.clone(),
                     result: "ok".into(),
@@ -128,7 +128,7 @@ mod tests {
 
     #[test]
     fn capability_results_are_bound_to_request_and_connection() {
-        let input = client_api::HostExtensionSetCapabilityRequest {
+        let input = wire::HostExtensionSetCapabilityRequest {
             id: "dev.example".into(),
             manifest_digest: "a".repeat(64),
             capability: "process.pty".into(),
@@ -137,7 +137,7 @@ mod tests {
         };
         let reply = || {
             Ok(ResponseBody::HostExtensionSetCapability(
-                client_api::HostExtensionSetCapabilityResponse {
+                wire::HostExtensionSetCapabilityResponse {
                     id: input.id.clone(),
                     manifest_digest: input.manifest_digest.clone(),
                     capability: input.capability.clone(),
@@ -156,7 +156,7 @@ mod tests {
         assert!(validate_capability_update_response(reply(), true, &input).is_ok());
         let list = || {
             Ok(ResponseBody::HostExtensionCapabilities(
-                client_api::HostExtensionCapabilitiesResponse {
+                wire::HostExtensionCapabilitiesResponse {
                     id: input.id.clone(),
                     manifest_digest: input.manifest_digest.clone(),
                     capabilities: vec![],

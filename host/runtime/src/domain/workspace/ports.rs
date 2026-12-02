@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use document::{DocumentError, DocumentRepository};
+use types::document::{DocumentError, DocumentRepository};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WorkspaceEntry {

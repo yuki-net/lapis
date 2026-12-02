@@ -1,7 +1,7 @@
 use crate::time::SystemTime;
 
-use extension_ui_contract::CommandId;
 use gpui::{App, Context as GpuiContext, Render, Subscription, Window, div, prelude::*};
+use types::extension_ui::CommandId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Severity {
@@ -71,7 +71,7 @@ impl Severity {
             Self::Warning => "notification.severity.warning",
             Self::Error => "notification.severity.error",
         };
-        locale.resolve(&localization::MessageId::new(key))
+        locale.resolve(&types::localization::MessageId::new(key))
     }
 }
 
@@ -184,8 +184,8 @@ pub struct Center {
 impl Center {
     pub fn set_locale_packs(
         &mut self,
-        packs: &[localization::LocalePack],
-        locale: &localization::LocaleId,
+        packs: &[types::localization::LocalePack],
+        locale: &types::localization::LocaleId,
         cx: &mut GpuiContext<Self>,
     ) {
         let _ = self.locale.replace_external(packs);
@@ -201,7 +201,11 @@ impl Center {
         }
     }
 
-    pub fn set_locale(&mut self, locale: &localization::LocaleId, cx: &mut GpuiContext<Self>) {
+    pub fn set_locale(
+        &mut self,
+        locale: &types::localization::LocaleId,
+        cx: &mut GpuiContext<Self>,
+    ) {
         self.locale.set_active(locale);
         cx.notify();
     }
@@ -218,7 +222,10 @@ impl Render for Center {
             .collect::<Vec<_>>();
         let execute = self.execute.clone();
         let empty = events.is_empty();
-        let resolve = |key: &str| self.locale.resolve(&localization::MessageId::new(key));
+        let resolve = |key: &str| {
+            self.locale
+                .resolve(&types::localization::MessageId::new(key))
+        };
         let empty_label = resolve("notification.empty");
         let unread = resolve("notification.unread");
         let mark_read = resolve("notification.mark-read");
@@ -498,7 +505,7 @@ mod tests {
     fn notification_labels_exist_in_both_locales_and_time_is_local() {
         let mut locale = crate::localization::Localizer::bundled();
         for locale_id in ["en-US", "ja-JP"] {
-            assert!(locale.set_active(&localization::LocaleId::new(locale_id)));
+            assert!(locale.set_active(&types::localization::LocaleId::new(locale_id)));
             for key in [
                 "notification.empty",
                 "notification.unread",
@@ -513,9 +520,12 @@ mod tests {
                 "notification.error.host-launch",
                 "notification.error.persistence",
             ] {
-                assert_ne!(locale.resolve(&localization::MessageId::new(key)), key);
+                assert_ne!(
+                    locale.resolve(&types::localization::MessageId::new(key)),
+                    key
+                );
             }
-            let empty = locale.resolve(&localization::MessageId::new("notification.empty"));
+            let empty = locale.resolve(&types::localization::MessageId::new("notification.empty"));
             assert_eq!(
                 empty,
                 if locale_id == "ja-JP" {

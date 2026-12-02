@@ -1,11 +1,11 @@
 use std::{collections::HashMap, error::Error, fmt, marker::PhantomData, sync::Arc};
 
-use client_api::{
+use runtime::DeviceStatus;
+pub use runtime::{StoredCredential, StoredDevice};
+use wire::{
     AuthMethod, AuthRequired, CapabilityId, CapabilitySet, ClientId, HelloRequest,
     OidcClientConfig, RequestBody, SessionId, WorkspaceId,
 };
-use runtime::DeviceStatus;
-pub use runtime::{StoredCredential, StoredDevice};
 
 use crate::{
     authorization::{AuthorizationError, SessionGrant},
@@ -439,7 +439,7 @@ impl<C: Clock, R: RandomSource> RemoteAuth<C, R> {
     }
 }
 
-fn kind_label(kind: client_api::ClientKind) -> String {
+fn kind_label(kind: wire::ClientKind) -> String {
     format!("{kind:?}").to_lowercase()
 }
 
@@ -690,8 +690,8 @@ impl<C: Clock, R: RandomSource> RemoteAuth<C, R> {
                         !capability.as_str().starts_with("host.")
                             && !matches!(
                                 capability.as_str(),
-                                client_api::capability::WORKSPACES_SWITCH
-                                    | client_api::capability::WORKSPACES_REGISTER
+                                wire::capability::WORKSPACES_SWITCH
+                                    | wire::capability::WORKSPACES_REGISTER
                             )
                     }
                     PairingScope::User => !capability.as_str().starts_with("host."),
@@ -705,7 +705,7 @@ impl<C: Clock, R: RandomSource> RemoteAuth<C, R> {
         let switchable = capabilities.iter().any(|capability| {
             matches!(
                 capability.as_str(),
-                client_api::capability::HOST_MANAGE | client_api::capability::WORKSPACES_SWITCH
+                wire::capability::HOST_MANAGE | wire::capability::WORKSPACES_SWITCH
             )
         });
         let workspace_id = (!switchable).then_some(pairing.workspace_id);
@@ -817,7 +817,7 @@ impl<C: Clock, R: RandomSource> RemoteAuth<C, R> {
         let may_switch = record.capabilities.iter().any(|capability| {
             matches!(
                 capability.as_str(),
-                client_api::capability::HOST_MANAGE | client_api::capability::WORKSPACES_SWITCH
+                wire::capability::HOST_MANAGE | wire::capability::WORKSPACES_SWITCH
             )
         });
         let granted_workspace = match workspace_id {
@@ -1037,7 +1037,7 @@ impl<C: Clock, R: RandomSource> RemoteAuth<C, R> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use client_api::{CURRENT_PROTOCOL, CapabilityId, ClientKind, ProtocolRange, capability};
+    use wire::{CURRENT_PROTOCOL, CapabilityId, ClientKind, ProtocolRange, capability};
 
     fn hello(client_id: &str) -> HelloRequest {
         HelloRequest {
@@ -1258,7 +1258,7 @@ mod tests {
         assert!(matches!(
             auth.authorize_request(
                 &grant,
-                &RequestBody::WorkspaceConnect(client_api::WorkspaceConnectRequest {
+                &RequestBody::WorkspaceConnect(wire::WorkspaceConnectRequest {
                     workspace_id: ids().1
                 })
             ),
@@ -1338,7 +1338,7 @@ mod tests {
         assert!(matches!(
             auth.authorize_request(
                 &normal,
-                &RequestBody::WorkspaceConnect(client_api::WorkspaceConnectRequest {
+                &RequestBody::WorkspaceConnect(wire::WorkspaceConnectRequest {
                     workspace_id: other.clone(),
                 })
             ),
@@ -1351,7 +1351,7 @@ mod tests {
         let user = auth.begin_user_session_pairing(workspace.clone()).unwrap();
         let user = auth.complete_pairing(&user, &client, &requested).unwrap();
         let grant = auth.authenticate(&user, &client, &workspace).unwrap();
-        let switching = RequestBody::WorkspaceConnect(client_api::WorkspaceConnectRequest {
+        let switching = RequestBody::WorkspaceConnect(wire::WorkspaceConnectRequest {
             workspace_id: other.clone(),
         });
         assert!(auth.authorize_request(&grant, &switching).is_ok());
@@ -1360,7 +1360,7 @@ mod tests {
         assert!(matches!(
             auth.authorize_request(
                 &grant,
-                &RequestBody::FileTree(client_api::FileTreeRequest {
+                &RequestBody::FileTree(wire::FileTreeRequest {
                     workspace_id: other.clone(),
                     path: None,
                 })
@@ -1446,12 +1446,12 @@ mod tests {
             grant.require_capability(&extension),
             Err(crate::AuthorizationError::CapabilityDenied(_))
         ));
-        let files_request = RequestBody::FileTree(client_api::FileTreeRequest {
+        let files_request = RequestBody::FileTree(wire::FileTreeRequest {
             workspace_id: workspace.clone(),
             path: None,
         });
         let extension_request =
-            RequestBody::HostExtensionDispatch(client_api::HostExtensionDispatchRequest {
+            RequestBody::HostExtensionDispatch(wire::HostExtensionDispatchRequest {
                 id: "test.extension".into(),
                 operation: "test.v1.run".into(),
                 payload: "{}".into(),
@@ -1461,7 +1461,7 @@ mod tests {
             auth.authorize_request(&grant, &extension_request),
             Err(AccessError::Authorization(_))
         ));
-        let other_workspace_request = RequestBody::FileTree(client_api::FileTreeRequest {
+        let other_workspace_request = RequestBody::FileTree(wire::FileTreeRequest {
             workspace_id: WorkspaceId::try_new("workspace-2").unwrap(),
             path: None,
         });
@@ -1826,10 +1826,7 @@ mod tests {
         assert!(grant.capabilities().contains(&files));
         // host.* を持たないので host.invite 要求は認可されない。
         assert!(matches!(
-            auth.authorize_request(
-                &grant,
-                &RequestBody::HostInvite(client_api::HostInviteRequest {})
-            ),
+            auth.authorize_request(&grant, &RequestBody::HostInvite(wire::HostInviteRequest {})),
             Err(AccessError::Authorization(_))
         ));
     }

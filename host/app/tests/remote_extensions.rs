@@ -4,9 +4,9 @@
 
 mod common;
 
-use client_api::*;
 use common::{Scope, env, forbidden, grant, handle, owner_capabilities, runtime};
 use host::BackendHost;
+use wire::*;
 
 fn extension_capabilities(extra: &[&str]) -> CapabilitySet {
     let mut capabilities = vec![CapabilityId::try_new(capability::WORKSPACES_CONNECT).unwrap()];
@@ -388,7 +388,7 @@ fn extension_event_publish_requires_host_manage() {
 fn web_session_cannot_publish_as_the_git_extension() {
     let env = env();
     let rt = runtime();
-    // protocol/wire-client/src/web_capabilities.rs の Web Session と同じ集合。
+    // workbench/client-core/src/web_capabilities.rs の Web Session と同じ集合。
     let (_web_credential, web) = grant(
         &env,
         Scope::Workspace,

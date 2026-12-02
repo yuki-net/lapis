@@ -1,4 +1,4 @@
-use extension_ui_contract::FeatureDescriptor;
+use types::extension_ui::FeatureDescriptor;
 use workbench_shell::extension_ui::FeatureRegistry;
 
 pub(crate) mod command_search;
@@ -23,10 +23,10 @@ pub fn bundled_registry() -> FeatureRegistry {
     let descriptors = vec![
         FeatureDescriptor::core(id::FEATURE_SHELL)
             .contributes(
-                extension_ui_contract::UiContribution::panel_view(
+                types::extension_ui::UiContribution::panel_view(
                     id::VIEW_NOTIFICATIONS,
-                    extension_ui_contract::ZonePosition::Right,
-                    [extension_ui_contract::ZonePosition::Right],
+                    types::extension_ui::ZonePosition::Right,
+                    [types::extension_ui::ZonePosition::Right],
                     "view.notifications",
                     "problems",
                     0,
@@ -34,59 +34,59 @@ pub fn bundled_registry() -> FeatureRegistry {
                 .hidden_in_picker(),
             )
             .contributes(
-                extension_ui_contract::UiContribution::settings_view(
+                types::extension_ui::UiContribution::settings_view(
                     id::VIEW_SETTINGS,
                     "view.settings",
                     "settings",
                 )
                 .feature_owned_scroll(),
             )
-            .contributes(extension_ui_contract::UiContribution::command(
+            .contributes(types::extension_ui::UiContribution::command(
                 id::COMMAND_TOGGLE_PANEL_CONTROLS,
                 "command.toggle-panel-controls",
                 "panel",
                 40,
             ))
-            .contributes(extension_ui_contract::UiContribution::command(
+            .contributes(types::extension_ui::UiContribution::command(
                 id::COMMAND_BIND_VIEW_SHARED,
                 "command.bind-view-shared",
                 "panel",
                 41,
             ))
-            .contributes(extension_ui_contract::UiContribution::command(
+            .contributes(types::extension_ui::UiContribution::command(
                 id::COMMAND_ACCEPT_REMOTE_WORKBENCH,
                 "command.accept-remote-workbench",
                 "panel",
                 42,
             ))
-            .contributes(extension_ui_contract::UiContribution::command(
+            .contributes(types::extension_ui::UiContribution::command(
                 id::COMMAND_RETRY_LOCAL_WORKBENCH,
                 "command.retry-local-workbench",
                 "panel",
                 43,
             ))
-            .contributes(extension_ui_contract::UiContribution::command(
+            .contributes(types::extension_ui::UiContribution::command(
                 id::COMMAND_TOGGLE_BOTTOM_ZONE,
                 "command.toggle-bottom-zone",
                 "bottom-panel",
                 50,
             ))
-            .contributes(extension_ui_contract::UiContribution::command(
+            .contributes(types::extension_ui::UiContribution::command(
                 id::COMMAND_TOGGLE_LEFT_ZONE,
                 "command.toggle-left-zone",
                 "left-panel",
                 51,
             ))
-            .contributes(extension_ui_contract::UiContribution::command(
+            .contributes(types::extension_ui::UiContribution::command(
                 id::COMMAND_TOGGLE_RIGHT_ZONE,
                 "command.toggle-right-zone",
                 "right-panel",
                 52,
             )),
         FeatureDescriptor::core(id::FEATURE_COMMAND_SEARCH).contributes(
-            extension_ui_contract::UiContribution::view(
+            types::extension_ui::UiContribution::view(
                 id::VIEW_COMMAND_SEARCH,
-                extension_ui_contract::UiSlot::SideDock,
+                types::extension_ui::UiSlot::SideDock,
                 "view.command-search",
                 "search",
                 5,
@@ -110,11 +110,11 @@ pub fn bundled_registry() -> FeatureRegistry {
         descriptors.push(
             FeatureDescriptor::bundled(
                 id::FEATURE_DEVTOOLS,
-                [extension_ui_contract::ActivationCondition::OnCommand(
+                [types::extension_ui::ActivationCondition::OnCommand(
                     id::COMMAND_TOGGLE_DEVTOOL.into(),
                 )],
             )
-            .contributes(extension_ui_contract::UiContribution::command(
+            .contributes(types::extension_ui::UiContribution::command(
                 id::COMMAND_TOGGLE_DEVTOOL,
                 "command.dev.toggle-devtool",
                 "search",
@@ -134,7 +134,7 @@ pub fn bundled_registry() -> FeatureRegistry {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use extension_ui_contract::{
+    use types::extension_ui::{
         CommandId, PanelScrollPolicy, ScrollAxis, UiSlot, ViewId, ZonePosition,
     };
     use workbench_shell::extension_ui::ActivationEvent;
@@ -189,7 +189,7 @@ mod tests {
         // Terminal だけをタブ単位の個体にする。他の Tool は単一実体を共有する。
         assert_eq!(
             policy(id::VIEW_TERMINAL),
-            extension_ui_contract::ToolInstancePolicy::Multiple
+            types::extension_ui::ToolInstancePolicy::Multiple
         );
         for view in [
             id::VIEW_FILES,
@@ -203,7 +203,7 @@ mod tests {
         ] {
             assert_eq!(
                 policy(view),
-                extension_ui_contract::ToolInstancePolicy::Shared,
+                types::extension_ui::ToolInstancePolicy::Shared,
                 "{view}"
             );
         }
@@ -275,7 +275,7 @@ mod tests {
     fn settings_view_is_available_only_in_main_panel() {
         let registry = bundled_registry();
         let contribution = registry
-            .zone_contributions(extension_ui_contract::ZonePosition::Main)
+            .zone_contributions(types::extension_ui::ZonePosition::Main)
             .into_iter()
             .find(|contribution| {
                 contribution
@@ -287,11 +287,11 @@ mod tests {
 
         assert_eq!(
             contribution.allowed_zones,
-            [extension_ui_contract::ZonePosition::Main]
+            [types::extension_ui::ZonePosition::Main]
         );
         assert!(
             registry
-                .zone_contributions(extension_ui_contract::ZonePosition::Left)
+                .zone_contributions(types::extension_ui::ZonePosition::Left)
                 .into_iter()
                 .all(|candidate| candidate
                     .view

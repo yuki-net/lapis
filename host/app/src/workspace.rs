@@ -1,13 +1,13 @@
 use crate::BackendClient;
 use crate::client::Client;
-use ::workspace::{
+use ::types::workspace::{
     FileEntry, FileEntryKind, WorkspaceError, WorkspaceIdentity, WorkspaceRepository,
 };
-use client_api::{
+use std::path::Path;
+use wire::{
     FileTreeKind, FileTreeRequest, RequestBody, ResponseBody, WorkspaceConnectRequest,
     WorkspaceRelativePath,
 };
-use std::path::Path;
 
 pub(super) struct HostWorkspaces {
     host: BackendClient,
@@ -66,12 +66,10 @@ impl WorkspaceRepository for HostWorkspaces {
         let client = self.host.connect(root).map_err(problem)?;
         let path = WorkspaceRelativePath::parse(name).map_err(problem)?;
         let response = client
-            .request(RequestBody::CreateDirectory(
-                client_api::CreateDirectoryRequest {
-                    workspace_id: client.workspace_id().clone(),
-                    path,
-                },
-            ))
+            .request(RequestBody::CreateDirectory(wire::CreateDirectoryRequest {
+                workspace_id: client.workspace_id().clone(),
+                path,
+            }))
             .map_err(problem)?;
         match response {
             ResponseBody::CreateDirectory(_) => Ok(()),
@@ -102,7 +100,7 @@ impl WorkspaceRepository for HostWorkspaces {
             _ => return Err(problem("Unexpected workspace identity response")),
         };
         Ok(Some(WorkspaceIdentity {
-            id: editor_core::WorkspaceId::from(identity.workspace_id),
+            id: types::editor_core::WorkspaceId::from(identity.workspace_id),
             name: identity.name,
             root_name: identity.root_name,
         }))

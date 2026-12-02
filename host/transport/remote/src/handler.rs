@@ -1,6 +1,6 @@
 use std::{error::Error, fmt, future::Future, pin::Pin};
 
-use client_api::{EventEnvelope, RequestEnvelope, ResponseEnvelope, WorkspaceId};
+use wire::{EventEnvelope, RequestEnvelope, ResponseEnvelope, WorkspaceId};
 
 use crate::SessionGrant;
 

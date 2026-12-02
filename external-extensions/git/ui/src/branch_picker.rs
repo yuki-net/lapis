@@ -1,11 +1,11 @@
 use super::GitFeature;
-use editor_core::WorkspaceId;
 use git::GitAction;
 use gpui::{
     Context, Entity, FocusHandle, Focusable, KeyDownEvent, Render, Subscription, Window, div,
     prelude::*, px,
 };
 use std::collections::{BTreeMap, HashSet};
+use types::editor_core::WorkspaceId;
 use ui_kit::{
     components::{
         Icon, IconName, Menu, MenuEntry, MenuItemSpec, Popup, PopupPlacement, PopupScope,

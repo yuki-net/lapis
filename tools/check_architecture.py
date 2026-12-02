@@ -145,8 +145,8 @@ def layer(manifest, root):
         raise ValueError(f"未登録の拡張サブディレクトリ: {relative}（EXTENSION_ROLES に登録するか crate を置かない）")
     for prefix, value in [
         ("protocol/extension-api/", "models"),
-        ("protocol/types/", "models"), ("protocol/wire/dto/", "models"),
-        ("protocol/wire/client-api/", "protocol"), ("protocol/wire-client/", "client_core"),
+        ("protocol/types/", "models"), ("protocol/wire/", "protocol"),
+        ("workbench/client-core/", "client_core"),
         ("host/application/", "application"), ("host/runtime/", "runtime"),
         ("host/adapters/", "infrastructure"), ("host/extensions/", "infrastructure"),
         ("host/extensions-entry/", "infrastructure"),

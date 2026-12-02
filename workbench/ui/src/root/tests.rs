@@ -2,12 +2,12 @@ use super::*;
 use crate::features::id;
 use crate::workbench::{ViewInstanceKey, ViewScope, WorkbenchState};
 use desktop_client::ConversationViewState;
-use editor_core::ConversationId;
-use extension_ui_contract::ZonePosition;
+use types::editor_core::ConversationId;
+use types::extension_ui::ZonePosition;
 
 #[test]
 fn extension_view_default_zone_is_preserved() {
-    use extension_ui_contract::ContributedZone;
+    use types::extension_ui::ContributedZone;
     assert_eq!(contributed_zone(ContributedZone::Main), ZonePosition::Main);
     assert_eq!(contributed_zone(ContributedZone::Left), ZonePosition::Left);
     assert_eq!(
@@ -23,13 +23,18 @@ fn extension_view_default_zone_is_preserved() {
 #[test]
 fn view_visibility_waits_for_a_definitive_host_state() {
     struct Memory;
-    impl settings::SettingsRepository for Memory {
-        fn load(&self) -> Result<settings::SettingsDocument, settings::SettingsError> {
-            Ok(settings::SettingsDocument::empty(
-                settings::SettingsScope::User,
+    impl types::settings::SettingsRepository for Memory {
+        fn load(
+            &self,
+        ) -> Result<types::settings::SettingsDocument, types::settings::SettingsError> {
+            Ok(types::settings::SettingsDocument::empty(
+                types::settings::SettingsScope::User,
             ))
         }
-        fn save(&self, _: &settings::SettingsDocument) -> Result<(), settings::SettingsError> {
+        fn save(
+            &self,
+            _: &types::settings::SettingsDocument,
+        ) -> Result<(), types::settings::SettingsError> {
             Ok(())
         }
     }
@@ -76,7 +81,7 @@ fn view_visibility_waits_for_a_definitive_host_state() {
 fn workbench_publication_ignores_client_private_workspace_details() {
     let private = ConversationViewState {
         workspace: Some(desktop_client::SharedWorkspaceView {
-            workspace_id: editor_core::WorkspaceId::new("workspace-1"),
+            workspace_id: types::editor_core::WorkspaceId::new("workspace-1"),
             open_documents: Vec::new(),
             active_path: None,
             active_document_id: None,
@@ -101,7 +106,7 @@ fn workbench_publication_ignores_client_private_workspace_details() {
 #[test]
 fn workbench_publication_excludes_client_active_tabs() {
     let tab = desktop_client::TabRef::Document {
-        id: editor_core::DocumentId::new("doc"),
+        id: types::editor_core::DocumentId::new("doc"),
     };
     let view = ConversationViewState {
         layout: Some(desktop_client::ZoneLayoutViewState {
@@ -144,9 +149,9 @@ fn missing_terminal_resource_owner_never_falls_back_to_current_conversation_reco
         workspace: desktop_client::WorkspaceViewState::default(),
         view: Default::default(),
         terminals: vec![RestoredTerminal {
-            id: Some(terminal::TerminalId::new(resource)),
+            id: Some(types::terminal::TerminalId::new(resource)),
             cwd: "workspace".into(),
-            status: terminal::TerminalStatus::Running,
+            status: types::terminal::TerminalStatus::Running,
             columns: 80,
             rows: 24,
         }],
@@ -186,12 +191,12 @@ fn missing_terminal_resource_owner_never_falls_back_to_current_conversation_reco
 #[test]
 fn terminal_resources_round_trip_and_report_corruption() {
     use super::workbench::terminal_summaries;
-    use extension_ui_contract::PersistedResource;
+    use types::extension_ui::PersistedResource;
     let kind = crate::features::terminal::PERSISTED_RESOURCE_KIND;
     let saved = terminal_state::RestoredTerminal {
-        id: Some(terminal::TerminalId::new("terminal-a")),
+        id: Some(types::terminal::TerminalId::new("terminal-a")),
         cwd: "workspace".into(),
-        status: terminal::TerminalStatus::Running,
+        status: types::terminal::TerminalStatus::Running,
         columns: 80,
         rows: 24,
     };

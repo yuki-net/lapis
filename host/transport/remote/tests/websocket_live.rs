@@ -4,9 +4,9 @@ mod common;
 
 use std::{sync::Arc, time::Duration};
 
-use client_api::*;
 use common::{connect_workspace, hello, live_setup, pair, request};
 use remote::*;
+use wire::*;
 
 /// WebSocket と QUIC は同じ認証済み runtime を共有する。
 #[test]

@@ -27,8 +27,8 @@ mod session_view;
 mod workbench;
 mod workspace;
 /// Hostが提供する操作だけをペアリングで許可する。
-pub fn supported_capabilities() -> client_api::CapabilitySet {
-    use client_api::{CapabilityId, CapabilitySet, capability::*};
+pub fn supported_capabilities() -> wire::CapabilitySet {
+    use wire::{CapabilityId, CapabilitySet, capability::*};
     CapabilitySet::try_new(
         [
             WORKSPACES,
@@ -56,7 +56,6 @@ pub fn supported_capabilities() -> client_api::CapabilitySet {
     .expect("bounded capabilities")
 }
 
-use client_api::{SessionId, WorkspaceId};
 use platform::LocalWorkspaceRepository;
 use runtime::{
     BackendService, BackendServiceError, BackendState, EmbeddedClient, WorkspaceRegistration,
@@ -69,6 +68,7 @@ use std::{
         atomic::{AtomicU64, Ordering},
     },
 };
+use wire::{SessionId, WorkspaceId};
 
 #[derive(Clone)]
 pub struct BackendHost {
@@ -96,7 +96,7 @@ pub(crate) struct HostInner {
     extension_runtime_ids: Vec<String>,
     extension_startup_errors: std::collections::BTreeMap<String, String>,
     /// Host 自身と Host が spawn したプロセスのレジストリ。
-    processes: Arc<dyn process::ProcessRegistry>,
+    processes: Arc<dyn types::process::ProcessRegistry>,
     /// Host が直接所有する Terminal。拡張 PTY とは別のレジストリで、Host の
     /// `TerminalService` だけが保持する。session の終了と Workspace の破棄で回収する。
     terminals: Arc<local_terminal::TerminalService>,
@@ -138,15 +138,15 @@ impl remote::WorkspaceResolver for BackendHost {
 }
 
 impl BackendHost {
-    pub fn workspaces(&self) -> Arc<dyn ::workspace::WorkspaceRepository> {
+    pub fn workspaces(&self) -> Arc<dyn ::types::workspace::WorkspaceRepository> {
         BackendClient::from(self.clone()).workspaces()
     }
-    pub fn documents(&self) -> Arc<dyn ::document::DocumentConnection> {
+    pub fn documents(&self) -> Arc<dyn ::types::document::DocumentConnection> {
         BackendClient::from(self.clone()).documents()
     }
     /// Workspace の view state を Session 間で共有する接続。
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn session_view(&self) -> Arc<dyn ::workbench::SessionViewConnection> {
+    pub fn session_view(&self) -> Arc<dyn ::types::workbench::SessionViewConnection> {
         BackendClient::from(self.clone()).session_view()
     }
     pub fn start() -> Result<Self, BackendServiceError> {
@@ -322,7 +322,8 @@ impl BackendHost {
         if let Some(supervisor) = &extension_host {
             let _ = watch_slot.set(supervisor.watch_events());
         }
-        let processes = local_process::LocalProcessRegistry::new(process::ProcessOrigin::Host);
+        let processes =
+            local_process::LocalProcessRegistry::new(types::process::ProcessOrigin::Host);
         let host = Self {
             inner: Arc::new(HostInner {
                 service,
@@ -376,17 +377,17 @@ impl BackendHost {
     /// 呼び出し元の認可は transport が行う。実行中の契約宣言を必ず確認する。
     pub fn dispatch_extension(
         &self,
-        request: &client_api::HostExtensionDispatchRequest,
-        session: &client_api::SessionId,
-        workspace: &client_api::WorkspaceId,
-    ) -> Result<client_api::HostExtensionDispatchResponse, String> {
+        request: &wire::HostExtensionDispatchRequest,
+        session: &wire::SessionId,
+        workspace: &wire::WorkspaceId,
+    ) -> Result<wire::HostExtensionDispatchResponse, String> {
         self.inner.dispatch_extension(request, session, workspace)
     }
 
     fn extension_session_disconnected(
         &self,
-        session: &client_api::SessionId,
-        workspace: &client_api::WorkspaceId,
+        session: &wire::SessionId,
+        workspace: &wire::WorkspaceId,
     ) {
         if let Some(host) = &self.inner.extension_host {
             host.session_disconnected(extension_runtime::InvocationContext {
@@ -507,11 +508,11 @@ impl BackendHost {
         EmbeddedClient::connect(self.service(), session_id, workspace_id)
     }
 
-    pub fn processes(&self) -> Arc<dyn process::ProcessConnection> {
+    pub fn processes(&self) -> Arc<dyn types::process::ProcessConnection> {
         BackendClient::from(self.clone()).processes()
     }
     /// Host が所有する Terminal。Desktop の in-process 接続とリモート接続で共有する。
-    pub fn terminals(&self) -> Arc<dyn terminal::TerminalBackend> {
+    pub fn terminals(&self) -> Arc<dyn types::terminal::TerminalBackend> {
         BackendClient::from(self.clone()).terminals()
     }
 
@@ -531,7 +532,7 @@ impl BackendHost {
     }
 
     /// 導入済み拡張の目録を宣言として返す。Host の state directory が正本。
-    pub fn extensions(&self) -> Result<client_api::HostExtensionsListResponse, String> {
+    pub fn extensions(&self) -> Result<wire::HostExtensionsListResponse, String> {
         let mut response = self.inner.extensions.list()?;
         let status = self.extension_host_status();
         let active = match &status {
@@ -586,14 +587,14 @@ impl BackendHost {
     pub fn extension_capabilities(
         &self,
         id: &str,
-    ) -> Result<client_api::HostExtensionCapabilitiesResponse, String> {
+    ) -> Result<wire::HostExtensionCapabilitiesResponse, String> {
         self.inner.extensions.capabilities(id)
     }
 
     pub fn set_extension_capability(
         &self,
-        request: &client_api::HostExtensionSetCapabilityRequest,
-    ) -> Result<client_api::HostExtensionSetCapabilityResponse, String> {
+        request: &wire::HostExtensionSetCapabilityRequest,
+    ) -> Result<wire::HostExtensionSetCapabilityResponse, String> {
         match request.capability.as_str() {
             "process.pty" if request.version == "1.0.0" => {
                 #[cfg(windows)]
@@ -624,7 +625,7 @@ impl BackendHost {
                 &request.manifest_digest,
             )?,
         }
-        Ok(client_api::HostExtensionSetCapabilityResponse {
+        Ok(wire::HostExtensionSetCapabilityResponse {
             id: request.id.clone(),
             manifest_digest: request.manifest_digest.clone(),
             capability: request.capability.clone(),

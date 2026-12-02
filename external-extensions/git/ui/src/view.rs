@@ -1321,10 +1321,10 @@ index 1111111..2222222 100644
 #[cfg(all(test, debug_assertions))]
 mod reachability_tests {
     use super::*;
-    use editor_core::{TaskId, WorkspaceId};
-    use extension_ui_contract::ThemeId;
     use git::{GitDiffSnapshot, GitRepositorySnapshot, GitSnapshot, WorktreeSnapshot};
     use git_state::GitSession;
+    use types::editor_core::{TaskId, WorkspaceId};
+    use types::extension_ui::ThemeId;
 
     struct Backend;
 

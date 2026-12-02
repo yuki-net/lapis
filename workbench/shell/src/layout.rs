@@ -8,7 +8,7 @@ use ui_kit::time::Instant;
 use super::panel_layout::{Axis, PanelEdge};
 use super::zone::Zone;
 use super::{PanelHost, PanelId, PanelTab};
-use extension_ui_contract::ZonePosition;
+use types::extension_ui::ZonePosition;
 
 const POSITIONS: [ZonePosition; 4] = [
     ZonePosition::Left,

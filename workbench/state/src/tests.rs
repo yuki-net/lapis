@@ -1,22 +1,22 @@
 use super::*;
-use document::{
-    Document, DocumentCache, DocumentConnection, DocumentError, DocumentErrorKind,
-    DocumentRepository, FileData, FileFingerprint, Revision,
-};
-use editor_core::{ConversationId, DocumentId, WorkspaceId};
-use settings::{SettingsError, SettingsRepository, SettingsScope};
 use std::{
     collections::HashMap,
     ops::Range,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, atomic::Ordering},
 };
-use terminal::{
+use terminal_state::{RestoredTerminal, TerminalSession};
+use types::document::{
+    Document, DocumentCache, DocumentConnection, DocumentError, DocumentErrorKind,
+    DocumentRepository, FileData, FileFingerprint, Revision,
+};
+use types::editor_core::{ConversationId, DocumentId, WorkspaceId};
+use types::settings::{SettingsError, SettingsRepository, SettingsScope};
+use types::terminal::{
     TerminalBackend, TerminalDelta, TerminalError, TerminalEvent, TerminalId, TerminalInput,
     TerminalRow, TerminalRowUpdate, TerminalScreen, TerminalSize, TerminalSnapshot, TerminalStatus,
 };
-use terminal_state::{RestoredTerminal, TerminalSession};
-use workspace::{FileEntry, FileEntryKind, WorkspaceError, WorkspaceIdentity};
+use types::workspace::{FileEntry, FileEntryKind, WorkspaceError, WorkspaceIdentity};
 
 include!("document_tests.rs");
 
@@ -29,14 +29,14 @@ fn old_conversation_view_defaults_workbench_state() {
 #[derive(Default)]
 struct MemoryRepository(Mutex<HashMap<PathBuf, FileData>>);
 
-struct FailingSettingsRepository(Mutex<settings::SettingsDocument>);
+struct FailingSettingsRepository(Mutex<types::settings::SettingsDocument>);
 
 impl SettingsRepository for FailingSettingsRepository {
-    fn load(&self) -> Result<settings::SettingsDocument, SettingsError> {
+    fn load(&self) -> Result<types::settings::SettingsDocument, SettingsError> {
         Ok(self.0.lock().unwrap().clone())
     }
 
-    fn save(&self, _: &settings::SettingsDocument) -> Result<(), SettingsError> {
+    fn save(&self, _: &types::settings::SettingsDocument) -> Result<(), SettingsError> {
         Err(SettingsError::new("settings storage unavailable"))
     }
 }
@@ -362,7 +362,7 @@ fn test_fingerprint(bytes: &[u8]) -> FileFingerprint {
 #[test]
 fn setting_theme_rolls_back_when_persistence_fails() {
     let repository = Arc::new(FailingSettingsRepository(Mutex::new(
-        settings::SettingsDocument::empty(SettingsScope::User),
+        types::settings::SettingsDocument::empty(SettingsScope::User),
     )));
     let settings = SettingsSession::load(repository).unwrap();
 
@@ -370,12 +370,12 @@ fn setting_theme_rolls_back_when_persistence_fails() {
     assert_eq!(settings.settings().theme(), "lapis.dark");
     assert!(
         settings
-            .set_syntax_theme(Some(settings::SyntaxTheme::Zed))
+            .set_syntax_theme(Some(types::settings::SyntaxTheme::Zed))
             .is_err()
     );
     assert_eq!(
         settings.settings().syntax_theme(),
-        Some(settings::SyntaxTheme::Lapis)
+        Some(types::settings::SyntaxTheme::Lapis)
     );
 }
 
@@ -383,21 +383,21 @@ fn setting_theme_rolls_back_when_persistence_fails() {
 fn terminal_appearance_is_saved_in_one_update() {
     #[derive(Default)]
     struct CountingSettingsRepository {
-        document: Mutex<Option<settings::SettingsDocument>>,
+        document: Mutex<Option<types::settings::SettingsDocument>>,
         saves: std::sync::atomic::AtomicUsize,
     }
 
     impl SettingsRepository for CountingSettingsRepository {
-        fn load(&self) -> Result<settings::SettingsDocument, SettingsError> {
+        fn load(&self) -> Result<types::settings::SettingsDocument, SettingsError> {
             Ok(self
                 .document
                 .lock()
                 .unwrap()
                 .clone()
-                .unwrap_or_else(|| settings::SettingsDocument::empty(SettingsScope::User)))
+                .unwrap_or_else(|| types::settings::SettingsDocument::empty(SettingsScope::User)))
         }
 
-        fn save(&self, document: &settings::SettingsDocument) -> Result<(), SettingsError> {
+        fn save(&self, document: &types::settings::SettingsDocument) -> Result<(), SettingsError> {
             self.saves.fetch_add(1, Ordering::SeqCst);
             *self.document.lock().unwrap() = Some(document.clone());
             Ok(())
@@ -411,7 +411,7 @@ fn terminal_appearance_is_saved_in_one_update() {
             Some("Menlo".into()),
             Some(15),
             Some(140),
-            Some(settings::TerminalCaretShape::Bar),
+            Some(types::settings::TerminalCaretShape::Bar),
         )
         .unwrap();
     assert_eq!(repository.saves.load(Ordering::SeqCst), 1);
@@ -421,7 +421,7 @@ fn terminal_appearance_is_saved_in_one_update() {
     assert_eq!(values.terminal_line_height_percent(), Some(140));
     assert_eq!(
         values.terminal_caret_shape(),
-        Some(settings::TerminalCaretShape::Bar)
+        Some(types::settings::TerminalCaretShape::Bar)
     );
 }
 
@@ -1088,9 +1088,9 @@ fn terminal_input_batch_preserves_order_and_reports_applied_on_failure() {
     let id = TerminalId::new("terminal");
     let batch = vec![
         TerminalInput::Text("ab".into()),
-        TerminalInput::Key(terminal::TerminalKeyEvent {
-            key: terminal::TerminalKey::Enter,
-            modifiers: terminal::TerminalModifiers::default(),
+        TerminalInput::Key(types::terminal::TerminalKeyEvent {
+            key: types::terminal::TerminalKey::Enter,
+            modifiers: types::terminal::TerminalModifiers::default(),
         }),
         TerminalInput::Paste("pasted".into()),
     ];

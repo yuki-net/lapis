@@ -1,11 +1,11 @@
 use crate::BackendHost;
-use client_api::*;
 use remote::{
     BackendRemoteHandler, RemoteRequestHandler, RemoteResponseFuture, RemoteSubscriptionFuture,
     SessionGrant, SharedRemoteAuth,
 };
 use runtime::{BackendServiceError, BackendSession, BackendStateError};
 use std::path::Path;
+use wire::*;
 
 pub struct HostRemoteHandler {
     host: BackendHost,
@@ -391,7 +391,7 @@ fn service_error(problem: BackendServiceError) -> ResponseBody {
             ResponseBody::Error(ProtocolError::revision_conflict(conflict))
         }
         BackendServiceError::State(BackendStateError::Document(problem))
-            if problem.kind() == document::DocumentErrorKind::Conflict =>
+            if problem.kind() == types::document::DocumentErrorKind::Conflict =>
         {
             error("document_conflict")
         }

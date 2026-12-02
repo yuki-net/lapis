@@ -4,8 +4,8 @@ struct MemoryDocuments {
     concurrent_edit: Arc<Mutex<Option<String>>>,
     workspace_failure: Arc<std::sync::atomic::AtomicBool>,
     faults: Arc<Mutex<CloseFaults>>,
-    session: editor_core::SessionId,
-    owner: Arc<Mutex<Option<editor_core::SessionId>>>,
+    session: types::editor_core::SessionId,
+    owner: Arc<Mutex<Option<types::editor_core::SessionId>>>,
 }
 
 #[derive(Default)]
@@ -83,7 +83,7 @@ fn lease_claim_release_and_foreign_owner_update_the_active_document() {
     assert!(!editor.active_is_read_only());
 
     // 他の Session が所有する snapshot では読み取り専用になる。
-    *connection.owner.lock().unwrap() = Some(editor_core::SessionId::new("another-session"));
+    *connection.owner.lock().unwrap() = Some(types::editor_core::SessionId::new("another-session"));
     editor.refresh_documents().unwrap();
     assert!(editor.active_is_read_only());
     assert_eq!(
@@ -345,7 +345,7 @@ impl MemoryDocuments {
             concurrent_edit: Arc::new(Mutex::new(None)),
             workspace_failure: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             faults: Arc::new(Mutex::new(CloseFaults::default())),
-            session: editor_core::SessionId::new("test-session"),
+            session: types::editor_core::SessionId::new("test-session"),
             owner: Arc::new(Mutex::new(None)),
         }
     }

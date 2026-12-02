@@ -13,15 +13,15 @@ struct TestGitHost {
 impl git_state::GitHost for TestGitHost {
     fn dispatch(
         &self,
-        workspace: &editor_core::WorkspaceId,
+        workspace: &types::editor_core::WorkspaceId,
         operation: &str,
         payload: String,
     ) -> Result<String, String> {
-        let workspace = client_api::WorkspaceId::try_from(workspace).map_err(|e| e.to_string())?;
+        let workspace = wire::WorkspaceId::try_from(workspace).map_err(|e| e.to_string())?;
         self.client
             .dispatch_extension(
                 workspace,
-                client_api::HostExtensionDispatchRequest {
+                wire::HostExtensionDispatchRequest {
                     id: git_state::GIT_EXTENSION_ID.to_owned(),
                     operation: operation.to_owned(),
                     payload,
@@ -33,9 +33,9 @@ impl git_state::GitHost for TestGitHost {
 
     fn subscribe(
         &self,
-        workspace: &editor_core::WorkspaceId,
+        workspace: &types::editor_core::WorkspaceId,
     ) -> Result<Box<dyn git_state::GitEventStream>, String> {
-        let workspace = client_api::WorkspaceId::try_from(workspace).map_err(|e| e.to_string())?;
+        let workspace = wire::WorkspaceId::try_from(workspace).map_err(|e| e.to_string())?;
         let receiver = self
             .client
             .subscribe_workspace(workspace)
@@ -49,10 +49,7 @@ struct TestGitEvents {
 }
 
 impl git_state::GitEventStream for TestGitEvents {
-    fn recv_timeout(
-        &mut self,
-        timeout: Duration,
-    ) -> Result<Option<client_api::EventEnvelope>, String> {
+    fn recv_timeout(&mut self, timeout: Duration) -> Result<Option<wire::EventEnvelope>, String> {
         match self.receiver.recv_timeout(timeout) {
             Ok(event) => Ok(Some(event)),
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Ok(None),

@@ -4,8 +4,8 @@ use std::sync::{
     mpsc,
 };
 
-use editor_core::WorkspaceId;
-use workbench::{
+use types::editor_core::WorkspaceId;
+use types::workbench::{
     ConversationViewState, SharedWorkspaceView, VersionedViewState, WorkbenchConnection,
     WorkbenchReplica, WorkbenchUpdate, WorkbenchWritePlan,
 };
@@ -242,7 +242,7 @@ mod tests {
     use super::*;
     use std::sync::Mutex;
     use std::time::Duration;
-    use workbench::{
+    use types::workbench::{
         SharedWorkspaceView, TabRef, WorkbenchSubscription, WorkbenchUpdate, ZoneLayoutViewState,
         ZonePanelViewState, ZoneViewState,
     };
@@ -251,12 +251,12 @@ mod tests {
         let tabs = tabs
             .iter()
             .map(|id| TabRef::Document {
-                id: editor_core::DocumentId::new(*id),
+                id: types::editor_core::DocumentId::new(*id),
             })
             .collect::<Vec<_>>();
         ConversationViewState {
             layout: Some(ZoneLayoutViewState {
-                version: workbench::ZONE_LAYOUT_VERSION,
+                version: types::workbench::ZONE_LAYOUT_VERSION,
                 zones: vec![ZoneViewState {
                     position: "main".to_owned(),
                     open: true,
@@ -300,7 +300,7 @@ mod tests {
     /// Issue #290 の「パネル状態（寸法を含む）」は、この既存経路が担う。
     #[test]
     fn panel_dimensions_survive_the_shared_workbench_round_trip() {
-        use workbench::PanelLayoutViewState;
+        use types::workbench::PanelLayoutViewState;
 
         let store = Arc::new(Store::default());
         let workspace = WorkspaceId::new("workspace");

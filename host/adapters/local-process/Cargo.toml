@@ -6,8 +6,7 @@ description.workspace = true
 license.workspace = true
 
 [dependencies]
-process = { path = "../../../protocol/types/process" }
-editor-core = { path = "../../../protocol/types/editor-core" }
+types = { path = "../../../protocol/types" }
 sysinfo.workspace = true
 portable-pty.workspace = true
 getrandom.workspace = true

@@ -1,11 +1,11 @@
 use std::fmt;
 
-use client_api::{ClientId, WorkspaceId};
+use wire::{ClientId, WorkspaceId};
 use zeroize::Zeroize;
 
 use crate::{random::RandomSource, secret::SECRET_BYTES};
 
-pub use client_api::{CredentialId, InvalidCredentialId};
+pub use wire::{CredentialId, InvalidCredentialId};
 
 pub(crate) fn generate_id(
     random: &mut impl RandomSource,
@@ -61,7 +61,7 @@ pub(crate) struct CredentialRecord {
     pub(crate) client_id: ClientId,
     /// Workspace 限定 credential の固定先。切り替え可能な credential は持たない。
     pub(crate) workspace_id: Option<WorkspaceId>,
-    pub(crate) capabilities: client_api::CapabilitySet,
+    pub(crate) capabilities: wire::CapabilitySet,
     pub(crate) digest: [u8; SECRET_BYTES],
     pub(crate) expires_at: u64,
 }

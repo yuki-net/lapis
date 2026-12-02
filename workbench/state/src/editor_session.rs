@@ -1,11 +1,11 @@
 use super::*;
-use document::{
+use std::{ops::Range, path::Path, path::PathBuf, sync::Arc};
+use types::document::{
     Document, DocumentCache, DocumentConnection, DocumentError, Encoding, ExternalChange, Position,
     Revision,
 };
-use editor_core::{DocumentId, WorkspaceId};
-use std::{ops::Range, path::Path, path::PathBuf, sync::Arc};
-use workspace::{FileEntry, WorkspaceError, WorkspaceIdentity};
+use types::editor_core::{DocumentId, WorkspaceId};
+use types::workspace::{FileEntry, WorkspaceError, WorkspaceIdentity};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DocumentTab {
@@ -25,7 +25,7 @@ struct OpenDocument {
     view: DocumentViewState,
     can_undo: bool,
     can_redo: bool,
-    owner: Option<editor_core::SessionId>,
+    owner: Option<types::editor_core::SessionId>,
     is_owner: bool,
 }
 
@@ -352,7 +352,7 @@ impl EditorSession {
     }
 
     /// 編集権を持つ Session。`None` は未所有。
-    pub fn active_owner(&self) -> Option<&editor_core::SessionId> {
+    pub fn active_owner(&self) -> Option<&types::editor_core::SessionId> {
         self.active_document()?.owner.as_ref()
     }
 
@@ -420,7 +420,7 @@ impl EditorSession {
             .position_to_char(Position::new(
                 u32::try_from(line).map_err(|_| {
                     DocumentError::new(
-                        document::DocumentErrorKind::InvalidRange,
+                        types::document::DocumentErrorKind::InvalidRange,
                         "line index is too large",
                     )
                 })?,
@@ -717,7 +717,7 @@ impl EditorSession {
     /// （path を持たないuntitled など）は無視する。
     pub fn apply_shared_view(
         &mut self,
-        view: &workbench::WorkspaceView,
+        view: &types::workbench::WorkspaceView,
     ) -> Result<(), WorkspaceError> {
         let Some(root) = self.workspace_root.clone() else {
             return Ok(());
@@ -880,7 +880,11 @@ impl EditorSession {
     /// Close段階の失敗IDは応答不明を含む。再attach・再確認してから再試行する。
     pub fn close_documents(
         &mut self,
-        documents: &[(DocumentId, DocumentCloseDisposition, document::Revision)],
+        documents: &[(
+            DocumentId,
+            DocumentCloseDisposition,
+            types::document::Revision,
+        )],
     ) -> Result<DocumentCloseProgress, DocumentCloseFailure> {
         let mut progress = DocumentCloseProgress::default();
         for (index, decision) in documents.iter().enumerate() {
@@ -941,7 +945,11 @@ impl EditorSession {
     /// an error remain updated; this method does not save or discard changes.
     pub fn validate_document_closes(
         &mut self,
-        documents: &[(DocumentId, DocumentCloseDisposition, document::Revision)],
+        documents: &[(
+            DocumentId,
+            DocumentCloseDisposition,
+            types::document::Revision,
+        )],
     ) -> Result<(), DocumentError> {
         for (id, disposition, revision) in documents {
             if !self.documents.iter().any(|open| &open.id == id) {

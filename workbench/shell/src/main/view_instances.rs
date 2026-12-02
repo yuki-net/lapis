@@ -31,13 +31,13 @@ impl Shell {
             Item = (
                 String,
                 Vec<(
-                    extension_ui_contract::ContributedView,
-                    extension_ui_contract::UiContribution,
+                    types::extension_ui::ContributedView,
+                    types::extension_ui::UiContribution,
                 )>,
             ),
         >,
         cx: &mut Context<Self>,
-    ) -> Result<(), extension_ui_contract::FeatureId> {
+    ) -> Result<(), types::extension_ui::FeatureId> {
         let declarations = declarations.into_iter().collect::<Vec<_>>();
         let removed = self
             .feature_registry
@@ -48,10 +48,10 @@ impl Shell {
                 self.feature_registry.set_view_presentation(
                     &id,
                     match view.default_zone {
-                        extension_ui_contract::ContributedZone::Main => ZonePosition::Main,
-                        extension_ui_contract::ContributedZone::Left => ZonePosition::Left,
-                        extension_ui_contract::ContributedZone::Bottom => ZonePosition::Bottom,
-                        extension_ui_contract::ContributedZone::Right => ZonePosition::Right,
+                        types::extension_ui::ContributedZone::Main => ZonePosition::Main,
+                        types::extension_ui::ContributedZone::Left => ZonePosition::Left,
+                        types::extension_ui::ContributedZone::Bottom => ZonePosition::Bottom,
+                        types::extension_ui::ContributedZone::Right => ZonePosition::Right,
                     },
                     view.multiple_instances,
                     view.open_command.clone().map(Into::into),
@@ -276,8 +276,8 @@ impl Shell {
             .filter(|position| *position != ZonePosition::Main)
             .unwrap_or(default_zone);
         let tab = match policy {
-            extension_ui_contract::ToolInstancePolicy::Shared => self.shared_tab_for_view(&view),
-            extension_ui_contract::ToolInstancePolicy::Multiple => {
+            types::extension_ui::ToolInstancePolicy::Shared => self.shared_tab_for_view(&view),
+            types::extension_ui::ToolInstancePolicy::Multiple => {
                 let Ok(instance) = self.shell.next_tool_instance(&view) else {
                     return;
                 };
@@ -324,7 +324,7 @@ impl Shell {
         self.feature_registry
             .declaration(view)
             .is_some_and(|declaration| {
-                declaration.tab_reference == extension_ui_contract::TabReference::ExternalResource
+                declaration.tab_reference == types::extension_ui::TabReference::ExternalResource
             })
     }
 }
@@ -386,7 +386,7 @@ mod tests {
         cx: &mut gpui::TestAppContext,
     ) {
         cx.update(|cx| {
-            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx);
+            ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx);
             let lifecycle = Rc::new(RefCell::new(RecordingLifecycle::default()));
             let document = cx.new(|_| Empty);
             let shell = cx.new(|cx| {
@@ -451,7 +451,7 @@ mod tests {
     #[gpui::test]
     fn declared_command_opens_tabs_only_while_view_is_available(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
-            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+            ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx)
         });
         let lifecycle = Rc::new(RefCell::new(RecordingLifecycle::default()));
         let window = cx.add_window(|_, cx| {
@@ -524,7 +524,7 @@ mod tests {
         cx: &mut gpui::TestAppContext,
     ) {
         cx.update(|cx| {
-            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+            ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx)
         });
         let lifecycle = Rc::new(RefCell::new(RecordingLifecycle::default()));
         let window = cx.add_window(|_, cx| {
@@ -612,7 +612,7 @@ mod tests {
         cx: &mut gpui::TestAppContext,
     ) {
         cx.update(|cx| {
-            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx);
+            ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx);
             let lifecycle = Rc::new(RefCell::new(RecordingLifecycle::default()));
             let document = cx.new(|_| Empty);
             let shell = cx.new(|cx| {
@@ -646,7 +646,7 @@ mod tests {
     #[gpui::test]
     fn window_close_detects_running_work_even_when_tab_is_pinned(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
-            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx);
+            ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx);
             let lifecycle = Rc::new(RefCell::new(RecordingLifecycle {
                 requires_confirmation: true,
                 ..Default::default()
@@ -691,7 +691,7 @@ mod tests {
     #[gpui::test]
     fn closing_running_resource_can_be_cancelled(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
-            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+            ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx)
         });
         let lifecycle = Rc::new(RefCell::new(RecordingLifecycle {
             requires_confirmation: true,
@@ -776,7 +776,7 @@ mod tests {
     #[gpui::test]
     fn persistence_can_read_owner_while_feature_is_read(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
-            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+            ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx)
         });
         let lifecycle = Rc::new(RefCell::new(RecordingLifecycle::default()));
         let shell = cx.new(|cx| {
@@ -804,13 +804,19 @@ mod tests {
     #[gpui::test]
     fn extension_view_title_tracks_the_selected_language(cx: &mut gpui::TestAppContext) {
         struct Memory;
-        impl settings::SettingsRepository for Memory {
-            fn load(&self) -> Result<settings::SettingsDocument, settings::SettingsError> {
-                Ok(settings::SettingsDocument::empty(
-                    settings::SettingsScope::User,
+        impl types::settings::SettingsRepository for Memory {
+            fn load(
+                &self,
+            ) -> Result<types::settings::SettingsDocument, types::settings::SettingsError>
+            {
+                Ok(types::settings::SettingsDocument::empty(
+                    types::settings::SettingsScope::User,
                 ))
             }
-            fn save(&self, _: &settings::SettingsDocument) -> Result<(), settings::SettingsError> {
+            fn save(
+                &self,
+                _: &types::settings::SettingsDocument,
+            ) -> Result<(), types::settings::SettingsError> {
                 Ok(())
             }
         }
@@ -828,7 +834,7 @@ mod tests {
         })).unwrap()).unwrap();
         let snapshot = contributions.snapshot().unwrap();
         cx.update(|cx| {
-            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+            ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx)
         });
         let shell = cx.new(|cx| {
             let document = cx.new(|_| Empty);
@@ -859,7 +865,7 @@ mod tests {
     #[gpui::test]
     fn a_declared_tab_gets_its_instance_from_the_owning_feature(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
-            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+            ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx)
         });
         let lifecycle = Rc::new(RefCell::new(RecordingLifecycle::default()));
         let shell = cx.new(|cx| {
@@ -906,7 +912,7 @@ mod tests {
         cx: &mut gpui::TestAppContext,
     ) {
         cx.update(|cx| {
-            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+            ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx)
         });
         let lifecycle = Rc::new(RefCell::new(RecordingLifecycle::default()));
         let shell = cx.new(|cx| {
@@ -921,15 +927,15 @@ mod tests {
             shell
         });
         shell.update(cx, |shell, cx| {
-            let contributed = extension_ui_contract::ContributedView {
+            let contributed = types::extension_ui::ContributedView {
                 id: "example.extension.view".into(),
                 content_type: "example.grid.v1".into(),
                 title: "view.title".into(),
-                default_zone: extension_ui_contract::ContributedZone::Bottom,
+                default_zone: types::extension_ui::ContributedZone::Bottom,
                 multiple_instances: true,
                 open_command: Some("example.extension.open".into()),
             };
-            let contribution = extension_ui_contract::UiContribution::view(
+            let contribution = types::extension_ui::UiContribution::view(
                 contributed.id.clone(),
                 UiSlot::BottomDock,
                 contributed.title.clone(),
@@ -976,7 +982,7 @@ mod tests {
     #[gpui::test]
     fn opening_the_same_declared_view_twice_creates_two_instances(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
-            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+            ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx)
         });
         let lifecycle = Rc::new(RefCell::new(RecordingLifecycle::default()));
         let shell = cx.new(|cx| {
@@ -1015,7 +1021,7 @@ mod tests {
     #[gpui::test]
     fn closing_one_tab_only_deactivates_that_instance(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
-            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+            ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx)
         });
         let lifecycle = Rc::new(RefCell::new(RecordingLifecycle::default()));
         let shell = cx.new(|cx| {
@@ -1061,7 +1067,7 @@ mod tests {
         cx: &mut gpui::TestAppContext,
     ) {
         cx.update(|cx| {
-            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+            ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx)
         });
         let shell = cx.new(|cx| {
             let document = cx.new(|_| Empty);
@@ -1104,7 +1110,7 @@ mod tests {
         cx: &mut gpui::TestAppContext,
     ) {
         cx.update(|cx| {
-            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+            ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx)
         });
         let lifecycle = Rc::new(RefCell::new(RecordingLifecycle::default()));
         let shell = cx.new(|cx| {

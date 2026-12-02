@@ -1,11 +1,11 @@
 use crate::{BackendHost, HostProfileInfo};
-use client_api::{RequestBody, ResponseBody, SessionId, WorkspaceId, WorkspaceRelativePath};
 use remote::{QuicConnection, QuicConnectionConfig};
 use runtime::{BackendEventReceiver, BackendServiceError, EmbeddedClient};
 use std::{
     path::{Component, Path, PathBuf},
     sync::Arc,
 };
+use wire::{RequestBody, ResponseBody, SessionId, WorkspaceId, WorkspaceRelativePath};
 
 /// cargo testの実行ファイルも含め、同じ出力ディレクトリのHostを指定する。
 fn host_executable(current: &Path) -> std::io::Result<PathBuf> {
@@ -17,7 +17,7 @@ fn host_executable(current: &Path) -> std::io::Result<PathBuf> {
     {
         dir = parent;
     }
-    Ok(app_identity::HOST.executable_path(dir))
+    Ok(types::app_identity::HOST.executable_path(dir))
 }
 
 /// Desktop向けportの変換を共有し、資源の所有者と接続先を分離する。
@@ -75,8 +75,8 @@ impl ExtensionConnection {
     /// 呼び出しは worker で行う。
     pub fn dispatch(
         &self,
-        request: client_api::HostExtensionDispatchRequest,
-    ) -> Result<client_api::HostExtensionDispatchResponse, BackendServiceError> {
+        request: wire::HostExtensionDispatchRequest,
+    ) -> Result<wire::HostExtensionDispatchResponse, BackendServiceError> {
         if let Some(host) = &self.embedded {
             let session = self
                 .client
@@ -168,7 +168,7 @@ impl BackendClient {
                 std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/state"))
             })
             .ok_or(BackendServiceError::Unavailable)?;
-        Ok(base.join(app_identity::HOST.data_directory_name()))
+        Ok(base.join(types::app_identity::HOST.data_directory_name()))
     }
     pub(crate) fn default_root(&self) -> Result<PathBuf, BackendServiceError> {
         match &self.source {
@@ -215,21 +215,21 @@ impl BackendClient {
             },
         })
     }
-    pub fn workspaces(&self) -> Arc<dyn workspace::WorkspaceRepository> {
+    pub fn workspaces(&self) -> Arc<dyn types::workspace::WorkspaceRepository> {
         Arc::new(crate::workspace::HostWorkspaces::new(self.clone()))
     }
-    pub fn documents(&self) -> Arc<dyn document::DocumentConnection> {
+    pub fn documents(&self) -> Arc<dyn types::document::DocumentConnection> {
         Arc::new(crate::document::HostDocuments::new(self.clone()))
     }
-    pub fn workbench(&self) -> Arc<dyn workbench::WorkbenchConnection> {
+    pub fn workbench(&self) -> Arc<dyn types::workbench::WorkbenchConnection> {
         Arc::new(crate::workbench::HostWorkbench::new(self.clone()))
     }
     /// Workspace の view state を Session 間で共有する接続。
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn session_view(&self) -> Arc<dyn workbench::SessionViewConnection> {
+    pub fn session_view(&self) -> Arc<dyn types::workbench::SessionViewConnection> {
         Arc::new(crate::session_view::HostSessionView::new(self.clone()))
     }
-    pub fn processes(&self) -> Arc<dyn process::ProcessConnection> {
+    pub fn processes(&self) -> Arc<dyn types::process::ProcessConnection> {
         Arc::new(crate::features::HostProcesses::new(self.clone()))
     }
     /// Workspace の event を購読する。拡張の `extension.event` もここへ届く。
@@ -240,7 +240,7 @@ impl BackendClient {
         self.connect_workspace(workspace)?.subscribe()
     }
     /// Host が所有する Terminal。Desktop の in-process 接続とリモート接続で共有する。
-    pub fn terminals(&self) -> Arc<dyn terminal::TerminalBackend> {
+    pub fn terminals(&self) -> Arc<dyn types::terminal::TerminalBackend> {
         Arc::new(crate::host_terminals::HostTerminals::new(self.clone()))
     }
 
@@ -254,7 +254,7 @@ impl BackendClient {
         }
         match self
             .connect_workspace(workspace)?
-            .request(RequestBody::HostInvite(client_api::HostInviteRequest {}))?
+            .request(RequestBody::HostInvite(wire::HostInviteRequest {}))?
         {
             ResponseBody::HostInvite(mut response) => {
                 Ok(zeroize::Zeroizing::new(std::mem::take(&mut response.token)))
@@ -267,15 +267,14 @@ impl BackendClient {
     pub fn managed_devices(
         &self,
         workspace: WorkspaceId,
-    ) -> Result<Vec<client_api::HostDevice>, BackendServiceError> {
+    ) -> Result<Vec<wire::HostDevice>, BackendServiceError> {
         if !matches!(&self.source, Source::Local(_)) {
             return Err(BackendServiceError::Unavailable);
         }
         match self
             .connect_workspace(workspace)?
-            .request(RequestBody::HostDeviceList(
-                client_api::HostDeviceListRequest {},
-            ))? {
+            .request(RequestBody::HostDeviceList(wire::HostDeviceListRequest {}))?
+        {
             ResponseBody::HostDeviceList(response) => Ok(response.devices),
             _ => Err(BackendServiceError::Unavailable),
         }
@@ -293,7 +292,7 @@ impl BackendClient {
         match self
             .connect_workspace(workspace)?
             .request(RequestBody::HostDeviceRevoke(
-                client_api::HostDeviceRevokeRequest { device_id },
+                wire::HostDeviceRevokeRequest { device_id },
             ))? {
             ResponseBody::HostDeviceRevoke(response) => Ok(response.revoked),
             _ => Err(BackendServiceError::Unavailable),
@@ -315,14 +314,14 @@ impl BackendClient {
     pub fn extensions(
         &self,
         workspace: WorkspaceId,
-    ) -> Result<client_api::HostExtensionsListResponse, BackendServiceError> {
+    ) -> Result<wire::HostExtensionsListResponse, BackendServiceError> {
         if let Source::Embedded(host) = &self.source {
             return host.extensions().map_err(BackendServiceError::Connection);
         }
         match self
             .connect_workspace(workspace)?
             .request(RequestBody::HostExtensions(
-                client_api::HostExtensionsListRequest {},
+                wire::HostExtensionsListRequest {},
             ))? {
             ResponseBody::HostExtensions(response) => Ok(response),
             ResponseBody::Error(error) => Err(BackendServiceError::Connection(
@@ -340,17 +339,17 @@ impl BackendClient {
         workspace: WorkspaceId,
         id: String,
         enabled: bool,
-    ) -> Result<client_api::HostExtensionSetEnabledResponse, BackendServiceError> {
+    ) -> Result<wire::HostExtensionSetEnabledResponse, BackendServiceError> {
         if let Source::Embedded(host) = &self.source {
             return match host.set_extension_enabled(&id, enabled) {
-                Ok(Some(_)) => Ok(client_api::HostExtensionSetEnabledResponse { id, enabled }),
+                Ok(Some(_)) => Ok(wire::HostExtensionSetEnabledResponse { id, enabled }),
                 Ok(None) => Err(BackendServiceError::Connection(
                     "extension not found".to_owned(),
                 )),
                 Err(error) => Err(BackendServiceError::Connection(error)),
             };
         }
-        let request = client_api::HostExtensionSetEnabledRequest { id, enabled };
+        let request = wire::HostExtensionSetEnabledRequest { id, enabled };
         match self
             .connect_workspace(workspace)?
             .request(RequestBody::HostExtensionSetEnabled(request))?
@@ -369,13 +368,13 @@ impl BackendClient {
         &self,
         workspace: WorkspaceId,
         id: String,
-    ) -> Result<client_api::HostExtensionCapabilitiesResponse, BackendServiceError> {
+    ) -> Result<wire::HostExtensionCapabilitiesResponse, BackendServiceError> {
         if let Source::Embedded(host) = &self.source {
             return host
                 .extension_capabilities(&id)
                 .map_err(BackendServiceError::Connection);
         }
-        let request = client_api::HostExtensionCapabilitiesRequest { id: id.clone() };
+        let request = wire::HostExtensionCapabilitiesRequest { id: id.clone() };
         match self
             .connect_workspace(workspace)?
             .request(RequestBody::HostExtensionCapabilities(request))?
@@ -393,8 +392,8 @@ impl BackendClient {
     pub fn set_extension_capability(
         &self,
         workspace: WorkspaceId,
-        request: client_api::HostExtensionSetCapabilityRequest,
-    ) -> Result<client_api::HostExtensionSetCapabilityResponse, BackendServiceError> {
+        request: wire::HostExtensionSetCapabilityRequest,
+    ) -> Result<wire::HostExtensionSetCapabilityResponse, BackendServiceError> {
         if let Source::Embedded(host) = &self.source {
             return host
                 .set_extension_capability(&request)
@@ -426,8 +425,8 @@ impl BackendClient {
     pub fn dispatch_extension(
         &self,
         workspace: WorkspaceId,
-        request: client_api::HostExtensionDispatchRequest,
-    ) -> Result<client_api::HostExtensionDispatchResponse, BackendServiceError> {
+        request: wire::HostExtensionDispatchRequest,
+    ) -> Result<wire::HostExtensionDispatchResponse, BackendServiceError> {
         self.open_extension_connection(workspace)?.dispatch(request)
     }
 
@@ -642,8 +641,8 @@ impl BackendClient {
         &self,
         source: WorkspaceId,
         destination: WorkspaceId,
-        document: client_api::DocumentId,
-        revision: client_api::Revision,
+        document: wire::DocumentId,
+        revision: wire::Revision,
         path: WorkspaceRelativePath,
     ) -> Result<(), BackendServiceError> {
         match &self.source {
@@ -654,7 +653,7 @@ impl BackendClient {
             Source::Local(_) => {
                 let client = self.connect_workspace(source)?;
                 match client.request(RequestBody::DocumentRelocate(
-                    client_api::DocumentRelocateRequest {
+                    wire::DocumentRelocateRequest {
                         document_id: document,
                         destination_workspace: destination,
                         base_revision: revision,
@@ -694,10 +693,10 @@ mod executable_tests {
 #[cfg(test)]
 mod remote_namespace_tests {
     use super::*;
-    use client_api::{CURRENT_PROTOCOL, ClientId, ClientKind, HelloRequest, ProtocolRange};
     use remote::{QuicAuth, QuicConnectionConfig};
     use rustls::pki_types::CertificateDer;
     use std::net::SocketAddr;
+    use wire::{CURRENT_PROTOCOL, ClientId, ClientKind, HelloRequest, ProtocolRange};
     use zeroize::Zeroizing;
 
     /// 接続を張らずに Remote 接続の client を組み立てる。

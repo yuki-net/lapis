@@ -50,12 +50,12 @@ impl gpui::RenderOnce for PanelToggleIcon {
     }
 }
 
-pub fn open_panel_icon(position: extension_ui_contract::ZonePosition) -> PanelToggleIcon {
+pub fn open_panel_icon(position: types::extension_ui::ZonePosition) -> PanelToggleIcon {
     let position = match position {
-        extension_ui_contract::ZonePosition::Left => ZonePosition::Left,
-        extension_ui_contract::ZonePosition::Bottom => ZonePosition::Bottom,
-        extension_ui_contract::ZonePosition::Right => ZonePosition::Right,
-        extension_ui_contract::ZonePosition::Main => ZonePosition::Left,
+        types::extension_ui::ZonePosition::Left => ZonePosition::Left,
+        types::extension_ui::ZonePosition::Bottom => ZonePosition::Bottom,
+        types::extension_ui::ZonePosition::Right => ZonePosition::Right,
+        types::extension_ui::ZonePosition::Main => ZonePosition::Left,
     };
     PanelToggleIcon::new(position, PanelState::Open)
 }

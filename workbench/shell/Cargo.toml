@@ -6,15 +6,10 @@ description.workspace = true
 license.workspace = true
 
 [dependencies]
-app-identity = { path = "../../protocol/types/app-identity" }
+types = { path = "../../protocol/types" }
 desktop-client = { path = "../state" }
-editor-core = { path = "../../protocol/types/editor-core" }
-extension-ui-contract = { path = "../../protocol/types/extension-ui" }
 getrandom.workspace = true
-language = { path = "../../protocol/types/language" }
-localization = { path = "../../protocol/types/localization" }
 tracing.workspace = true
-workspace = { path = "../../protocol/types/workspace" }
 ui-kit = { path = "../ui-kit" }
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
@@ -29,7 +24,6 @@ raw-window-handle = "0.6"
 windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi"] }
 
 [dev-dependencies]
-document = { path = "../../protocol/types/document" }
+types = { path = "../../protocol/types" }
 gpui = { workspace = true, features = ["test-support"] }
 serde_json.workspace = true
-settings = { path = "../../protocol/types/settings" }

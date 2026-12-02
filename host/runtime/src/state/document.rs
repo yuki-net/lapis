@@ -59,7 +59,7 @@ impl BackendState {
     pub(super) fn document_save_as(
         &mut self,
         session: &BackendSession,
-        request: client_api::DocumentSaveAsRequest,
+        request: wire::DocumentSaveAsRequest,
     ) -> Result<(ResponseBody, Vec<PublishedEvent>), BackendStateError> {
         let absolute = self.document_target(&session.workspace_id, &request.path)?;
         let workspace = self.workspace_mut(session)?;
@@ -81,14 +81,14 @@ impl BackendState {
             return Ok((ResponseBody::DocumentSaveAs(snapshot), events));
         }
         if workspace.documents.contains_path(&absolute) {
-            return Err(::document::DocumentError::conflict(
+            return Err(::types::document::DocumentError::conflict(
                 "保存先は開いている文書と重複しています",
             )
             .into());
         }
         if workspace.files.fingerprint(&absolute)?.is_some() {
             return Err(BackendStateError::Document(
-                ::document::DocumentError::conflict("保存先は既に存在します"),
+                ::types::document::DocumentError::conflict("保存先は既に存在します"),
             ));
         }
         let resource = workspace
@@ -129,7 +129,9 @@ impl BackendState {
         require_revision(&document_id, base_revision, resource.revision())?;
         if resource.document.is_dirty() {
             return Err(BackendStateError::Document(
-                ::document::DocumentError::conflict("未保存変更がある文書は再読み込みできません"),
+                ::types::document::DocumentError::conflict(
+                    "未保存変更がある文書は再読み込みできません",
+                ),
             ));
         }
         let path = resource
@@ -156,7 +158,7 @@ impl BackendState {
     pub(super) fn document_discard(
         &mut self,
         session: &BackendSession,
-        request: client_api::DocumentDiscardRequest,
+        request: wire::DocumentDiscardRequest,
     ) -> Result<(ResponseBody, Vec<PublishedEvent>), BackendStateError> {
         let workspace = self.workspace_mut(session)?;
         let workspace_id = workspace.summary.workspace_id.clone();
@@ -182,12 +184,12 @@ impl BackendState {
         let saved = saved_path
             .map(|path| {
                 let absolute = workspace.resolver.resolve_existing(&path).map_err(|_| {
-                    ::document::DocumentError::conflict(
+                    ::types::document::DocumentError::conflict(
                         "保存済み内容を読み込めないため未保存変更を保持します",
                     )
                 })?;
                 workspace.files.read_file(&absolute).map_err(|_| {
-                    ::document::DocumentError::conflict(
+                    ::types::document::DocumentError::conflict(
                         "保存済み内容を読み込めないため未保存変更を保持します",
                     )
                 })
@@ -208,9 +210,7 @@ impl BackendState {
             document: snapshot.clone(),
         })?;
         Ok((
-            ResponseBody::DocumentDiscard(client_api::DocumentDiscardResponse {
-                document: snapshot,
-            }),
+            ResponseBody::DocumentDiscard(wire::DocumentDiscardResponse { document: snapshot }),
             vec![event],
         ))
     }
@@ -228,7 +228,7 @@ impl BackendState {
         if self.workspaces.iter().any(|(owner, workspace)| {
             owner != workspace_id && workspace.documents.contains_path(&absolute)
         }) {
-            return Err(::document::DocumentError::conflict(
+            return Err(::types::document::DocumentError::conflict(
                 "別の Workspace が同じ Document を所有しています",
             )
             .into());
@@ -299,14 +299,14 @@ impl BackendState {
         let workspace = self.workspace_mut(session)?;
         let path = canonical_document_path(&workspace.resolver, &absolute)?;
         if workspace.documents.contains_path(&absolute) {
-            return Err(::document::DocumentError::conflict(
+            return Err(::types::document::DocumentError::conflict(
                 "document already exists in backend state",
             )
             .into());
         }
         if workspace.files.fingerprint(&absolute)?.is_some() {
             return Err(BackendStateError::Document(
-                ::document::DocumentError::conflict("document already exists on disk"),
+                ::types::document::DocumentError::conflict("document already exists on disk"),
             ));
         }
         let document = Document::draft(absolute.clone(), content, encoding.into());
@@ -331,7 +331,7 @@ impl BackendState {
     pub(super) fn document_claim(
         &mut self,
         session: &BackendSession,
-        request: client_api::DocumentClaimRequest,
+        request: wire::DocumentClaimRequest,
     ) -> Result<(ResponseBody, Vec<PublishedEvent>), BackendStateError> {
         let workspace = self.workspace_mut(session)?;
         let document = workspace.require_attached_document_mut(session, &request.document_id)?;
@@ -342,7 +342,7 @@ impl BackendState {
             owner: Some(session.session_id.clone()),
         })?;
         Ok((
-            ResponseBody::DocumentClaim(client_api::DocumentCommandResponse::default()),
+            ResponseBody::DocumentClaim(wire::DocumentCommandResponse::default()),
             vec![event],
         ))
     }
@@ -350,7 +350,7 @@ impl BackendState {
     pub(super) fn document_release(
         &mut self,
         session: &BackendSession,
-        request: client_api::DocumentReleaseRequest,
+        request: wire::DocumentReleaseRequest,
     ) -> Result<(ResponseBody, Vec<PublishedEvent>), BackendStateError> {
         let workspace = self.workspace_mut(session)?;
         let document = workspace.require_attached_document_mut(session, &request.document_id)?;
@@ -367,7 +367,7 @@ impl BackendState {
             owner: None,
         })?;
         Ok((
-            ResponseBody::DocumentRelease(client_api::DocumentCommandResponse::default()),
+            ResponseBody::DocumentRelease(wire::DocumentCommandResponse::default()),
             vec![event],
         ))
     }
@@ -375,7 +375,7 @@ impl BackendState {
     pub(super) fn document_edit(
         &mut self,
         session: &BackendSession,
-        request: client_api::DocumentEditRequest,
+        request: wire::DocumentEditRequest,
     ) -> Result<(ResponseBody, Vec<PublishedEvent>), BackendStateError> {
         let workspace = self.workspace_mut(session)?;
         let document = workspace.require_attached_document_mut(session, &request.document_id)?;
@@ -520,7 +520,7 @@ impl BackendState {
 pub(super) fn document_snapshot(
     workspace: &WorkspaceState,
     resource: &DocumentResource,
-) -> Result<client_api::DocumentSnapshot, BackendStateError> {
+) -> Result<wire::DocumentSnapshot, BackendStateError> {
     let mut snapshot = resource.snapshot(&workspace.summary.workspace_id);
     let missing_root = std::fs::symlink_metadata(workspace.resolver.root())
         .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound);
@@ -556,16 +556,16 @@ pub(super) fn document_snapshot(
                     .map_or_else(|| "<untitled>".to_owned(), |path| path.as_str().to_owned())
             );
             if resource.document.has_saved_fingerprint() {
-                ::document::ExternalChange::Modified
+                ::types::document::ExternalChange::Modified
             } else {
-                ::document::ExternalChange::Unchanged
+                ::types::document::ExternalChange::Unchanged
             }
         }
     };
     snapshot.external_change = match external_change {
-        ::document::ExternalChange::Unchanged => client_api::DocumentExternalChange::Unchanged,
-        ::document::ExternalChange::Modified => client_api::DocumentExternalChange::Modified,
-        ::document::ExternalChange::Deleted => client_api::DocumentExternalChange::Deleted,
+        ::types::document::ExternalChange::Unchanged => wire::DocumentExternalChange::Unchanged,
+        ::types::document::ExternalChange::Modified => wire::DocumentExternalChange::Modified,
+        ::types::document::ExternalChange::Deleted => wire::DocumentExternalChange::Deleted,
     };
     Ok(snapshot)
 }

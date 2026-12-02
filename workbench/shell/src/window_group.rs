@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use super::{PanelId, PanelTab};
-use extension_ui_contract::ZonePosition;
+use types::extension_ui::ZonePosition;
 
 pub type HostId = u64;
 pub const ROOT_HOST: HostId = 0;
@@ -30,8 +30,8 @@ impl Default for GroupLayout {
 impl GroupLayout {
     pub fn can_rekey_views(
         &self,
-        old: &[extension_ui_contract::ViewId],
-        new: &extension_ui_contract::ViewId,
+        old: &[types::extension_ui::ViewId],
+        new: &types::extension_ui::ViewId,
     ) -> bool {
         let mut seen = std::collections::HashSet::new();
         let mut instances = std::collections::HashSet::new();
@@ -57,8 +57,8 @@ impl GroupLayout {
     }
     pub fn rekey_views(
         &mut self,
-        old: &[extension_ui_contract::ViewId],
-        new: &extension_ui_contract::ViewId,
+        old: &[types::extension_ui::ViewId],
+        new: &types::extension_ui::ViewId,
     ) {
         self.tabs = std::mem::take(&mut self.tabs)
             .into_iter()
@@ -157,7 +157,7 @@ mod tests {
 
     #[test]
     fn declared_view_rekey_preserves_window_placement_and_rejects_collisions() {
-        use extension_ui_contract::ViewId;
+        use types::extension_ui::ViewId;
         let old = ViewId::new("old.view");
         let new = ViewId::new("example.view");
         let mut group = GroupLayout::new();
@@ -249,7 +249,7 @@ mod tests {
     fn document_can_target_an_empty_zone_without_a_panel_id() {
         let mut group = GroupLayout::new();
         let child = group.add_window();
-        let tab = PanelTab::Document(editor_core::DocumentId::new("doc"));
+        let tab = PanelTab::Document(types::editor_core::DocumentId::new("doc"));
         group.register_tab(tab.clone(), ROOT_HOST);
         assert!(group.move_tab_to(
             ROOT_HOST,

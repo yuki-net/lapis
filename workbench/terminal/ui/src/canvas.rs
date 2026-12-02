@@ -7,7 +7,7 @@ use gpui::{
     PaintQuad, Pixels, Point, ShapedLine, SharedString, Style, TextRun, UnderlineStyle, Window,
     fill, point, px, relative, size,
 };
-use terminal::{TerminalCell, TerminalColor, TerminalRow};
+use types::terminal::{TerminalCell, TerminalColor, TerminalRow};
 
 use super::TerminalFeature;
 use super::view::TerminalMetrics;

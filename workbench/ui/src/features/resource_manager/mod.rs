@@ -1,8 +1,6 @@
 use crate::{client_adapter::ClientWorker, features::id};
-use extension_ui_contract::{
-    ActivationCondition, FeatureDescriptor, UiContribution, UiSlot, ViewId,
-};
-use process::{ProcessKind, ProcessOrigin, ProcessRoot, ProcessRootId, ProcessSnapshot};
+use types::extension_ui::{ActivationCondition, FeatureDescriptor, UiContribution, UiSlot, ViewId};
+use types::process::{ProcessKind, ProcessOrigin, ProcessRoot, ProcessRootId, ProcessSnapshot};
 
 mod state;
 mod view;
@@ -11,7 +9,7 @@ pub(crate) use state::ProcessWorker;
 
 pub(crate) struct ResourceManagerFeature {
     worker: ClientWorker<ProcessWorker>,
-    workspace: Option<editor_core::WorkspaceId>,
+    workspace: Option<types::editor_core::WorkspaceId>,
     pub(super) state: ProcessPanelState,
     busy: bool,
     scheduled: bool,
@@ -132,7 +130,7 @@ pub(crate) enum ResourceRow<'a> {
     Root(&'a ProcessRoot),
     Child {
         root: &'a ProcessRoot,
-        node: &'a process::ProcessNode,
+        node: &'a types::process::ProcessNode,
     },
 }
 
@@ -190,7 +188,7 @@ pub(crate) fn format_memory(bytes: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use process::{ProcessNode, ProcessOwner, ProcessSample, ProcessState};
+    use types::process::{ProcessNode, ProcessOwner, ProcessSample, ProcessState};
 
     fn node(pid: u32, depth: u16) -> ProcessNode {
         ProcessNode {

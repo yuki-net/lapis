@@ -22,12 +22,12 @@ use crate::{
     workbench::{ViewScope, WorkbenchState},
 };
 use desktop_client::EditorSession;
-use extension_ui_contract::{ViewId, ZonePosition};
 use gpui::{
     AnyView, AppContext, Context, Entity, Focusable, Render, Subscription, Window, div, prelude::*,
 };
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
+use types::extension_ui::{ViewId, ZonePosition};
 
 mod command;
 mod conversation;
@@ -66,32 +66,36 @@ fn extension_view_hidden(
     Some(!snapshot.has_active_view(owner, content_type))
 }
 
-fn contributed_zone(zone: extension_ui_contract::ContributedZone) -> ZonePosition {
+fn contributed_zone(zone: types::extension_ui::ContributedZone) -> ZonePosition {
     match zone {
-        extension_ui_contract::ContributedZone::Main => ZonePosition::Main,
-        extension_ui_contract::ContributedZone::Left => ZonePosition::Left,
-        extension_ui_contract::ContributedZone::Bottom => ZonePosition::Bottom,
-        extension_ui_contract::ContributedZone::Right => ZonePosition::Right,
+        types::extension_ui::ContributedZone::Main => ZonePosition::Main,
+        types::extension_ui::ContributedZone::Left => ZonePosition::Left,
+        types::extension_ui::ContributedZone::Bottom => ZonePosition::Bottom,
+        types::extension_ui::ContributedZone::Right => ZonePosition::Right,
     }
 }
 
 enum PathRequest {
     Open(std::path::PathBuf),
-    Save(std::path::PathBuf, editor_core::DocumentId),
+    Save(std::path::PathBuf, types::editor_core::DocumentId),
     CloseSave(std::sync::mpsc::Sender<Result<String, String>>),
 }
 
 type PersistSignature = (
-    Vec<(editor_core::DocumentId, document::Revision, bool)>,
+    Vec<(
+        types::editor_core::DocumentId,
+        types::document::Revision,
+        bool,
+    )>,
     Option<(
-        editor_core::DocumentId,
+        types::editor_core::DocumentId,
         std::ops::Range<usize>,
         usize,
         f32,
         f32,
     )>,
     desktop_client::ConversationViewState,
-    Option<editor_core::ConversationId>,
+    Option<types::editor_core::ConversationId>,
     Option<Vec<terminal_state::RestoredTerminal>>,
 );
 
@@ -108,14 +112,17 @@ pub(crate) struct DesktopRoot {
     search: Entity<SearchFeature>,
     conversation: Entity<ConversationFeature>,
     preview: Entity<PreviewFeature>,
-    preview_revision: Option<(editor_core::DocumentId, document::Revision)>,
-    line_ending_cache: Option<((editor_core::DocumentId, document::Revision), &'static str)>,
+    preview_revision: Option<(types::editor_core::DocumentId, types::document::Revision)>,
+    line_ending_cache: Option<(
+        (types::editor_core::DocumentId, types::document::Revision),
+        &'static str,
+    )>,
     settings: Entity<SettingsFeature>,
     /// 更新の通知・同意画面。install layout を検出できない実行では持たない。
     update: Option<Entity<UpdateFeature>>,
     quick_search: Entity<QuickSearch>,
     universal_search: Entity<QuickSearch>,
-    locale_packs: Vec<localization::LocalePack>,
+    locale_packs: Vec<types::localization::LocalePack>,
     universal_search_open: bool,
     universal_previous_focus: Option<gpui::FocusHandle>,
     path_request: Option<PathRequest>,
@@ -681,9 +688,9 @@ impl DesktopRoot {
                                                 if view.content_type != "lapis.content.terminal-grid.v1" {
                                                     return None;
                                                 }
-                                                let contribution = extension_ui_contract::UiContribution::view(
+                                                let contribution = types::extension_ui::UiContribution::view(
                                                     view.id.clone(),
-                                                    extension_ui_contract::UiSlot::BottomDock,
+                                                    types::extension_ui::UiSlot::BottomDock,
                                                     view.title.clone(),
                                                     owner,
                                                     100,
@@ -725,7 +732,7 @@ impl DesktopRoot {
                                                     terminal_view.clone(),
                                                     snapshot.clone(),
                                                     "lapis.terminal".to_owned(),
-                                                    localization::MessageId::new(view.title.clone()),
+                                                    types::localization::MessageId::new(view.title.clone()),
                                                     cx,
                                                 );
                                             }
@@ -757,7 +764,7 @@ impl DesktopRoot {
                                 match definitions {
                                     Ok(definitions) => {
                                         let selected = crate::features::settings_coordinator::SettingsCoordinator::try_shared(cx)
-                                            .map(|settings| extension_ui_contract::ThemeId::new(settings.read(cx).values.theme().to_owned()))
+                                            .map(|settings| types::extension_ui::ThemeId::new(settings.read(cx).values.theme().to_owned()))
                                             .unwrap_or_else(|| ui_kit::theme::active_id(cx));
                                         if let Err(id) = ui_kit::theme::replace_source(theme_source, definitions, &selected, cx) {
                                             tracing::warn!(target: "lapis::theme", "テーマ ID が重複しています: {}", id.as_str());
@@ -948,7 +955,7 @@ impl Render for DesktopRoot {
 }
 
 struct TerminalContextTarget<'a> {
-    conversation: editor_core::ConversationId,
+    conversation: types::editor_core::ConversationId,
     record: Option<&'a desktop_client::ConversationRecord>,
 }
 
@@ -956,7 +963,7 @@ struct TerminalContextTarget<'a> {
 /// フォールバックしない。
 fn terminal_context_target<'a>(
     scope: Option<&ViewScope>,
-    current: &editor_core::ConversationId,
+    current: &types::editor_core::ConversationId,
     records: &'a [desktop_client::ConversationRecord],
 ) -> Option<TerminalContextTarget<'a>> {
     if let Some(ViewScope::Resource(resource)) = scope {

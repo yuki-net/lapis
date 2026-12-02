@@ -6,7 +6,7 @@ use std::{
     sync::atomic::{AtomicBool, Ordering},
 };
 
-use workspace::{SearchError, SearchHit, WorkspaceSearchBackend};
+use types::workspace::{SearchError, SearchHit, WorkspaceSearchBackend};
 
 const MAX_HITS: usize = 2_000;
 const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
