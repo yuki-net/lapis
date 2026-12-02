@@ -9,10 +9,10 @@ mod native_smoke;
 #[cfg(not(target_family = "wasm"))]
 pub(crate) use native_smoke::run_native_smoke;
 
-use editor_core::DocumentId;
 use gpui::{
     AppContext, Context, Entity, Focusable, Render, Subscription, WeakEntity, Window, prelude::*,
 };
+use types::editor_core::DocumentId;
 
 use crate::{
     client_adapter::ClientSnapshot,
@@ -25,7 +25,7 @@ use crate::{
         window_group::{GroupLayout, HostId, ROOT_HOST, TabDestination},
     },
 };
-use extension_ui_contract::ZonePosition;
+use types::extension_ui::ZonePosition;
 
 pub(crate) struct HostMember {
     pub handle: gpui::AnyWindowHandle,
@@ -40,7 +40,7 @@ pub(crate) struct WindowGroup {
     pub latest: Option<ClientSnapshot>,
     pub closing: bool,
     pub synchronization_required: bool,
-    pub locale: localization::LocaleId,
+    pub locale: types::localization::LocaleId,
     pub status: String,
 }
 
@@ -50,7 +50,7 @@ impl WindowGroup {
         window: &Window,
         editor: Entity<Editor>,
         shell: Entity<Shell>,
-        locale: localization::LocaleId,
+        locale: types::localization::LocaleId,
     ) -> Self {
         Self {
             layout: GroupLayout::new(),

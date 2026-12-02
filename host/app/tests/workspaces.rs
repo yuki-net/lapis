@@ -1,6 +1,6 @@
-use client_api::{FileTreeRequest, RequestBody, ResponseBody};
 use host::BackendHost;
-use workspace::FileEntryKind;
+use types::workspace::FileEntryKind;
+use wire::{FileTreeRequest, RequestBody, ResponseBody};
 
 #[test]
 fn desktop_and_wire_directory_creation_share_runtime_scope_and_tree_updates() {
@@ -18,15 +18,13 @@ fn desktop_and_wire_directory_creation_share_runtime_scope_and_tree_updates() {
             .recv_timeout(std::time::Duration::from_secs(2))
             .is_ok()
     );
-    let path = client_api::WorkspaceRelativePath::parse("wire-folder").unwrap();
+    let path = wire::WorkspaceRelativePath::parse("wire-folder").unwrap();
     assert!(matches!(
         client
-            .request(RequestBody::CreateDirectory(
-                client_api::CreateDirectoryRequest {
-                    workspace_id: client.workspace_id().clone(),
-                    path: path.clone(),
-                }
-            ))
+            .request(RequestBody::CreateDirectory(wire::CreateDirectoryRequest {
+                workspace_id: client.workspace_id().clone(),
+                path: path.clone(),
+            }))
             .unwrap(),
         ResponseBody::CreateDirectory(_)
     ));
@@ -39,12 +37,10 @@ fn desktop_and_wire_directory_creation_share_runtime_scope_and_tree_updates() {
     let other = host.register_workspace(foreign.path()).unwrap();
     assert!(matches!(
         client
-            .request(RequestBody::CreateDirectory(
-                client_api::CreateDirectoryRequest {
-                    workspace_id: other,
-                    path,
-                }
-            ))
+            .request(RequestBody::CreateDirectory(wire::CreateDirectoryRequest {
+                workspace_id: other,
+                path,
+            }))
             .unwrap(),
         ResponseBody::Error(_)
     ));
@@ -93,10 +89,10 @@ fn desktop_tree_uses_the_same_workspace_and_file_contract_as_wire_clients() {
 }
 #[test]
 fn persistent_host_restores_registered_workspaces_and_retains_missing_records() {
-    use client_api::{
+    use runtime::BackendSession;
+    use wire::{
         RequestBody, RequestEnvelope, RequestId, ResponseBody, SessionId, WorkspaceListRequest,
     };
-    use runtime::BackendSession;
     let base = tempfile::tempdir().unwrap();
     let state = tempfile::tempdir().unwrap();
     let first_root = base.path().join("first");

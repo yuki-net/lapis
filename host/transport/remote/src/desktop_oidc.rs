@@ -10,10 +10,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use client_api::{AuthRequired, ClientMessage, HelloRequest, ServerMessage, WorkspaceId};
 use client_core::pkce::{Pkce, authorization_url};
 use rustls::pki_types::CertificateDer;
 use serde::Deserialize;
+use wire::{AuthRequired, ClientMessage, HelloRequest, ServerMessage, WorkspaceId};
 use zeroize::Zeroizing;
 
 type Error = Box<dyn std::error::Error + Send + Sync>;

@@ -8,10 +8,10 @@ use std::{
     time::UNIX_EPOCH,
 };
 
-use document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
 use notify::Watcher;
 use runtime::{FileMetadata, WorkspaceEntry, WorkspaceEntryKind, WorkspaceFileBackend};
-use workspace::{FileEntry, FileEntryKind, WorkspaceError, WorkspaceRepository};
+use types::document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
+use types::workspace::{FileEntry, FileEntryKind, WorkspaceError, WorkspaceRepository};
 
 /// 監視 root を持つ Local 実装。`Default` は監視なしで使う。
 pub struct LocalWorkspaceRepository {
@@ -385,7 +385,7 @@ mod tests {
         let error = LocalWorkspaceRepository::default()
             .list_children(directory.path())
             .unwrap_err();
-        assert_eq!(error.kind(), document::DocumentErrorKind::Io);
+        assert_eq!(error.kind(), types::document::DocumentErrorKind::Io);
     }
 
     #[test]
@@ -397,7 +397,7 @@ mod tests {
         let error = LocalWorkspaceRepository::default()
             .list_children(&file)
             .unwrap_err();
-        assert_eq!(error.kind(), document::DocumentErrorKind::Io);
+        assert_eq!(error.kind(), types::document::DocumentErrorKind::Io);
     }
 
     #[test]

@@ -10,9 +10,9 @@ name = "snowfairy-web"
 path = "src/main.rs"
 
 [dependencies]
-app-identity = { path = "../../../protocol/types/app-identity" }
+client-core = { path = "../../../workbench/client-core" }
+types = { path = "../../../protocol/types" }
 axum.workspace = true
-client-core = { path = "../../../protocol/wire-client" }
 futures-util.workspace = true
 getrandom.workspace = true
 notify.workspace = true
@@ -25,5 +25,5 @@ url = "2"
 tower-http.workspace = true
 
 [build-dependencies]
-app-identity = { path = "../../../protocol/types/app-identity" }
+types = { path = "../../../protocol/types" }
 winresource.workspace = true

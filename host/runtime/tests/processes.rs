@@ -1,13 +1,3 @@
-use client_api::{
-    RequestBody, ResponseBody, SessionId, WorkspaceId, WorkspaceOperation as Operation,
-    WorkspaceOperationRequest, WorkspaceOperationResponse as Outcome,
-};
-use document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
-use editor_core::WorkspaceId as CoreWorkspaceId;
-use process::{
-    ProcessError, ProcessErrorKind, ProcessKind, ProcessOwner, ProcessRegistry, ProcessRoot,
-    ProcessRootId, ProcessRootSpec, ProcessSnapshot, ProcessState,
-};
 use runtime::{
     BackendService, BackendState, EmbeddedClient, WorkspaceEntry, WorkspaceFileBackend,
     WorkspaceRegistration,
@@ -15,6 +5,16 @@ use runtime::{
 use std::{
     path::Path,
     sync::{Arc, Mutex},
+};
+use types::document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
+use types::editor_core::WorkspaceId as CoreWorkspaceId;
+use types::process::{
+    ProcessError, ProcessErrorKind, ProcessKind, ProcessOwner, ProcessRegistry, ProcessRoot,
+    ProcessRootId, ProcessRootSpec, ProcessSnapshot, ProcessState,
+};
+use wire::{
+    RequestBody, ResponseBody, SessionId, WorkspaceId, WorkspaceOperation as Operation,
+    WorkspaceOperationRequest, WorkspaceOperationResponse as Outcome,
 };
 
 struct EmptyFiles;
@@ -58,7 +58,7 @@ fn root(workspace: &str) -> (CoreWorkspaceId, ProcessRoot) {
         workspace.clone(),
         ProcessRoot {
             root_id: id,
-            origin: process::ProcessOrigin::Host,
+            origin: types::process::ProcessOrigin::Host,
             kind: ProcessKind::Terminal,
             owner: ProcessOwner::terminal("terminal-1"),
             pid: 42,
@@ -75,8 +75,8 @@ fn root(workspace: &str) -> (CoreWorkspaceId, ProcessRoot) {
 }
 
 impl ProcessRegistry for FakeProcesses {
-    fn origin(&self) -> process::ProcessOrigin {
-        process::ProcessOrigin::Host
+    fn origin(&self) -> types::process::ProcessOrigin {
+        types::process::ProcessOrigin::Host
     }
 
     fn register(&self, spec: ProcessRootSpec) -> Result<ProcessRootId, ProcessError> {
@@ -85,7 +85,7 @@ impl ProcessRegistry for FakeProcesses {
             spec.workspace.expect("workspace root"),
             ProcessRoot {
                 root_id: id.clone(),
-                origin: process::ProcessOrigin::Host,
+                origin: types::process::ProcessOrigin::Host,
                 kind: spec.kind,
                 owner: spec.owner,
                 pid: spec.pid,
@@ -220,7 +220,7 @@ fn process_operations_are_scoped_to_the_connected_workspace() {
     else {
         panic!("another workspace's process must be rejected");
     };
-    assert_eq!(error.code.as_str(), client_api::FORBIDDEN);
+    assert_eq!(error.code.as_str(), wire::FORBIDDEN);
 }
 
 #[test]
@@ -240,5 +240,5 @@ fn process_operations_are_unsupported_without_a_registry() {
     else {
         panic!("process registry must be required");
     };
-    assert_eq!(error.code.as_str(), client_api::UNSUPPORTED);
+    assert_eq!(error.code.as_str(), wire::UNSUPPORTED);
 }

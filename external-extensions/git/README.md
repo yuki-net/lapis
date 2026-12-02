@@ -1,6 +1,6 @@
 # Git 拡張
 
-Git の契約、拡張プロセスの実装、Client の画面と状態を配置する領域です。Git の値・操作・状態 DTO と port の正本はこの領域の `contract/` が持ち、本体（`protocol/wire/client-api`、`host`、`workbench/state`）は Git を知りません。
+Git の契約、拡張プロセスの実装、Client の画面と状態を配置する領域です。Git の値・操作・状態 DTO と port の正本はこの領域の `contract/` が持ち、本体（`protocol/wire`、`host`、`workbench/state`）は Git を知りません。
 
 #446 part 3 で Git は切り離し可能な拡張 package として配布され、Host 非依存の拡張プロセスで動きます（同梱（bundled）にはしない。バンドル拡張は Terminal だけ、#456）。
 

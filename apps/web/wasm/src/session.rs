@@ -2,17 +2,17 @@
 
 use std::rc::Rc;
 
-use client_api::{
-    ClientKind, EventBody, EventEnvelope, RequestBody, WorkspaceConnectRequest, WorkspaceId,
-};
 use client_core::{
     AsyncHostConnection,
     workbench::{get, update},
 };
 use futures_channel::mpsc;
 use futures_util::StreamExt;
+use types::workbench::{ConversationViewState, WorkbenchReplica, WorkbenchWritePlan};
 use wasm_bindgen::prelude::*;
-use workbench::{ConversationViewState, WorkbenchReplica, WorkbenchWritePlan};
+use wire::{
+    ClientKind, EventBody, EventEnvelope, RequestBody, WorkspaceConnectRequest, WorkspaceId,
+};
 
 use crate::connection::BrowserConnection;
 

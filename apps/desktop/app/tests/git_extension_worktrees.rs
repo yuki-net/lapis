@@ -36,7 +36,7 @@ impl WorkspaceDialog for NoDialog {
     }
 }
 
-fn terminal_test_backend(host: &BackendHost) -> Arc<dyn terminal::TerminalBackend> {
+fn terminal_test_backend(host: &BackendHost) -> Arc<dyn types::terminal::TerminalBackend> {
     let client: host::BackendClient = host.clone().into();
     client.terminals()
 }
@@ -184,7 +184,7 @@ fn git_extension_host() -> Option<(tempfile::TempDir, BackendHost)> {
             .capabilities
             .iter()
             .find(|entry| entry.id == capability)?;
-        host.set_extension_capability(&client_api::HostExtensionSetCapabilityRequest {
+        host.set_extension_capability(&wire::HostExtensionSetCapabilityRequest {
             id: "lapis.git".to_owned(),
             manifest_digest: listed.manifest_digest.clone(),
             capability: capability.to_owned(),
@@ -199,8 +199,8 @@ fn git_extension_host() -> Option<(tempfile::TempDir, BackendHost)> {
 #[test]
 fn unused_worktree_can_be_removed_after_switching_back_and_catalog_save_must_succeed_first() {
     use desktop_client::{ConversationRecord, ConversationRepository, ConversationState, Project};
-    use editor_core::ConversationId;
-    use workspace::WorkspaceError;
+    use types::editor_core::ConversationId;
+    use types::workspace::WorkspaceError;
     struct Repository {
         inner: LocalConversationRepository,
         fail: std::sync::atomic::AtomicBool,

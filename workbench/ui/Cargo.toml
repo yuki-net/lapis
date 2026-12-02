@@ -12,7 +12,7 @@ crate-type = ["cdylib", "rlib"]
 hot-reload = ["dep:async-channel", "dep:dioxus-devtools", "dep:subsecond", "gpui/hot-reload"]
 
 [dependencies]
-app-identity = { path = "../../protocol/types/app-identity" }
+types = { path = "../../protocol/types" }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 futures-util.workspace = true
 getrandom.workspace = true
@@ -20,18 +20,9 @@ web-time = "1.1"
 serde.workspace = true
 zeroize.workspace = true
 desktop-client = { path = "../state" }
-document = { path = "../../protocol/types/document" }
-editor-core = { path = "../../protocol/types/editor-core" }
-extension-ui-contract = { path = "../../protocol/types/extension-ui" }
 git-ui = { path = "../../external-extensions/git/ui" }
-language = { path = "../../protocol/types/language" }
-localization = { path = "../../protocol/types/localization" }
-process = { path = "../../protocol/types/process" }
-settings = { path = "../../protocol/types/settings" }
-terminal = { package = "terminal-types", path = "../../protocol/types/terminal" }
 terminal-state = { path = "../terminal/state" }
 terminal-ui = { path = "../terminal/ui" }
-workspace = { path = "../../protocol/types/workspace" }
 ui-runtime = { path = "../ui-runtime" }
 ui-kit = { path = "../../workbench/ui-kit" }
 workbench-shell = { path = "../../workbench/shell" }
@@ -52,6 +43,7 @@ ui-runtime = { path = "../ui-runtime", features = ["testing"] }
 gpui.workspace = true
 
 [target.'cfg(target_family = "wasm")'.dependencies]
+wire = { path = "../../protocol/wire" }
 gpui_preview = { package = "gpui-pre", version = "=0.3.9", default-features = false }
 gpui_platform = { package = "gpui-pre-platform", version = "=0.3.9", default-features = false }
 gpui_web = { package = "gpui-pre-web", version = "=0.3.9", default-features = false }
@@ -67,7 +59,6 @@ web-sys = { version = "=0.3.106", features = [
     "Window",
 ] }
 console_error_panic_hook = "0.1"
-client-api = { path = "../../protocol/wire/client-api" }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 raw-window-handle = "0.6"

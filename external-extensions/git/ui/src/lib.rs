@@ -6,10 +6,8 @@
 #[cfg(target_family = "wasm")]
 extern crate gpui_preview as gpui;
 
-use extension_ui_contract::{
-    ActivationCondition, FeatureDescriptor, UiContribution, UiSlot, ViewId,
-};
 use git::ChangeKind;
+use types::extension_ui::{ActivationCondition, FeatureDescriptor, UiContribution, UiSlot, ViewId};
 use ui_kit::theme;
 use workbench_shell::ids as id;
 

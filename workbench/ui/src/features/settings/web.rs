@@ -282,7 +282,8 @@ impl SettingsFeature {
 
         // Desktop ではページ URL を設定値として編集できる。
         if self.web.is_some()
-            && let Some(definition) = settings::catalog().definition(settings::WEB_PAGE_URL)
+            && let Some(definition) =
+                types::settings::catalog().definition(types::settings::WEB_PAGE_URL)
         {
             container = container.child(self.render_field(definition, cx));
         }
@@ -355,7 +356,9 @@ impl SettingsFeature {
                     .text_color(theme::colors(cx).text_tertiary)
                     .child(self.t("settings.web.hint")),
             )
-            .children(self.render_text_edit_panel(settings::catalog::CONNECTION_WEB_PAGE, cx))
+            .children(
+                self.render_text_edit_panel(types::settings::catalog::CONNECTION_WEB_PAGE, cx),
+            )
     }
 
     /// 値・コピー・動作の3点を1行に並べる。値が無いときはボタンを無効にする。

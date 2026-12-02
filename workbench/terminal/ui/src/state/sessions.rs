@@ -5,11 +5,11 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-use editor_core::ConversationId;
-use terminal::TerminalError;
-#[cfg(test)]
-use terminal::TerminalStatus;
 use terminal_state::{RestoredTerminal, TerminalSession};
+use types::editor_core::ConversationId;
+use types::terminal::TerminalError;
+#[cfg(test)]
+use types::terminal::TerminalStatus;
 
 /// 変更通知 1 回分の投影結果。
 ///
@@ -20,7 +20,7 @@ pub(super) enum PollProjection {
     /// 変化した、または取得に失敗した。現在の投影へ適用する。
     Changed {
         version: u64,
-        terminals: Vec<terminal::TerminalSnapshot>,
+        terminals: Vec<types::terminal::TerminalSnapshot>,
         owners: HashMap<String, Option<String>>,
         /// 取得中の失敗。現在の投影に重ねて message だけを更新する。
         error: Option<String>,
@@ -49,7 +49,8 @@ impl TerminalSessions {
             |terminal| {
                 matches!(
                     terminal.status,
-                    terminal::TerminalStatus::Running | terminal::TerminalStatus::Disconnected
+                    types::terminal::TerminalStatus::Running
+                        | types::terminal::TerminalStatus::Disconnected
                 )
             },
         )));
@@ -81,7 +82,8 @@ impl TerminalSessions {
             .any(|terminal| {
                 matches!(
                     terminal.status,
-                    terminal::TerminalStatus::Running | terminal::TerminalStatus::Disconnected
+                    types::terminal::TerminalStatus::Running
+                        | types::terminal::TerminalStatus::Disconnected
                 )
             });
         self.live_sessions.store(live, Ordering::Release);
@@ -93,7 +95,7 @@ impl TerminalSessions {
         root: Option<PathBuf>,
         conversation: ConversationId,
         summaries: &[RestoredTerminal],
-    ) -> Vec<terminal::TerminalSnapshot> {
+    ) -> Vec<types::terminal::TerminalSnapshot> {
         let context = (root, conversation);
         if self.active_context == context {
             return self.session.terminals().to_vec();
@@ -159,7 +161,7 @@ impl TerminalSessions {
     /// タブごとに独立した TerminalFeature を持つため、ここで止まるのは
     /// このタブのセッションだけ。他のタブの PTY には触れない。
     /// 退避中のコンテキストも同じタブの所有物なので併せて止める。
-    pub fn close_all(&mut self) -> (Result<(), String>, Vec<terminal::TerminalSnapshot>) {
+    pub fn close_all(&mut self) -> (Result<(), String>, Vec<types::terminal::TerminalSnapshot>) {
         let mut failure = None;
         for session in std::iter::once(&mut self.session).chain(self.inactive_sessions.values_mut())
         {
@@ -186,7 +188,7 @@ impl TerminalSessions {
     pub(super) fn action(
         &mut self,
         operation: impl FnOnce(&mut TerminalSession) -> Result<(), TerminalError>,
-    ) -> (Result<(), String>, Vec<terminal::TerminalSnapshot>) {
+    ) -> (Result<(), String>, Vec<types::terminal::TerminalSnapshot>) {
         let result = operation(&mut self.session).map_err(|error| error.to_string());
         self.bump();
         (result, self.session.terminals().to_vec())

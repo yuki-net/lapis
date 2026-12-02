@@ -7,7 +7,7 @@ use std::{
     time::Duration,
 };
 
-use client_api::{
+use wire::{
     EventEnvelope, RequestEnvelope, ResponseBody, ResponseEnvelope, SessionId, WorkspaceId,
 };
 
@@ -60,9 +60,9 @@ impl BackendService {
         &self,
         source: WorkspaceId,
         destination: WorkspaceId,
-        document_id: client_api::DocumentId,
-        revision: client_api::Revision,
-        path: client_api::WorkspaceRelativePath,
+        document_id: wire::DocumentId,
+        revision: wire::Revision,
+        path: wire::WorkspaceRelativePath,
     ) -> Result<(), BackendServiceError> {
         let (respond, receive) = mpsc::sync_channel(1);
         self.inner
@@ -141,7 +141,7 @@ impl BackendService {
         session: BackendSession,
         request: RequestEnvelope,
     ) -> Result<ResponseEnvelope, BackendServiceError> {
-        if let client_api::RequestBody::WorkbenchPut(ref put) = request.body {
+        if let wire::RequestBody::WorkbenchPut(ref put) = request.body {
             let persistence = self
                 .inner
                 .workbenches
@@ -153,7 +153,7 @@ impl BackendService {
                 return self.persist_workbench(session, request.clone(), put.clone(), persistence);
             }
         }
-        if let client_api::RequestBody::WorkspaceExecute(operation) = request.body {
+        if let wire::RequestBody::WorkspaceExecute(operation) = request.body {
             return self.execute_workspace_operation(session, request.request_id, operation);
         }
         let (respond, receive) = mpsc::sync_channel(1);
@@ -172,10 +172,10 @@ impl BackendService {
         &self,
         session: BackendSession,
         request: RequestEnvelope,
-        put: client_api::WorkbenchPutRequest,
+        put: wire::WorkbenchPutRequest,
         persistence: Arc<PersistedWorkbench>,
     ) -> Result<ResponseEnvelope, BackendServiceError> {
-        use client_api::{RequestBody, WorkbenchGetRequest, WorkbenchPutResponse};
+        use wire::{RequestBody, WorkbenchGetRequest, WorkbenchPutResponse};
         let _guard = persistence
             .gate
             .lock()
@@ -204,7 +204,7 @@ impl BackendService {
                 body: ResponseBody::WorkbenchPut(WorkbenchPutResponse::Conflict(snapshot)),
             });
         }
-        let current: Option<workbench::ConversationViewState> =
+        let current: Option<types::workbench::ConversationViewState> =
             serde_json::from_value(snapshot.view.clone())
                 .map_err(|_| BackendServiceError::Unavailable)?;
         let view = match crate::domain::workbench::parse_update_view(put.view, current.as_ref()) {
@@ -256,8 +256,8 @@ impl BackendService {
     fn execute_workspace_operation(
         &self,
         session: BackendSession,
-        request_id: client_api::RequestId,
-        request: client_api::WorkspaceOperationRequest,
+        request_id: wire::RequestId,
+        request: wire::WorkspaceOperationRequest,
     ) -> Result<ResponseEnvelope, BackendServiceError> {
         let changed = request.operation.is_mutation();
         let workspace_id = session.workspace_id.clone();
@@ -314,8 +314,8 @@ impl BackendService {
         workspace_id: WorkspaceId,
         extension_id: impl Into<String>,
         topic: impl Into<String>,
-        payload: client_api::ExtensionEventPayload,
-    ) -> Result<client_api::EventSequence, BackendServiceError> {
+        payload: wire::ExtensionEventPayload,
+    ) -> Result<wire::EventSequence, BackendServiceError> {
         let (respond, receive) = mpsc::sync_channel(1);
         self.inner
             .sender()?
@@ -384,7 +384,7 @@ impl BackendService {
     ) -> Result<ResponseEnvelope, BackendServiceError> {
         if matches!(
             request.body,
-            client_api::RequestBody::WorkspaceExecute(_) | client_api::RequestBody::WorkbenchPut(_)
+            wire::RequestBody::WorkspaceExecute(_) | wire::RequestBody::WorkbenchPut(_)
         ) {
             return self.dispatch(session, request);
         }
@@ -450,7 +450,7 @@ enum Command {
     CommitWorkbench {
         workspace_id: WorkspaceId,
         expected: u64,
-        saved: workbench::VersionedViewState,
+        saved: types::workbench::VersionedViewState,
         respond: mpsc::SyncSender<Result<(), BackendStateError>>,
     },
     ReserveWorktreeRemoval {
@@ -463,24 +463,24 @@ enum Command {
     },
     PrepareWorkspaceOperation {
         session: BackendSession,
-        request: client_api::WorkspaceOperationRequest,
+        request: wire::WorkspaceOperationRequest,
         respond:
             mpsc::SyncSender<Result<crate::state::PreparedWorkspaceOperation, BackendStateError>>,
     },
     CompleteWorkspaceOperation {
         workspace_id: WorkspaceId,
         changed: bool,
-        request_id: client_api::RequestId,
-        result: Result<client_api::WorkspaceOperationResponse, BackendStateError>,
+        request_id: wire::RequestId,
+        result: Result<wire::WorkspaceOperationResponse, BackendStateError>,
         admitted: bool,
         respond: mpsc::SyncSender<ResponseEnvelope>,
     },
     RelocateDocument {
         source: WorkspaceId,
         destination: WorkspaceId,
-        document_id: client_api::DocumentId,
-        revision: client_api::Revision,
-        path: client_api::WorkspaceRelativePath,
+        document_id: wire::DocumentId,
+        revision: wire::Revision,
+        path: wire::WorkspaceRelativePath,
         respond: mpsc::SyncSender<Result<(), BackendStateError>>,
     },
     RegisterWorkspace {
@@ -506,8 +506,8 @@ enum Command {
         workspace_id: WorkspaceId,
         extension_id: String,
         topic: String,
-        payload: client_api::ExtensionEventPayload,
-        respond: mpsc::SyncSender<Result<client_api::EventSequence, BackendStateError>>,
+        payload: wire::ExtensionEventPayload,
+        respond: mpsc::SyncSender<Result<wire::EventSequence, BackendStateError>>,
     },
     ExtensionWatchSubscribe {
         extension_id: String,
@@ -694,10 +694,10 @@ fn run_worker(mut state: BackendState, receiver: mpsc::Receiver<Command>) {
                         // 購読開始時の初期 burst。journal には載せず、購読した拡張にだけ届ける。
                         // 拡張プロセスが再起動して購読し直した場合も同じ burst で再同期する。
                         for body in [
-                            client_api::EventBody::WorkspaceChanged {
+                            wire::EventBody::WorkspaceChanged {
                                 workspace_id: workspace_id.clone(),
                             },
-                            client_api::EventBody::FilesChanged {
+                            wire::EventBody::FilesChanged {
                                 workspace_id: workspace_id.clone(),
                             },
                         ] {
@@ -739,12 +739,12 @@ fn run_worker(mut state: BackendState, receiver: mpsc::Receiver<Command>) {
 }
 
 /// 拡張の監視購読へ転送する event の種類。既存の event をそのまま流す。
-fn is_watch_event(body: &client_api::EventBody) -> bool {
+fn is_watch_event(body: &wire::EventBody) -> bool {
     matches!(
         body,
-        client_api::EventBody::WorkspaceChanged { .. }
-            | client_api::EventBody::FilesChanged { .. }
-            | client_api::EventBody::DocumentSaved { .. }
+        wire::EventBody::WorkspaceChanged { .. }
+            | wire::EventBody::FilesChanged { .. }
+            | wire::EventBody::DocumentSaved { .. }
     )
 }
 
@@ -774,7 +774,7 @@ fn publish_events(
 #[cfg(test)]
 mod tests {
     use super::is_watch_event;
-    use client_api::{DocumentId, EventBody, Revision, WorkspaceId};
+    use wire::{DocumentId, EventBody, Revision, WorkspaceId};
 
     #[test]
     fn watch_events_are_the_existing_workspace_notification_kinds() {
@@ -794,10 +794,10 @@ mod tests {
             revision: 1,
         }));
         assert!(!is_watch_event(&EventBody::ExtensionEvent {
-            workspace_id: client_api::WorkspaceId::try_new("workspace-1").unwrap(),
+            workspace_id: wire::WorkspaceId::try_new("workspace-1").unwrap(),
             extension_id: "dev.example.git".into(),
             topic: "status.changed".into(),
-            payload: client_api::ExtensionEventPayload::try_new(serde_json::json!({})).unwrap(),
+            payload: wire::ExtensionEventPayload::try_new(serde_json::json!({})).unwrap(),
         }));
     }
 }
@@ -806,7 +806,7 @@ mod tests {
 pub enum BackendServiceError {
     ThreadSpawn(std::io::Error),
     State(BackendStateError),
-    Rejected(client_api::ProtocolError),
+    Rejected(wire::ProtocolError),
     Connection(String),
     Unavailable,
 }

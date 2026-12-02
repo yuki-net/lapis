@@ -1,7 +1,7 @@
 use super::*;
 use crate::components::{ScrollAxis, scroll_items_viewport, scroll_viewport};
 use gpui::{Context, div, px};
-use settings::{OptionSource, SettingControl, SettingDefinition};
+use types::settings::{OptionSource, SettingControl, SettingDefinition};
 use ui_kit::theme;
 
 impl SettingsFeature {
@@ -9,15 +9,16 @@ impl SettingsFeature {
     ///
     /// 接続ページは供給元の有無ではなく取得結果で決める。供給元が `None` を返す
     /// 起動構成では、空のページをナビへ出さない。
-    pub(super) fn page_available(&self, page: &settings::SettingPage) -> bool {
+    pub(super) fn page_available(&self, page: &types::settings::SettingPage) -> bool {
         if self.extension_terminal && matches!(page.id, "terminal.font" | "terminal.startup") {
             return false;
         }
         match page.content {
-            settings::SettingPageContent::Feature => {
-                page.id != settings::catalog::CONNECTION_WEB_PAGE || self.web_access().is_some()
+            types::settings::SettingPageContent::Feature => {
+                page.id != types::settings::catalog::CONNECTION_WEB_PAGE
+                    || self.web_access().is_some()
             }
-            settings::SettingPageContent::Settings => true,
+            types::settings::SettingPageContent::Settings => true,
         }
     }
 
@@ -47,7 +48,7 @@ impl SettingsFeature {
 
     pub(super) fn visible_pages(&self) -> Vec<&'static str> {
         let mut pages = Vec::new();
-        let catalog = settings::catalog();
+        let catalog = types::settings::catalog();
         for category in catalog.categories() {
             for group in category.groups {
                 for id in group.pages {
@@ -107,7 +108,7 @@ impl SettingsFeature {
     }
 
     pub(super) fn field_matches_search(&self, definition: &SettingDefinition) -> bool {
-        let catalog = settings::catalog();
+        let catalog = types::settings::catalog();
         let page = catalog.page(definition.page);
         let category = page.and_then(|page| {
             catalog
@@ -138,8 +139,8 @@ impl SettingsFeature {
         self.matches_search(&fields)
     }
 
-    fn page_heading_matches_search(&self, page: &settings::SettingPage) -> bool {
-        let catalog = settings::catalog();
+    fn page_heading_matches_search(&self, page: &types::settings::SettingPage) -> bool {
+        let catalog = types::settings::catalog();
         let category = catalog
             .categories()
             .iter()
@@ -237,7 +238,7 @@ impl SettingsFeature {
 
     /// 分類と中間層は分類専用の行として並べ、ページだけを選べるようにする。
     fn render_nav(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let catalog = settings::catalog();
+        let catalog = types::settings::catalog();
         let visible = self.visible_pages();
         div()
             .id("main-settings-nav")
@@ -375,8 +376,8 @@ impl SettingsFeature {
         if page_id == "host.web" {
             return self.render_web_page(cx);
         }
-        let catalog = settings::catalog();
-        if page_id == settings::catalog::CONNECTION_WEB_PAGE && self.web_access().is_some() {
+        let catalog = types::settings::catalog();
+        if page_id == types::settings::catalog::CONNECTION_WEB_PAGE && self.web_access().is_some() {
             return self.render_web_connection_page(cx);
         }
         let page = catalog.page(page_id).or_else(|| catalog.first_page());

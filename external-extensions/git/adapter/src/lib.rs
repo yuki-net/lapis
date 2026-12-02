@@ -36,11 +36,11 @@ impl LocalGitBackend {
         let base = env::var_os("LOCALAPPDATA")
             .map(PathBuf::from)
             .unwrap_or_else(env::temp_dir)
-            .join(app_identity::HOST.data_directory_name());
+            .join(types::app_identity::HOST.data_directory_name());
         Self::new(base.join("git-v1"), base.join("worktrees"))
     }
 
-    fn record_path(&self, task_id: &editor_core::TaskId) -> PathBuf {
+    fn record_path(&self, task_id: &types::editor_core::TaskId) -> PathBuf {
         self.state_root
             .join(format!("worktree-{}.json", task_id.as_str()))
     }
@@ -260,7 +260,7 @@ impl GitBackend for LocalGitBackend {
     fn create_worktree(
         &self,
         repository: &Path,
-        task_id: &editor_core::TaskId,
+        task_id: &types::editor_core::TaskId,
     ) -> Result<TaskWorktree, GitError> {
         let status = self.status(repository)?;
         let repository_key = format!("{:016x}", stable_path_hash(&status.root));
@@ -347,7 +347,7 @@ impl GitBackend for LocalGitBackend {
                     })
                     .cloned()
                     .unwrap_or_else(|| TaskWorktree {
-                        task_id: editor_core::TaskId::new(format!(
+                        task_id: types::editor_core::TaskId::new(format!(
                             "external-{:016x}",
                             stable_path_hash(&path)
                         )),
@@ -589,7 +589,7 @@ mod tests {
             directory.path().join("worktrees"),
         );
         assert!(backend.status(&repository).unwrap().files.is_empty());
-        let task = editor_core::TaskId::new("task-git-1");
+        let task = types::editor_core::TaskId::new("task-git-1");
         let worktree = backend.create_worktree(&repository, &task).unwrap();
         fs::write(worktree.path.join("note.txt"), "base\nworktree\n").unwrap();
         let status = backend.status(&worktree.path).unwrap();
@@ -604,7 +604,7 @@ mod tests {
             "base\nworktree\n"
         );
 
-        let task2 = editor_core::TaskId::new("task-git-2");
+        let task2 = types::editor_core::TaskId::new("task-git-2");
         let worktree2 = backend.create_worktree(&repository, &task2).unwrap();
         fs::write(worktree2.path.join("note.txt"), "other\n").unwrap();
         let conflict = backend

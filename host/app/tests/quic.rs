@@ -6,7 +6,6 @@
 //! `host/transport/remote/tests/quic_live.rs` が持つ。1 test ごとに
 //! QUIC server と証明書を作るコストを払わないため。
 
-use client_api::*;
 use host::BackendHost;
 use remote::*;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
@@ -15,6 +14,7 @@ use std::{
     sync::{Arc, Mutex},
     time::Duration,
 };
+use wire::*;
 
 struct Fixture {
     _root: tempfile::TempDir,

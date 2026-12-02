@@ -1,11 +1,11 @@
 use super::*;
 use crate::settings_resolve::ResolvedSettings;
-use localization::LocaleId;
-use settings::{
+use std::sync::Arc;
+use types::localization::LocaleId;
+use types::settings::{
     DefinitionCatalog, SettingKey, SettingValue, SettingsContext, SettingsError,
     SettingsRepository, SettingsScope,
 };
-use std::sync::Arc;
 
 /// 設定値を UI に公開し、変更を所有者ごとの保存先へ永続化するアプリケーション境界。
 #[derive(Clone)]
@@ -52,7 +52,7 @@ impl SettingsSession {
     }
 
     pub fn catalog(&self) -> &'static DefinitionCatalog {
-        settings::catalog()
+        types::settings::catalog()
     }
 
     pub fn scope(&self) -> &SettingsScope {
@@ -89,21 +89,27 @@ impl SettingsSession {
     }
 
     pub fn set_locale(&self, locale: LocaleId) -> Result<(), SettingsError> {
-        self.set(settings::UI_LOCALE, SettingValue::text(locale.as_str()))
+        self.set(
+            types::settings::UI_LOCALE,
+            SettingValue::text(locale.as_str()),
+        )
     }
 
     pub fn set_theme(&self, theme: String) -> Result<(), SettingsError> {
-        self.set(settings::UI_THEME, SettingValue::text(theme))
+        self.set(types::settings::UI_THEME, SettingValue::text(theme))
     }
 
     /// 構文配色を保存する。`None` は既定値へ戻す。
     pub fn set_syntax_theme(
         &self,
-        theme: Option<settings::SyntaxTheme>,
+        theme: Option<types::settings::SyntaxTheme>,
     ) -> Result<(), SettingsError> {
         match theme {
-            Some(theme) => self.set(settings::UI_SYNTAX_THEME, SettingValue::text(theme.as_id())),
-            None => self.clear(settings::UI_SYNTAX_THEME),
+            Some(theme) => self.set(
+                types::settings::UI_SYNTAX_THEME,
+                SettingValue::text(theme.as_id()),
+            ),
+            None => self.clear(types::settings::UI_SYNTAX_THEME),
         }
     }
 
@@ -113,23 +119,23 @@ impl SettingsSession {
         family: Option<String>,
         size: Option<u8>,
         line_height_percent: Option<u8>,
-        caret_shape: Option<settings::TerminalCaretShape>,
+        caret_shape: Option<types::settings::TerminalCaretShape>,
     ) -> Result<(), SettingsError> {
         self.update(&[
             (
-                settings::TERMINAL_FONT_FAMILY,
+                types::settings::TERMINAL_FONT_FAMILY,
                 family.map(SettingValue::text),
             ),
             (
-                settings::TERMINAL_FONT_SIZE,
+                types::settings::TERMINAL_FONT_SIZE,
                 size.map(|value| SettingValue::integer(i64::from(value))),
             ),
             (
-                settings::TERMINAL_LINE_HEIGHT,
+                types::settings::TERMINAL_LINE_HEIGHT,
                 line_height_percent.map(|value| SettingValue::integer(i64::from(value))),
             ),
             (
-                settings::TERMINAL_CARET_SHAPE,
+                types::settings::TERMINAL_CARET_SHAPE,
                 caret_shape.map(|shape| SettingValue::text(shape.as_id())),
             ),
         ])

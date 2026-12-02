@@ -1,7 +1,7 @@
 use super::TerminalFeature;
 use super::canvas::{TerminalColors, TerminalElement};
 use gpui::{Context, Pixels, Render, ScrollHandle, Window, canvas, div, point, prelude::*, px};
-use terminal::{TerminalCursor, TerminalId};
+use types::terminal::{TerminalCursor, TerminalId};
 use ui_kit::{
     components::{Menu, MenuEntry, MenuItemSpec, ScrollAxis, action_button, scroll_viewport},
     theme,
@@ -277,7 +277,7 @@ impl TerminalFeature {
     fn render_context_menu(
         &self,
         anchor: gpui::Point<Pixels>,
-        discovered: Vec<terminal::TerminalSnapshot>,
+        discovered: Vec<types::terminal::TerminalSnapshot>,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
@@ -487,12 +487,12 @@ fn menu_entry_inner(
 }
 
 /// セッション状態の日本語ラベル。Debug 表記をUIへ出さない。
-fn status_label(status: terminal::TerminalStatus) -> &'static str {
+fn status_label(status: types::terminal::TerminalStatus) -> &'static str {
     match status {
-        terminal::TerminalStatus::Running => "実行中",
-        terminal::TerminalStatus::Disconnected => "未接続",
-        terminal::TerminalStatus::Exited => "終了",
-        terminal::TerminalStatus::Failed => "失敗",
+        types::terminal::TerminalStatus::Running => "実行中",
+        types::terminal::TerminalStatus::Disconnected => "未接続",
+        types::terminal::TerminalStatus::Exited => "終了",
+        types::terminal::TerminalStatus::Failed => "失敗",
     }
 }
 
@@ -614,18 +614,18 @@ fn caret_bounds(
     cursor: TerminalCursor,
     cell_width: Pixels,
     row_height: Pixels,
-    shape: settings::TerminalCaretShape,
+    shape: types::settings::TerminalCaretShape,
 ) -> gpui::Bounds<Pixels> {
     let x = px(origin.x.to_f64() as f32 + f32::from(cursor.column) * cell_width.to_f64() as f32);
     let y = px(origin.y.to_f64() as f32 + f32::from(cursor.row) * row_height.to_f64() as f32);
     let (width, height, y) = match shape {
-        settings::TerminalCaretShape::Block => (cell_width, row_height, y),
-        settings::TerminalCaretShape::Bar => (
+        types::settings::TerminalCaretShape::Block => (cell_width, row_height, y),
+        types::settings::TerminalCaretShape::Bar => (
             px(f32::max(1.0, cell_width.to_f64() as f32 * 0.12)),
             row_height,
             y,
         ),
-        settings::TerminalCaretShape::Underline => (
+        types::settings::TerminalCaretShape::Underline => (
             cell_width,
             px(f32::max(1.0, row_height.to_f64() as f32 * 0.1)),
             px(y.to_f64() as f32 + row_height.to_f64() as f32
@@ -638,7 +638,7 @@ fn caret_bounds(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use terminal::TerminalStatus;
+    use types::terminal::TerminalStatus;
 
     #[test]
     fn status_labels_are_readable_strings_not_debug_names() {
@@ -680,21 +680,21 @@ mod tests {
             cursor,
             cell_width,
             row_height,
-            settings::TerminalCaretShape::Block,
+            types::settings::TerminalCaretShape::Block,
         );
         let bar = caret_bounds(
             origin,
             cursor,
             cell_width,
             row_height,
-            settings::TerminalCaretShape::Bar,
+            types::settings::TerminalCaretShape::Bar,
         );
         let underline = caret_bounds(
             origin,
             cursor,
             cell_width,
             row_height,
-            settings::TerminalCaretShape::Underline,
+            types::settings::TerminalCaretShape::Underline,
         );
 
         assert_eq!(block.origin, gpui::point(px(34.0), px(60.0)));

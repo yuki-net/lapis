@@ -7,9 +7,9 @@ mod common;
 
 use std::time::Duration;
 
-use client_api::*;
 use common::{connect_workspace, hello, live_setup, pair, recv, request};
 use remote::*;
+use wire::*;
 
 /// 信頼していない証明書・server name が違う接続は拒否され、一致するものだけ通る。
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

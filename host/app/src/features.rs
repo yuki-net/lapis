@@ -1,15 +1,17 @@
 use crate::BackendClient;
 use crate::client::Client;
-use client_api::{
+use types::editor_core::WorkspaceId;
+use types::process::{
+    ProcessConnection, ProcessError, ProcessErrorKind, ProcessRootId, ProcessSnapshot,
+};
+use wire::{
     RequestBody, ResponseBody, SessionId, WorkspaceOperation as Operation,
     WorkspaceOperationRequest, WorkspaceOperationResponse as Outcome,
 };
-use editor_core::WorkspaceId;
-use process::{ProcessConnection, ProcessError, ProcessErrorKind, ProcessRootId, ProcessSnapshot};
 
 pub(super) struct Connections {
     host: BackendClient,
-    clients: std::sync::Mutex<std::collections::HashMap<client_api::WorkspaceId, Client>>,
+    clients: std::sync::Mutex<std::collections::HashMap<wire::WorkspaceId, Client>>,
 }
 impl Connections {
     pub(super) fn new(host: BackendClient) -> Self {
@@ -18,7 +20,7 @@ impl Connections {
             clients: Default::default(),
         }
     }
-    pub(super) fn connect(&self, workspace: client_api::WorkspaceId) -> Result<Client, String> {
+    pub(super) fn connect(&self, workspace: wire::WorkspaceId) -> Result<Client, String> {
         let mut clients = self
             .clients
             .lock()
@@ -41,8 +43,7 @@ impl Connections {
 }
 
 fn client(host: &Connections, workspace: &WorkspaceId) -> Result<Client, String> {
-    let workspace =
-        client_api::WorkspaceId::try_from(workspace).map_err(|error| error.to_string())?;
+    let workspace = wire::WorkspaceId::try_from(workspace).map_err(|error| error.to_string())?;
     host.connect(workspace)
 }
 fn execute(

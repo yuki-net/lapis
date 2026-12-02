@@ -6,8 +6,8 @@ use std::{
         atomic::{AtomicUsize, Ordering},
     },
 };
-use terminal::TerminalId;
-use terminal::{
+use types::terminal::TerminalId;
+use types::terminal::{
     TerminalBackend, TerminalDelta, TerminalEvent, TerminalInput, TerminalRow, TerminalRowUpdate,
     TerminalSize, TerminalStatus,
 };
@@ -31,15 +31,17 @@ fn close_confirmation_covers_running_and_inactive_sessions(cx: &mut gpui::TestAp
             feature.pending_auto_start = true;
             assert!(feature.requires_close_confirmation());
             feature.pending_auto_start = false;
-            feature.bound_resource = Some(terminal::TerminalId::new("reconnecting"));
+            feature.bound_resource = Some(types::terminal::TerminalId::new("reconnecting"));
             assert!(feature.requires_close_confirmation());
             feature.bound_resource = None;
-            feature.terminals.push(terminal::TerminalSnapshot::empty(
-                terminal::TerminalId::new("terminal-a"),
-                "workspace".into(),
-                TerminalStatus::Exited,
-                TerminalSize::new(80, 24),
-            ));
+            feature
+                .terminals
+                .push(types::terminal::TerminalSnapshot::empty(
+                    types::terminal::TerminalId::new("terminal-a"),
+                    "workspace".into(),
+                    TerminalStatus::Exited,
+                    TerminalSize::new(80, 24),
+                ));
             assert!(!feature.requires_close_confirmation());
             feature.terminals[0].status = TerminalStatus::Running;
             assert!(feature.requires_close_confirmation());
@@ -69,21 +71,23 @@ fn persistence_summary_ignores_output_and_tracks_restore_metadata(cx: &mut gpui:
             )
         });
         entity.update(cx, |feature, _| {
-            feature.terminals.push(terminal::TerminalSnapshot::empty(
-                terminal::TerminalId::new("terminal-a"),
-                "workspace".into(),
-                TerminalStatus::Running,
-                TerminalSize::new(80, 24),
-            ));
+            feature
+                .terminals
+                .push(types::terminal::TerminalSnapshot::empty(
+                    types::terminal::TerminalId::new("terminal-a"),
+                    "workspace".into(),
+                    TerminalStatus::Running,
+                    TerminalSize::new(80, 24),
+                ));
             let before = feature.persistence_summaries();
             feature.terminals[0].revision += 1;
             feature.terminals[0]
                 .screen
                 .scrollback
-                .extend((0..1024).map(|_| terminal::TerminalRow::empty(80)));
+                .extend((0..1024).map(|_| types::terminal::TerminalRow::empty(80)));
             assert_eq!(feature.persistence_summaries(), before);
             feature.terminals[0].screen =
-                terminal::TerminalScreen::empty(TerminalSize::new(120, 40));
+                types::terminal::TerminalScreen::empty(TerminalSize::new(120, 40));
             feature.terminals[0].status = TerminalStatus::Exited;
             let after = feature.persistence_summaries();
             assert_eq!(after[0].id, before[0].id);
@@ -111,13 +115,15 @@ fn fixed_terminal_never_falls_back_and_pending_context_is_not_persistable(
             )
         });
         entity.update(cx, |feature, _| {
-            feature.terminals.push(terminal::TerminalSnapshot::empty(
-                terminal::TerminalId::new("first"),
-                "workspace".into(),
-                terminal::TerminalStatus::Running,
-                terminal::TerminalSize::new(80, 24),
-            ));
-            feature.bind_resource(Some(terminal::TerminalId::new("missing")));
+            feature
+                .terminals
+                .push(types::terminal::TerminalSnapshot::empty(
+                    types::terminal::TerminalId::new("first"),
+                    "workspace".into(),
+                    types::terminal::TerminalStatus::Running,
+                    types::terminal::TerminalSize::new(80, 24),
+                ));
+            feature.bind_resource(Some(types::terminal::TerminalId::new("missing")));
             assert!(feature.active_id().is_none());
             assert!(
                 feature
@@ -127,7 +133,7 @@ fn fixed_terminal_never_falls_back_and_pending_context_is_not_persistable(
                     )
                     .is_none()
             );
-            feature.bind_resource(Some(terminal::TerminalId::new("first")));
+            feature.bind_resource(Some(types::terminal::TerminalId::new("first")));
             assert_eq!(feature.active_id().unwrap().as_str(), "first");
             // 作成直後で保存一覧にまだないIDも、実際の接続先が確定していれば保存できる。
             assert_eq!(
@@ -172,20 +178,26 @@ fn terminal_uses_declared_settings_and_falls_back_to_previous_values(
     cx: &mut gpui::TestAppContext,
 ) {
     use gpui::AppContext;
-    struct Memory(Mutex<settings::SettingsDocument>);
-    impl settings::SettingsRepository for Memory {
-        fn load(&self) -> Result<settings::SettingsDocument, settings::SettingsError> {
+    struct Memory(Mutex<types::settings::SettingsDocument>);
+    impl types::settings::SettingsRepository for Memory {
+        fn load(
+            &self,
+        ) -> Result<types::settings::SettingsDocument, types::settings::SettingsError> {
             Ok(self.0.lock().unwrap().clone())
         }
-        fn save(&self, value: &settings::SettingsDocument) -> Result<(), settings::SettingsError> {
+        fn save(
+            &self,
+            value: &types::settings::SettingsDocument,
+        ) -> Result<(), types::settings::SettingsError> {
             *self.0.lock().unwrap() = value.clone();
             Ok(())
         }
     }
-    let mut document = settings::SettingsDocument::empty(settings::SettingsScope::User);
+    let mut document =
+        types::settings::SettingsDocument::empty(types::settings::SettingsScope::User);
     document.insert(
-        settings::TERMINAL_FONT_SIZE,
-        settings::SettingValue::integer(14),
+        types::settings::TERMINAL_FONT_SIZE,
+        types::settings::SettingValue::integer(14),
     );
     let settings =
         desktop_client::SettingsSession::load(Arc::new(Memory(Mutex::new(document)))).unwrap();
@@ -224,27 +236,27 @@ fn terminal_uses_declared_settings_and_falls_back_to_previous_values(
         assert_eq!(entity.read(cx).font_size, 14.0);
         extensions
             .update(
-                settings::SettingsScope::User,
+                types::settings::SettingsScope::User,
                 &[
                     (
                         "extensions/lapis.terminal/font-size",
-                        Some(settings::SettingValue::integer(18)),
+                        Some(types::settings::SettingValue::integer(18)),
                     ),
                     (
                         "extensions/lapis.terminal/font-family",
-                        Some(settings::SettingValue::text("Example Mono")),
+                        Some(types::settings::SettingValue::text("Example Mono")),
                     ),
                     (
                         "extensions/lapis.terminal/line-height-percent",
-                        Some(settings::SettingValue::integer(140)),
+                        Some(types::settings::SettingValue::integer(140)),
                     ),
                     (
                         "extensions/lapis.terminal/caret-shape",
-                        Some(settings::SettingValue::text("bar")),
+                        Some(types::settings::SettingValue::text("bar")),
                     ),
                     (
                         "extensions/lapis.terminal/default-profile",
-                        Some(settings::SettingValue::text("cmd")),
+                        Some(types::settings::SettingValue::text("cmd")),
                     ),
                 ],
             )
@@ -265,7 +277,7 @@ fn terminal_uses_declared_settings_and_falls_back_to_previous_values(
         assert_eq!(entity.read(cx).line_height_percent, 140);
         assert_eq!(
             entity.read(cx).caret_shape,
-            settings::TerminalCaretShape::Bar
+            types::settings::TerminalCaretShape::Bar
         );
         assert_eq!(
             entity
@@ -277,7 +289,7 @@ fn terminal_uses_declared_settings_and_falls_back_to_previous_values(
         );
         extensions
             .update(
-                settings::SettingsScope::User,
+                types::settings::SettingsScope::User,
                 &[("extensions/lapis.terminal/font-size", None)],
             )
             .unwrap();
@@ -325,14 +337,14 @@ fn older_action_or_poll_responses_do_not_restore_terminal_list_or_owner(
             )
         });
         entity.update(cx, |feature, _| {
-            let newer = terminal::TerminalSnapshot::empty(
-                terminal::TerminalId::new("newer"),
+            let newer = types::terminal::TerminalSnapshot::empty(
+                types::terminal::TerminalId::new("newer"),
                 "workspace".into(),
                 TerminalStatus::Running,
                 TerminalSize::new(80, 24),
             );
-            let older = terminal::TerminalSnapshot::empty(
-                terminal::TerminalId::new("older"),
+            let older = types::terminal::TerminalSnapshot::empty(
+                types::terminal::TerminalId::new("older"),
                 "workspace".into(),
                 TerminalStatus::Running,
                 TerminalSize::new(80, 24),
@@ -783,7 +795,7 @@ struct Backend {
     polls: AtomicUsize,
     fail_poll_for: Mutex<Option<String>>,
     /// 起動時に要求された profile。自動起動と例外操作の検証に使う。
-    started_profiles: Mutex<Vec<Option<terminal::TerminalProfileId>>>,
+    started_profiles: Mutex<Vec<Option<types::terminal::TerminalProfileId>>>,
     /// 起動時に要求された列数・行数。初回起動サイズの検証に使う。
     started_sizes: Mutex<Vec<(u16, u16)>>,
     /// 再アタッチの回数。起動直後の二重 attach を検証する。
@@ -791,7 +803,7 @@ struct Backend {
     /// attach を成功させるか。既定は失敗し、起動時のフォールバックを通す。
     attach_succeeds: std::sync::atomic::AtomicBool,
     /// Host が公開する profile 一覧。
-    profiles: Mutex<terminal::TerminalProfiles>,
+    profiles: Mutex<types::terminal::TerminalProfiles>,
     fail_profiles: std::sync::atomic::AtomicBool,
     /// この backend を使う Client 自身の caller id。
     caller: String,
@@ -817,7 +829,7 @@ impl Default for Backend {
             started_sizes: Mutex::new(Vec::new()),
             attach_calls: AtomicUsize::new(0),
             attach_succeeds: std::sync::atomic::AtomicBool::new(false),
-            profiles: Mutex::new(terminal::TerminalProfiles::default()),
+            profiles: Mutex::new(types::terminal::TerminalProfiles::default()),
             fail_profiles: std::sync::atomic::AtomicBool::new(false),
             caller: "test-client".to_owned(),
             claims: Mutex::new(Vec::new()),
@@ -835,7 +847,7 @@ impl TerminalBackend for Backend {
         _: &Path,
         columns: u16,
         rows: u16,
-        profile: Option<&terminal::TerminalProfileId>,
+        profile: Option<&types::terminal::TerminalProfileId>,
     ) -> Result<TerminalId, TerminalError> {
         self.started_profiles.lock().unwrap().push(profile.cloned());
         self.started_sizes.lock().unwrap().push((columns, rows));
@@ -848,7 +860,7 @@ impl TerminalBackend for Backend {
         &self,
         cwd: &Path,
         id: &TerminalId,
-    ) -> Result<terminal::TerminalSnapshot, TerminalError> {
+    ) -> Result<types::terminal::TerminalSnapshot, TerminalError> {
         self.attach_calls.fetch_add(1, Ordering::Relaxed);
         if !self.attach_succeeds.load(Ordering::Relaxed) {
             return Err(TerminalError::new("attach unavailable"));
@@ -860,14 +872,14 @@ impl TerminalBackend for Backend {
             .last()
             .copied()
             .unwrap_or((80, 24));
-        Ok(terminal::TerminalSnapshot::empty(
+        Ok(types::terminal::TerminalSnapshot::empty(
             id.clone(),
             cwd.to_owned(),
             TerminalStatus::Running,
             TerminalSize::new(columns, rows),
         ))
     }
-    fn profiles(&self, _: &Path) -> Result<terminal::TerminalProfiles, TerminalError> {
+    fn profiles(&self, _: &Path) -> Result<types::terminal::TerminalProfiles, TerminalError> {
         if self.fail_profiles.load(Ordering::Relaxed) {
             return Err(TerminalError::new("profiles unavailable"));
         }
@@ -949,7 +961,7 @@ fn terminal_view_draws_rows_reuses_shaped_lines_and_coalesces_notifies(
     use gpui::AppContext;
 
     cx.update(|cx| {
-        ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx);
+        ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx);
     });
     let window = cx.add_window(|_, cx| {
         let (_, backend) = feature();
@@ -959,8 +971,8 @@ fn terminal_view_draws_rows_reuses_shaped_lines_and_coalesces_notifies(
             ConversationId::new("task-a"),
             cx,
         );
-        let mut snapshot = terminal::TerminalSnapshot::empty(
-            terminal::TerminalId::new("first"),
+        let mut snapshot = types::terminal::TerminalSnapshot::empty(
+            types::terminal::TerminalId::new("first"),
             "workspace".into(),
             TerminalStatus::Running,
             TerminalSize::new(80, 24),
@@ -1216,8 +1228,8 @@ fn terminal_text_is_batched_and_control_key_flushes_it_immediately(cx: &mut gpui
                 "text waits for the batch window"
             );
             feature.send_input(
-                TerminalInput::Key(terminal::TerminalKeyEvent {
-                    key: terminal::TerminalKey::Enter,
+                TerminalInput::Key(types::terminal::TerminalKeyEvent {
+                    key: types::terminal::TerminalKey::Enter,
                     modifiers: Default::default(),
                 }),
                 cx,
@@ -1233,8 +1245,8 @@ fn terminal_text_is_batched_and_control_key_flushes_it_immediately(cx: &mut gpui
         *backend.sent_inputs.lock().unwrap(),
         vec![
             TerminalInput::Text("echo".into()),
-            TerminalInput::Key(terminal::TerminalKeyEvent {
-                key: terminal::TerminalKey::Enter,
+            TerminalInput::Key(types::terminal::TerminalKeyEvent {
+                key: types::terminal::TerminalKey::Enter,
                 modifiers: Default::default(),
             })
         ]
@@ -1263,9 +1275,9 @@ fn terminal_input_failure_shows_error_resyncs_and_retries_without_duplicates(
         entity.update(cx, |feature, cx| {
             feature.send_text("ab".into(), cx);
             feature.send_input(
-                TerminalInput::Key(terminal::TerminalKeyEvent {
-                    key: terminal::TerminalKey::Character("c".into()),
-                    modifiers: terminal::TerminalModifiers {
+                TerminalInput::Key(types::terminal::TerminalKeyEvent {
+                    key: types::terminal::TerminalKey::Character("c".into()),
+                    modifiers: types::terminal::TerminalModifiers {
                         control: true,
                         ..Default::default()
                     },
@@ -1307,9 +1319,9 @@ fn terminal_input_failure_shows_error_resyncs_and_retries_without_duplicates(
         *backend.sent_inputs.lock().unwrap(),
         vec![
             TerminalInput::Text("ab".into()),
-            TerminalInput::Key(terminal::TerminalKeyEvent {
-                key: terminal::TerminalKey::Character("c".into()),
-                modifiers: terminal::TerminalModifiers {
+            TerminalInput::Key(types::terminal::TerminalKeyEvent {
+                key: types::terminal::TerminalKey::Character("c".into()),
+                modifiers: types::terminal::TerminalModifiers {
                     control: true,
                     ..Default::default()
                 },
@@ -1680,13 +1692,13 @@ fn retries_a_temporarily_unavailable_profile_catalog(cx: &mut gpui::TestAppConte
     let (entity, backend) = cx.update(|cx| {
         let (_, backend) = feature();
         backend.fail_profiles.store(true, Ordering::Relaxed);
-        *backend.profiles.lock().unwrap() = terminal::TerminalProfiles::new(
-            vec![terminal::TerminalProfile::new(
+        *backend.profiles.lock().unwrap() = types::terminal::TerminalProfiles::new(
+            vec![types::terminal::TerminalProfile::new(
                 "cmd",
                 "Command Prompt",
                 "cmd.exe",
             )],
-            Some(terminal::TerminalProfileId::new("cmd")),
+            Some(types::terminal::TerminalProfileId::new("cmd")),
         );
         let entity = cx.new(|cx| {
             TerminalFeature::test_new(
@@ -1697,7 +1709,7 @@ fn retries_a_temporarily_unavailable_profile_catalog(cx: &mut gpui::TestAppConte
             )
         });
         entity.update(cx, |feature, cx| {
-            feature.default_profile = Some(terminal::TerminalProfileId::new("cmd"));
+            feature.default_profile = Some(types::terminal::TerminalProfileId::new("cmd"));
             // 描画前でも、既に表示領域が分かっている状況を再現する。
             feature.pending_size = Some((80, 24));
             feature.sync_tab_presence(true, cx);
@@ -1719,7 +1731,7 @@ fn retries_a_temporarily_unavailable_profile_catalog(cx: &mut gpui::TestAppConte
     });
     assert_eq!(
         *backend.started_profiles.lock().unwrap(),
-        vec![Some(terminal::TerminalProfileId::new("cmd"))]
+        vec![Some(types::terminal::TerminalProfileId::new("cmd"))]
     );
 }
 
@@ -1730,12 +1742,12 @@ fn opening_the_terminal_tab_auto_starts_the_configured_default_profile(
     use gpui::AppContext;
     let opened = cx.update(|cx| {
         let (_, backend) = feature();
-        *backend.profiles.lock().unwrap() = terminal::TerminalProfiles::new(
+        *backend.profiles.lock().unwrap() = types::terminal::TerminalProfiles::new(
             vec![
-                terminal::TerminalProfile::new("powershell", "PowerShell", "powershell.exe"),
-                terminal::TerminalProfile::new("cmd", "Command Prompt", "cmd.exe"),
+                types::terminal::TerminalProfile::new("powershell", "PowerShell", "powershell.exe"),
+                types::terminal::TerminalProfile::new("cmd", "Command Prompt", "cmd.exe"),
             ],
-            Some(terminal::TerminalProfileId::new("powershell")),
+            Some(types::terminal::TerminalProfileId::new("powershell")),
         );
         let entity = cx.new(|cx| {
             TerminalFeature::test_new(
@@ -1751,7 +1763,7 @@ fn opening_the_terminal_tab_auto_starts_the_configured_default_profile(
             "表示前には起動しない"
         );
         entity.update(cx, |feature, cx| {
-            feature.default_profile = Some(terminal::TerminalProfileId::new("cmd"));
+            feature.default_profile = Some(types::terminal::TerminalProfileId::new("cmd"));
             feature.pending_size = Some((80, 24));
             feature.load_profiles(cx);
             feature.sync_tab_presence(true, cx);
@@ -1767,7 +1779,7 @@ fn opening_the_terminal_tab_auto_starts_the_configured_default_profile(
     });
     assert_eq!(
         *backend.started_profiles.lock().unwrap(),
-        vec![Some(terminal::TerminalProfileId::new("cmd"))],
+        vec![Some(types::terminal::TerminalProfileId::new("cmd"))],
         "設定で選んだ profile を使う"
     );
 
@@ -1881,13 +1893,13 @@ fn auto_start_falls_back_to_the_host_default_when_the_setting_is_unknown(
     use gpui::AppContext;
     let (entity, backend) = cx.update(|cx| {
         let (_, backend) = feature();
-        *backend.profiles.lock().unwrap() = terminal::TerminalProfiles::new(
-            vec![terminal::TerminalProfile::new(
+        *backend.profiles.lock().unwrap() = types::terminal::TerminalProfiles::new(
+            vec![types::terminal::TerminalProfile::new(
                 "powershell",
                 "PowerShell",
                 "powershell.exe",
             )],
-            Some(terminal::TerminalProfileId::new("powershell")),
+            Some(types::terminal::TerminalProfileId::new("powershell")),
         );
         let entity = cx.new(|cx| {
             TerminalFeature::test_new(
@@ -1898,7 +1910,7 @@ fn auto_start_falls_back_to_the_host_default_when_the_setting_is_unknown(
             )
         });
         entity.update(cx, |feature, cx| {
-            feature.default_profile = Some(terminal::TerminalProfileId::new("removed"));
+            feature.default_profile = Some(types::terminal::TerminalProfileId::new("removed"));
             feature.pending_size = Some((80, 24));
             feature.load_profiles(cx);
             feature.sync_tab_presence(true, cx);
@@ -2099,7 +2111,7 @@ fn releasing_a_stale_resource_allows_the_visible_tab_to_auto_start(cx: &mut gpui
     cx.update(|cx| {
         feature.update(cx, |feature, _| {
             // 前の Task の Terminal を固定参照として持つ。
-            feature.bind_resource(Some(terminal::TerminalId::new("terminal-a")));
+            feature.bind_resource(Some(types::terminal::TerminalId::new("terminal-a")));
             feature.tab_visible = true;
             feature.auto_start = AutoStart::Finished;
             feature.pending_auto_start = false;
@@ -2123,9 +2135,7 @@ fn releasing_a_stale_resource_allows_the_visible_tab_to_auto_start(cx: &mut gpui
 
 #[gpui::test]
 fn long_session_list_menu_stays_within_the_window(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| {
-        ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
-    });
+    cx.update(|cx| ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
     let (feature, visual) = cx.add_window_view(|_, cx| {
         let (_, backend) = feature();
         TerminalFeature::test_new(
@@ -2139,8 +2149,8 @@ fn long_session_list_menu_stays_within_the_window(cx: &mut gpui::TestAppContext)
         // 1 行 30px では Window の高さに収まらない件数のセッション一覧を開く。
         feature.terminals = (0..40)
             .map(|index| {
-                terminal::TerminalSnapshot::empty(
-                    terminal::TerminalId::new(format!("terminal-{index:02}")),
+                types::terminal::TerminalSnapshot::empty(
+                    types::terminal::TerminalId::new(format!("terminal-{index:02}")),
                     "workspace".into(),
                     TerminalStatus::Running,
                     TerminalSize::new(80, 24),
@@ -2183,13 +2193,15 @@ fn non_owner_notice_is_localized_and_hidden_for_the_owner(cx: &mut gpui::TestApp
             )
         });
         entity.update(cx, |feature, cx| {
-            feature.terminals.push(terminal::TerminalSnapshot::empty(
-                terminal::TerminalId::new("terminal-0"),
-                "workspace".into(),
-                TerminalStatus::Running,
-                TerminalSize::new(80, 24),
-            ));
-            feature.selected = Some(terminal::TerminalId::new("terminal-0"));
+            feature
+                .terminals
+                .push(types::terminal::TerminalSnapshot::empty(
+                    types::terminal::TerminalId::new("terminal-0"),
+                    "workspace".into(),
+                    TerminalStatus::Running,
+                    TerminalSize::new(80, 24),
+                ));
+            feature.selected = Some(types::terminal::TerminalId::new("terminal-0"));
 
             // 別の Client が owner の間だけ案内が出る。
             let owners =
@@ -2243,7 +2255,7 @@ fn takeover_button_claims_active_terminal_and_notice_disappears_after_owner_even
     cx: &mut gpui::TestAppContext,
 ) {
     cx.update(|cx| {
-        ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx);
+        ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx);
     });
     let backend = Arc::new(Backend::default());
     let (feature, visual) = cx.add_window_view(|_, cx| {
@@ -2255,13 +2267,15 @@ fn takeover_button_claims_active_terminal_and_notice_disappears_after_owner_even
         )
     });
     feature.update(visual, |feature, cx| {
-        feature.terminals.push(terminal::TerminalSnapshot::empty(
-            terminal::TerminalId::new("terminal-0"),
-            "workspace".into(),
-            TerminalStatus::Running,
-            TerminalSize::new(80, 24),
-        ));
-        feature.selected = Some(terminal::TerminalId::new("terminal-0"));
+        feature
+            .terminals
+            .push(types::terminal::TerminalSnapshot::empty(
+                types::terminal::TerminalId::new("terminal-0"),
+                "workspace".into(),
+                TerminalStatus::Running,
+                TerminalSize::new(80, 24),
+            ));
+        feature.selected = Some(types::terminal::TerminalId::new("terminal-0"));
         let owners = HashMap::from([("terminal-0".to_owned(), Some("other-client".to_owned()))]);
         feature.apply_projection(1, feature.terminals.clone(), owners);
         feature.tab_visible = true;
@@ -2280,7 +2294,7 @@ fn takeover_button_claims_active_terminal_and_notice_disappears_after_owner_even
     // ボタンはアクティブな Terminal へ claim を発行する。
     assert_eq!(
         backend.claims.lock().unwrap().as_slice(),
-        &[terminal::TerminalId::new("terminal-0")]
+        &[types::terminal::TerminalId::new("terminal-0")]
     );
     // claim 後の Owner 通知で自分が owner になると案内は消える。
     feature.update(visual, |feature, cx| feature.note_change(cx));
@@ -2307,13 +2321,15 @@ fn failed_takeover_reports_the_error_as_status_message(cx: &mut gpui::TestAppCon
             )
         });
         entity.update(cx, |feature, cx| {
-            feature.terminals.push(terminal::TerminalSnapshot::empty(
-                terminal::TerminalId::new("terminal-0"),
-                "workspace".into(),
-                TerminalStatus::Running,
-                TerminalSize::new(80, 24),
-            ));
-            feature.selected = Some(terminal::TerminalId::new("terminal-0"));
+            feature
+                .terminals
+                .push(types::terminal::TerminalSnapshot::empty(
+                    types::terminal::TerminalId::new("terminal-0"),
+                    "workspace".into(),
+                    TerminalStatus::Running,
+                    TerminalSize::new(80, 24),
+                ));
+            feature.selected = Some(types::terminal::TerminalId::new("terminal-0"));
             let owners =
                 HashMap::from([("terminal-0".to_owned(), Some("other-client".to_owned()))]);
             feature.apply_projection(1, feature.terminals.clone(), owners);

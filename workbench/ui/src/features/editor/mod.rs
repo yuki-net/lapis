@@ -14,8 +14,8 @@ use crate::{
     components::{ScrollAxis, ScrollState, scroll_viewport},
     features::id,
 };
-use document::{Document, DocumentConnection, DocumentError};
-use editor_core::DocumentId;
+use types::document::{Document, DocumentConnection, DocumentError};
+use types::editor_core::DocumentId;
 use ui_kit::theme;
 mod actions;
 mod canvas;
@@ -25,10 +25,10 @@ mod syntax;
 mod widths;
 use canvas::{EditorElement, EditorLineLayout};
 
-pub(super) fn descriptor() -> extension_ui_contract::FeatureDescriptor {
-    use extension_ui_contract::UiContribution;
+pub(super) fn descriptor() -> types::extension_ui::FeatureDescriptor {
+    use types::extension_ui::UiContribution;
 
-    extension_ui_contract::FeatureDescriptor::core(id::FEATURE_EDITOR)
+    types::extension_ui::FeatureDescriptor::core(id::FEATURE_EDITOR)
         .contributes(UiContribution::command(
             id::COMMAND_NEW_DOCUMENT,
             "command.new-document",
@@ -61,10 +61,10 @@ pub(super) fn descriptor() -> extension_ui_contract::FeatureDescriptor {
         ))
 }
 
-pub(super) fn rust_descriptor() -> extension_ui_contract::FeatureDescriptor {
-    extension_ui_contract::FeatureDescriptor::bundled(
+pub(super) fn rust_descriptor() -> types::extension_ui::FeatureDescriptor {
+    types::extension_ui::FeatureDescriptor::bundled(
         id::FEATURE_RUST,
-        [extension_ui_contract::ActivationCondition::OnLanguage(
+        [types::extension_ui::ActivationCondition::OnLanguage(
             "rust".into(),
         )],
     )
@@ -106,7 +106,7 @@ pub(crate) struct Editor {
     selection_reversed: bool,
     marked_range: Option<Range<usize>>,
     status: String,
-    owner: Option<editor_core::SessionId>,
+    owner: Option<types::editor_core::SessionId>,
     is_owner: bool,
     focus_handle: FocusHandle,
     is_selecting: bool,
@@ -796,7 +796,7 @@ impl Editor {
     }
 
     fn line_start_char(&self, line: usize) -> Result<usize, DocumentError> {
-        self.session.position_to_char(document::Position {
+        self.session.position_to_char(types::document::Position {
             line: line as u32,
             utf16_column: 0,
         })
@@ -1034,8 +1034,8 @@ mod tests {
         _subscription: gpui::Subscription,
     }
     use crate::client_adapter::{ClientSnapshot, ClientWorker};
-    use editor_core::DocumentId;
     use gpui::prelude::*;
+    use types::editor_core::DocumentId;
 
     fn tab(id: &str) -> desktop_client::DocumentTab {
         desktop_client::DocumentTab {
@@ -1043,8 +1043,8 @@ mod tests {
             display_name: id.to_owned(),
             path: None,
             dirty: false,
-            external_change: document::ExternalChange::Unchanged,
-            encoding: document::Encoding::Utf8,
+            external_change: types::document::ExternalChange::Unchanged,
+            encoding: types::document::Encoding::Utf8,
             active: false,
         }
     }
@@ -1111,7 +1111,7 @@ mod tests {
 
     /// 本文を書き込んだ 3 つの文書を持つ Client と Editor を用意する。
     fn fixture(cx: &mut gpui::TestAppContext) -> (gpui::Entity<Editor>, ClientSnapshot) {
-        use document::DocumentConnection;
+        use types::document::DocumentConnection;
 
         let port = ui_runtime::client_adapter::fixture::Fixture::default();
         let mut client = port.client();

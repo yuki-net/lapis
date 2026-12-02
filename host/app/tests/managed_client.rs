@@ -191,12 +191,12 @@ fn git_extension_dispatch_fails_cleanly_without_an_installed_git_extension() {
     let client = backend(state.path());
     let documents = client.documents();
     let workspace = documents.workspace(root.path()).unwrap();
-    let workspace = client_api::WorkspaceId::try_from(&workspace).unwrap();
+    let workspace = wire::WorkspaceId::try_from(&workspace).unwrap();
     assert!(
         client
             .dispatch_extension(
                 workspace,
-                client_api::HostExtensionDispatchRequest {
+                wire::HostExtensionDispatchRequest {
                     id: "lapis.git".to_owned(),
                     operation: "git.v1.status".to_owned(),
                     payload: "{}".to_owned(),

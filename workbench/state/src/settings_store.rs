@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use crate::settings_resolve::ResolvedSettings;
-use settings::{
+use types::settings::{
     DefinitionCatalog, ExtensionSettingDefinition, ExtensionSettingsCatalog, SettingKey,
     SettingValue, SettingsContext, SettingsDocument, SettingsError, SettingsRepository,
     SettingsScope, catalog,
@@ -457,9 +457,9 @@ impl SettingsWatch {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use settings::{HostId, ProjectId};
-    use settings::{TERMINAL_FONT_SIZE, UI_THEME};
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use types::settings::{HostId, ProjectId};
+    use types::settings::{TERMINAL_FONT_SIZE, UI_THEME};
 
     struct MemoryRepository {
         document: Mutex<SettingsDocument>,
@@ -515,8 +515,8 @@ mod tests {
     fn extension_definition() -> ExtensionSettingDefinition {
         ExtensionSettingDefinition {
             name: "font-size".into(),
-            value_kind: settings::ValueKind::Integer,
-            scopes: vec![settings::ScopeKind::User],
+            value_kind: types::settings::ValueKind::Integer,
+            scopes: vec![types::settings::ScopeKind::User],
             default: Some(SettingValue::integer(12)),
             allowed_values: None,
         }
@@ -674,7 +674,9 @@ mod tests {
         let model = SettingsModel::new(context);
         let key = "extensions/dev.example.terminal/font-size";
         let mut definition = extension_definition();
-        definition.scopes.push(settings::ScopeKind::ProjectLocal);
+        definition
+            .scopes
+            .push(types::settings::ScopeKind::ProjectLocal);
         model
             .register_extension_settings("dev.example.terminal", vec![definition])
             .unwrap();

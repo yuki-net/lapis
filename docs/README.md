@@ -35,7 +35,7 @@
 | `docs/` | 内部向けの文書。`sites/docs/` の公開サイトとは読者と所有が異なるため統合しない（同じ仕様を複製しない） |
 | `sites/` | 公開できる静的サイト。サイトごとに `sites/<name>/` と CI route を持つ |
 
-アイコンと翻訳を `assets/` に残すのは、アイコンを Desktop・Host・Web・launcher が、翻訳を `protocol/types/localization` が埋め込み、どちらも単一アプリの所有物ではないためです。アプリ専用の設定（例: Desktop の Hot Reload 用 `apps/desktop/app/Dioxus.toml`）はアプリ側へ置きます。
+アイコンと翻訳を `assets/` に残すのは、アイコンを Desktop・Host・Web・launcher が、翻訳を `protocol/types` が埋め込み、どちらも単一アプリの所有物ではないためです。アプリ専用の設定（例: Desktop の Hot Reload 用 `apps/desktop/app/Dioxus.toml`）はアプリ側へ置きます。
 
 ## 文書に残すかの判断
 

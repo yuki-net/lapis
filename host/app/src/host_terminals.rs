@@ -14,12 +14,12 @@ use std::{
     time::Duration,
 };
 
-use client_api::{
+use local_terminal::TerminalService;
+use wire::{
     RequestBody, ResponseBody, SessionId, TerminalEvent, TerminalId, TerminalInput,
     TerminalProfileId, TerminalProfiles, TerminalRequest, TerminalResponse, TerminalSnapshot,
     WorkspaceId, WorkspaceRelativePath,
 };
-use local_terminal::TerminalService;
 
 use crate::{BackendClient, BackendHost, features::Connections};
 
@@ -82,15 +82,15 @@ impl HostTerminals {
     }
 
     /// `cwd` から Workspace と Workspace 相対 path を解決する。
-    fn locate(&self, cwd: &Path) -> Result<Located, terminal::TerminalError> {
+    fn locate(&self, cwd: &Path) -> Result<Located, types::terminal::TerminalError> {
         let cwd = self
             .host
             .normalize_path(cwd)
-            .map_err(|error| terminal::TerminalError::new(error.to_string()))?;
+            .map_err(|error| types::terminal::TerminalError::new(error.to_string()))?;
         let roots = self
             .host
             .roots()
-            .map_err(|error| terminal::TerminalError::new(error.to_string()))?;
+            .map_err(|error| types::terminal::TerminalError::new(error.to_string()))?;
         let found = roots
             .into_iter()
             .filter(|(root, _)| cwd.starts_with(root))
@@ -100,7 +100,7 @@ impl HostTerminals {
             None => self
                 .host
                 .workspace_for_directory(&cwd)
-                .map_err(|error| terminal::TerminalError::new(error.to_string()))?,
+                .map_err(|error| types::terminal::TerminalError::new(error.to_string()))?,
         };
         let relative = cwd
             .strip_prefix(&root)
@@ -113,11 +113,15 @@ impl HostTerminals {
         })
     }
 
-    fn remember(&self, id: &TerminalId, located: &Located) -> Result<(), terminal::TerminalError> {
+    fn remember(
+        &self,
+        id: &TerminalId,
+        located: &Located,
+    ) -> Result<(), types::terminal::TerminalError> {
         let mut sessions = self
             .sessions
             .lock()
-            .map_err(|_| terminal::TerminalError::new("Terminal state lock failed"))?;
+            .map_err(|_| types::terminal::TerminalError::new("Terminal state lock failed"))?;
         let previous = sessions.insert(
             id.as_str().to_owned(),
             Located {
@@ -132,34 +136,34 @@ impl HostTerminals {
         Ok(())
     }
 
-    fn session(&self, id: &TerminalId) -> Result<Located, terminal::TerminalError> {
+    fn session(&self, id: &TerminalId) -> Result<Located, types::terminal::TerminalError> {
         self.sessions
             .lock()
-            .map_err(|_| terminal::TerminalError::new("Terminal state lock failed"))?
+            .map_err(|_| types::terminal::TerminalError::new("Terminal state lock failed"))?
             .get(id.as_str())
             .map(|located| Located {
                 workspace: located.workspace.clone(),
                 root: located.root.clone(),
                 relative: None,
             })
-            .ok_or_else(|| terminal::TerminalError::new("Terminal is not attached"))
+            .ok_or_else(|| types::terminal::TerminalError::new("Terminal is not attached"))
     }
 
     fn request(
         &self,
         workspace: &WorkspaceId,
         request: TerminalRequest,
-    ) -> Result<TerminalResponse, terminal::TerminalError> {
+    ) -> Result<TerminalResponse, types::terminal::TerminalError> {
         let client = self
             .connections
             .connect(workspace.clone())
-            .map_err(terminal::TerminalError::new)?;
+            .map_err(types::terminal::TerminalError::new)?;
         match client
             .request(RequestBody::Terminal(request))
-            .map_err(|error| terminal::TerminalError::new(error.to_string()))?
+            .map_err(|error| types::terminal::TerminalError::new(error.to_string()))?
         {
             ResponseBody::Terminal(response) => Ok(response),
-            ResponseBody::Error(error) => Err(terminal::TerminalError::new(
+            ResponseBody::Error(error) => Err(types::terminal::TerminalError::new(
                 error
                     .detail
                     .unwrap_or_else(|| error.code.as_str().to_owned()),
@@ -169,8 +173,8 @@ impl HostTerminals {
     }
 }
 
-fn unexpected() -> terminal::TerminalError {
-    terminal::TerminalError::new("Unexpected terminal response")
+fn unexpected() -> types::terminal::TerminalError {
+    types::terminal::TerminalError::new("Unexpected terminal response")
 }
 
 /// Host が送る Workspace 相対 path を Client の path へ戻す。
@@ -196,13 +200,13 @@ fn rebase_event(event: TerminalEvent, root: &Path) -> TerminalEvent {
     }
 }
 
-impl terminal::TerminalBackend for HostTerminals {
+impl types::terminal::TerminalBackend for HostTerminals {
     fn start(
         &self,
         cwd: &Path,
         columns: u16,
         rows: u16,
-    ) -> Result<TerminalId, terminal::TerminalError> {
+    ) -> Result<TerminalId, types::terminal::TerminalError> {
         self.start_profile(cwd, columns, rows, None)
     }
 
@@ -212,7 +216,7 @@ impl terminal::TerminalBackend for HostTerminals {
         columns: u16,
         rows: u16,
         profile: Option<&TerminalProfileId>,
-    ) -> Result<TerminalId, terminal::TerminalError> {
+    ) -> Result<TerminalId, types::terminal::TerminalError> {
         let located = self.locate(cwd)?;
         let id = match &self.embedded {
             Some(service) => service.start(
@@ -244,7 +248,7 @@ impl terminal::TerminalBackend for HostTerminals {
         Ok(id)
     }
 
-    fn profiles(&self, cwd: &Path) -> Result<TerminalProfiles, terminal::TerminalError> {
+    fn profiles(&self, cwd: &Path) -> Result<TerminalProfiles, types::terminal::TerminalError> {
         let located = self.locate(cwd)?;
         match &self.embedded {
             Some(service) => service.profiles_for(located.workspace.as_str(), cwd),
@@ -264,7 +268,7 @@ impl terminal::TerminalBackend for HostTerminals {
         }
     }
 
-    fn list(&self, cwd: &Path) -> Result<Vec<TerminalSnapshot>, terminal::TerminalError> {
+    fn list(&self, cwd: &Path) -> Result<Vec<TerminalSnapshot>, types::terminal::TerminalError> {
         let located = self.locate(cwd)?;
         match &self.embedded {
             Some(service) => service.list(located.workspace.as_str(), cwd),
@@ -295,7 +299,7 @@ impl terminal::TerminalBackend for HostTerminals {
         &self,
         cwd: &Path,
         id: &TerminalId,
-    ) -> Result<TerminalSnapshot, terminal::TerminalError> {
+    ) -> Result<TerminalSnapshot, types::terminal::TerminalError> {
         let located = self.locate(cwd)?;
         let snapshot = match &self.embedded {
             Some(service) => service.attach(located.workspace.as_str(), EMBEDDED, id)?,
@@ -318,7 +322,11 @@ impl terminal::TerminalBackend for HostTerminals {
         Ok(snapshot)
     }
 
-    fn input(&self, id: &TerminalId, input: &TerminalInput) -> Result<(), terminal::TerminalError> {
+    fn input(
+        &self,
+        id: &TerminalId,
+        input: &TerminalInput,
+    ) -> Result<(), types::terminal::TerminalError> {
         let located = self.session(id)?;
         match &self.embedded {
             Some(service) => service.input(located.workspace.as_str(), EMBEDDED, id, input),
@@ -335,7 +343,7 @@ impl terminal::TerminalBackend for HostTerminals {
         id: &TerminalId,
         columns: u16,
         rows: u16,
-    ) -> Result<(), terminal::TerminalError> {
+    ) -> Result<(), types::terminal::TerminalError> {
         let located = self.session(id)?;
         match &self.embedded {
             Some(service) => {
@@ -350,7 +358,7 @@ impl terminal::TerminalBackend for HostTerminals {
         }
     }
 
-    fn poll(&self, id: &TerminalId) -> Result<Vec<TerminalEvent>, terminal::TerminalError> {
+    fn poll(&self, id: &TerminalId) -> Result<Vec<TerminalEvent>, types::terminal::TerminalError> {
         self.notification_pending.store(false, Ordering::Release);
         let located = self.session(id)?;
         match &self.embedded {
@@ -374,7 +382,7 @@ impl terminal::TerminalBackend for HostTerminals {
         }
     }
 
-    fn terminate(&self, id: &TerminalId) -> Result<(), terminal::TerminalError> {
+    fn terminate(&self, id: &TerminalId) -> Result<(), types::terminal::TerminalError> {
         let located = self.session(id)?;
         match &self.embedded {
             Some(service) => service.terminate(located.workspace.as_str(), EMBEDDED, id),
@@ -401,7 +409,7 @@ impl terminal::TerminalBackend for HostTerminals {
             .map(|session| session.as_str().to_owned())
     }
 
-    fn claim(&self, id: &TerminalId) -> Result<(), terminal::TerminalError> {
+    fn claim(&self, id: &TerminalId) -> Result<(), types::terminal::TerminalError> {
         let located = self.session(id)?;
         match &self.embedded {
             Some(service) => service.claim(located.workspace.as_str(), EMBEDDED, id),
@@ -412,7 +420,7 @@ impl terminal::TerminalBackend for HostTerminals {
         }
     }
 
-    fn release(&self, id: &TerminalId) -> Result<(), terminal::TerminalError> {
+    fn release(&self, id: &TerminalId) -> Result<(), types::terminal::TerminalError> {
         let located = self.session(id)?;
         match &self.embedded {
             Some(service) => service.release(located.workspace.as_str(), EMBEDDED, id),
@@ -429,7 +437,7 @@ impl terminal::TerminalBackend for HostTerminals {
 }
 
 impl HostTerminals {
-    fn complete(&self, request: TerminalRequest) -> Result<(), terminal::TerminalError> {
+    fn complete(&self, request: TerminalRequest) -> Result<(), types::terminal::TerminalError> {
         let workspace = request.workspace_id().clone();
         match self.request(&workspace, request)? {
             TerminalResponse::Completed => Ok(()),
@@ -446,13 +454,13 @@ pub(crate) fn dispatch(
     request: TerminalRequest,
 ) -> ResponseBody {
     if request.workspace_id() != workspace {
-        return error(client_api::WORKSPACE_MISMATCH);
+        return error(wire::WORKSPACE_MISMATCH);
     }
     let Some(root) = host.workspace_root(workspace) else {
-        return error(client_api::NOT_FOUND);
+        return error(wire::NOT_FOUND);
     };
     let Some(cwd) = resolve(&root, request.cwd()) else {
-        return error(client_api::INVALID_PATH);
+        return error(wire::INVALID_PATH);
     };
     let service = host.terminals_service();
     let caller = session.as_str();
@@ -500,8 +508,8 @@ pub(crate) fn dispatch(
     match result {
         Ok(response) => ResponseBody::Terminal(relative(response, &root)),
         Err(message) => ResponseBody::Error(
-            client_api::ProtocolError::new(
-                client_api::ErrorCode::try_new(client_api::INTERNAL).expect("built-in error"),
+            wire::ProtocolError::new(
+                wire::ErrorCode::try_new(wire::INTERNAL).expect("built-in error"),
             )
             .with_detail(message.to_string()),
         ),
@@ -556,8 +564,8 @@ fn relative(response: TerminalResponse, root: &Path) -> TerminalResponse {
 }
 
 fn error(code: &str) -> ResponseBody {
-    ResponseBody::Error(client_api::ProtocolError::new(
-        client_api::ErrorCode::try_new(code).expect("built-in error"),
+    ResponseBody::Error(wire::ProtocolError::new(
+        wire::ErrorCode::try_new(code).expect("built-in error"),
     ))
 }
 
@@ -565,7 +573,7 @@ fn error(code: &str) -> ResponseBody {
 mod tests {
     use super::*;
     use std::time::{Duration, Instant};
-    use terminal::{TerminalKey, TerminalKeyEvent, TerminalRevision, TerminalScreen};
+    use types::terminal::{TerminalKey, TerminalKeyEvent, TerminalRevision, TerminalScreen};
 
     fn dispatch(
         host: &BackendHost,
@@ -574,12 +582,12 @@ mod tests {
         body: RequestBody,
     ) -> TerminalResponse {
         // Client と同じ envelope を通して wire の往復を検証する。
-        let envelope = client_api::RequestEnvelope {
-            request_id: client_api::RequestId::try_new("terminal-request").unwrap(),
+        let envelope = wire::RequestEnvelope {
+            request_id: wire::RequestId::try_new("terminal-request").unwrap(),
             body,
         };
         let encoded = serde_json::to_string(&envelope).unwrap();
-        let decoded: client_api::RequestEnvelope = serde_json::from_str(&encoded).unwrap();
+        let decoded: wire::RequestEnvelope = serde_json::from_str(&encoded).unwrap();
         let RequestBody::Terminal(request) = decoded.body else {
             panic!("expected a terminal request");
         };
@@ -587,7 +595,7 @@ mod tests {
         let ResponseBody::Terminal(response) = response else {
             panic!("terminal request failed: {response:?}");
         };
-        let response = client_api::ResponseEnvelope {
+        let response = wire::ResponseEnvelope {
             request_id: envelope.request_id,
             body: ResponseBody::Terminal(response),
         };
@@ -596,7 +604,7 @@ mod tests {
             !encoded.contains(&host_root(host, workspace).to_string_lossy().into_owned()),
             "wire response must not contain a host path: {encoded}"
         );
-        let decoded: client_api::ResponseEnvelope = serde_json::from_str(&encoded).unwrap();
+        let decoded: wire::ResponseEnvelope = serde_json::from_str(&encoded).unwrap();
         let ResponseBody::Terminal(response) = decoded.body else {
             panic!("expected a terminal response");
         };
@@ -800,6 +808,6 @@ mod tests {
         let ResponseBody::Error(error) = response else {
             panic!("expected a workspace mismatch");
         };
-        assert_eq!(error.code.as_str(), client_api::WORKSPACE_MISMATCH);
+        assert_eq!(error.code.as_str(), wire::WORKSPACE_MISMATCH);
     }
 }

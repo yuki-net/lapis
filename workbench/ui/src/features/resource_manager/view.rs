@@ -1,6 +1,6 @@
 use crate::components::action_button;
 use gpui::{Context, Render, Window, div, prelude::*, px};
-use process::{ProcessOrigin, ProcessState};
+use types::process::{ProcessOrigin, ProcessState};
 use ui_kit::theme;
 
 use super::{ResourceManagerFeature, ResourceRow, format_memory, kind_label, rows};

@@ -2,7 +2,7 @@
 
 use std::{error::Error, fmt};
 
-use workbench::{ConversationViewState, VersionedViewState};
+use types::workbench::{ConversationViewState, VersionedViewState};
 
 /// 画面配置に許す容量。未保存下書きは別枠で数える。
 const MAX_LAYOUT_BYTES: usize = 1024 * 1024;
@@ -115,7 +115,7 @@ pub fn parse_update_view(
 
 pub fn validate_workspace(
     view: &ConversationViewState,
-    workspace: &client_api::WorkspaceId,
+    workspace: &wire::WorkspaceId,
 ) -> Result<(), WorkbenchStateError> {
     if view
         .workspace
@@ -128,7 +128,9 @@ pub fn validate_workspace(
 }
 
 /// 共有 view state 単体の容量を検証する。画面配置と同じ予算を使う。
-pub fn validate_session_view(view: &workbench::WorkspaceView) -> Result<(), WorkbenchStateError> {
+pub fn validate_session_view(
+    view: &types::workbench::WorkspaceView,
+) -> Result<(), WorkbenchStateError> {
     if serde_json::to_vec(view)
         .map_err(|_| WorkbenchStateError::InvalidView)?
         .len()
@@ -141,8 +143,8 @@ pub fn validate_session_view(view: &workbench::WorkspaceView) -> Result<(), Work
 
 pub fn snapshot(
     state: &VersionedViewState,
-) -> Result<client_api::WorkbenchSnapshot, WorkbenchStateError> {
-    Ok(client_api::WorkbenchSnapshot {
+) -> Result<wire::WorkbenchSnapshot, WorkbenchStateError> {
+    Ok(wire::WorkbenchSnapshot {
         revision: state.revision,
         view: serde_json::to_value(&state.view).map_err(|_| WorkbenchStateError::InvalidView)?,
     })
@@ -181,13 +183,13 @@ mod tests {
             panel.active_tab.as_ref().unwrap(),
         ] {
             assert!(
-                matches!(tab, workbench::TabRef::View { view: Some(view), .. } if view == "example.view")
+                matches!(tab, types::workbench::TabRef::View { view: Some(view), .. } if view == "example.view")
             );
         }
         old_update["layout"]["zones"][0]["panels"][0]["tabs"][0]["view"] = "different.view".into();
         let changed = parse_update_view(old_update, Some(&current)).unwrap();
         assert!(
-            matches!(&changed.layout.unwrap().zones[0].panels[0].tabs[0], workbench::TabRef::View { view: Some(view), .. } if view == "different.view")
+            matches!(&changed.layout.unwrap().zones[0].panels[0].tabs[0], types::workbench::TabRef::View { view: Some(view), .. } if view == "different.view")
         );
     }
 
@@ -249,9 +251,9 @@ mod tests {
 
     #[test]
     fn session_view_is_bounded_like_the_layout() {
-        let path = client_api::WorkspaceRelativePath::parse("src/main.rs").unwrap();
-        let accepted = workbench::WorkspaceView {
-            open_documents: vec![workbench::WorkspaceDocumentView {
+        let path = wire::WorkspaceRelativePath::parse("src/main.rs").unwrap();
+        let accepted = types::workbench::WorkspaceView {
+            open_documents: vec![types::workbench::WorkspaceDocumentView {
                 document_id: None,
                 path: Some(path.clone()),
                 cursor_char: 0,
@@ -265,9 +267,9 @@ mod tests {
         };
         assert!(validate_session_view(&accepted).is_ok());
 
-        let oversized = workbench::WorkspaceView {
+        let oversized = types::workbench::WorkspaceView {
             open_documents: (0..MAX_LAYOUT_BYTES / 16)
-                .map(|_| workbench::WorkspaceDocumentView {
+                .map(|_| types::workbench::WorkspaceDocumentView {
                     document_id: None,
                     path: Some(path.clone()),
                     ..Default::default()

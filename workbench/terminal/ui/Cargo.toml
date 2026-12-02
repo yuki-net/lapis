@@ -10,12 +10,9 @@ license.workspace = true
 testing = []
 
 [dependencies]
+types = { path = "../../../protocol/types" }
 futures-util.workspace = true
 desktop-client = { path = "../../state" }
-editor-core = { path = "../../../protocol/types/editor-core" }
-extension-ui-contract = { path = "../../../protocol/types/extension-ui" }
-settings = { path = "../../../protocol/types/settings" }
-terminal = { package = "terminal-types", path = "../../../protocol/types/terminal" }
 terminal-state = { path = "../state" }
 tracing.workspace = true
 ui-kit = { path = "../../ui-kit" }

@@ -11,7 +11,6 @@ mod separator;
 mod surface;
 
 pub use empty_state::{panel_empty_state, panel_empty_state_element};
-pub use extension_ui_contract::ScrollAxis;
 pub use floating::{floating_panel, floating_tree};
 pub use icon::{FileIcon, FileIconId, Icon, IconAssets, IconName};
 pub use icon_button::{ButtonSize, action_button, button, header_button, icon_button};
@@ -24,3 +23,4 @@ pub use scroll::{ScrollState, scroll_items_viewport, scroll_viewport};
 pub use search_input::{SearchInput, SearchInputEvent};
 pub use separator::separator;
 pub use surface::{SurfaceVariant, panel_content, panel_header, panel_surface, surface};
+pub use types::extension_ui::ScrollAxis;

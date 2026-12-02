@@ -4,9 +4,9 @@ use std::{
     sync::{Arc, Mutex, Weak, mpsc},
 };
 
-use client_api::{HostExtension, HostExtensionContributions, HostExtensionsListResponse};
-use localization::{ExtensionLocalizations, LocaleId, LocalePack, MessageId};
-use settings::{ExtensionSettingsCatalog, SettingValue, SettingsError, SettingsScope};
+use types::localization::{ExtensionLocalizations, LocaleId, LocalePack, MessageId};
+use types::settings::{ExtensionSettingsCatalog, SettingValue, SettingsError, SettingsScope};
+use wire::{HostExtension, HostExtensionContributions, HostExtensionsListResponse};
 
 use crate::SettingsModel;
 use crate::settings_resolve::ResolvedSettings;
@@ -38,7 +38,7 @@ impl ExtensionContributionSnapshot {
     /// enabled は次回起動時の設定なので、現在の表示可否には active を使う。
     pub fn active_views(
         &self,
-    ) -> impl Iterator<Item = (&str, &extension_ui_contract::ContributedView)> + '_ {
+    ) -> impl Iterator<Item = (&str, &types::extension_ui::ContributedView)> + '_ {
         self.contributions()
             .iter()
             .filter(move |entry| {
@@ -60,7 +60,7 @@ impl ExtensionContributionSnapshot {
         &self,
         owner: &str,
         content_type: &str,
-    ) -> Option<&extension_ui_contract::ContributedView> {
+    ) -> Option<&types::extension_ui::ContributedView> {
         self.active_views()
             .find(|(extension, view)| *extension == owner && view.content_type == content_type)
             .map(|(_, view)| view)
@@ -377,7 +377,7 @@ mod tests {
     use super::*;
     use crate::SettingsSession;
     use serde_json::json;
-    use settings::{SettingsDocument, SettingsRepository};
+    use types::settings::{SettingsDocument, SettingsRepository};
 
     struct Memory(Mutex<SettingsDocument>);
     impl SettingsRepository for Memory {
@@ -424,7 +424,7 @@ mod tests {
         assert_eq!(view.id, "dev.example.terminal.view");
         assert_eq!(
             view.default_zone,
-            extension_ui_contract::ContributedZone::Bottom
+            types::extension_ui::ContributedZone::Bottom
         );
         assert_eq!(
             snapshot.resolve_text(
@@ -503,7 +503,7 @@ mod tests {
             "declaration":{"schema":1,"translations":[{"target":"lapis.core","locale":"fr-FR","messages":{"command.save-document":"Enregistrer"}}]}
         }]})).unwrap();
         assert!(session.apply(generation, response).unwrap());
-        let mut localizer = localization::Localizer::bundled();
+        let mut localizer = types::localization::Localizer::bundled();
         localizer
             .replace_external(session.snapshot().unwrap().core_locales())
             .unwrap();
@@ -654,7 +654,7 @@ mod tests {
             source
                 .update(
                     SettingsScope::Host {
-                        id: settings::HostId::new("other")
+                        id: types::settings::HostId::new("other")
                     },
                     &[(key, Some(SettingValue::integer(19)))]
                 )

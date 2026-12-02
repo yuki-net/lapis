@@ -1,19 +1,19 @@
 use std::{collections::HashMap, sync::Mutex};
 
-use ::workbench::{
+use ::types::workbench::{
     ConversationViewState, VersionedViewState, WorkbenchConnection, WorkbenchSubscription,
     WorkbenchUpdate,
 };
-use client_api::{
+use types::editor_core::WorkspaceId;
+use wire::{
     RequestBody, ResponseBody, WorkbenchGetRequest, WorkbenchPutRequest, WorkbenchPutResponse,
 };
-use editor_core::WorkspaceId;
 
 use crate::{BackendClient, client::Client};
 
 pub(crate) struct HostWorkbench {
     host: BackendClient,
-    clients: Mutex<HashMap<client_api::WorkspaceId, Client>>,
+    clients: Mutex<HashMap<wire::WorkspaceId, Client>>,
 }
 
 impl HostWorkbench {
@@ -25,7 +25,7 @@ impl HostWorkbench {
     }
 
     fn client(&self, workspace: &WorkspaceId) -> Result<Client, String> {
-        let id = client_api::WorkspaceId::try_from(workspace).map_err(|e| e.to_string())?;
+        let id = wire::WorkspaceId::try_from(workspace).map_err(|e| e.to_string())?;
         let mut clients = self
             .clients
             .lock()
@@ -42,7 +42,7 @@ impl HostWorkbench {
     }
 }
 
-fn decode(snapshot: client_api::WorkbenchSnapshot) -> Result<VersionedViewState, String> {
+fn decode(snapshot: wire::WorkbenchSnapshot) -> Result<VersionedViewState, String> {
     Ok(VersionedViewState {
         revision: snapshot.revision,
         view: serde_json::from_value(snapshot.view).map_err(|e| e.to_string())?,
@@ -71,7 +71,7 @@ impl WorkbenchConnection for HostWorkbench {
         view: ConversationViewState,
     ) -> Result<WorkbenchUpdate, String> {
         let client = self.client(workspace)?;
-        let view = client_api::encode_workbench_view(&view).map_err(|e| e.to_string())?;
+        let view = wire::encode_workbench_view(&view).map_err(|e| e.to_string())?;
         match client
             .request(RequestBody::WorkbenchPut(WorkbenchPutRequest {
                 workspace_id: client.workspace_id().clone(),
@@ -92,7 +92,7 @@ impl WorkbenchConnection for HostWorkbench {
     }
 
     fn subscribe(&self, workspace: &WorkspaceId) -> Result<Box<dyn WorkbenchSubscription>, String> {
-        let id = client_api::WorkspaceId::try_from(workspace).map_err(|e| e.to_string())?;
+        let id = wire::WorkspaceId::try_from(workspace).map_err(|e| e.to_string())?;
         let client = self.host.connect_workspace(id).map_err(|e| e.to_string())?;
         let receiver = client.subscribe().map_err(|e| e.to_string())?;
         Ok(Box::new(HostWorkbenchSubscription {
@@ -134,10 +134,10 @@ impl WorkbenchSubscription for HostWorkbenchSubscription {
             }
             self.watermark = Some(sequence);
             match event.body {
-                client_api::EventBody::WorkbenchChanged { revision, .. } => {
+                wire::EventBody::WorkbenchChanged { revision, .. } => {
                     return Ok(Some(revision));
                 }
-                client_api::EventBody::SnapshotRequired { .. } => {
+                wire::EventBody::SnapshotRequired { .. } => {
                     return Err("Workbench状態の再取得が必要です".to_owned());
                 }
                 _ => {}

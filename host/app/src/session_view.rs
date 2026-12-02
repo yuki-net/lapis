@@ -5,20 +5,20 @@
 
 use std::{sync::Mutex, time::Duration};
 
-use client_api::{
+use types::editor_core::WorkspaceId;
+use types::workbench::{
+    SessionViewConnection, SessionViewEvent, SessionViewEvents, SessionViewSnapshot, WorkspaceView,
+};
+use wire::{
     EventBody, RequestBody, ResponseBody, WorkspaceViewSubscribeRequest,
     WorkspaceViewUnsubscribeRequest, WorkspaceViewUpdateRequest,
-};
-use editor_core::WorkspaceId;
-use workbench::{
-    SessionViewConnection, SessionViewEvent, SessionViewEvents, SessionViewSnapshot, WorkspaceView,
 };
 
 use crate::{BackendClient, client::Client};
 
 pub(super) struct HostSessionView {
     host: BackendClient,
-    client: Mutex<Option<(client_api::WorkspaceId, Client)>>,
+    client: Mutex<Option<(wire::WorkspaceId, Client)>>,
 }
 
 impl HostSessionView {
@@ -29,8 +29,8 @@ impl HostSessionView {
         }
     }
 
-    fn client(&self, workspace: &WorkspaceId) -> Result<(Client, client_api::WorkspaceId), String> {
-        let id = client_api::WorkspaceId::try_from(workspace).map_err(|error| error.to_string())?;
+    fn client(&self, workspace: &WorkspaceId) -> Result<(Client, wire::WorkspaceId), String> {
+        let id = wire::WorkspaceId::try_from(workspace).map_err(|error| error.to_string())?;
         let mut slot = self
             .client
             .lock()
@@ -118,7 +118,7 @@ impl SessionViewConnection for HostSessionView {
 
 struct HostSessionViewEvents {
     _client: Client,
-    workspace: client_api::WorkspaceId,
+    workspace: wire::WorkspaceId,
     receiver: runtime::BackendEventReceiver,
     watermark: Option<u64>,
 }

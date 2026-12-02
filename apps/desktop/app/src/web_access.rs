@@ -16,7 +16,7 @@ pub(super) fn local_web_access() -> WebAccess {
 pub(super) struct LocalWebAccess(pub host::BackendClient);
 
 impl LocalWebAccess {
-    fn workspace(&self, root: &Path) -> Result<client_api::WorkspaceId, String> {
+    fn workspace(&self, root: &Path) -> Result<wire::WorkspaceId, String> {
         self.0
             .register_workspace(root)
             .map_err(|error| error.to_string())

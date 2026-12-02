@@ -5,19 +5,19 @@
 
 use std::{cell::RefCell, path::Path, path::PathBuf, rc::Rc};
 
-use client_api::{
-    RequestBody, ResponseBody, TerminalRequest, TerminalResponse,
-    WorkspaceRelativePath as ApiWorkspaceRelativePath,
-};
 use client_core::browser::BrowserConnection;
-use editor_core::WorkspaceId;
 use futures_channel::mpsc;
-use terminal::{
+use terminal_state::terminal_extension::web_channel::{
+    BoxFuture, WebChannelConfig, WebChannelDriver, WebTerminalChannel, WebTerminalWire,
+};
+use types::editor_core::WorkspaceId;
+use types::terminal::{
     TerminalBackend, TerminalError, TerminalEvent, TerminalId, TerminalInput, TerminalProfileId,
     TerminalProfiles, TerminalSize, TerminalSnapshot,
 };
-use terminal_state::terminal_extension::web_channel::{
-    BoxFuture, WebChannelConfig, WebChannelDriver, WebTerminalChannel, WebTerminalWire,
+use wire::{
+    RequestBody, ResponseBody, TerminalRequest, TerminalResponse,
+    WorkspaceRelativePath as ApiWorkspaceRelativePath,
 };
 
 use super::{BACKEND, SWITCHING};

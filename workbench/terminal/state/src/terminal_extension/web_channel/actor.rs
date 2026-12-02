@@ -5,12 +5,12 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use client_api::{
-    TerminalRequest, TerminalResponse, WorkspaceId as ApiWorkspaceId, WorkspaceRelativePath,
-};
 use futures_channel::mpsc;
 use futures_util::{FutureExt, StreamExt};
-use terminal::{TerminalId, TerminalProfileId, TerminalSize};
+use types::terminal::{TerminalId, TerminalProfileId, TerminalSize};
+use wire::{
+    TerminalRequest, TerminalResponse, WorkspaceId as ApiWorkspaceId, WorkspaceRelativePath,
+};
 
 use super::{
     State, WebChannelDriver, WebCommand, WebTerminalWire, display_snapshot, notify,

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use extension_ui_contract::{IconId, IconThemeId};
+use types::extension_ui::{IconId, IconThemeId};
 
 pub mod id {
     pub const MENU: &str = "ui.menu";

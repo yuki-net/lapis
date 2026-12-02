@@ -4,14 +4,14 @@ use std::{sync::mpsc, time::Duration};
 
 #[test]
 fn terminal_persistence_rejects_other_conversation_and_pending_context_without_erasing_resources() {
-    use terminal::TerminalId;
+    use types::terminal::TerminalId;
     let fixture = Fixture::default();
     let mut client = fixture.client();
     let owner = client.conversation.active_id().clone();
     let terminal = terminal_state::RestoredTerminal {
         id: Some(TerminalId::new("terminal-a")),
         cwd: PathBuf::from("conversation-a"),
-        status: terminal::TerminalStatus::Running,
+        status: types::terminal::TerminalStatus::Running,
         columns: 80,
         rows: 24,
     };
@@ -41,14 +41,14 @@ fn terminal_persistence_rejects_other_conversation_and_pending_context_without_e
 }
 #[test]
 fn unreadable_terminal_resources_keep_the_stored_list() {
-    use terminal::TerminalId;
+    use types::terminal::TerminalId;
     let fixture = Fixture::default();
     let mut client = fixture.client();
     let owner = client.conversation.active_id().clone();
     let terminal = terminal_state::RestoredTerminal {
         id: Some(TerminalId::new("terminal-a")),
         cwd: PathBuf::from("conversation-a"),
-        status: terminal::TerminalStatus::Running,
+        status: types::terminal::TerminalStatus::Running,
         columns: 80,
         rows: 24,
     };

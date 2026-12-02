@@ -6,7 +6,7 @@ use std::{
     },
 };
 
-use document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
+use types::document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
 
 mod credentials;
 mod identity;
@@ -18,9 +18,9 @@ mod workspace_store;
 pub use credentials::{CredentialStore, CredentialStoreError};
 pub use identity::{Error, HostIdentity, certificate_lifetime, protect};
 pub use search::LocalWorkspaceSearchBackend;
+use types::workspace::WorkspaceRepository;
+use types::workspace::{FileEntry, SearchError, SearchHit, WorkspaceError, WorkspaceSearchBackend};
 pub use workbench_store::LocalWorkbenchStore;
-use workspace::WorkspaceRepository;
-use workspace::{FileEntry, SearchError, SearchHit, WorkspaceError, WorkspaceSearchBackend};
 pub use workspace_repository::LocalWorkspaceRepository;
 pub use workspace_store::{WorkspaceRecord, WorkspaceStore, WorkspaceStoreError};
 

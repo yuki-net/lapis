@@ -94,7 +94,7 @@ fn main() {
         let Some(root) = arguments.get(index + 1).map(std::path::PathBuf::from) else {
             eprintln!(
                 "Usage: {} --workspace <directory>",
-                app_identity::DESKTOP.binary_name
+                types::app_identity::DESKTOP.binary_name
             );
             std::process::exit(2);
         };
@@ -155,7 +155,7 @@ fn main() {
         let Some(path) = arguments.get(index + 1).map(std::path::PathBuf::from) else {
             eprintln!(
                 "Usage: {} --open-file <path>",
-                app_identity::DESKTOP.binary_name
+                types::app_identity::DESKTOP.binary_name
             );
             std::process::exit(2);
         };
@@ -184,8 +184,9 @@ fn main() {
     }
     let git_host: std::sync::Arc<dyn git_state::GitHost> =
         std::sync::Arc::new(git_host::DesktopGitHost::new(host.clone(), !is_remote));
-    let local_processes = local_process::LocalProcessRegistry::new(process::ProcessOrigin::Desktop);
-    let terminal_backend: Arc<dyn terminal::TerminalBackend> = host.terminals();
+    let local_processes =
+        local_process::LocalProcessRegistry::new(types::process::ProcessOrigin::Desktop);
+    let terminal_backend: Arc<dyn types::terminal::TerminalBackend> = host.terminals();
     let terminal_session = TerminalSession::new(terminal_backend);
     let search_session = if use_loopback {
         WorkspaceSearchSession::new(Arc::new(LoopbackBackend::new(
@@ -235,7 +236,7 @@ fn main() {
                     cancelled,
                     Duration::from_secs(2),
                     || {
-                        client_api::WorkspaceId::try_from(&workspace)
+                        wire::WorkspaceId::try_from(&workspace)
                             .map_err(|error| error.to_string())
                             .and_then(|workspace| {
                                 host.extensions(workspace)
@@ -250,7 +251,7 @@ fn main() {
         let host = host.clone();
         move |workspace, id, enabled| {
             let workspace =
-                client_api::WorkspaceId::try_from(&workspace).map_err(|error| error.to_string())?;
+                wire::WorkspaceId::try_from(&workspace).map_err(|error| error.to_string())?;
             host.set_extension_enabled(workspace, id, enabled)
                 .map(|_| ())
                 .map_err(|error| error.to_string())
@@ -260,7 +261,7 @@ fn main() {
         let host = host.clone();
         move |workspace, id, action| {
             let workspace =
-                client_api::WorkspaceId::try_from(&workspace).map_err(|error| error.to_string())?;
+                wire::WorkspaceId::try_from(&workspace).map_err(|error| error.to_string())?;
             if let Some(action) = action {
                 host.set_extension_capability(workspace.clone(), action)
                     .map_err(|error| error.to_string())?;
@@ -270,7 +271,7 @@ fn main() {
         }
     })
     .with_process_session(ProcessSession::new(host.processes(), {
-        let local: Arc<dyn process::ProcessRegistry> = local_processes;
+        let local: Arc<dyn types::process::ProcessRegistry> = local_processes;
         Some(local)
     }))
     .with_host_connector(move || connection::open_picker(startup.connector_directory.clone()))

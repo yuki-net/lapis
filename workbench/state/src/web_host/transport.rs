@@ -5,7 +5,14 @@ use std::{
     rc::Rc,
 };
 
-use client_api::{
+use client_core::{AsyncHostConnection, browser::BrowserConnection};
+use futures_channel::mpsc;
+use futures_util::StreamExt;
+use types::document::{ExternalChange, FileFingerprint};
+use types::editor_core::{DocumentId, SessionId};
+use types::workbench::{WorkbenchUpdate, WorkbenchWritePlan};
+use types::workspace::FileEntry;
+use wire::{
     DocumentClaimRequest, DocumentEditRequest, DocumentInspectRequest, DocumentOpenRequest,
     DocumentReleaseRequest, DocumentSaveRequest, DocumentTextEdit, DocumentTransaction, EventBody,
     EventEnvelope, FileTreeEntry, FileTreeRequest, RequestBody, ResponseBody,
@@ -13,13 +20,6 @@ use client_api::{
     WorkbenchPutRequest, WorkbenchPutResponse, WorkspaceId as ApiWorkspaceId,
     WorkspaceRelativePath, WorkspaceViewSubscribeRequest, WorkspaceViewUpdateRequest,
 };
-use client_core::{AsyncHostConnection, browser::BrowserConnection};
-use document::{ExternalChange, FileFingerprint};
-use editor_core::{DocumentId, SessionId};
-use futures_channel::mpsc;
-use futures_util::StreamExt;
-use workbench::{WorkbenchUpdate, WorkbenchWritePlan};
-use workspace::FileEntry;
 
 use crate::web_switch::Command;
 
@@ -553,7 +553,7 @@ async fn handle(
             if let Some(host) = host {
                 let _ = request(
                     connection,
-                    RequestBody::DocumentDiscard(client_api::DocumentDiscardRequest {
+                    RequestBody::DocumentDiscard(wire::DocumentDiscardRequest {
                         document_id: host,
                         base_revision: base,
                     }),
@@ -573,9 +573,7 @@ async fn handle(
             if let Some(host) = host {
                 let _ = request(
                     connection,
-                    RequestBody::DocumentClose(client_api::DocumentCloseRequest {
-                        document_id: host,
-                    }),
+                    RequestBody::DocumentClose(wire::DocumentCloseRequest { document_id: host }),
                 )
                 .await;
             }
@@ -665,11 +663,9 @@ async fn handle(
             let workspace = replica.borrow().workspace.clone();
             let _ = request(
                 connection,
-                RequestBody::WorkspaceViewUnsubscribe(
-                    client_api::WorkspaceViewUnsubscribeRequest {
-                        workspace_id: api_workspace(&workspace),
-                    },
-                ),
+                RequestBody::WorkspaceViewUnsubscribe(wire::WorkspaceViewUnsubscribeRequest {
+                    workspace_id: api_workspace(&workspace),
+                }),
             )
             .await;
             super::SESSION_VIEW.with(|session| session.borrow_mut().reset());
@@ -693,7 +689,7 @@ async fn write_workbench(
             WorkbenchWritePlan::Conflict(_) => return Err("Workbenchが競合しています".into()),
         }
     };
-    let encoded = client_api::encode_workbench_view(&view).map_err(|error| error.to_string())?;
+    let encoded = wire::encode_workbench_view(&view).map_err(|error| error.to_string())?;
     let body = request(
         connection,
         RequestBody::WorkbenchPut(WorkbenchPutRequest {

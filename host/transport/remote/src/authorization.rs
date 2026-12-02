@@ -1,6 +1,6 @@
 use std::{error::Error, fmt};
 
-use client_api::{CapabilityId, CapabilitySet, RequestBody, SessionId, WorkspaceId};
+use wire::{CapabilityId, CapabilitySet, RequestBody, SessionId, WorkspaceId};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SessionGrant {
@@ -46,7 +46,7 @@ impl SessionGrant {
     /// 接続中の Workspace を離れて別の Workspace へ付け替えられる。
     pub fn require_workspace_switch(&self) -> Result<(), AuthorizationError> {
         self.require_capability(
-            &CapabilityId::try_new(client_api::capability::WORKSPACES_SWITCH)
+            &CapabilityId::try_new(wire::capability::WORKSPACES_SWITCH)
                 .expect("built-in capability must be valid"),
         )
     }
@@ -76,7 +76,7 @@ impl SessionGrant {
         // 発行は Host の管理権限を持つ Session に限る。拡張自身は broker 経由で
         // 発行するので、拡張機能は影響を受けない (#491)。
         if matches!(request, RequestBody::HostExtensionEvent(_)) {
-            let manage = CapabilityId::try_new(client_api::capability::HOST_MANAGE)
+            let manage = CapabilityId::try_new(wire::capability::HOST_MANAGE)
                 .expect("built-in capability must be valid");
             return self.require_capability(&manage);
         }
@@ -91,12 +91,12 @@ impl SessionGrant {
         ) && self
             .capabilities
             .iter()
-            .any(|value| value.as_str() == client_api::capability::HOST_MANAGE);
+            .any(|value| value.as_str() == wire::capability::HOST_MANAGE);
         if !owner_override {
             self.require_capability(&capability)?;
         }
         if matches!(request, RequestBody::WorkbenchPut(_)) {
-            let read = CapabilityId::try_new(client_api::capability::WORKSPACE_SYNC)
+            let read = CapabilityId::try_new(wire::capability::WORKSPACE_SYNC)
                 .expect("built-in capability must be valid");
             self.require_capability(&read)?;
         }
@@ -128,7 +128,7 @@ impl Error for AuthorizationError {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use client_api::capability;
+    use wire::capability;
 
     #[test]
     fn workspace_registration_is_separate_from_other_host_management() {
@@ -145,10 +145,10 @@ mod tests {
                 .unwrap(),
             )
         };
-        let register = RequestBody::HostRegister(client_api::HostRegisterRequest {
+        let register = RequestBody::HostRegister(wire::HostRegisterRequest {
             root: "absolute".into(),
         });
-        let worktree = RequestBody::HostWorktree(editor_core::TaskId::new("task-1"));
+        let worktree = RequestBody::HostWorktree(types::editor_core::TaskId::new("task-1"));
         let user = make_grant(&[capability::WORKSPACES_REGISTER]);
         assert!(user.require_request(&register).is_ok());
         assert!(user.require_request(&worktree).is_err());
@@ -167,7 +167,7 @@ mod tests {
             CapabilitySet::try_new([CapabilityId::try_new(capability::WORKBENCH_WRITE).unwrap()])
                 .unwrap(),
         );
-        let request = RequestBody::WorkbenchPut(client_api::WorkbenchPutRequest {
+        let request = RequestBody::WorkbenchPut(wire::WorkbenchPutRequest {
             workspace_id: workspace,
             expected_revision: 0,
             view: serde_json::json!({}),
@@ -204,27 +204,26 @@ mod tests {
             Err(AuthorizationError::CapabilityDenied(_))
         ));
 
-        let file_tree = RequestBody::FileTree(client_api::FileTreeRequest {
+        let file_tree = RequestBody::FileTree(wire::FileTreeRequest {
             workspace_id: WorkspaceId::try_new("workspace-1").unwrap(),
             path: None,
         });
         let extension_dispatch =
-            RequestBody::HostExtensionDispatch(client_api::HostExtensionDispatchRequest {
+            RequestBody::HostExtensionDispatch(wire::HostExtensionDispatchRequest {
                 id: "test.extension".into(),
                 operation: "test.v1.run".into(),
                 payload: "{}".into(),
             });
-        let extension_event =
-            RequestBody::HostExtensionEvent(client_api::HostExtensionEventRequest {
-                workspace_id: WorkspaceId::try_new("workspace-1").unwrap(),
-                extension_id: "test.extension".into(),
-                topic: "status.changed".into(),
-                payload: client_api::ExtensionEventPayload::try_new(serde_json::json!({})).unwrap(),
-            });
-        assert_eq!(grant.require_request(&file_tree), Ok(()));
-        let create_directory = RequestBody::CreateDirectory(client_api::CreateDirectoryRequest {
+        let extension_event = RequestBody::HostExtensionEvent(wire::HostExtensionEventRequest {
             workspace_id: WorkspaceId::try_new("workspace-1").unwrap(),
-            path: client_api::WorkspaceRelativePath::parse("new-folder").unwrap(),
+            extension_id: "test.extension".into(),
+            topic: "status.changed".into(),
+            payload: wire::ExtensionEventPayload::try_new(serde_json::json!({})).unwrap(),
+        });
+        assert_eq!(grant.require_request(&file_tree), Ok(()));
+        let create_directory = RequestBody::CreateDirectory(wire::CreateDirectoryRequest {
+            workspace_id: WorkspaceId::try_new("workspace-1").unwrap(),
+            path: wire::WorkspaceRelativePath::parse("new-folder").unwrap(),
         });
         assert!(matches!(
             grant.require_request(&create_directory),
@@ -233,10 +232,8 @@ mod tests {
         let write_grant = SessionGrant::from_authenticated(
             SessionId::try_new("writer").unwrap(),
             WorkspaceId::try_new("workspace-1").unwrap(),
-            CapabilitySet::try_new([
-                CapabilityId::try_new(client_api::capability::FILES_WRITE).unwrap()
-            ])
-            .unwrap(),
+            CapabilitySet::try_new([CapabilityId::try_new(wire::capability::FILES_WRITE).unwrap()])
+                .unwrap(),
         );
         assert_eq!(write_grant.require_request(&create_directory), Ok(()));
         assert!(matches!(
@@ -295,17 +292,17 @@ mod tests {
         };
         let reader = make_grant(&[capability::WORKSPACES, capability::FILES_READ]);
         let requests = [
-            RequestBody::HostInvite(client_api::HostInviteRequest {}),
-            RequestBody::HostDeviceList(client_api::HostDeviceListRequest {}),
-            RequestBody::HostDeviceRevoke(client_api::HostDeviceRevokeRequest {
+            RequestBody::HostInvite(wire::HostInviteRequest {}),
+            RequestBody::HostDeviceList(wire::HostDeviceListRequest {}),
+            RequestBody::HostDeviceRevoke(wire::HostDeviceRevokeRequest {
                 device_id: "device-1".into(),
             }),
-            RequestBody::HostWorktree(editor_core::TaskId::new("task-1")),
-            RequestBody::DocumentRelocate(client_api::DocumentRelocateRequest {
-                document_id: client_api::DocumentId::try_new("doc-1").unwrap(),
+            RequestBody::HostWorktree(types::editor_core::TaskId::new("task-1")),
+            RequestBody::DocumentRelocate(wire::DocumentRelocateRequest {
+                document_id: wire::DocumentId::try_new("doc-1").unwrap(),
                 destination_workspace: workspace.clone(),
-                base_revision: client_api::Revision::new(1),
-                path: client_api::WorkspaceRelativePath::parse("new.ts").unwrap(),
+                base_revision: wire::Revision::new(1),
+                path: wire::WorkspaceRelativePath::parse("new.ts").unwrap(),
             }),
         ];
         for request in &requests {

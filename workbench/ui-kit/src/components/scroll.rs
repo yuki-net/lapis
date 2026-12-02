@@ -10,7 +10,7 @@ use gpui::{
 
 use crate::theme;
 use crate::tokens;
-use extension_ui_contract::ScrollAxis;
+use types::extension_ui::ScrollAxis;
 
 const SCROLLBAR_VISIBLE_DURATION: Duration = Duration::from_millis(2_500);
 const THUMB_MIN_LENGTH: Pixels = px(24.0);

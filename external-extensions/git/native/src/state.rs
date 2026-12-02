@@ -251,7 +251,7 @@ pub(crate) fn repository_snapshot(
 pub(crate) fn project_status(
     status: &git::RepositoryStatus,
     workspace_id: &str,
-    worktree_id: Option<editor_core::TaskId>,
+    worktree_id: Option<types::editor_core::TaskId>,
 ) -> Result<GitSnapshot, String> {
     let files = status
         .files
@@ -270,7 +270,7 @@ pub(crate) fn project_status(
         })
         .collect::<Result<Vec<_>, String>>()?;
     Ok(GitSnapshot {
-        workspace_id: editor_core::WorkspaceId::new(workspace_id),
+        workspace_id: types::editor_core::WorkspaceId::new(workspace_id),
         worktree_id,
         revision: 0,
         branch: status.branch.clone(),

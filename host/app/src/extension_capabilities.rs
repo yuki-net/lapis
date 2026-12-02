@@ -20,7 +20,7 @@ pub(crate) const DISCARD_WORKTREE_OPERATION: &str = "git.v1.discard_worktree";
 /// `git.v1.*` は書き込みとして扱う（fail-open にしない）。拡張が新しい操作を
 /// 足しても、Host が未分類のまま承認なしで実行することはない。
 pub(crate) fn required_capability(
-    request: &client_api::HostExtensionDispatchRequest,
+    request: &wire::HostExtensionDispatchRequest,
 ) -> Option<&'static str> {
     let payload = serde_json::from_str::<serde_json::Value>(&request.payload)
         .unwrap_or(serde_json::Value::Null);
@@ -60,7 +60,7 @@ mod tests {
     use super::*;
 
     fn capability(operation: &str, payload: Value) -> Option<&'static str> {
-        required_capability(&client_api::HostExtensionDispatchRequest {
+        required_capability(&wire::HostExtensionDispatchRequest {
             id: GIT_EXTENSION_ID.to_owned(),
             operation: operation.to_owned(),
             payload: payload.to_string(),

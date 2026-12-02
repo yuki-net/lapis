@@ -3,9 +3,9 @@
 
 use std::time::Duration;
 
-use client_api::{HostExtensionDispatchRequest, WorkspaceId};
 use git_state::{GitEventStream, GitHost};
 use host::BackendClient;
+use wire::{HostExtensionDispatchRequest, WorkspaceId};
 
 /// 本体の wire 契約を使わず、Git 拡張の v1 操作だけを呼ぶ。
 pub(crate) struct DesktopGitHost {
@@ -24,14 +24,14 @@ impl DesktopGitHost {
     }
 }
 
-fn api_workspace(workspace: &editor_core::WorkspaceId) -> Result<WorkspaceId, String> {
+fn api_workspace(workspace: &types::editor_core::WorkspaceId) -> Result<WorkspaceId, String> {
     WorkspaceId::try_from(workspace).map_err(|error| error.to_string())
 }
 
 impl GitHost for DesktopGitHost {
     fn dispatch(
         &self,
-        workspace: &editor_core::WorkspaceId,
+        workspace: &types::editor_core::WorkspaceId,
         operation: &str,
         payload: String,
     ) -> Result<String, String> {
@@ -51,7 +51,7 @@ impl GitHost for DesktopGitHost {
 
     fn subscribe(
         &self,
-        workspace: &editor_core::WorkspaceId,
+        workspace: &types::editor_core::WorkspaceId,
     ) -> Result<Box<dyn GitEventStream>, String> {
         let workspace = api_workspace(workspace)?;
         let receiver = self
@@ -71,10 +71,7 @@ struct DesktopGitEvents {
 }
 
 impl GitEventStream for DesktopGitEvents {
-    fn recv_timeout(
-        &mut self,
-        timeout: Duration,
-    ) -> Result<Option<client_api::EventEnvelope>, String> {
+    fn recv_timeout(&mut self, timeout: Duration) -> Result<Option<wire::EventEnvelope>, String> {
         match self.receiver.recv_timeout(timeout) {
             Ok(event) => Ok(Some(event)),
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Ok(None),

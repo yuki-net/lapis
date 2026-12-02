@@ -1,5 +1,4 @@
 use crate::{BackendHost, HostProfileInfo};
-use client_api::*;
 use platform::protect;
 use remote::{
     AuthConfig, AuthPersistence, AuthPersistenceError, AuthPolicy, CredentialHandle, CredentialId,
@@ -16,6 +15,7 @@ use std::{
     sync::{Arc, Mutex, mpsc},
     time::Duration,
 };
+use wire::*;
 use zeroize::{Zeroize, Zeroizing};
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
@@ -92,7 +92,7 @@ fn hello(client: &str) -> Result<HelloRequest, Error> {
     Ok(HelloRequest {
         protocol: ProtocolRange::exact(CURRENT_PROTOCOL),
         client_id: ClientId::try_new(client)?,
-        client_name: app_identity::DESKTOP.hello_client_name().to_owned(),
+        client_name: types::app_identity::DESKTOP.hello_client_name().to_owned(),
         client_kind: ClientKind::Desktop,
         requested_capabilities: crate::supported_capabilities(),
     })

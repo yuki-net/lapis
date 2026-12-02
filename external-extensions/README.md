@@ -15,7 +15,7 @@
 拡張ホストと拡張が共有する公開契約は、この領域ではなく `protocol/` に置きます。
 
 - WIT と native ABI v1: `protocol/extension-api/`
-- UI 宣言契約: `protocol/types/extension-ui/`
+- UI 宣言契約: `protocol/types/src/extension_ui/`
 
 本体の Host / Client が契約を参照するため、契約を `external-extensions/` の下へ移すと本体から外部拡張領域への依存が生まれ、境界が逆転します。契約は 1 箇所を正本とし、拡張のサンプルは `wit/deps/` に写したコピーが現在の公開契約と一致することを test で確認します。
 

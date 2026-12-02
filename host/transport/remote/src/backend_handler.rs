@@ -3,11 +3,11 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use client_api::{
+use runtime::{BackendEventSink, BackendService, BackendSession};
+use wire::{
     ErrorCode, EventEnvelope, INTERNAL, ProtocolError, RequestBody, RequestEnvelope, ResponseBody,
     ResponseEnvelope, SessionId,
 };
-use runtime::{BackendEventSink, BackendService, BackendSession};
 
 use crate::{
     RemoteEventReceiver, RemoteRequestHandler, RemoteResponseFuture, RemoteSubscriptionError,
@@ -51,7 +51,7 @@ impl RemoteRequestHandler for BackendRemoteHandler {
         let may_switch = grant
             .capabilities()
             .iter()
-            .any(|capability| capability.as_str() == client_api::capability::WORKSPACES_SWITCH);
+            .any(|capability| capability.as_str() == wire::capability::WORKSPACES_SWITCH);
         // Workspace へ接続する要求だけは、切替権限を持つ Session に限り要求先を
         // Session の接続先として扱う。接続中の Workspace かどうかは Runtime が判定する。
         let session_workspace = match (&request.body, may_switch) {
@@ -62,11 +62,11 @@ impl RemoteRequestHandler for BackendRemoteHandler {
             .with_user_workspace_listing(may_switch);
         let opens_workspace = matches!(&request.body, RequestBody::WorkspaceConnect(_));
         let can_read_git = grant.capabilities().contains(
-            &client_api::CapabilityId::try_new("workspace.git.read").expect("valid capability"),
+            &wire::CapabilityId::try_new("workspace.git.read").expect("valid capability"),
         );
         // view state 共有の購読と同じく、読取りには workspace.sync を要求する。
         let can_read_view = grant.capabilities().contains(
-            &client_api::CapabilityId::try_new(client_api::capability::WORKSPACE_SYNC)
+            &wire::CapabilityId::try_new(wire::capability::WORKSPACE_SYNC)
                 .expect("valid capability"),
         );
         let pending_subscriptions = self.pending_subscriptions.clone();
@@ -143,7 +143,7 @@ impl BackendEventSink for TokioEventSink {
         // 拡張イベントは汎用だが、Git 拡張の内容は workspace.git.read の承認が
         // ある Session にだけ渡す。連番は保ったまま内容だけを伏せる。
         if !self.can_read_git
-            && let client_api::EventBody::ExtensionEvent {
+            && let wire::EventBody::ExtensionEvent {
                 workspace_id,
                 extension_id,
                 topic,
@@ -151,20 +151,20 @@ impl BackendEventSink for TokioEventSink {
             } = &event.body
             && is_git_extension_event(&self.git_extensions, extension_id, topic)
         {
-            event.body = client_api::EventBody::WorkspaceChanged {
+            event.body = wire::EventBody::WorkspaceChanged {
                 workspace_id: workspace_id.clone(),
             };
         }
         // 配信自体を止めると event 連番が欠番になり Client が切断するため、
         // 権限が無い Session にも連番を保ったまま内容だけを伏せた event を送る。
         if !self.can_read_view
-            && let client_api::EventBody::WorkspaceViewChanged {
+            && let wire::EventBody::WorkspaceViewChanged {
                 workspace_id,
                 revision,
                 ..
             } = &event.body
         {
-            event.body = client_api::EventBody::WorkspaceViewChanged {
+            event.body = wire::EventBody::WorkspaceViewChanged {
                 workspace_id: workspace_id.clone(),
                 revision: *revision,
                 view: None,
@@ -186,7 +186,7 @@ fn is_git_extension_event(git_extensions: &[Arc<str>], extension_id: &str, topic
         .any(|git| git.as_ref() == extension_id)
 }
 
-fn internal_error(request_id: client_api::RequestId) -> ResponseEnvelope {
+fn internal_error(request_id: wire::RequestId) -> ResponseEnvelope {
     ResponseEnvelope {
         request_id,
         body: ResponseBody::Error(ProtocolError::new(

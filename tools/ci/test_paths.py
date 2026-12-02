@@ -208,10 +208,10 @@ class TestPathRouting(unittest.TestCase):
 
     def test_terminal_extension_runs_only_the_surfaces_it_affects(self):
         """Terminal 拡張は契約と実装で影響する surface が分かれる。"""
-        # 契約は protocol/types/terminal へ移したが、Client からも参照するため
+        # 契約は protocol/types の terminal モジュールへ移したが、Client からも参照するため
         # wasm を含む Web も検証する。
         self.assertEqual(
-            jobs_for_paths(["protocol/types/terminal/src/lib.rs"]),
+            jobs_for_paths(["protocol/types/src/terminal/mod.rs"]),
             {"rust_core", "host", "desktop", "web"},
         )
         # バンドル拡張の同梱 package 宣言は host/bundled/ へ集約した（#462）。
@@ -294,11 +294,10 @@ class TestPathRouting(unittest.TestCase):
             "workbench/state/src/lib.rs",
             "clients/ui/src/lib.rs",
             "clients/state/src/lib.rs",
-            "protocol/wire-client/src/lib.rs",
-            "protocol/wire/client-api/src/lib.rs",
-            "protocol/wire/dto/src/lib.rs",
-            "protocol/types/document/src/lib.rs",
-            "protocol/types/extension-ui/src/lib.rs",
+            "workbench/client-core/src/lib.rs",
+            "protocol/wire/src/lib.rs",
+            "protocol/types/src/document/mod.rs",
+            "protocol/types/src/extension_ui/mod.rs",
         ):
             self.assertIn("web", jobs_for_paths([path]), path)
 
@@ -332,9 +331,8 @@ class TestPathRouting(unittest.TestCase):
 
     def test_protocol_and_client_transport_keep_cross_surface_ci(self):
         expected = {"rust_core", "host", "desktop", "web"}
-        self.assertEqual(jobs_for_paths(["protocol/wire/client-api/src/lib.rs"]), expected)
-        self.assertEqual(jobs_for_paths(["protocol/wire-client/src/lib.rs"]), expected)
-        self.assertEqual(jobs_for_paths(["protocol/wire/dto/src/lib.rs"]), expected)
+        self.assertEqual(jobs_for_paths(["protocol/wire/src/lib.rs"]), expected)
+        self.assertEqual(jobs_for_paths(["workbench/client-core/src/lib.rs"]), expected)
 
     def test_legacy_contract_paths_stay_in_the_same_surfaces(self):
         """移設前の path は削除差分として現れるため、全 job を起こさない。"""
@@ -364,7 +362,7 @@ class TestPathRouting(unittest.TestCase):
         self.assertEqual(jobs_for_paths(["host/transport/snowfairy-web/src/main.rs"]), expected)
 
     def test_rust_core_path_runs_rust_core(self):
-        jobs = jobs_for_paths(["protocol/types/workspace/src/lib.rs"])
+        jobs = jobs_for_paths(["protocol/types/src/workspace/mod.rs"])
         self.assertIn("rust_core", jobs)
 
     def test_host_domain_path_runs_rust_surfaces(self):

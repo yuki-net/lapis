@@ -17,8 +17,8 @@ use std::sync::{
 };
 use std::time::Duration;
 
-use editor_core::WorkspaceId;
-use workbench::{
+use types::editor_core::WorkspaceId;
+use types::workbench::{
     SessionViewConnection, SessionViewEvent, SessionViewEvents, SessionViewSnapshot, WorkspaceView,
 };
 
@@ -650,12 +650,12 @@ mod replica_tests {
 
     fn view(active: &str) -> WorkspaceView {
         WorkspaceView {
-            open_documents: vec![workbench::WorkspaceDocumentView {
-                document_id: Some(editor_core::DocumentId::new(active)),
+            open_documents: vec![types::workbench::WorkspaceDocumentView {
+                document_id: Some(types::editor_core::DocumentId::new(active)),
                 ..Default::default()
             }],
             active_path: None,
-            active_document_id: Some(editor_core::DocumentId::new(active)),
+            active_document_id: Some(types::editor_core::DocumentId::new(active)),
         }
     }
 

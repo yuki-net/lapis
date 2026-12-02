@@ -83,7 +83,7 @@ impl Shell {
 
     pub fn execute_command(
         &mut self,
-        command: extension_ui_contract::CommandId,
+        command: types::extension_ui::CommandId,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {

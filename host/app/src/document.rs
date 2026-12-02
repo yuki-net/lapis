@@ -1,11 +1,9 @@
 use crate::BackendClient;
 use crate::client::Client;
-use ::document::{
+use ::types::document::{
     Document, DocumentCache, DocumentConnection, DocumentError, DocumentSubscription, Encoding,
     ExternalChange, Revision,
 };
-use client_api as wire;
-use editor_core::DocumentId;
 use std::{
     collections::HashMap,
     ops::Range,
@@ -13,6 +11,7 @@ use std::{
     sync::{Arc, Mutex, mpsc},
     time::Duration,
 };
+use types::editor_core::DocumentId;
 
 /// Windowごとの購読へ変更通知を送る。満杯の購読は1件にまとめる。
 #[derive(Default)]
@@ -150,7 +149,7 @@ impl HostDocuments {
         let owner = snapshot
             .owner
             .as_ref()
-            .map(|owner| editor_core::SessionId::new(owner.as_str()));
+            .map(|owner| types::editor_core::SessionId::new(owner.as_str()));
         let is_owner = owner.as_ref().is_some_and(|owner| {
             client
                 .session_id()
@@ -324,10 +323,10 @@ impl DocumentConnection for HostDocuments {
     fn fork(&self) -> std::sync::Arc<dyn DocumentConnection> {
         std::sync::Arc::new(Self::new(self.host.clone()))
     }
-    fn workspace(&self, root: &Path) -> Result<editor_core::WorkspaceId, DocumentError> {
+    fn workspace(&self, root: &Path) -> Result<types::editor_core::WorkspaceId, DocumentError> {
         self.host
             .register_workspace(root)
-            .map(|id| editor_core::WorkspaceId::new(id.as_str()))
+            .map(|id| types::editor_core::WorkspaceId::new(id.as_str()))
             .map_err(|error| DocumentError::io(error.to_string()))
     }
     fn create(&self, root: Option<&Path>) -> Result<DocumentCache, DocumentError> {

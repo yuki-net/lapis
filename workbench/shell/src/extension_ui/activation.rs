@@ -1,6 +1,6 @@
-use language::LanguageId;
+use types::language::LanguageId;
 
-use extension_ui_contract::{CommandId, WorkspaceCapabilityId};
+use types::extension_ui::{CommandId, WorkspaceCapabilityId};
 
 /// Client がレジストリへ渡す実行時の出来事。宣言（契約層）ではなく状態遷移。
 #[derive(Clone, Debug, PartialEq, Eq)]

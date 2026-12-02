@@ -18,11 +18,11 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use client_api::{EventBody, HostExtensionDispatchRequest};
 use ed25519_dalek::{Signer as _, SigningKey};
 use host::BackendHost;
 use serde_json::{Value, json};
 use sha2::Digest as _;
+use wire::{EventBody, HostExtensionDispatchRequest};
 
 /// テスト用の署名鍵。リポジトリの鍵ではない。
 const TEST_KEY_ID: &str = "lapis-git-e2e-test";
@@ -171,7 +171,7 @@ fn approve(host: &BackendHost, capability: &str) {
         capability_entry.supported,
         "git 能力はこの Host で提供される: {capability_entry:?}"
     );
-    host.set_extension_capability(&client_api::HostExtensionSetCapabilityRequest {
+    host.set_extension_capability(&wire::HostExtensionSetCapabilityRequest {
         id: "lapis.git".to_owned(),
         manifest_digest: listed.manifest_digest.clone(),
         capability: capability.to_owned(),

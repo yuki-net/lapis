@@ -13,7 +13,7 @@ use std::{
 };
 
 use portable_pty::{Child, MasterPty, PtySize as NativeSize};
-use process::pty::{
+use types::process::pty::{
     PtyAttachmentId, PtyError, PtyExit, PtyOutput, PtyOwnerId, PtyService, PtySessionId, PtySize,
     PtySpawn,
 };

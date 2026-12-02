@@ -220,10 +220,10 @@ fn unsaved_drafts_are_kept_when_shared_tabs_change() {
 struct ViewStore(std::sync::Mutex<Option<WorkspaceViewState>>);
 
 impl WorkspaceStateRepository for ViewStore {
-    fn load(&self) -> Result<Option<WorkspaceViewState>, workspace::WorkspaceError> {
+    fn load(&self) -> Result<Option<WorkspaceViewState>, types::workspace::WorkspaceError> {
         Ok(self.0.lock().unwrap().clone())
     }
-    fn save(&self, snapshot: &WorkspaceViewState) -> Result<(), workspace::WorkspaceError> {
+    fn save(&self, snapshot: &WorkspaceViewState) -> Result<(), types::workspace::WorkspaceError> {
         *self.0.lock().unwrap() = Some(snapshot.clone());
         Ok(())
     }

@@ -2,7 +2,7 @@
 
 use super::panel_layout::{Axis, PanelLayout};
 use super::{PanelHost, PanelId, PanelTab};
-use extension_ui_contract::ZonePosition;
+use types::extension_ui::ZonePosition;
 
 type VisualBoundary = (PanelId, PanelId, Axis, (f32, f32, f32, f32), f32);
 

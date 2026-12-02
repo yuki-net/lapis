@@ -2,10 +2,10 @@ use std::collections::VecDeque;
 
 use desktop_client::{ResolvedSettings, SettingsSession, SettingsWatch};
 use gpui::{App, AppContext, Context, Entity, Global};
-use settings::{SettingKey, SettingValue, SettingsError, SettingsScope};
+use types::settings::{SettingKey, SettingValue, SettingsError, SettingsScope};
 
 use crate::{client_adapter::ClientWorker, settings_sources::SettingsSources};
-use extension_ui_contract::ThemeId;
+use types::extension_ui::ThemeId;
 use ui_kit::theme;
 
 const CAPACITY: usize = 64;
@@ -244,9 +244,9 @@ impl SettingsCoordinator {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use settings::{SettingsDocument, SettingsRepository, UI_SYNTAX_THEME, UI_THEME};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
+    use types::settings::{SettingsDocument, SettingsRepository, UI_SYNTAX_THEME, UI_THEME};
     use ui_kit::time::Instant;
 
     #[derive(Default)]
@@ -274,7 +274,7 @@ mod tests {
         Change::set(UI_THEME, SettingValue::text(theme))
     }
 
-    fn syntax_change(theme: settings::SyntaxTheme) -> Change {
+    fn syntax_change(theme: types::settings::SyntaxTheme) -> Change {
         Change::set(UI_SYNTAX_THEME, SettingValue::text(theme.as_id()))
     }
 
@@ -309,7 +309,7 @@ mod tests {
         let coordinator = setup(cx, repository.clone());
         cx.update(|cx| {
             coordinator.update(cx, |state, cx| {
-                state.change(syntax_change(settings::SyntaxTheme::Zed), cx);
+                state.change(syntax_change(types::settings::SyntaxTheme::Zed), cx);
                 state.change(theme_change("lapis.white"), cx);
                 state.change(theme_change("lapis.dark"), cx);
                 state.change(theme_change("lapis.white"), cx);
@@ -321,7 +321,7 @@ mod tests {
             assert_eq!(state.values.theme(), "lapis.white");
             assert_eq!(
                 state.values.syntax_theme(),
-                Some(settings::SyntaxTheme::Zed)
+                Some(types::settings::SyntaxTheme::Zed)
             );
         });
         let saved = repository.saved.lock().unwrap();
@@ -339,7 +339,7 @@ mod tests {
         cx.update(|cx| {
             coordinator.update(cx, |state, cx| {
                 state.change(theme_change("lapis.white"), cx);
-                state.change(syntax_change(settings::SyntaxTheme::Zed), cx);
+                state.change(syntax_change(types::settings::SyntaxTheme::Zed), cx);
             })
         });
         drain(cx, &coordinator);
@@ -348,7 +348,7 @@ mod tests {
             assert_eq!(state.values.theme(), "lapis.dark");
             assert_eq!(
                 state.values.syntax_theme(),
-                Some(settings::SyntaxTheme::Zed)
+                Some(types::settings::SyntaxTheme::Zed)
             );
         });
         assert_eq!(repository.saved.lock().unwrap().len(), 2);
@@ -360,7 +360,7 @@ mod tests {
         cx.update(|cx| {
             coordinator.update(cx, |state, cx| {
                 for _ in 0..CAPACITY {
-                    state.change(syntax_change(settings::SyntaxTheme::Zed), cx);
+                    state.change(syntax_change(types::settings::SyntaxTheme::Zed), cx);
                 }
                 state.change(theme_change("lapis.white"), cx);
                 assert_eq!(state.values.theme(), "lapis.dark");
@@ -378,7 +378,7 @@ mod tests {
         cx.update(|cx| {
             coordinator.update(cx, |state, cx| {
                 state.change(theme_change("lapis.white"), cx);
-                state.change(syntax_change(settings::SyntaxTheme::Zed), cx);
+                state.change(syntax_change(types::settings::SyntaxTheme::Zed), cx);
                 state.quit_after_pending(cx);
                 assert!(state.quit_when_idle);
                 assert_eq!(state.pending.len(), 2);
@@ -391,7 +391,7 @@ mod tests {
             assert_eq!(state.confirmed.theme(), "lapis.white");
             assert_eq!(
                 state.confirmed.syntax_theme(),
-                Some(settings::SyntaxTheme::Zed)
+                Some(types::settings::SyntaxTheme::Zed)
             );
         });
         assert_eq!(repository.saved.lock().unwrap().len(), 2);
@@ -437,7 +437,7 @@ mod tests {
         let mut shutdown = Box::pin(cx.update(|cx| {
             coordinator.update(cx, |state, cx| {
                 state.change(theme_change("lapis.white"), cx);
-                state.change(syntax_change(settings::SyntaxTheme::Zed), cx);
+                state.change(syntax_change(types::settings::SyntaxTheme::Zed), cx);
                 state.wait_for_shutdown_saves()
             })
         }));
@@ -481,10 +481,10 @@ mod tests {
         let coordinator = setup(cx, repository);
         cx.update(|cx| {
             coordinator.update(cx, |state, cx| {
-                state.change(syntax_change(settings::SyntaxTheme::Zed), cx);
+                state.change(syntax_change(types::settings::SyntaxTheme::Zed), cx);
                 state.change(theme_change("lapis.white"), cx);
                 state.change(
-                    Change::set(settings::UI_LOCALE, SettingValue::text("ja-JP")),
+                    Change::set(types::settings::UI_LOCALE, SettingValue::text("ja-JP")),
                     cx,
                 );
             })
@@ -493,7 +493,10 @@ mod tests {
         cx.update(|cx| {
             let values = &coordinator.read(cx).values;
             assert_eq!(values.theme(), "lapis.dark");
-            assert_eq!(values.syntax_theme(), Some(settings::SyntaxTheme::Zed));
+            assert_eq!(
+                values.syntax_theme(),
+                Some(types::settings::SyntaxTheme::Zed)
+            );
             assert_eq!(values.locale().as_str(), "ja-JP");
         });
     }

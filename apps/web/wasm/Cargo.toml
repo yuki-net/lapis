@@ -9,19 +9,15 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-app-identity = { path = "../../../protocol/types/app-identity" }
+types = { path = "../../../protocol/types" }
 desktop-client = { path = "../../../workbench/state" }
-document = { path = "../../../protocol/types/document" }
-editor-core = { path = "../../../protocol/types/editor-core" }
 git-state = { path = "../../../external-extensions/git/state" }
-settings = { path = "../../../protocol/types/settings" }
-terminal = { package = "terminal-types", path = "../../../protocol/types/terminal" }
 terminal-state = { path = "../../../workbench/terminal/state" }
-workspace = { path = "../../../protocol/types/workspace" }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-client-api = { path = "../../../protocol/wire/client-api" }
-client-core = { path = "../../../protocol/wire-client" }
+wire = { path = "../../../protocol/wire" }
+client-core = { path = "../../../workbench/client-core" }
+types = { path = "../../../protocol/types" }
 console_error_panic_hook = "0.1"
 desktop-ui = { path = "../../../workbench/ui" }
 futures-channel = "0.3"
@@ -47,6 +43,4 @@ web-sys = { version = "=0.3.106", features = [
     "Window",
     "console",
 ] }
-wire = { path = "../../../protocol/wire/dto" }
-workbench = { path = "../../../protocol/types/workbench" }
 zeroize.workspace = true

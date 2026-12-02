@@ -1,6 +1,6 @@
 //! Web でも使用できる Terminal の出力描画器。
 
-use terminal::{
+use types::terminal::{
     MAX_SCROLLBACK_LINES, TerminalCell, TerminalColor, TerminalCursor, TerminalInput, TerminalKey,
     TerminalModes, TerminalModifiers, TerminalRow, TerminalScreen, TerminalSize,
 };
@@ -287,7 +287,7 @@ fn read_row(screen: &vt100::Screen, row: u16, columns: u16) -> TerminalRow {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use terminal::TerminalKeyEvent;
+    use types::terminal::TerminalKeyEvent;
 
     #[test]
     fn encodes_keys_and_paste_using_terminal_modes() {

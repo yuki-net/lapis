@@ -326,11 +326,7 @@ mod tests {
 
     struct NoRequests;
     impl RemoteRequestHandler for NoRequests {
-        fn handle(
-            &self,
-            _: SessionGrant,
-            _: client_api::RequestEnvelope,
-        ) -> RemoteResponseFuture<'_> {
+        fn handle(&self, _: SessionGrant, _: wire::RequestEnvelope) -> RemoteResponseFuture<'_> {
             Box::pin(async { panic!("invalid frames must not reach the runtime") })
         }
     }
@@ -495,9 +491,9 @@ mod tests {
                     QuicClient::connect(address, "localhost", cert, RemoteLimits::default())
                         .await
                         .unwrap();
-                let message = ClientMessage::Request(client_api::RequestEnvelope {
-                    request_id: client_api::RequestId::try_new("unauthenticated").unwrap(),
-                    body: client_api::RequestBody::WorkspaceList(Default::default()),
+                let message = ClientMessage::Request(wire::RequestEnvelope {
+                    request_id: wire::RequestId::try_new("unauthenticated").unwrap(),
+                    body: wire::RequestBody::WorkspaceList(Default::default()),
                 });
                 client.send(&message).await.unwrap();
                 let reply = timeout(Duration::from_secs(10), client.recv())
@@ -506,7 +502,7 @@ mod tests {
                     .unwrap();
                 match reply {
                     ServerMessage::Error(ref error) => {
-                        assert_eq!(error.code.as_str(), client_api::UNAUTHORIZED);
+                        assert_eq!(error.code.as_str(), wire::UNAUTHORIZED);
                     }
                     _ => panic!("unauthenticated request must be rejected"),
                 }

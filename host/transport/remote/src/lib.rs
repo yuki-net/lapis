@@ -22,7 +22,6 @@ mod socket;
 mod sync_client;
 mod tls;
 mod webtransport;
-mod wire;
 
 pub use auth::{
     AccessError, AuthConfig, AuthConfigError, AuthError, AuthPersistence, AuthPersistenceError,
@@ -55,6 +54,12 @@ pub use sync_client::{QuicAuth, QuicConnection, QuicConnectionConfig};
 pub use tls::{Tls13ServerConfig, tls13_server_config};
 pub use webtransport::SessionError;
 pub use wire::{
-    AuthenticateRequest, ClientMessage, InvalidSecretHex, PairRequest, PairedResponse,
-    REMOTE_WEBSOCKET_PATH, REMOTE_WEBSOCKET_PROTOCOL, ServerMessage,
+    AuthMethod, AuthRequired, AuthenticateRequest, ClientMessage, HelloRequest, InvalidSecretHex,
+    OidcRequest, PairRequest, PairedResponse, REMOTE_WEBSOCKET_PATH, REMOTE_WEBSOCKET_PROTOCOL,
+    ServerMessage,
 };
+
+pub(crate) fn protocol_error(code: &str) -> ServerMessage {
+    let code = wire::ErrorCode::try_new(code).expect("built-in protocol error code must be valid");
+    ServerMessage::Error(wire::ProtocolError::new(code))
+}

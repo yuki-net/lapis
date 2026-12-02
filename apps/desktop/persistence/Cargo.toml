@@ -6,17 +6,12 @@ description.workspace = true
 license.workspace = true
 
 [dependencies]
-app-identity = { path = "../../../protocol/types/app-identity" }
+types = { path = "../../../protocol/types" }
 desktop-client = { path = "../../../workbench/state" }
-editor-core = { path = "../../../protocol/types/editor-core" }
-settings = { path = "../../../protocol/types/settings" }
-workspace = { path = "../../../protocol/types/workspace" }
-workbench = { path = "../../../protocol/types/workbench" }
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 
 [dev-dependencies]
-localization = { path = "../../../protocol/types/localization" }
-terminal = { package = "terminal-types", path = "../../../protocol/types/terminal" }
+types = { path = "../../../protocol/types" }
 terminal-state = { path = "../../../workbench/terminal/state" }

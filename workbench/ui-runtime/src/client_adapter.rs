@@ -2,11 +2,11 @@ use crate::session_view::SessionViewHandle;
 use desktop_client::{
     ConversationRecord, ConversationSession, ConversationViewState, DocumentTab, EditorSession,
 };
-use document::DocumentCache;
-use editor_core::{ConversationId, DocumentId, WorkspaceId};
 use gpui::Context;
 use std::path::PathBuf;
-use workspace::FileEntry;
+use types::document::DocumentCache;
+use types::editor_core::{ConversationId, DocumentId, WorkspaceId};
+use types::workspace::FileEntry;
 
 pub struct DocumentClient {
     pub editor: EditorSession,
@@ -238,7 +238,7 @@ impl DocumentClient {
         decisions: &[(
             DocumentId,
             desktop_client::DocumentCloseDisposition,
-            document::Revision,
+            types::document::Revision,
         )],
         view: PersistedView,
     ) -> DocumentCloseReport {
@@ -313,7 +313,7 @@ pub struct PersistedView {
     /// 復元できた Terminal のサマリー。`None` は「読み戻せなかった」を表し、
     /// 保存済みの一覧を空で上書きしない。
     pub terminals: Option<Vec<terminal_state::RestoredTerminal>>,
-    pub terminal_owner: Option<editor_core::ConversationId>,
+    pub terminal_owner: Option<types::editor_core::ConversationId>,
     pub input: Option<String>,
 }
 

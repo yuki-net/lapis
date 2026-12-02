@@ -4,7 +4,7 @@ use ui_kit::time::Instant;
 use desktop_client::DocumentTab;
 
 use crate::extension_ui::FeatureRegistry;
-use extension_ui_contract::ZonePosition;
+use types::extension_ui::ZonePosition;
 
 use super::{DockLayout, PanelHost, PanelId, PanelTab, ViewInstanceId};
 
@@ -152,9 +152,9 @@ pub struct ShellState {
     pub focused_panel: Option<PanelId>,
     pub hidden_views: std::collections::HashSet<ViewInstanceId>,
     /// 利用できない拡張の View 種別。Task 単位の非表示とは別に保持する。
-    pub hidden_view_types: std::collections::HashSet<extension_ui_contract::ViewId>,
+    pub hidden_view_types: std::collections::HashSet<types::extension_ui::ViewId>,
     /// 宣言をまだ受け取れていない View。配置は保持して表示だけを待つ。
-    pub unregistered_view_types: std::collections::HashSet<extension_ui_contract::ViewId>,
+    pub unregistered_view_types: std::collections::HashSet<types::extension_ui::ViewId>,
     pub layout: DockLayout,
     pub bottom_span_left_transition: Option<PanelSpanTransition>,
     pub bottom_span_right_transition: Option<PanelSpanTransition>,
@@ -165,7 +165,7 @@ pub struct ShellState {
     pub tool_picker_query: String,
     pub tool_picker_selected: usize,
     /// 最後にEditorの正本としたactive document。snapshot更新でToolタブを奪わないために使う。
-    active_document: Option<editor_core::DocumentId>,
+    active_document: Option<types::editor_core::DocumentId>,
     pub workspace_menu_open: bool,
     pub settings_menu_open: bool,
     pub header_menu_open: bool,
@@ -347,7 +347,7 @@ impl ShellState {
 
     pub fn next_tool_instance(
         &mut self,
-        view: &extension_ui_contract::ViewId,
+        view: &types::extension_ui::ViewId,
     ) -> Result<ViewInstanceId, getrandom::Error> {
         // 復元・移動・非表示の経路に依存せず、Layout全体の個体IDと照合する。
         loop {
@@ -421,8 +421,8 @@ impl ShellState {
 #[cfg(test)]
 mod tests {
     use crate::ids as id;
-    use extension_ui_contract::ViewId;
     use std::time::Duration;
+    use types::extension_ui::ViewId;
     use ui_kit::time::Instant;
 
     use super::*;
@@ -466,7 +466,7 @@ mod tests {
     #[test]
     fn unavailable_view_is_hidden_without_removing_layout_or_task_visibility() {
         let mut shell = ShellState::default();
-        let view = extension_ui_contract::ViewId::new("example.view");
+        let view = types::extension_ui::ViewId::new("example.view");
         let tab = PanelTab::tool(view.clone());
         shell
             .layout
@@ -543,11 +543,11 @@ mod tests {
 
     fn test_document(id: &str, active: bool) -> DocumentTab {
         DocumentTab {
-            id: editor_core::DocumentId::new(id),
+            id: types::editor_core::DocumentId::new(id),
             display_name: id.to_owned(),
             path: None,
             dirty: false,
-            external_change: document::ExternalChange::Unchanged,
+            external_change: types::document::ExternalChange::Unchanged,
             encoding: Default::default(),
             active,
         }

@@ -1,16 +1,16 @@
-use client_api::{
+use host::BackendHost;
+use wire::{
     DocumentEditRequest, DocumentOpenRequest, DocumentTextEdit, DocumentTransaction, EventBody,
     RequestBody, ResponseBody, WorkspaceRelativePath,
 };
-use host::BackendHost;
 
 #[test]
 fn workbench_port_shares_updates_and_returns_conflicts() {
-    use workbench::{ConversationViewState, WorkbenchUpdate};
+    use types::workbench::{ConversationViewState, WorkbenchUpdate};
     let root = tempfile::tempdir().unwrap();
     let host = BackendHost::start().unwrap();
     let id = host.register_workspace(root.path()).unwrap();
-    let workspace = editor_core::WorkspaceId::new(id.as_str());
+    let workspace = types::editor_core::WorkspaceId::new(id.as_str());
     let client = host::BackendClient::from(host);
     let first = client.workbench();
     let second = client.workbench();
@@ -49,7 +49,7 @@ fn workbench_port_shares_updates_and_returns_conflicts() {
 
 #[test]
 fn persisted_workbench_survives_host_restart() {
-    use client_api::{WorkbenchGetRequest, WorkbenchPutRequest, WorkbenchPutResponse};
+    use wire::{WorkbenchGetRequest, WorkbenchPutRequest, WorkbenchPutResponse};
     let root = tempfile::tempdir().unwrap();
     let state = tempfile::tempdir().unwrap();
     let saved = {
@@ -82,7 +82,7 @@ fn persisted_workbench_survives_host_restart() {
 
 #[test]
 fn unregistering_a_workspace_keeps_its_workbench_file() {
-    use client_api::{WorkbenchPutRequest, WorkbenchPutResponse};
+    use wire::{WorkbenchPutRequest, WorkbenchPutResponse};
     let root = tempfile::tempdir().unwrap();
     let state = tempfile::tempdir().unwrap();
     let (workspace, saved) = {
@@ -123,8 +123,8 @@ fn unregistering_a_workspace_keeps_its_workbench_file() {
 
 #[test]
 fn shared_workbench_documents_are_scoped_and_survive_restart() {
-    use client_api::{WorkbenchGetRequest, WorkbenchPutRequest, WorkbenchPutResponse};
-    use workbench::{ConversationViewState, SharedDocumentView, SharedWorkspaceView};
+    use types::workbench::{ConversationViewState, SharedDocumentView, SharedWorkspaceView};
+    use wire::{WorkbenchGetRequest, WorkbenchPutRequest, WorkbenchPutResponse};
     let root = tempfile::tempdir().unwrap();
     let state = tempfile::tempdir().unwrap();
     let expected = {
@@ -133,7 +133,7 @@ fn shared_workbench_documents_are_scoped_and_survive_restart() {
         let id = client.workspace_id().clone();
         let mut view = ConversationViewState {
             workspace: Some(SharedWorkspaceView {
-                workspace_id: editor_core::WorkspaceId::new("other-workspace"),
+                workspace_id: types::editor_core::WorkspaceId::new("other-workspace"),
                 open_documents: vec![SharedDocumentView {
                     document_id: None,
                     path: Some(WorkspaceRelativePath::parse("src/画面.rs").unwrap()),
@@ -159,7 +159,8 @@ fn shared_workbench_documents_are_scoped_and_survive_restart() {
                 .unwrap()
         };
         assert!(matches!(put(&view), ResponseBody::Error(_)));
-        view.workspace.as_mut().unwrap().workspace_id = editor_core::WorkspaceId::new(id.as_str());
+        view.workspace.as_mut().unwrap().workspace_id =
+            types::editor_core::WorkspaceId::new(id.as_str());
         let ResponseBody::WorkbenchPut(WorkbenchPutResponse::Updated(saved)) = put(&view) else {
             panic!("valid shared state rejected")
         };
@@ -178,8 +179,8 @@ fn shared_workbench_documents_are_scoped_and_survive_restart() {
 
 #[test]
 fn large_unsaved_draft_survives_host_restart() {
-    use client_api::{WorkbenchGetRequest, WorkbenchPutRequest, WorkbenchPutResponse};
-    use workbench::{ConversationViewState, SharedDocumentView, SharedWorkspaceView};
+    use types::workbench::{ConversationViewState, SharedDocumentView, SharedWorkspaceView};
+    use wire::{WorkbenchGetRequest, WorkbenchPutRequest, WorkbenchPutResponse};
     let root = tempfile::tempdir().unwrap();
     let state = tempfile::tempdir().unwrap();
     let draft = "x".repeat(3 * 1024 * 1024);
@@ -189,7 +190,7 @@ fn large_unsaved_draft_survives_host_restart() {
         let id = client.workspace_id().clone();
         let view = ConversationViewState {
             workspace: Some(SharedWorkspaceView {
-                workspace_id: editor_core::WorkspaceId::new(id.as_str()),
+                workspace_id: types::editor_core::WorkspaceId::new(id.as_str()),
                 open_documents: vec![SharedDocumentView {
                     document_id: None,
                     path: Some(WorkspaceRelativePath::parse("src/画面.rs").unwrap()),
@@ -229,7 +230,7 @@ fn large_unsaved_draft_survives_host_restart() {
 
 #[test]
 fn in_memory_workbench_rejects_another_workspaces_document_state() {
-    use client_api::WorkbenchPutRequest;
+    use wire::WorkbenchPutRequest;
     let root = tempfile::tempdir().unwrap();
     let host = BackendHost::start().unwrap();
     let client = host.connect(root.path()).unwrap();
@@ -246,7 +247,7 @@ fn in_memory_workbench_rejects_another_workspaces_document_state() {
     })).unwrap();
     assert!(matches!(response, ResponseBody::Error(_)));
     let response = client
-        .request(RequestBody::WorkbenchGet(client_api::WorkbenchGetRequest {
+        .request(RequestBody::WorkbenchGet(wire::WorkbenchGetRequest {
             workspace_id: client.workspace_id().clone(),
         }))
         .unwrap();
@@ -255,8 +256,8 @@ fn in_memory_workbench_rejects_another_workspaces_document_state() {
 
 #[test]
 fn legacy_layout_updates_preserve_shared_documents_until_explicitly_cleared() {
-    use client_api::{WorkbenchGetRequest, WorkbenchPutRequest, WorkbenchPutResponse};
-    use workbench::{ConversationViewState, SharedWorkspaceView, WorkbenchUpdate};
+    use types::workbench::{ConversationViewState, SharedWorkspaceView, WorkbenchUpdate};
+    use wire::{WorkbenchGetRequest, WorkbenchPutRequest, WorkbenchPutResponse};
     for persisted in [false, true] {
         let root = tempfile::tempdir().unwrap();
         let state = tempfile::tempdir().unwrap();
@@ -267,7 +268,7 @@ fn legacy_layout_updates_preserve_shared_documents_until_explicitly_cleared() {
         };
         let client = host.connect(root.path()).unwrap();
         let id = client.workspace_id().clone();
-        let model_id = editor_core::WorkspaceId::new(id.as_str());
+        let model_id = types::editor_core::WorkspaceId::new(id.as_str());
         let port = host::BackendClient::from(host).workbench();
         let view = ConversationViewState {
             workspace: Some(SharedWorkspaceView {
@@ -314,8 +315,8 @@ fn legacy_layout_updates_preserve_shared_documents_until_explicitly_cleared() {
 
 #[test]
 fn concurrent_workbench_writers_cannot_silently_overwrite_each_other() {
-    use client_api::{WorkbenchGetRequest, WorkbenchPutRequest, WorkbenchPutResponse};
     use std::sync::{Arc, Barrier};
+    use wire::{WorkbenchGetRequest, WorkbenchPutRequest, WorkbenchPutResponse};
 
     let root = tempfile::tempdir().unwrap();
     let state = tempfile::tempdir().unwrap();
@@ -371,8 +372,8 @@ fn concurrent_workbench_writers_cannot_silently_overwrite_each_other() {
 
 #[test]
 fn clients_share_workbench_updates_and_reject_stale_writes() {
-    use client_api::{EventBody, WorkbenchGetRequest, WorkbenchPutRequest, WorkbenchPutResponse};
     use std::time::Duration;
+    use wire::{EventBody, WorkbenchGetRequest, WorkbenchPutRequest, WorkbenchPutResponse};
 
     let root = tempfile::tempdir().unwrap();
     let host = BackendHost::start().unwrap();
@@ -483,7 +484,7 @@ fn embedded_clients_share_document_revisions_and_reconnect_state() {
     let ResponseBody::Error(conflict) = second.request(request).unwrap() else {
         panic!("stale edit must fail")
     };
-    assert_eq!(conflict.code.as_str(), client_api::REVISION_CONFLICT);
+    assert_eq!(conflict.code.as_str(), wire::REVISION_CONFLICT);
     let second_edit = RequestBody::DocumentEdit(DocumentEditRequest {
         document_id: original.document_id.clone(),
         base_revision: revision,

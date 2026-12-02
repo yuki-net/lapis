@@ -13,7 +13,7 @@ use crate::{
     components::{Icon, IconName, ScrollAxis, ScrollState, scroll_viewport},
     features::command_search::{CommandSearchProvider, SearchItem, SearchProvider},
 };
-use extension_ui_contract::CommandId;
+use types::extension_ui::CommandId;
 use ui_kit::theme;
 
 actions!(
@@ -145,8 +145,8 @@ pub(crate) struct QuickSearch {
 impl QuickSearch {
     pub(crate) fn set_locale_packs(
         &mut self,
-        packs: &[localization::LocalePack],
-        locale: &localization::LocaleId,
+        packs: &[types::localization::LocalePack],
+        locale: &types::localization::LocaleId,
         cx: &mut Context<Self>,
     ) {
         let _ = self.locale.replace_external(packs);
@@ -197,7 +197,7 @@ impl QuickSearch {
     pub(crate) fn open_universal(
         &mut self,
         provider: CommandSearchProvider,
-        locale: &localization::LocaleId,
+        locale: &types::localization::LocaleId,
         cx: &mut Context<Self>,
     ) {
         self.universal = true;
@@ -208,7 +208,8 @@ impl QuickSearch {
     }
 
     fn t(&self, key: &str) -> String {
-        self.locale.resolve(&localization::MessageId::new(key))
+        self.locale
+            .resolve(&types::localization::MessageId::new(key))
     }
 
     fn select_category(&mut self, category: SearchCategory, cx: &mut Context<Self>) {
@@ -1027,14 +1028,18 @@ mod tests {
         cx.update(|cx| {
             search.update(cx, |search, cx| {
                 let provider = CommandSearchProvider::new(vec![search_item("command.first")]);
-                search.open_universal(provider.clone(), &localization::LocaleId::new("en-US"), cx);
+                search.open_universal(
+                    provider.clone(),
+                    &types::localization::LocaleId::new("en-US"),
+                    cx,
+                );
                 assert_eq!(search.matches.len(), 1);
                 search.select_category(SearchCategory::Files, cx);
                 assert!(search.matches.is_empty());
                 search.select_category(SearchCategory::Actions, cx);
                 assert_eq!(search.matches.len(), 1);
                 search.select_category(SearchCategory::Text, cx);
-                search.open_universal(provider, &localization::LocaleId::new("en-US"), cx);
+                search.open_universal(provider, &types::localization::LocaleId::new("en-US"), cx);
                 assert_eq!(search.category, SearchCategory::All);
                 assert_eq!(search.matches.len(), 1);
             });

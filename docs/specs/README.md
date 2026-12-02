@@ -24,14 +24,14 @@
 | タスク種別 | まず読む | 必要なら読む | 備考 |
 | --- | --- | --- | --- |
 | アーキテクチャ・層・配置 | [全体アーキテクチャ](../ARCHITECTURE.md)、[責務と依存方向](architecture.md) | [Desktop](../../apps/desktop/README.md)、`tools/check_architecture.py` | 配置と依存方向の正本は architecture.md。Desktop Layout は `workbench/shell/src/layout.rs` の共通 API を使う |
-| アプリ名・配布メタデータ | [アプリの同一性と名称定義](app-identity.md) | `protocol/types/app-identity/`、[配布と更新の内部契約](release.md) | 表示名・実行ファイル名・保存先・クライアント名は app-identity、内部スラッグは固定 |
-| protocol / wire 契約 | [protocol](../../protocol/README.md) | `protocol/wire/client-api/`、`protocol/wire/dto/`、[リモート接続の wire](remote.md) | 公開する request/response/event は `wire/client-api`、transport 固有 DTO は `wire/dto` |
+| アプリ名・配布メタデータ | [アプリの同一性と名称定義](app-identity.md) | `protocol/types/`、[配布と更新の内部契約](release.md) | 表示名・実行ファイル名・保存先・クライアント名は app-identity、内部スラッグは固定 |
+| protocol / wire 契約 | [protocol](../../protocol/README.md) | `protocol/wire/`、[リモート接続の wire](remote.md) | 公開する request/response/event は `wire`、transport 固有 DTO は `wire` |
 | Host runtime・正規状態 | [host](../../host/README.md) | [責務と依存方向](architecture.md) | 正規状態と実行資源の寿命は `host/runtime` が持つ |
 | transport / QUIC / WebTransport | [リモート接続](remote.md) | `host/transport/`、[protocol](../../protocol/README.md) | ALPN は `lapis.v0`、TLS 1.3 のみ。ブラウザーからの直接接続の制約も remote.md |
 | 認証・credential・OIDC | [認証とセッション](auth.md) | [リモート接続の信頼境界](remote.md) | Token 方式と OIDC 方式を併存。capability と credential の失効は remote.md |
-| 設定 | [設定のスコープと所有者](settings.md) | `protocol/types/settings/`（定義データが正本） | スコープは `User` / `Host` / `ProjectShared` / `ProjectLocal` |
+| 設定 | [設定のスコープと所有者](settings.md) | `protocol/types/`（定義データが正本） | スコープは `User` / `Host` / `ProjectShared` / `ProjectLocal` |
 | workbench / client 状態 | [責務と依存方向](architecture.md) | [Desktop](../../apps/desktop/README.md)、`workbench/state/`、`workbench/ui-runtime/` | 共有 state は `workbench/state`、設定の解決と保存は `workbench/ui-runtime` |
-| terminal | [責務と依存方向](architecture.md)（terminal の項） | `protocol/types/terminal/`、`host/adapters/local-terminal/`、`workbench/terminal/`、`host/bundled/terminal/` | バンドル拡張として Host 内部にあり、PTY の寿命は Host の責務 |
+| terminal | [責務と依存方向](architecture.md)（terminal の項） | `protocol/types/`、`host/adapters/local-terminal/`、`workbench/terminal/`、`host/bundled/terminal/` | バンドル拡張として Host 内部にあり、PTY の寿命は Host の責務 |
 | git 拡張 | [external-extensions/git](../../external-extensions/git/README.md) | [責務と依存方向](architecture.md)（#446 / #491 の経緯）、`external-extensions/git/contract/` | 切り離し可能な native 拡張（package id `lapis.git`）。型・状態・UI は拡張領域だけが持つ |
 | extensions API | [protocol/extension-api](../../protocol/extension-api/README.md) | [拡張の入口](../../host/extensions-entry/README.md)、[extension-runtime](../../host/adapters/extension-runtime/README.md)、[拡張の例](../../external-extensions/examples/external-extension/README.md) | native ABI v1 と WIT v1。署名検証は導入の既定で必須 |
 | CI / 開発コマンド | [CI の検証](../ci.md) | [開発時の起動](../dev.md)、`tools/ci/paths.py` | 変更 path → route の対応の正本は `tools/ci/paths.py` |

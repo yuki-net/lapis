@@ -43,7 +43,7 @@ impl Shell {
             .when(self.detached, |header| {
                 header.child(format!(
                     "{} — {}",
-                    app_identity::DESKTOP.display_name,
+                    types::app_identity::DESKTOP.display_name,
                     self.session.display_name()
                 ))
             })

@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use client_api::OidcClientConfig;
 use remote::{OidcConfig, OidcVerifier};
+use wire::OidcClientConfig;
 
 const ISSUER: &str = "LAPIS_OIDC_ISSUER";
 const AUDIENCE: &str = "LAPIS_OIDC_AUDIENCE";

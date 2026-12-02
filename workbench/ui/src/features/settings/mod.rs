@@ -15,9 +15,9 @@ use crate::client_adapter::ClientWorker;
 use crate::components::ScrollState;
 use desktop_client::{ResolvedSettings, WebAccessControl};
 use gpui::{Context, Render, Window, div, px};
-use settings::{SettingKey, SettingValue, SettingsScope};
 use std::path::PathBuf;
 use std::sync::Arc;
+use types::settings::{SettingKey, SettingValue, SettingsScope};
 use ui_kit::localization::Localizer;
 use ui_kit::theme;
 
@@ -68,13 +68,18 @@ pub(crate) struct SettingsFeature {
 
 struct ExtensionTextEdit {
     key: String,
-    kind: settings::ValueKind,
+    kind: types::settings::ValueKind,
     input: gpui::Entity<crate::components::SearchInput>,
     draft: String,
     _subscription: gpui::Subscription,
 }
 
-type ExtensionRow = (String, String, String, settings::ExtensionSettingDefinition);
+type ExtensionRow = (
+    String,
+    String,
+    String,
+    types::settings::ExtensionSettingDefinition,
+);
 
 fn extension_value_text(value: &SettingValue) -> String {
     match value {
@@ -111,8 +116,9 @@ impl SettingsFeature {
         let values = coordinator.read(cx).values.clone();
         let mut locale = Localizer::bundled();
         let _ = locale.set_active(&values.locale());
-        let placeholder =
-            locale.resolve(&localization::MessageId::new("settings.search.placeholder"));
+        let placeholder = locale.resolve(&types::localization::MessageId::new(
+            "settings.search.placeholder",
+        ));
         let search = cx.new(|cx| crate::components::SearchInput::new(&placeholder, cx));
         let search_subscription = cx.subscribe(&search, |this, _, event, cx| {
             let crate::components::SearchInputEvent::Changed(text) = event;
@@ -229,7 +235,8 @@ impl SettingsFeature {
     }
 
     fn t(&self, key: &str) -> String {
-        self.locale.resolve(&localization::MessageId::new(key))
+        self.locale
+            .resolve(&types::localization::MessageId::new(key))
     }
 }
 
@@ -268,7 +275,7 @@ impl SettingsFeature {
 }
 
 fn default_page() -> &'static str {
-    settings::catalog()
+    types::settings::catalog()
         .first_page()
         .map_or("appearance.theme", |page| page.id)
 }
@@ -292,8 +299,8 @@ fn value_text(value: &SettingValue) -> String {
 
 /// 設定ページの描画に使う定義データ。テストからも同じものを参照する。
 #[cfg(test)]
-pub(super) fn catalog_for_tests() -> &'static settings::DefinitionCatalog {
-    settings::catalog()
+pub(super) fn catalog_for_tests() -> &'static types::settings::DefinitionCatalog {
+    types::settings::catalog()
 }
 
 impl Render for SettingsFeature {

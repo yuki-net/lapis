@@ -2,8 +2,8 @@ use super::*;
 use crate::app::InitialView;
 use crate::commands::UiCommand;
 use crate::features::id;
-use extension_ui_contract::ZonePosition;
 use gpui::{Context, Window};
+use types::extension_ui::ZonePosition;
 
 impl DesktopRoot {
     /// Updates the root shell's status and publishes it to the window group.

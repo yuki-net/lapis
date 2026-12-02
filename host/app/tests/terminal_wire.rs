@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use terminal::{
+use types::terminal::{
     TerminalBackend, TerminalEvent, TerminalId, TerminalInput, TerminalKey, TerminalKeyEvent,
     TerminalRevision, TerminalScreen, TerminalSnapshot,
 };

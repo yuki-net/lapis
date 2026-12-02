@@ -1,9 +1,0 @@
-[package]
-name = "editor-core"
-version.workspace = true
-edition.workspace = true
-description.workspace = true
-license.workspace = true
-
-[dependencies]
-serde.workspace = true

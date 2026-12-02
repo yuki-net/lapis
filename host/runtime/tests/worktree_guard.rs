@@ -3,12 +3,12 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use client_api::{SessionId, WorkspaceId};
-use document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
 use runtime::{
     BackendService, BackendState, EmbeddedClient, WorkspaceEntry, WorkspaceFileBackend,
     WorkspaceRegistration,
 };
+use types::document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
+use wire::{SessionId, WorkspaceId};
 
 struct EmptyFiles;
 

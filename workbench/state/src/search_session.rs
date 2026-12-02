@@ -1,6 +1,6 @@
 use std::{path::PathBuf, sync::Arc, sync::atomic::AtomicBool};
 use std::{sync::atomic::Ordering, sync::mpsc, thread};
-use workspace::{SearchError, SearchHit, WorkspaceSearchBackend};
+use types::workspace::{SearchError, SearchHit, WorkspaceSearchBackend};
 
 pub struct WorkspaceSearchSession {
     backend: Arc<dyn WorkspaceSearchBackend>,

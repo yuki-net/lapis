@@ -12,7 +12,7 @@ fn terminal_test_host() -> (tempfile::TempDir, BackendHost) {
     (state, host)
 }
 
-fn terminal_test_backend(host: &BackendHost) -> Arc<dyn terminal::TerminalBackend> {
+fn terminal_test_backend(host: &BackendHost) -> Arc<dyn types::terminal::TerminalBackend> {
     let client: host::BackendClient = host.clone().into();
     client.terminals()
 }
@@ -100,7 +100,7 @@ fn resolving_selected_conversation_keeps_dirty_editor_and_running_terminal_conte
     let bound = terminal_state::RestoredTerminal {
         id: Some(terminal_b.clone()),
         cwd: other.clone(),
-        status: terminal::TerminalStatus::Running,
+        status: types::terminal::TerminalStatus::Running,
         columns: 80,
         rows: 24,
     };
@@ -372,7 +372,7 @@ fn independently_started_clients_keep_both_initial_conversations_when_saving() {
 #[test]
 fn existing_sequential_conversation_id_is_preserved_when_reopened() {
     use desktop_client::ConversationRepository;
-    use editor_core::ConversationId;
+    use types::editor_core::ConversationId;
 
     let directory = tempfile::tempdir().unwrap();
     let repository = Arc::new(LocalConversationRepository::new(

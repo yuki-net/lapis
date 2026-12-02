@@ -273,7 +273,7 @@ mod tests {
     #[gpui::test]
     fn gpui_panels_fit_after_window_shrink_and_restore(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
-            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+            ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx)
         });
         let window = cx.add_window(|_, cx| {
             let document = cx.new(|_| Empty);
@@ -398,7 +398,7 @@ mod tests {
         }
 
         cx.update(|cx| {
-            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+            ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx)
         });
         let (shell, visual) = cx.add_window_view(|_, cx| {
             let document = cx.new(|_| Empty);
@@ -464,7 +464,7 @@ mod tests {
         }
 
         cx.update(|cx| {
-            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+            ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx)
         });
         let (view, visual) = cx.add_window_view(|_, _| Content {
             state: ui_kit::components::ScrollState::new(),
@@ -492,7 +492,7 @@ mod tests {
     #[gpui::test]
     fn preview_rectangle_matches_the_committed_gpui_panel(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
-            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+            ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx)
         });
         let window = cx.add_window(|_, cx| {
             let document = cx.new(|_| Empty);

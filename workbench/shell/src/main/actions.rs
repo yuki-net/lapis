@@ -1,5 +1,5 @@
 use super::*;
-use extension_ui_contract::ZonePosition;
+use types::extension_ui::ZonePosition;
 
 impl Shell {
     pub(super) fn panel_visibility_entries(&self) -> Vec<(super::super::PanelId, String, bool)> {
@@ -123,7 +123,7 @@ impl Shell {
         let tab = if self.tab_is_multiple(&view) {
             if !self
                 .feature_registry
-                .can_create_view(&view, extension_ui_contract::ToolInstancePolicy::Multiple)
+                .can_create_view(&view, types::extension_ui::ToolInstancePolicy::Multiple)
             {
                 return;
             }
@@ -146,7 +146,7 @@ impl Shell {
         self.feature_registry
             .declaration(view)
             .is_some_and(|declaration| {
-                declaration.instance_policy == extension_ui_contract::ToolInstancePolicy::Multiple
+                declaration.instance_policy == types::extension_ui::ToolInstancePolicy::Multiple
             })
     }
 
@@ -436,8 +436,8 @@ impl Shell {
         // 宣言に従ってタブを作る。個体化する View は新しい個体、外部 Resource を
         // 参照する View は Resource 未確定の新しいタブになる。
         let tab = match instance_policy {
-            extension_ui_contract::ToolInstancePolicy::Shared => self.shared_tab_for_view(&view),
-            extension_ui_contract::ToolInstancePolicy::Multiple => {
+            types::extension_ui::ToolInstancePolicy::Shared => self.shared_tab_for_view(&view),
+            types::extension_ui::ToolInstancePolicy::Multiple => {
                 let Ok(instance) = self.shell.next_tool_instance(&view) else {
                     return;
                 };
@@ -543,7 +543,7 @@ impl Shell {
         }
     }
 
-    fn tool_matches(&self, contribution: &extension_ui_contract::UiContribution) -> bool {
+    fn tool_matches(&self, contribution: &types::extension_ui::UiContribution) -> bool {
         let query = self.shell.tool_picker_query.trim().to_lowercase();
         if query.is_empty() {
             return true;
@@ -561,7 +561,7 @@ impl Shell {
     fn picker_views(
         &self,
         target: &PickerTarget,
-    ) -> Vec<(ViewId, extension_ui_contract::ToolInstancePolicy)> {
+    ) -> Vec<(ViewId, types::extension_ui::ToolInstancePolicy)> {
         self.picker_contributions(target)
             .into_iter()
             .filter_map(|contribution| {
@@ -573,7 +573,7 @@ impl Shell {
     pub(super) fn picker_contributions(
         &self,
         target: &PickerTarget,
-    ) -> Vec<&extension_ui_contract::UiContribution> {
+    ) -> Vec<&types::extension_ui::UiContribution> {
         let Some(position) = self.picker_position(target) else {
             return Vec::new();
         };
@@ -733,7 +733,7 @@ mod visibility_tests {
     #[gpui::test]
     fn notification_open_reuses_and_activates_the_right_zone_tab(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
-            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+            ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx)
         });
         let window = cx.add_window(|_, cx| {
             let document = cx.new(|_| Empty);
@@ -802,7 +802,7 @@ mod visibility_tests {
     #[gpui::test]
     fn header_notification_button_opens_and_reuses_tab(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
-            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+            ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx)
         });
         let (shell, visual) = cx.add_window_view(|_, cx| {
             let document = cx.new(|_| Empty);
@@ -848,7 +848,7 @@ mod visibility_tests {
     #[gpui::test]
     fn empty_side_zones_reopen_by_command_without_opening_picker(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
-            ui_kit::theme::init(&extension_ui_contract::ThemeId::new("lapis.dark"), None, cx)
+            ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx)
         });
         let window = cx.add_window(|_, cx| {
             let document = cx.new(|_| Empty);

@@ -8,12 +8,12 @@
 
 use std::sync::{Arc, Mutex};
 
-use client_api::*;
 use host::{BackendHost, HostRemoteHandler};
 use remote::{
     AuthConfig, AuthPolicy, CredentialHandle, CredentialLifetime, PairingLifetime, RemoteAuth,
     RemoteRequestHandler, SessionGrant, SharedRemoteAuth,
 };
+use wire::*;
 
 pub struct Env {
     pub state: tempfile::TempDir,

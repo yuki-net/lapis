@@ -1,7 +1,7 @@
 use super::*;
 use crate::client_adapter::ClientWorker;
 use gpui::{Context, Focusable, Window, div, px};
-use settings::{SettingValue, SettingsScope};
+use types::settings::{SettingValue, SettingsScope};
 use ui_kit::theme;
 
 impl SettingsFeature {
@@ -18,7 +18,7 @@ impl SettingsFeature {
         let Some(workspace) = self
             .workspace_id
             .as_ref()
-            .map(editor_core::WorkspaceId::new)
+            .map(types::editor_core::WorkspaceId::new)
         else {
             self.message = self.t("settings.extensions.workspace-required");
             cx.notify();
@@ -146,7 +146,7 @@ impl SettingsFeature {
         let Some(workspace) = self
             .workspace_id
             .as_ref()
-            .map(editor_core::WorkspaceId::new)
+            .map(types::editor_core::WorkspaceId::new)
         else {
             self.message = self.t("settings.extensions.workspace-required");
             cx.notify();
@@ -323,7 +323,7 @@ impl SettingsFeature {
                             snapshot.resolve_text(
                                 &contribution.extension_id,
                                 &locale,
-                                &localization::MessageId::new(id),
+                                &types::localization::MessageId::new(id),
                             )
                         };
                         (
@@ -399,7 +399,7 @@ impl SettingsFeature {
     fn edit_extension(
         &mut self,
         key: String,
-        kind: settings::ValueKind,
+        kind: types::settings::ValueKind,
         value: String,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -429,8 +429,8 @@ impl SettingsFeature {
             return;
         };
         let value = match edit.kind {
-            settings::ValueKind::Text => Some(SettingValue::text(edit.draft)),
-            settings::ValueKind::Integer => match edit.draft.parse::<i64>() {
+            types::settings::ValueKind::Text => Some(SettingValue::text(edit.draft)),
+            types::settings::ValueKind::Integer => match edit.draft.parse::<i64>() {
                 Ok(value) => Some(SettingValue::integer(value)),
                 Err(_) => {
                     self.message = self.t("settings.extensions.invalid-integer");
@@ -439,7 +439,7 @@ impl SettingsFeature {
                     return;
                 }
             },
-            settings::ValueKind::Flag => return,
+            types::settings::ValueKind::Flag => return,
         };
         self.save_extension(edit.key, value, cx);
     }
@@ -460,7 +460,7 @@ impl SettingsFeature {
                     .and_then(|value| value.value())
                     .cloned();
                 let mut options = definition.allowed_values.clone();
-                if options.is_none() && definition.value_kind == settings::ValueKind::Flag {
+                if options.is_none() && definition.value_kind == types::settings::ValueKind::Flag {
                     options = Some(vec![SettingValue::flag(false), SettingValue::flag(true)]);
                 }
                 let control = if let Some(options) = options {

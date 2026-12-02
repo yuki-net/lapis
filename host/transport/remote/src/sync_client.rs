@@ -2,7 +2,6 @@ use crate::{
     AuthenticateRequest, ClientMessage, CredentialHandle, PairRequest, QuicClient, RemoteLimits,
     ServerMessage,
 };
-use client_api::*;
 use runtime::{BackendEventReceiver, BackendServiceError};
 use rustls::pki_types::CertificateDer;
 use std::{
@@ -12,6 +11,7 @@ use std::{
     time::Duration,
 };
 use tokio::time::timeout;
+use wire::*;
 use zeroize::Zeroizing;
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
@@ -170,16 +170,14 @@ impl QuicConnectionConfig {
 
 fn authentication_error(code: &str) -> String {
     match code {
-        client_api::CREDENTIAL_EXPIRED => {
+        wire::CREDENTIAL_EXPIRED => {
             "credentialの有効期限が切れています。再ペアリングしてください".to_owned()
         }
-        client_api::WORKSPACE_MISMATCH => {
+        wire::WORKSPACE_MISMATCH => {
             "指定したWorkspaceは、このcredentialの接続先ではありません".to_owned()
         }
-        client_api::WORKSPACE_UNAVAILABLE => {
-            "指定したWorkspaceはHostに登録されていません".to_owned()
-        }
-        client_api::HOST_MISMATCH => "保存しているcredentialは別のHostのものです".to_owned(),
+        wire::WORKSPACE_UNAVAILABLE => "指定したWorkspaceはHostに登録されていません".to_owned(),
+        wire::HOST_MISMATCH => "保存しているcredentialは別のHostのものです".to_owned(),
         other => format!("Hostの認証が拒否されました: {other}"),
     }
 }
@@ -579,11 +577,7 @@ mod tests {
     struct NoRequests;
 
     impl RemoteRequestHandler for NoRequests {
-        fn handle(
-            &self,
-            _: SessionGrant,
-            _: client_api::RequestEnvelope,
-        ) -> RemoteResponseFuture<'_> {
+        fn handle(&self, _: SessionGrant, _: wire::RequestEnvelope) -> RemoteResponseFuture<'_> {
             Box::pin(async { panic!("authentication must not dispatch requests") })
         }
     }
@@ -622,7 +616,7 @@ mod tests {
             auth.enable();
             auth.enable_oidc(
                 Arc::new(crate::oidc::test_verifier()),
-                client_api::OidcClientConfig {
+                wire::OidcClientConfig {
                     issuer: "https://idp.example".to_owned(),
                     client_id: "lapis".to_owned(),
                     scopes: vec!["openid".to_owned()],

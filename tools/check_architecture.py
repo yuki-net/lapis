@@ -145,8 +145,8 @@ def layer(manifest, root):
         raise ValueError(f"未登録の拡張サブディレクトリ: {relative}（EXTENSION_ROLES に登録するか crate を置かない）")
     for prefix, value in [
         ("protocol/extension-api/", "models"),
-        ("protocol/types/", "models"), ("protocol/wire/dto/", "models"),
-        ("protocol/wire/client-api/", "protocol"), ("protocol/wire-client/", "client_core"),
+        ("protocol/types/", "models"), ("protocol/wire/", "protocol"),
+        ("workbench/client-core/", "client_core"),
         ("host/application/", "application"), ("host/runtime/", "runtime"),
         ("host/adapters/", "infrastructure"), ("host/extensions/", "infrastructure"),
         ("host/extensions-entry/", "infrastructure"),
@@ -175,15 +175,19 @@ def layer(manifest, root):
 
 
 
-# 同名の公開型を許す既知の組。新しい重複は設計の重複として拒否する。
-DUPLICATE_TYPE_ALLOWLIST = {
-    # terminal-host の process_info::PtyFlavor は wire DTO の v1::PtyFlavor との
-    # 変換ペアとして既知の重複（相互変換は host 側で吸収している）。
-    "PtyFlavor": {"terminal-host", "terminal-session-api"},
-}
-
 # インデントされた mod 内の定義も検査する（行頭の pub だけでなく）。
 PUBLIC_TYPE = re.compile(r"^[ \t]*pub[ \t]+(?:struct|enum|trait)[ \t]+([A-Za-z_][A-Za-z0-9_]*)", re.M)
+
+# 複数の旧 crate をモジュールへ統合した crate。同名公開型の検査を crate 単位から
+# モジュール単位へ広げ、統合前の crate 境界と同じ安全網を保つ（#493）。
+MODULE_SCOPED_CRATES = {"types", "wire"}
+
+
+def crate_root_of(path, root):
+    directory = path.parent
+    while directory != root and not (directory / "Cargo.toml").exists():
+        directory = directory.parent
+    return directory
 
 
 def crate_name_of(path, root):
@@ -192,9 +196,7 @@ def crate_name_of(path, root):
     `external-extensions/*/contract` のようにディレクトリ名が重複するため、ディレクトリ名では
     別 crate の型を同じ crate のものとして扱ってしまう。
     """
-    directory = path.parent
-    while directory != root and not (directory / "Cargo.toml").exists():
-        directory = directory.parent
+    directory = crate_root_of(path, root)
     manifest = directory / "Cargo.toml"
     if manifest.exists():
         match = re.search(r'^name\s*=\s*"([^"]+)"', manifest.read_text(encoding="utf-8"), re.M)
@@ -203,8 +205,25 @@ def crate_name_of(path, root):
     return directory.name
 
 
+def definition_scope(path, root):
+    """公開型の定義箇所。統合 crate だけ crate 内のモジュールまで区別する。"""
+    crate = crate_name_of(path, root)
+    if crate not in MODULE_SCOPED_CRATES:
+        return crate
+    try:
+        relative = path.relative_to(crate_root_of(path, root) / "src")
+    except ValueError:
+        return crate
+    parts = list(relative.with_suffix("").parts)
+    if parts and parts[-1] == "mod":
+        parts.pop()
+    if parts and parts[0] == "lib":
+        parts.pop(0)
+    return "::".join([crate, *parts]) if parts else crate
+
+
 def check_duplicate_type_names(root=ROOT):
-    """crate をまたいだ同名の公開型を検出する。"""
+    """crate、および統合 crate 内のモジュールをまたいだ同名の公開型を検出する。"""
     source = root / "apps", root / "clients", root / "host", root / "protocol", root / "external-extensions", root / "workbench", root / "tools"
     found = {}
     for base in source:
@@ -215,20 +234,55 @@ def check_duplicate_type_names(root=ROOT):
             if "/target/" in posix or "/vendor/" in posix:
                 continue
             text = path.read_text(encoding="utf-8")
-            crate = crate_name_of(path, root)
+            scope = definition_scope(path, root)
             for match in PUBLIC_TYPE.finditer(text):
-                found.setdefault(match.group(1), set()).add(crate)
+                found.setdefault(match.group(1), set()).add(scope)
 
     errors = []
-    for name, crates in sorted(found.items()):
-        if len(crates) < 2:
-            continue
-        allowed = DUPLICATE_TYPE_ALLOWLIST.get(name)
-        if allowed is not None and crates <= allowed:
+    for name, scopes in sorted(found.items()):
+        if len(scopes) < 2:
             continue
         errors.append(
-            f"公開型 {name} が複数 crate で定義されている: {', '.join(sorted(crates))}"
+            f"公開型 {name} が複数の定義箇所で定義されている: {', '.join(sorted(scopes))}"
         )
+    return errors
+
+
+# 例外キー `A -> B` は crate 全体、`A -> B::module` は B 内の module だけを許可する。
+MODULE_EXCEPTION = re.compile(r"^(?P<edge>.+ -> [A-Za-z0-9_-]+)::(?P<module>[A-Za-z_][A-Za-z0-9_:]*)$")
+
+
+def module_reference_errors(name, target, module, packages, root=ROOT):
+    """例外で許可した module 以外を参照していないか、crate のソースを走査する。
+
+    完全修飾された `target::module` 参照と `use target as alias` の別名を検査する。
+    波括弧を使った import は対象外だが、直接参照が増えた時点で検出できる。
+    """
+    manifest = Path(packages[name]["manifest_path"])
+    directory = manifest.parent
+    if not directory.exists():
+        return [f"{name}: 例外の検査対象 crate が見つからない（{manifest}）"]
+    errors = []
+    for path in directory.rglob("*.rs"):
+        posix = path.as_posix()
+        if "/target/" in posix or "/vendor/" in posix:
+            continue
+        text = strip_rust_comments(path.read_text(encoding="utf-8"))
+        text = re.sub(r'r(#*)".*?"\1|"(?:\\.|[^"\\])*"', "", text, flags=re.S)
+        aliases = {target}
+        aliases.update(
+            re.findall(rf"\buse\s+{re.escape(target)}\s+as\s+([A-Za-z_][A-Za-z0-9_]*)", text)
+        )
+        for alias in aliases:
+            pattern = re.compile(rf"\b{re.escape(alias)}\s*::\s*([A-Za-z_][A-Za-z0-9_:]*)")
+            for match in pattern.finditer(text):
+                reference = match.group(1).rstrip(":")
+                if reference == module or reference.startswith(module + "::"):
+                    continue
+                errors.append(
+                    f"{path.relative_to(root)}: {name} は {target}::{module} だけを参照できる"
+                    f"（{target}::{reference} を参照している）"
+                )
     return errors
 
 
@@ -238,6 +292,13 @@ def check(metadata, exceptions, root=ROOT):
     errors = []
     layers = {}
     used = set()
+    module_exceptions = {}
+    for key in exceptions:
+        match = MODULE_EXCEPTION.match(key)
+        if match is not None:
+            module_exceptions.setdefault(match.group("edge"), []).append(
+                (key, match.group("module"))
+            )
     for name, package in packages.items():
         try:
             layers[name] = layer(package["manifest_path"], root)
@@ -256,6 +317,14 @@ def check(metadata, exceptions, root=ROOT):
             if layers[target] not in ALLOWED[layers[name]]:
                 if edge in exceptions and exceptions[edge].strip():
                     used.add(edge)
+                elif module_exceptions.get(edge):
+                    for key, module in module_exceptions[edge]:
+                        if not exceptions[key].strip():
+                            continue
+                        errors.extend(
+                            module_reference_errors(name, target, module, packages, root)
+                        )
+                        used.add(key)
                 else:
                     errors.append(f"{edge}: {layers[name]} から {layers[target]} への禁止依存")
     for edge in set(exceptions) - used:

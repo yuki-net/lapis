@@ -2,7 +2,7 @@
 //!
 //! Host は PTY 出力を [`TerminalEngine`] で差分へ変換し、Client は
 //! [`portable::Renderer`] を wasm でも利用できる。どちらも PTY や Host の
-//! セッションを所有せず、`terminal-types` の値だけを組み立てる。
+//! セッションを所有せず、`types::terminal` の値だけを組み立てる。
 
 #[cfg(not(target_arch = "wasm32"))]
 mod engine;

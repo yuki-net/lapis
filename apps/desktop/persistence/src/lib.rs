@@ -6,22 +6,22 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use ::workspace::WorkspaceError;
+use ::types::workspace::WorkspaceError;
 use desktop_client::{
     ConversationRecord, ConversationRepository, ConversationState, ConversationViewState, Project,
     WorkbenchSync, WorkbenchSyncResult, WorkbenchWatch, WorkspaceViewState, ZoneLayoutViewState,
 };
-use editor_core::{ConversationId, WorkspaceId};
 use serde::{Deserialize, Serialize};
-use settings::{
-    DOCUMENT_VERSION, LEGACY_DOCUMENT_VERSION, LegacyGlobalSettings, SettingsDocument,
-    SettingsError, SettingsRepository, SettingsScope,
-};
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicBool, Ordering},
 };
-use workbench::WorkbenchConnection;
+use types::editor_core::{ConversationId, WorkspaceId};
+use types::settings::{
+    DOCUMENT_VERSION, LEGACY_DOCUMENT_VERSION, LegacyGlobalSettings, SettingsDocument,
+    SettingsError, SettingsRepository, SettingsScope,
+};
+use types::workbench::WorkbenchConnection;
 
 mod workspace;
 pub use workspace::LocalWorkspaceStateRepository;
@@ -31,7 +31,7 @@ pub fn user_data_directory() -> PathBuf {
     let base = env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(env::temp_dir);
-    base.join(app_identity::DESKTOP.data_directory_name())
+    base.join(types::app_identity::DESKTOP.data_directory_name())
 }
 
 #[derive(Clone)]
@@ -511,10 +511,10 @@ fn atomic_json_write(path: &Path, value: &impl Serialize) -> Result<(), Workspac
 #[cfg(test)]
 mod tests {
     use desktop_client::{ConversationViewState, DocumentViewState, WorkspaceViewState};
-    use editor_core::DocumentId;
-    use terminal::TerminalStatus;
     use terminal_state::RestoredTerminal;
-    use workbench::VersionedViewState;
+    use types::editor_core::DocumentId;
+    use types::terminal::TerminalStatus;
+    use types::workbench::VersionedViewState;
 
     use super::*;
 
@@ -523,18 +523,21 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let repository = LocalUserSettingsRepository::in_directory(directory.path());
         let mut document = SettingsDocument::empty(SettingsScope::User);
-        document.insert(settings::UI_LOCALE, settings::SettingValue::text("ja-JP"));
         document.insert(
-            settings::UI_THEME,
-            settings::SettingValue::text("lapis.white"),
+            types::settings::UI_LOCALE,
+            types::settings::SettingValue::text("ja-JP"),
         );
         document.insert(
-            settings::UI_SYNTAX_THEME,
-            settings::SettingValue::text("intellij-classic"),
+            types::settings::UI_THEME,
+            types::settings::SettingValue::text("lapis.white"),
         );
         document.insert(
-            settings::TERMINAL_FONT_SIZE,
-            settings::SettingValue::integer(15),
+            types::settings::UI_SYNTAX_THEME,
+            types::settings::SettingValue::text("intellij-classic"),
+        );
+        document.insert(
+            types::settings::TERMINAL_FONT_SIZE,
+            types::settings::SettingValue::integer(15),
         );
 
         repository.save(&document).unwrap();
@@ -546,7 +549,7 @@ mod tests {
     #[test]
     fn legacy_settings_file_is_read_and_rewritten_in_the_new_format() {
         use desktop_client::SettingsSession;
-        use settings::SyntaxTheme;
+        use types::settings::SyntaxTheme;
         let directory = tempfile::tempdir().unwrap();
         fs::write(
             directory.path().join("settings-v1.json"),
@@ -745,7 +748,7 @@ mod tests {
         }
     }
 
-    impl workbench::WorkbenchConnection for SharedWorkbench {
+    impl types::workbench::WorkbenchConnection for SharedWorkbench {
         fn get(&self, _: &WorkspaceId) -> Result<VersionedViewState, String> {
             Ok(self.state.lock().unwrap().clone())
         }
@@ -755,18 +758,18 @@ mod tests {
             _: &WorkspaceId,
             expected: u64,
             view: ConversationViewState,
-        ) -> Result<workbench::WorkbenchUpdate, String> {
+        ) -> Result<types::workbench::WorkbenchUpdate, String> {
             let result = {
                 let mut state = self.state.lock().unwrap();
                 match state.update(expected, view) {
-                    Ok(_) => Ok(workbench::WorkbenchUpdate::Updated(state.clone())),
-                    Err(workbench::ViewUpdateError::Conflict { .. }) => {
-                        Ok(workbench::WorkbenchUpdate::Conflict(state.clone()))
+                    Ok(_) => Ok(types::workbench::WorkbenchUpdate::Updated(state.clone())),
+                    Err(types::workbench::ViewUpdateError::Conflict { .. }) => {
+                        Ok(types::workbench::WorkbenchUpdate::Conflict(state.clone()))
                     }
                     Err(_) => Err("overflow".into()),
                 }
             };
-            if let Ok(workbench::WorkbenchUpdate::Updated(state)) = &result {
+            if let Ok(types::workbench::WorkbenchUpdate::Updated(state)) = &result {
                 self.subscribers
                     .lock()
                     .unwrap()
@@ -778,7 +781,7 @@ mod tests {
         fn subscribe(
             &self,
             _: &WorkspaceId,
-        ) -> Result<Box<dyn workbench::WorkbenchSubscription>, String> {
+        ) -> Result<Box<dyn types::workbench::WorkbenchSubscription>, String> {
             let (sender, receiver) = std::sync::mpsc::channel();
             self.subscribers.lock().unwrap().push(sender);
             if let Some(observer) = self.subscription_observer.lock().unwrap().take() {
@@ -790,7 +793,7 @@ mod tests {
 
     struct SharedSubscription(std::sync::mpsc::Receiver<u64>);
 
-    impl workbench::WorkbenchSubscription for SharedSubscription {
+    impl types::workbench::WorkbenchSubscription for SharedSubscription {
         fn recv_timeout(&mut self, timeout: std::time::Duration) -> Result<Option<u64>, String> {
             match self.0.recv_timeout(timeout) {
                 Ok(revision) => Ok(Some(revision)),
@@ -803,7 +806,7 @@ mod tests {
     }
 
     fn tabs_view(tabs: &[&str]) -> ConversationViewState {
-        use workbench::{TabRef, ZoneLayoutViewState, ZonePanelViewState, ZoneViewState};
+        use types::workbench::{TabRef, ZoneLayoutViewState, ZonePanelViewState, ZoneViewState};
         let tabs = tabs
             .iter()
             .map(|id| TabRef::Document {
@@ -812,7 +815,7 @@ mod tests {
             .collect::<Vec<_>>();
         ConversationViewState {
             layout: Some(ZoneLayoutViewState {
-                version: workbench::ZONE_LAYOUT_VERSION,
+                version: types::workbench::ZONE_LAYOUT_VERSION,
                 zones: vec![ZoneViewState {
                     position: "main".to_owned(),
                     open: true,
@@ -834,7 +837,7 @@ mod tests {
     }
 
     fn tab_ids(view: &ConversationViewState) -> Vec<&str> {
-        use workbench::TabRef;
+        use types::workbench::TabRef;
         view.layout
             .as_ref()
             .and_then(|layout| layout.zones.first())
@@ -889,7 +892,7 @@ mod tests {
     }
 
     fn active_tab_id(view: &ZoneLayoutViewState) -> Option<&str> {
-        use workbench::TabRef;
+        use types::workbench::TabRef;
         match view.zones[0].panels[0].active_tab.as_ref() {
             Some(TabRef::Document { id }) => Some(id.as_str()),
             _ => None,
@@ -1221,7 +1224,7 @@ mod tests {
         }
     }
 
-    impl workbench::WorkbenchConnection for TrackedWorkbench {
+    impl types::workbench::WorkbenchConnection for TrackedWorkbench {
         fn get(&self, workspace: &WorkspaceId) -> Result<VersionedViewState, String> {
             let mut state = self.state.lock().unwrap();
             state.calls.push(TrackedCall::Get(workspace.clone()));
@@ -1233,14 +1236,16 @@ mod tests {
             workspace: &WorkspaceId,
             expected: u64,
             view: ConversationViewState,
-        ) -> Result<workbench::WorkbenchUpdate, String> {
+        ) -> Result<types::workbench::WorkbenchUpdate, String> {
             let mut state = self.state.lock().unwrap();
             state.calls.push(TrackedCall::Update(workspace.clone()));
             let (snapshot, updated) = {
                 let entry = state.views.entry(workspace.clone()).or_default();
                 match entry.update(expected, view) {
                     Ok(_) => (entry.clone(), true),
-                    Err(workbench::ViewUpdateError::Conflict { .. }) => (entry.clone(), false),
+                    Err(types::workbench::ViewUpdateError::Conflict { .. }) => {
+                        (entry.clone(), false)
+                    }
                     Err(_) => return Err("overflow".into()),
                 }
             };
@@ -1248,16 +1253,16 @@ mod tests {
                 subscribers.retain(|sender| sender.send(snapshot.revision).is_ok());
             }
             Ok(if updated {
-                workbench::WorkbenchUpdate::Updated(snapshot)
+                types::workbench::WorkbenchUpdate::Updated(snapshot)
             } else {
-                workbench::WorkbenchUpdate::Conflict(snapshot)
+                types::workbench::WorkbenchUpdate::Conflict(snapshot)
             })
         }
 
         fn subscribe(
             &self,
             workspace: &WorkspaceId,
-        ) -> Result<Box<dyn workbench::WorkbenchSubscription>, String> {
+        ) -> Result<Box<dyn types::workbench::WorkbenchSubscription>, String> {
             let (sender, receiver) = std::sync::mpsc::channel();
             {
                 let mut state = self.state.lock().unwrap();

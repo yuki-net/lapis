@@ -13,9 +13,9 @@
 
 use std::collections::VecDeque;
 
-use client_api::{DocumentExternalChange, DocumentSnapshot, WorkspaceSnapshot};
-use document::ExternalChange;
-use editor_core::WorkspaceId;
+use types::document::ExternalChange;
+use types::editor_core::WorkspaceId;
+use wire::{DocumentExternalChange, DocumentSnapshot, WorkspaceSnapshot};
 
 use crate::web_replica::{DocumentState, Replica, document_from_snapshot, owner_of};
 
@@ -192,7 +192,7 @@ fn model_external_change(change: DocumentExternalChange) -> ExternalChange {
 #[cfg(test)]
 pub(crate) fn cached_document<'a>(
     replica: &'a Replica,
-    host: &client_api::DocumentId,
+    host: &wire::DocumentId,
 ) -> Option<&'a crate::web_replica::DocumentState> {
     replica
         .documents
@@ -204,12 +204,12 @@ pub(crate) fn cached_document<'a>(
 mod tests {
     use std::path::PathBuf;
 
-    use client_api::{
+    use types::document::{Document, Encoding, Revision};
+    use types::editor_core::{DocumentId, SessionId, WorkspaceId};
+    use wire::{
         DocumentEncoding, DocumentId as ApiDocumentId, EventSequence, Revision as ApiRevision,
         SessionId as ApiSessionId, WorkspaceId as ApiWorkspaceId, WorkspaceSummary,
     };
-    use document::{Document, Encoding, Revision};
-    use editor_core::{DocumentId, SessionId, WorkspaceId};
 
     use super::*;
     use crate::web_replica::{DocumentState, ROOT};
@@ -248,8 +248,10 @@ mod tests {
             document_id: ApiDocumentId::try_new("document-1").unwrap(),
             workspace_id: ApiWorkspaceId::try_new("workspace-a").unwrap(),
             path: Some(
-                workspace::WorkspaceRelativePath::from_path(std::path::Path::new("README.md"))
-                    .unwrap(),
+                types::workspace::WorkspaceRelativePath::from_path(std::path::Path::new(
+                    "README.md",
+                ))
+                .unwrap(),
             ),
             content: content.to_owned(),
             encoding: DocumentEncoding::Utf8,

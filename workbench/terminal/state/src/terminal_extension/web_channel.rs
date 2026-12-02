@@ -11,13 +11,13 @@ use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::rc::Rc;
 
-use client_api::{
-    TerminalRequest, TerminalResponse, WorkspaceId as ApiWorkspaceId, WorkspaceRelativePath,
-};
 use futures_channel::mpsc;
-use terminal::{
+use types::terminal::{
     TerminalEvent, TerminalId, TerminalInput, TerminalProfileId, TerminalProfiles, TerminalSize,
     TerminalSnapshot, TerminalStatus,
+};
+use wire::{
+    TerminalRequest, TerminalResponse, WorkspaceId as ApiWorkspaceId, WorkspaceRelativePath,
 };
 
 use super::web_projection::Projection;
