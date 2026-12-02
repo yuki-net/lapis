@@ -1,13 +1,15 @@
-use std::{cell::Cell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
+use client_core::browser::BrowserConnection;
+use futures_channel::mpsc;
 use types::document::{ExternalChange, FileFingerprint};
-use types::editor_core::DocumentId;
-use types::workbench::WorkbenchWritePlan;
 use wire::{
     DocumentClaimRequest, DocumentEditRequest, DocumentOpenRequest, DocumentReleaseRequest,
     DocumentSaveRequest, DocumentTextEdit, DocumentTransaction, RequestBody, ResponseBody,
-    Revision as ApiRevision, WorkbenchPutRequest, WorkbenchPutResponse,
-    WorkspaceId as ApiWorkspaceId, WorkspaceRelativePath, WorkspaceViewSubscribeRequest,
+    Revision as ApiRevision, WorkspaceRelativePath, WorkspaceViewSubscribeRequest,
     WorkspaceViewUpdateRequest,
 };
 
@@ -19,7 +21,7 @@ use super::workbench::{refresh_document, write_workbench};
 use crate::web_replica::{Replica, diff_chars, document_from_snapshot, owner_of};
 use crate::web_switch::Command;
 
-async fn handle(
+pub(super) async fn handle(
     connection: &BrowserConnection,
     replica: &Rc<RefCell<Replica>>,
     session_view_changes: &RefCell<Vec<mpsc::UnboundedSender<()>>>,

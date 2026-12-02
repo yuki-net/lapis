@@ -17,7 +17,9 @@ mod watch;
 
 pub use cursor::SessionViewCursor;
 pub use replica::SessionViewReplica;
+#[allow(unused_imports)] // wasm32 の本体では native 専用 session を crate 外へ公開しない
 pub use session::SessionViewSession;
+#[allow(unused_imports)]
 pub use sync::SessionViewSync;
 pub use watch::SessionViewWatch;
 

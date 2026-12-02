@@ -1,32 +1,18 @@
 //! WebSocket 接続の要求・イベント処理と、ローカル複製への反映。
 
-use std::{
-    cell::{Cell, RefCell},
-    rc::Rc,
-};
+use std::{cell::RefCell, rc::Rc};
 
 use client_core::{AsyncHostConnection, browser::BrowserConnection};
-use futures_channel::mpsc;
-use futures_util::StreamExt;
-use types::document::{ExternalChange, FileFingerprint};
-use types::editor_core::{DocumentId, SessionId};
-use types::workbench::{WorkbenchUpdate, WorkbenchWritePlan};
+use types::document::ExternalChange;
 use types::workspace::FileEntry;
 use wire::{
-    DocumentClaimRequest, DocumentEditRequest, DocumentInspectRequest, DocumentOpenRequest,
-    DocumentReleaseRequest, DocumentSaveRequest, DocumentTextEdit, DocumentTransaction, EventBody,
-    EventEnvelope, FileTreeEntry, FileTreeRequest, RequestBody, ResponseBody,
-    Revision as ApiRevision, SnapshotReason, SnapshotRequest, WorkbenchGetRequest,
-    WorkbenchPutRequest, WorkbenchPutResponse, WorkspaceId as ApiWorkspaceId,
-    WorkspaceRelativePath, WorkspaceViewSubscribeRequest, WorkspaceViewUpdateRequest,
+    DocumentOpenRequest, FileTreeEntry, FileTreeRequest, RequestBody, ResponseBody,
+    WorkspaceId as ApiWorkspaceId, WorkspaceRelativePath,
 };
 
-use crate::web_switch::Command;
-
-use super::{MAX_PRELOAD_BYTES, ROOT, api_workspace};
+use super::{MAX_PRELOAD_BYTES, ROOT};
 use crate::web_replica::{
-    DocumentState, PreloadPlan, Replica, diff_chars, document_from_snapshot, local_id, owner_of,
-    preload_plan, versioned_workbench,
+    DocumentState, PreloadPlan, Replica, document_from_snapshot, local_id, owner_of, preload_plan,
 };
 use crate::web_tree::{MAX_TREE_ENTRIES, TreeFetch, TreeLister, collect_tree};
 

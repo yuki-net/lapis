@@ -13,7 +13,7 @@ use super::super::transport::request;
 use crate::web_replica::{Replica, versioned_workbench};
 
 /// 確定済みrevisionを基準にWorkbenchを書き込み、応答で競合状態を更新する。
-async fn write_workbench(
+pub(super) async fn write_workbench(
     connection: &BrowserConnection,
     replica: &Rc<RefCell<Replica>>,
     plan: WorkbenchWritePlan,
@@ -53,7 +53,7 @@ async fn write_workbench(
     Ok(())
 }
 
-async fn refresh_document(
+pub(super) async fn refresh_document(
     connection: &BrowserConnection,
     replica: &Rc<RefCell<Replica>>,
     local: &DocumentId,

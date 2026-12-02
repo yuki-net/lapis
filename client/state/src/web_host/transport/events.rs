@@ -1,25 +1,23 @@
-use std::{cell::Cell, rc::Rc, sync::Arc};
+use std::{cell::RefCell, rc::Rc};
 
+use client_core::browser::BrowserConnection;
 use futures_channel::mpsc;
 use futures_util::StreamExt;
 
 use types::editor_core::SessionId;
-use types::workbench::WorkbenchUpdate;
 use wire::{
     EventBody, EventEnvelope, RequestBody, ResponseBody, SnapshotReason, SnapshotRequest,
     WorkbenchGetRequest, WorkspaceViewSubscribeRequest,
 };
 
 use super::super::{SESSION_VIEW, disconnect_extensions};
-use super::super::{
-    api_workspace,
-    transport::{ROOT, request},
-};
+use super::super::{api_workspace, transport::request};
+use super::command::handle;
 use super::workbench::refresh_document;
 use crate::web_replica::{Replica, owner_of, versioned_workbench};
 use crate::web_switch::Command;
 
-pub(super) async fn pump(
+pub(crate) async fn pump(
     connection: Rc<BrowserConnection>,
     mut commands: mpsc::UnboundedReceiver<Command>,
     replica: Rc<RefCell<Replica>>,
@@ -50,7 +48,7 @@ pub(super) fn notify_workbench(changes: &RefCell<Vec<mpsc::UnboundedSender<()>>>
         .retain(|change| change.unbounded_send(()).is_ok());
 }
 
-pub(super) async fn event_pump(
+pub(crate) async fn event_pump(
     connection: Rc<BrowserConnection>,
     mut events: mpsc::Receiver<EventEnvelope>,
     replica: Rc<RefCell<Replica>>,
