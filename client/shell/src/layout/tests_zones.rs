@@ -139,6 +139,8 @@ fn split_needs_another_tab_and_a_side_zone_with_a_free_slot() {
         assert_eq!(layout.zone_for_panel(&new_panel), Some(position));
         assert!(layout.panel(&first).unwrap().contains(&second));
         assert!(!layout.can_split_tab(&first, &first_tab));
+        // 追加先は成長端だけなので、成長端でないPanelのTabは分割できない。
+        assert!(!layout.can_split_tab(&first, &second));
         assert!(layout.valid());
     }
 

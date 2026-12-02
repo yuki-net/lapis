@@ -34,14 +34,17 @@ impl DockLayout {
     }
 
     /// ZoneへPanelを追加できる端。Mainには追加端が無い。
-    pub fn split_edge(&self, position: ZonePosition) -> Option<PanelEdge> {
+    pub(crate) fn split_edge(&self, position: ZonePosition) -> Option<PanelEdge> {
         crate::panel_layout::insertion_edges(position)
             .first()
             .copied()
     }
 
-    /// Tabを分割で別Panelへ移せるか。移動元にTabが残らない場合は空Panelになるため拒否する。
-    pub fn can_split_tab(&self, panel: &PanelId, tab: &PanelTab) -> bool {
+    /// Tabを分割で別Panelへ移せるか。
+    ///
+    /// 追加できるのはZoneの成長端だけなので、成長端のPanelにあるTabだけを許可する。
+    /// 移動元にTabが残らない場合も空Panelになるため拒否する。
+    pub(crate) fn can_split_tab(&self, panel: &PanelId, tab: &PanelTab) -> bool {
         let Some(position) = self.zone_for_panel(panel) else {
             return false;
         };
@@ -51,6 +54,7 @@ impl DockLayout {
         self.can_add_panel(position)
             && self.zone_open(position)
             && self.split_edge(position).is_some()
+            && panel == &target
             && self.panel(&target).is_some_and(|target| target.open)
             && self.zone(position).closing_since(&target).is_none()
             && self.panel(panel).is_some_and(|source| {
