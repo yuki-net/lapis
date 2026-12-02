@@ -378,6 +378,37 @@ impl Shell {
         .detach();
     }
 
+    /// タブ右クリックの「分割」を、Zoneの成長端へTabを移す既存の配置操作へ接続する。
+    /// 移動元にTabが残る場合だけ成立し、空Panelは作らない。
+    pub(in crate::main) fn split_tab_in_panel(
+        &mut self,
+        panel: PanelId,
+        tab: PanelTab,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.shell.layout.can_split_tab(&panel, &tab) {
+            return;
+        }
+        let Some(position) = self.shell.layout.zone_for_panel(&panel) else {
+            return;
+        };
+        let Some(target) = self.shell.layout.growth_panel(position) else {
+            return;
+        };
+        let Some(edge) = self.shell.layout.split_edge(position) else {
+            return;
+        };
+        self.drop_panel_tab(
+            panel,
+            tab,
+            PanelDrop::Edge {
+                panel: target,
+                edge,
+            },
+            cx,
+        );
+    }
+
     pub fn drop_panel_tab(
         &mut self,
         source: PanelId,

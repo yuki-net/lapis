@@ -6,6 +6,8 @@ enum TabAction {
     Close,
     CloseOthers,
     CloseAll,
+    SplitHorizontal,
+    SplitVertical,
     Pin,
 }
 
@@ -16,6 +18,15 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let pinned = self.shell.layout.tab_is_pinned(&tab);
+        // 分割の追加位置はZoneの成長端に固定されているため、絶対方向ではなく軸で示す。
+        let split_edge = self
+            .shell
+            .layout
+            .zone_for_panel(&panel_id)
+            .and_then(|position| self.shell.layout.split_edge(position));
+        let can_split = self.shell.layout.can_split_tab(&panel_id, &tab);
+        let split_horizontal = can_split && split_edge != Some(PanelEdge::Top);
+        let split_vertical = can_split && split_edge == Some(PanelEdge::Top);
         let items = [
             ("tab.context.close", Some(TabAction::Close), !pinned, false),
             (
@@ -30,8 +41,18 @@ impl Shell {
                 true,
                 false,
             ),
-            ("tab.context.split-right", None, false, true),
-            ("tab.context.split-down", None, false, false),
+            (
+                "tab.context.split-horizontal",
+                Some(TabAction::SplitHorizontal),
+                split_horizontal,
+                true,
+            ),
+            (
+                "tab.context.split-vertical",
+                Some(TabAction::SplitVertical),
+                split_vertical,
+                false,
+            ),
             (
                 if pinned {
                     "tab.context.unpin"
@@ -72,6 +93,9 @@ impl Shell {
                                     TabAction::Pin => {
                                         this.shell.layout.set_tab_pinned(&tab, !pinned);
                                     }
+                                    TabAction::SplitHorizontal | TabAction::SplitVertical => {
+                                        this.split_tab_in_panel(panel_id.clone(), tab.clone(), cx);
+                                    }
                                     _ => {
                                         let tabs = this
                                             .shell
@@ -92,7 +116,9 @@ impl Shell {
                                                                     *candidate != &tab
                                                                 }
                                                                 TabAction::CloseAll => true,
-                                                                TabAction::Pin => false,
+                                                                TabAction::SplitHorizontal
+                                                                | TabAction::SplitVertical
+                                                                | TabAction::Pin => false,
                                                             }
                                                     })
                                                     .cloned()
@@ -123,110 +149,4 @@ impl Shell {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use gpui::{AppContext, Modifiers, TestAppContext, VisualTestContext};
-
-    struct Empty;
-    impl Render for Empty {
-        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            div()
-        }
-    }
-    fn draw(cx: &mut VisualTestContext) {
-        cx.update(|window, cx| {
-            window.refresh();
-            window.draw(cx).clear();
-        });
-    }
-
-    #[gpui::test]
-    fn right_click_pin_protects_tab_from_close_all(cx: &mut TestAppContext) {
-        let (shell, visual) = cx.add_window_view(|_, cx| {
-            theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx);
-            let editor = cx.new(|_| Empty);
-            Shell::new(
-                editor.into(),
-                HashMap::new(),
-                crate::test_support::registry(),
-                cx,
-            )
-        });
-        let pinned = PanelTab::tool(id::VIEW_FILES);
-        let other = PanelTab::tool("test.other");
-        let hidden = PanelTab::tool("test.hidden");
-        let panel = shell.update(visual, |shell, _| {
-            let panel = shell
-                .shell
-                .layout
-                .open_tab(ZonePosition::Left, other.clone())
-                .unwrap();
-            shell
-                .shell
-                .layout
-                .open_tab(ZonePosition::Left, hidden.clone())
-                .unwrap();
-            shell.shell.hidden_views.insert(hidden.instance_id());
-            panel
-        });
-        assert_eq!(panel.as_str(), "panel-2");
-        let closed = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
-        let observed = closed.clone();
-        let _subscription = visual.update(|_, cx| {
-            cx.subscribe(&shell, move |_, event, _| {
-                if let UiCommand::CloseTabs(tabs) = event {
-                    *observed.borrow_mut() = tabs.clone();
-                }
-            })
-        });
-        draw(visual);
-        let tab = visual.debug_bounds("panel-tab-panel-2-0").unwrap();
-        visual.simulate_mouse_down(tab.center(), MouseButton::Right, Modifiers::none());
-        visual.simulate_mouse_up(tab.center(), MouseButton::Right, Modifiers::none());
-        draw(visual);
-        let pin = visual.debug_bounds("tab.context.pin").unwrap();
-        visual.simulate_click(pin.center(), Modifiers::none());
-        shell.read_with(visual, |shell, _| {
-            assert!(shell.shell.layout.tab_is_pinned(&pinned))
-        });
-        visual.update(|window, cx| {
-            shell.update(cx, |shell, cx| {
-                shell.close_tab_in_panel(
-                    panel.clone(),
-                    ZonePosition::Left,
-                    pinned.clone(),
-                    window,
-                    cx,
-                )
-            })
-        });
-        shell.read_with(visual, |shell, _| {
-            assert!(shell.shell.layout.tab_is_pinned(&pinned))
-        });
-        draw(visual);
-        let tab = visual.debug_bounds("panel-tab-panel-2-0").unwrap();
-        visual.simulate_mouse_down(tab.center(), MouseButton::Right, Modifiers::none());
-        visual.simulate_mouse_up(tab.center(), MouseButton::Right, Modifiers::none());
-        draw(visual);
-        let close_all = visual.debug_bounds("tab.context.close-all").unwrap();
-        visual.simulate_click(close_all.center(), Modifiers::none());
-        assert_eq!(*closed.borrow(), vec![other]);
-        draw(visual);
-        let tab = visual.debug_bounds("panel-tab-panel-2-0").unwrap();
-        visual.simulate_mouse_down(tab.center(), MouseButton::Right, Modifiers::none());
-        visual.simulate_mouse_up(tab.center(), MouseButton::Right, Modifiers::none());
-        draw(visual);
-        let unpin = visual.debug_bounds("tab.context.unpin").unwrap();
-        visual.simulate_click(unpin.center(), Modifiers::none());
-        shell.read_with(visual, |shell, _| {
-            assert!(!shell.shell.layout.tab_is_pinned(&pinned))
-        });
-        shell.update(visual, |shell, cx| {
-            shell.set_tab_mutations_blocked(true, cx)
-        });
-        draw(visual);
-        let tab = visual.debug_bounds("panel-tab-panel-2-0").unwrap();
-        visual.simulate_mouse_down(tab.center(), MouseButton::Right, Modifiers::none());
-        shell.read_with(visual, |shell, _| assert!(shell.tab_context.is_none()));
-    }
-}
+mod tests;
