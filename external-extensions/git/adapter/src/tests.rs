@@ -3,6 +3,7 @@ use std::{fs, path::Path, process::Command};
 use git::{ChangeKind, GitBackend, GitErrorKind, WorktreeState};
 
 use super::*;
+use crate::support::git_command;
 
 #[test]
 fn git_command_clears_repository_location_environment() {

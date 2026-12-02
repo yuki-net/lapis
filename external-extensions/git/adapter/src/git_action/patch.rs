@@ -2,8 +2,8 @@ use std::{io::Write, path::Path, process::Command, time::Duration};
 
 use git::GitError;
 
-use super::process::git_output;
 use super::validate::invalid;
+use crate::support::git_output;
 
 pub(super) fn selected_hunk(patch: &str, index: usize) -> Result<String, GitError> {
     let lines = patch.split_inclusive('\n').collect::<Vec<_>>();

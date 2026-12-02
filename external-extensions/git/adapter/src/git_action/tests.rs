@@ -4,8 +4,7 @@ use std::{
 };
 
 use super::validate::{GIT_OUTPUT_LIMIT, limit_git_output};
-
-use super::*;
+use crate::support::git_output;
 
 #[test]
 fn mutation_output_is_truncated_and_read_output_is_rejected() {

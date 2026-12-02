@@ -6,6 +6,7 @@ use super::widgets::{badge, shrinking_badge};
 use crate::state::GitFeature;
 
 impl GitFeature {
+    /// 現在どの作業対象の、どのBranch・CommitにいるかをBadgeで示す。
     pub(super) fn render_status_bar(&self, cx: &App) -> impl IntoElement {
         let colors = theme::colors(cx);
         let context = if self.context_label.trim().is_empty() {

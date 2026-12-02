@@ -6,8 +6,6 @@ mod git_action;
 mod git_watch;
 mod support;
 
-use support::*;
-
 #[cfg(test)]
 mod tests;
 

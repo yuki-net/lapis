@@ -22,11 +22,11 @@ impl LocalGitWatch {
         let root = repository
             .canonicalize()
             .map_err(|error| GitError::new(GitErrorKind::Io, error.to_string()))?;
-        let git_dir = super::git_text(&root, &["rev-parse", "--absolute-git-dir"])?;
+        let git_dir = crate::support::git_text(&root, &["rev-parse", "--absolute-git-dir"])?;
         let git_dir = Path::new(git_dir.trim())
             .canonicalize()
             .map_err(|error| GitError::new(GitErrorKind::Io, error.to_string()))?;
-        let common_dir = super::git_common_directory(&root)?;
+        let common_dir = crate::support::git_common_directory(&root)?;
         let changed = Arc::new(AtomicBool::new(false));
         let failed = Arc::new(AtomicBool::new(false));
         let changed_event = changed.clone();

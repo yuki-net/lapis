@@ -10,7 +10,10 @@ use git::{
     TaskWorktree, WorktreeState,
 };
 
-use crate::support::*;
+use crate::support::{
+    git_bytes, git_bytes_allow_exit_code, git_common_directory, git_repository_gate, git_text,
+    stable_path_hash,
+};
 use crate::{atomic, git_watch};
 
 #[derive(Clone)]

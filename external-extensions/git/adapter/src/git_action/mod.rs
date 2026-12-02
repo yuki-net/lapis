@@ -5,14 +5,13 @@ use git::{
     GitErrorKind,
 };
 
-use super::*;
+use crate::backend::LocalGitBackend;
+use crate::support::git_text;
 
 mod patch;
-mod process;
 mod validate;
 
 use patch::*;
-pub(super) use process::git_output;
 use validate::*;
 
 impl LocalGitBackend {
