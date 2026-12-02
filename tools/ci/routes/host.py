@@ -39,7 +39,7 @@ ROUTE = Route(
             ["cargo", "build", "--locked", "-p", "host", "--bins"],
             timeout_minutes=25,
             paths=(
-                "host/", "protocol/", "extensions/", "apps/",
+                "host/", "protocol/", "external-extensions/", "apps/",
                 # 依存・feature の変更はどのクレートのビルドにも効くため絞らない。
                 "Cargo.toml", "Cargo.lock", ".cargo/",
             ),

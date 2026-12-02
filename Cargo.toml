@@ -17,17 +17,17 @@ members = [
     "protocol/types/*",
     "protocol/wire/*",
     "protocol/extension-api/native",
-    # Dependabot は `members` の glob を末尾1階層しか展開できない。`extensions/*/*` の
+    # Dependabot は `members` の glob を末尾1階層しか展開できない。`external-extensions/*/*` の
     # ように階層の途中に `*` を置くとメンバーが解決されず、Dependabot が生成する
     # Cargo.lock から workspace メンバーが脱落する（`--locked` が失敗する）。
     # 拡張グループごとに列挙し、新しいグループを追加したときはここに足す。
     # バンドル拡張 Terminal の api crate は #462 で `protocol/types/terminal-session-api` へ
     # 移したため、ここには載らない（`protocol/types/*` の glob でメンバーになる）。
-    "extensions/git/adapter",
-    "extensions/git/contract",
-    "extensions/git/native",
-    "extensions/git/state",
-    "extensions/git/ui",
+    "external-extensions/git/adapter",
+    "external-extensions/git/contract",
+    "external-extensions/git/native",
+    "external-extensions/git/state",
+    "external-extensions/git/ui",
 ]
 # workbench/terminal/ は crate を持たず subcrate を明示メンバーにするため、
 # glob 展開からは外す。

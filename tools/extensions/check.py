@@ -6,16 +6,30 @@ import json
 from pathlib import Path
 import tempfile
 
-from tools.extensions.package import package
+from tools.extensions.package import package, validate_manifest
 
 # repository 内で同梱拡張の宣言を探す source 根。バンドル拡張（Host と一緒に配布される
 # 拡張）の宣言は Host 側の `host/bundled/<name>/` に置き（#462）、切り離し可能な拡張は
-# 従来どおり `extensions/<name>/` に置く。
-BUNDLED_SOURCES = ("extensions", "host/bundled")
+# `external-extensions/<name>/` に置く。
+BUNDLED_SOURCES = ("external-extensions", "host/bundled")
+
+# stage.py と同じ 3 通り。実行コードを持つ拡張は image のビルド前なので、
+# ここでは manifest だけを検証し、package 化は stage に任せる。
+MANIFESTS = ("extension.json", "component/extension.json", "native/extension.json")
 
 
 def bundled_roots(repository: Path) -> list[Path]:
     return [repository / name for name in BUNDLED_SOURCES]
+
+
+def manifest_of(directory: Path) -> Path | None:
+    present = [directory / name for name in MANIFESTS if (directory / name).exists()]
+    for manifest in present:
+        if manifest.is_symlink() or manifest.parent.is_symlink():
+            raise ValueError(f"拡張の定義に symlink は使えません: {manifest}")
+    if len(present) > 1:
+        raise ValueError(f"拡張の定義が複数あります: {directory}")
+    return present[0] if present else None
 
 
 def check(*roots: Path) -> list[str]:
@@ -29,23 +43,23 @@ def check(*roots: Path) -> list[str]:
             for directory in sorted(root.iterdir()):
                 if directory.is_symlink():
                     raise ValueError(f"拡張ディレクトリに symlink は使えません: {directory}")
-                manifest = directory / "extension.json"
                 if not directory.is_dir():
                     continue
-                if manifest.is_symlink():
-                    raise ValueError(f"拡張の定義に symlink は使えません: {manifest}")
-                if not manifest.exists():
+                manifest = manifest_of(directory)
+                if manifest is None:
                     continue
                 if manifest.stat().st_size > 1024 * 1024:
                     raise ValueError(f"拡張の定義が不正または大きすぎます: {manifest}")
                 data = json.loads(manifest.read_text(encoding="utf-8"))
-                identifier = data.get("id") if isinstance(data, dict) else None
-                if not isinstance(identifier, str) or not identifier:
+                validate_manifest(data)
+                identifier = data["id"]
+                if not identifier:
                     raise ValueError(f"拡張 ID がありません: {manifest}")
                 if identifier in ids:
                     raise ValueError(f"拡張 ID が重複しています: {identifier}")
                 ids.add(identifier)
-                package(directory, output / f"{len(discovered)}.lapis", seed=None, key_id=None)
+                if manifest.parent == directory:
+                    package(directory, output / f"{len(discovered)}.lapis", seed=None, key_id=None)
                 discovered.append(identifier)
     return discovered
 

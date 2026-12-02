@@ -45,7 +45,7 @@ Terminal の PTY とセッションサービスは `adapters/local-terminal/` �
 
 `.lapis` package の読み込みは標準入力の `ext-install <file.lapis> [--disabled]` で行います。manifest の署名・SHA-256・`requires` の契約と版を検証し、合わなければ読み込まずに「非互換」として目録へ宣言します。署名が一致しない package は目録にも載せません。`ext-enable <id>` / `ext-disable <id>` は目録の状態を変えるだけで、反映は Host の再起動です。`ext-remove <id>` は導入済み package を取り除き、拡張データは残します。宣言は `host.extensions.list` に現れます。形式と配置は [拡張の入口](extensions-entry/README.md) を参照してください。拡張ホストの実行ファイルは通常は現在の実行ファイルと同じディレクトリの `lapis-extension-host.exe` ですが、開発モード（`--development-extensions`）では環境変数 `LAPIS_DEV_EXTENSION_HOST` で絶対 path を指定できます（cargo test の実行ファイルは別ディレクトリに置かれるため）。本番モードではこの環境変数を見ません。
 
-Git は Host の組み込みではなく、切り離し可能な拡張です（#446 / #491）。`extensions/git/native/` の package（id `lapis.git`、native 拡張）を導入・有効化すると、Git UI の client 実装は `host.extensions.dispatch` 経由でその拡張プロセスへ `git.v1.*` 操作を送り、状態は拡張の `extension.event` から受け取ります。Host は Git の型・状態・操作を持ちません。`workspace.git.read` / `workspace.git.write` の能力承認がないと git.v1.* 操作は拒否されます（既定は未承認）。
+Git は Host の組み込みではなく、切り離し可能な拡張です（#446 / #491）。`external-extensions/git/native/` の package（id `lapis.git`、native 拡張）を導入・有効化すると、Git UI の client 実装は `host.extensions.dispatch` 経由でその拡張プロセスへ `git.v1.*` 操作を送り、状態は拡張の `extension.event` から受け取ります。Host は Git の型・状態・操作を持ちません。`workspace.git.read` / `workspace.git.write` の能力承認がないと git.v1.* 操作は拒否されます（既定は未承認）。
 
 Host は自分が spawn したプロセスとその子孫だけを Resource Manager 用に計測します。Terminal は起動時の PID を root として登録し、子孫は PID の親子関係から解決します。（Task Run worker の登録は #443 part 2 で削除済み）計測は1秒間隔・60サンプル保持、終了した root は60秒後に一覧から削除します。終了操作は root とその子孫だけを対象とし、Host 自身は終了できません。Desktop 側の Resource Manager は Host のレジストリと Desktop 自身のローカル計測を別の所有元として表示します。
 

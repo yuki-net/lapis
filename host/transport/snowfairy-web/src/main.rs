@@ -35,11 +35,13 @@ mod oidc;
 const DEFAULT_LISTEN: &str = "127.0.0.1:4747";
 const DEFAULT_DIST: &str = "apps/web/dist";
 /// Wasm UI の依存が収まるディレクトリ。ここにある `.rs` を監視する。
-const WATCHED_DIRECTORIES: [&str; 6] = [
+const WATCHED_DIRECTORIES: [&str; 8] = [
     "workbench/ui",
     "workbench/state",
     "protocol",
-    "extensions",
+    "external-extensions/git/contract",
+    "external-extensions/git/ui",
+    "external-extensions/git/state",
     "apps/web/src",
     "apps/web/wasm/src",
 ];
@@ -423,6 +425,15 @@ mod tests {
     #[test]
     fn generated_artifacts_do_not_trigger_rebuilds() {
         assert!(is_relevant(Path::new("workbench/ui/src/lib.rs")));
+        assert!(is_relevant(Path::new(
+            "external-extensions/git/contract/src/lib.rs"
+        )));
+        assert!(is_relevant(Path::new(
+            "external-extensions/git/ui/src/lib.rs"
+        )));
+        assert!(is_relevant(Path::new(
+            "external-extensions/git/state/src/lib.rs"
+        )));
         assert!(is_relevant(Path::new("apps/web/wasm/src/lib.rs")));
         assert!(!is_relevant(Path::new(
             "apps/web/src/generated/wasm/snowfairy_ui.js"

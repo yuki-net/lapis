@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # 行数上限の検査で走査しないディレクトリ（生成物・外部コード）。
 FILE_LENGTH_SKIP = {"target", "vendor", "node_modules", ".git"}
-# extensions/<機能>/<役割>/ の役割ディレクトリとその層。
+# external-extensions/<機能>/<役割>/ の役割ディレクトリとその層。
 # 未登録のサブディレクトリは layer() がエラーにする（暗黙に models へ倒さない）。
 EXTENSION_ROLES = {
     "contract": "extension_contract", "renderer": "models", "portable-renderer": "models",
@@ -46,7 +46,7 @@ def strip_rust_comments(text):
 
 
 def is_feature_path(path, root=ROOT):
-    """Feature 実装の path か。extensions/<name>/ui/ と workbench/terminal/ui/ も Feature として扱う。"""
+    """Feature 実装の path か。external-extensions/<name>/ui/ と workbench/terminal/ui/ も Feature として扱う。"""
     if "/features/" in path.as_posix():
         return True
     try:
@@ -54,7 +54,7 @@ def is_feature_path(path, root=ROOT):
     except ValueError:
         return False
     parts = relative.split("/")
-    if len(parts) >= 3 and parts[0] == "extensions" and parts[2] == "ui":
+    if len(parts) >= 3 and parts[0] == "external-extensions" and parts[2] == "ui":
         return True
     # バンドル拡張 Terminal の client 側 ui は workbench/terminal/ui/ へ移した（#461）。
     return len(parts) >= 4 and parts[:3] == ["workbench", "terminal", "ui"]
@@ -64,7 +64,7 @@ def check_desktop_layout(root=ROOT):
     errors = []
     client_root = root / "clients"
     # Desktop の entry は apps/ 側にもあるため、Layout の旧識別子は両方から検査する。
-    sources = [client_root, root / "apps", root / "workbench", root / "tools", root / "extensions"]
+    sources = [client_root, root / "apps", root / "workbench", root / "tools", root / "external-extensions"]
     for path in (path for source in sources if source.exists() for path in source.rglob("*.rs")):
         text = path.read_text(encoding="utf-8")
         identifiers = set(rust_identifiers(text))
@@ -139,7 +139,7 @@ def layer(manifest, root):
     # Host 状態サービスは runtime、OS に触れる実装は infrastructure として扱い、
     # 拡張の中にあっても層の意味を変えない。
     parts = relative.split("/")
-    if parts[0] == "extensions":
+    if parts[0] == "external-extensions":
         if len(parts) >= 3 and parts[2] in EXTENSION_ROLES:
             return EXTENSION_ROLES[parts[2]]
         raise ValueError(f"未登録の拡張サブディレクトリ: {relative}（EXTENSION_ROLES に登録するか crate を置かない）")
@@ -189,7 +189,7 @@ PUBLIC_TYPE = re.compile(r"^[ \t]*pub[ \t]+(?:struct|enum|trait)[ \t]+([A-Za-z_]
 def crate_name_of(path, root):
     """crate の同一性は package 名で判定する。
 
-    `extensions/*/contract` のようにディレクトリ名が重複するため、ディレクトリ名では
+    `external-extensions/*/contract` のようにディレクトリ名が重複するため、ディレクトリ名では
     別 crate の型を同じ crate のものとして扱ってしまう。
     """
     directory = path.parent
@@ -205,7 +205,7 @@ def crate_name_of(path, root):
 
 def check_duplicate_type_names(root=ROOT):
     """crate をまたいだ同名の公開型を検出する。"""
-    source = root / "apps", root / "clients", root / "host", root / "protocol", root / "extensions", root / "workbench", root / "tools"
+    source = root / "apps", root / "clients", root / "host", root / "protocol", root / "external-extensions", root / "workbench", root / "tools"
     found = {}
     for base in source:
         if not base.exists():
@@ -347,7 +347,7 @@ def check_direct_path_modules(root=ROOT):
     """
     errors = []
     for base in (root / "apps", root / "clients", root / "host", root / "protocol",
-                 root / "extensions", root / "workbench", root / "tools"):
+                 root / "external-extensions", root / "workbench", root / "tools"):
         if not base.exists():
             continue
         for path in base.rglob("*.rs"):

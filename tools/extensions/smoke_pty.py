@@ -64,7 +64,7 @@ def exchange(denied: bool) -> None:
 
 def main() -> None:
     subprocess.run(["cargo", "build", "--locked", "-p", "extension-runtime", "--bin", "lapis-extension-host"], cwd=ROOT, check=True)
-    base = ["cargo", "build", "--locked", "--manifest-path", "examples/pty-extension/Cargo.toml", "--target", "wasm32-wasip2", "--target-dir", str(TARGET)]
+    base = ["cargo", "build", "--locked", "--manifest-path", "external-extensions/examples/pty-extension/Cargo.toml", "--target", "wasm32-wasip2", "--target-dir", str(TARGET)]
     subprocess.run(base, cwd=ROOT, check=True)
     exchange(False)
     subprocess.run(["cargo", "run", "--locked", "-p", "extension-runtime", "--example", "pty_ipc", "--", str(WORKER), str(COMPONENT), "allowed"], cwd=ROOT, check=True)

@@ -23,7 +23,7 @@ desktop-client = { path = "../state" }
 document = { path = "../../protocol/types/document" }
 editor-core = { path = "../../protocol/types/editor-core" }
 extension-ui-contract = { path = "../../protocol/types/extension-ui" }
-git-ui = { path = "../../extensions/git/ui" }
+git-ui = { path = "../../external-extensions/git/ui" }
 language = { path = "../../protocol/types/language" }
 localization = { path = "../../protocol/types/localization" }
 process = { path = "../../protocol/types/process" }

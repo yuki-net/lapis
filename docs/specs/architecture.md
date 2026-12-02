@@ -19,7 +19,7 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 | `protocol/types/extension-ui/` | 拡張が公開する UI 宣言の語彙（配置・表示名・アイコン・表示条件、`UiContribution` / `FeatureDescriptor`） | GPUI の View・Entity 生成、表示状態の解決、Feature の実装 |
 | `protocol/wire/client-api/` | request/response/event、revision、認可可能な操作契約 | OS 実装、Client の画面構成 |
 | `protocol/wire/dto/` | Transport 固有の wire DTO | domain の規則、Client の画面構成 |
-| `extensions/git/` | Git 拡張の `contract/` は Git の値・操作・状態 DTO と `GitConnection` port の正本（crate `git-contract`）、`adapter/` は git CLI 実装（`local-git`）、`native/` は native 拡張プロセスの実行コードと package 宣言（id `lapis.git`）、`ui/` は crate `git-ui`（`desktop-ui` は内部で `features::git` として参照する）、`state/` は crate `git-state`（拡張ディスパッチの client adapter と `GitSession` を持つ） | 拡張の実装判断、Client の画面構成 |
+| `external-extensions/git/` | Git 拡張の `contract/` は Git の値・操作・状態 DTO と `GitConnection` port の正本（crate `git-contract`）、`adapter/` は git CLI 実装（`local-git`）、`native/` は native 拡張プロセスの実行コードと package 宣言（id `lapis.git`）、`ui/` は crate `git-ui`（`desktop-ui` は内部で `features::git` として参照する）、`state/` は crate `git-state`（拡張ディスパッチの client adapter と `GitSession` を持つ） | 拡張の実装判断、Client の画面構成 |
 | `protocol/types/terminal/` | Terminal の値・wire DTO（状態・delta・入力・snapshot）と `TerminalBackend` port の正本 | PTY 実装、Client の Window・Panel・Tab の正規状態 |
 | `protocol/types/terminal-renderer/` | Host と Client が共有する画面モデル（crate `terminal-renderer`）。PTY bytes を画面へ反映するネイティブエンジンと、wasm でもビルドできる portable エンジンを cfg で分ける。PTY・セッションは所有しない | PTY 実装、Host のセッション判断、Client の画面構成 |
 | `protocol/types/terminal-session-api/` | Terminal 拡張が公開するセッション操作の v1 DTO（`terminal.v1.*` の操作名と要求・応答。#462 で `extensions/terminal/api` から移動） | Host 内部型、PTY 実装、Client の画面モデル |
@@ -33,7 +33,7 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 | `host/adapters/extension-runtime/` | 別バイナリ `lapis-extension-host` と wasm / native 拡張の実行 | Host の正規状態、画面の判断 |
 
 > Task 機能は #443 part 2 で Host 側（domain / runner / 永続化 adapter / wire 操作・capability）から、#444 で Client 側（Task UI・TaskSession・`protocol/types/task`）からも削除済みで、再設計待ちです。
-| `extensions/git/adapter/` | Git 拡張の Host 実装（CLI 操作・監視） | 画面の判断、Workspace の正規状態 |
+| `external-extensions/git/adapter/` | Git 拡張の Host 実装（CLI 操作・監視） | 画面の判断、Workspace の正規状態 |
 | `host/extensions-entry/` | 拡張の入口（導入済み拡張の目録・状態、`.lapis` package の読み込み・互換照合・署名検証、package と拡張データの置き場所） | Wasm ランタイム上での実行、画面の判断 |
 | `host/transport/` | 認証・wire・接続と共通 Runtime への配送 | 独立した Workspace/Document 正本 |
 | `host/app/` | Runtime と具体実装の組み立て、開始・終了 | UI |
@@ -43,10 +43,17 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 - バンドル拡張（現時点では Terminal）は Host と一緒にコンパイルされ、Host 内部に配置される。物理ディレクトリ `extensions/terminal/` は #462 で廃止済み。最終的な配置は #492 で確定した: 契約は `protocol/types/terminal`（#459）、共有する画面モデルは `protocol/types/terminal-renderer`、Host 実装は `host/adapters/local-terminal/`（crate `local-terminal`、#460/#492、ディレクトリ名は #494 で統一）、Client 実装は `workbench/terminal/{state,ui}`（#461）、同梱 package 宣言は `host/bundled/terminal/` とセッション操作 DTO は `protocol/types/terminal-session-api/`（#462）。Shell は Terminal の内部型を参照せず、保存する Resource は `extension-ui-contract::PersistedResource` として所有機能が種別と payload を決める。
 - バンドル拡張は拡張ストア（目録）に表示されるが、取り外し（uninstall）はできない。更新は同梱 package の規則（`InstallPolicy::BundledUpgrade` による版の更新のみ）に限る。
 - バンドル拡張の UI 宣言（`extension.json` / `views.json` / `contributions.json`）は `host/bundled/<name>/` に置き、他の拡張と同じ拡張スキーマ・同じ登録経路で扱う。スキーマは変えない。
-- 対して Git のような切り離し可能な拡張は Host 非依存であり、Host はその拡張なしでも成立する（#446）。同梱（bundled）にはせず、`extensions/git/native/` の package（id `lapis.git`）として導入する。
+- 対して Git のような切り離し可能な拡張は Host 非依存であり、Host はその拡張なしでも成立する（#446）。同梱（bundled）にはせず、`external-extensions/git/native/` の package（id `lapis.git`）として導入する。
 - #446 part 1 の暫定だった `host/adapters/git-host/`（crate `local-git-host`）と `host::git_port` の glue は part 2 で削除済み。さらに #491 で Host の橋渡し層と Host 側の Git 状態を削除した。Host は Git の型・状態・実行を持たず、Git UI の client 実装が `host.extensions.dispatch` と `extension.event` だけを使って Git 拡張（id `lapis.git`）と通信する（`docs/specs/remote.md` 参照）。`protocol/wire/client-api` に `git.*` の操作・DTO・event は無い。Host が知るのは、dispatch の capability 対応と、互換の `host.worktree_path` が使う worktree 応答の形だけである。
-- #446 part 3 で git 拡張は native 拡張として package 化された（`extensions/git/native/`。git は fs / process を要するため wasm ではなく native とし、platform ごとの image をビルドする）。#491 で `workspace.git.read` / `workspace.git.write` は拡張 package の能力承認と Session の capability の両方で確認し、`host` の `dispatch_extension` が `git.v1.*` 操作ごとに承認を確認する。`git.v1.action` は payload の action が read-only かで read / write を分ける。実 git を使う統合テストは extensions route に置き、Host / Desktop の CI では実 git を実行しない。
+- #446 part 3 で git 拡張は native 拡張として package 化された（`external-extensions/git/native/`。git は fs / process を要するため wasm ではなく native とし、platform ごとの image をビルドする）。#491 で `workspace.git.read` / `workspace.git.write` は拡張 package の能力承認と Session の capability の両方で確認し、`host` の `dispatch_extension` が `git.v1.*` 操作ごとに承認を確認する。`git.v1.action` は payload の action が read-only かで read / write を分ける。実 git を使う統合テストは extensions route に置き、Host / Desktop の CI では実 git を実行しない。
 - 理由: リモート接続において Terminal のセッション・PTY の寿命は Host の責務であるため、Terminal はコア機能として Host 内部に残す（#456）。
+
+### 外部拡張の境界（#500）
+
+- `external-extensions/` は本体と分離した外部拡張の実装とサンプルだけを置く。本体は拡張の内部実装を所有せず、Host / protocol はこの領域へ依存しない。Desktop / Web の Composition Root は、導入する拡張の Client 実装（Git の `ui/` / `state/`）を組み立てる場合がある。
+- 拡張ホストと拡張が共有する公開契約は `external-extensions/` に置かず、`protocol/extension-api/`（WIT / native ABI v1）と `protocol/types/extension-ui/`（UI 宣言）に置く。Host / Client の本体が契約を参照するため、契約を外部拡張領域へ移すと依存方向が逆転する。契約は 1 箇所を正本とし、サンプルの `wit/deps/` は test で一致を確認する。
+- サンプルは外部拡張の一部として `external-extensions/examples/` に置く。外部拡張に関係するものを 1 箇所にまとめ、トップレベルに別の `examples/` を作らない。
+- `host/bundled/` の bundled 拡張は Host と一緒にコンパイルされるため本体側に残す。切り離し可能な拡張（`external-extensions/`）とは導入経路が異なる。
 
 ## 配置の判断
 
@@ -60,11 +67,11 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 
 - ID は `protocol/types/editor-core` に集約する（`ProjectId` / `WorkspaceId` / `ConversationId` / `DocumentId` / `TaskId` / `ExecutionId`）。複数機能が同じ ID を参照するため、機能別 crate へ分散させない。（`TaskId` / `ExecutionId` は現状 Git Worktree の ID として残る。Task 機能は #443/#444 で削除済み）
 - アプリの表示名・実行ファイル名・package 名・保存先・クライアント名は `protocol/types/app-identity` を正本とする。Desktop と Host は別アプリとして別の定数を持つ。拡張コントラクト ID・環境変数名・テーマ ID・プロトコル識別子は固定の内部識別子であり、アプリ名変更に追従させない（[アプリの同一性と名称定義](app-identity.md)）。
-- 状態・値・エラーは各機能の domain crate（`document` / `workspace` / `workbench` / `settings` など）が所有する。Git は `extensions/git/contract` が正本を持つ。機能をまたぐ移動は、複数 crate が同じ型を必要とする場合だけ行う。
+- 状態・値・エラーは各機能の domain crate（`document` / `workspace` / `workbench` / `settings` など）が所有する。Git は `external-extensions/git/contract` が正本を持つ。機能をまたぐ移動は、複数 crate が同じ型を必要とする場合だけ行う。
 - 拡張へ自己完結させる機能は、型・port を自分の contract crate が正本として持つ。Terminal は値・wire DTO と `TerminalBackend` port を `protocol/types/terminal` が正本として持つ。正本が二重にならないよう、移動は正本の移送と同じ PR で完結させる。
 - Host と Client の双方が参照する画面モデルは、値の crate に実装を混ぜず、`protocol/types/terminal-renderer` のように分離した crate に置く。Terminal はバイト列を画面へ反映するエンジンだけを共有し、PTY・セッション・画面構成は Host または Client の実装が持つ。
-- 自己完結した拡張は `extensions/<機能>/` の下を役割ディレクトリで分ける。`contract/` は契約、`host/` は Host 側の正規状態、`adapter/` は OS に触れる具体実装、`assets/` は拡張が配布する固定データを置く。役割を追加するときは、その領域の README に「誰が何を判断するために置くか」を書いてから増やす。層の意味は拡張の中でも変えない（`host/` は runtime、`adapter/` は infrastructure として依存検査する）。役割ディレクトリに未登録のサブディレクトリへ crate を置くと依存検査がエラーになる。
-- port（`WorkspaceRepository` / `TerminalBackend` / `WorkspaceSearchBackend` / `DocumentRepository` / `WorkbenchConnection` / `SettingsRepository`）は、実装ではなく利用側が正本を持つ crate に置く。`TerminalBackend` は `protocol/types/terminal`、それ以外は `host/runtime` の `domain` モジュールが持つ。Git の port（`GitBackend` / `GitConnection`）は `extensions/git/contract` が持ち、Client 側の worktree 切替は `workbench/state` の `WorktreeEnvironments` を経由する。実装は `host/adapters/*`（Terminal は `host/adapters/local-terminal/`）、および自己完結した拡張の `extensions/<機能>/host` / `extensions/<機能>/adapter` が持つ。（Task の port・値型は #443 part 2 と #444 で削除済み）
+- 自己完結した拡張は `external-extensions/<機能>/` の下を役割ディレクトリで分ける。`contract/` は契約、`host/` は Host 側の正規状態、`adapter/` は OS に触れる具体実装、`assets/` は拡張が配布する固定データを置く。役割を追加するときは、その領域の README に「誰が何を判断するために置くか」を書いてから増やす。層の意味は拡張の中でも変えない（`host/` は runtime、`adapter/` は infrastructure として依存検査する）。役割ディレクトリに未登録のサブディレクトリへ crate を置くと依存検査がエラーになる。
+- port（`WorkspaceRepository` / `TerminalBackend` / `WorkspaceSearchBackend` / `DocumentRepository` / `WorkbenchConnection` / `SettingsRepository`）は、実装ではなく利用側が正本を持つ crate に置く。`TerminalBackend` は `protocol/types/terminal`、それ以外は `host/runtime` の `domain` モジュールが持つ。Git の port（`GitBackend` / `GitConnection`）は `external-extensions/git/contract` が持ち、Client 側の worktree 切替は `workbench/state` の `WorktreeEnvironments` を経由する。実装は `host/adapters/*`（Terminal は `host/adapters/local-terminal/`）、および自己完結した拡張の `external-extensions/<機能>/host` / `external-extensions/<機能>/adapter` が持つ。（Task の port・値型は #443 part 2 と #444 で削除済み）
 - 追加の集約は行わない。`host` 配下は #494 で役割単位（Runtime / local platform / process / terminal / extension runtime）まで統合済みで、これ以上まとめると独立した寿命やプロセス境界が失われる。
 
 ### `host/application` を独立させない

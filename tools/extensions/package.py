@@ -16,15 +16,11 @@ from tools.release import ed25519
 from tools.release.manifest import canonical_bytes
 
 
-def package(source: Path, output: Path, *, seed: bytes | None, key_id: str | None) -> None:
-    source = source.resolve(strict=True)
-    metadata_path = source / "extension.json"
-    if metadata_path.is_symlink() or metadata_path.stat().st_size > 1024 * 1024:
-        raise ValueError("extension.json が不正または大きすぎます")
-    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+def validate_manifest(metadata: object) -> None:
+    """入力 manifest の schema を検証する。file の実在は package() が確認する。"""
     required = {"id", "version", "requires", "files"}
     allowed = required | {"capabilities", "bundled"}
-    if not required <= set(metadata) <= allowed:
+    if not isinstance(metadata, dict) or not required <= set(metadata) <= allowed:
         raise ValueError("extension.json の項目が不正です")
     if "bundled" in metadata and metadata["bundled"] is not True:
         raise ValueError("bundled は true だけが有効です（省略時は false）")
@@ -34,13 +30,40 @@ def package(source: Path, output: Path, *, seed: bytes | None, key_id: str | Non
         raise ValueError("lapis.core は本体の翻訳先として予約されています")
     if not isinstance(metadata["requires"], list) or not metadata["requires"]:
         raise ValueError("requires は空でない配列が必要です")
+    paths = metadata["files"]
+    if not isinstance(paths, list) or not paths or len(paths) > 1023:
+        raise ValueError("files は 1〜1023 個の path が必要です")
+    if "capabilities" in metadata:
+        capabilities = metadata["capabilities"]
+        if (not isinstance(capabilities, list) or len(capabilities) > 64
+                or any(not isinstance(item, dict) or set(item) != {"id", "version"}
+                       or not isinstance(item["id"], str) or not isinstance(item["version"], str)
+                       for item in capabilities)):
+            raise ValueError("capabilities が不正です")
+        seen = set()
+        for item in capabilities:
+            identifier, version = item["id"], item["version"]
+            if (len(identifier) > 64 or not re.fullmatch(r"[a-z0-9_.-]+", identifier)
+                    or identifier.startswith(".") or identifier.endswith(".")
+                    or not re.fullmatch(r"[1-9][0-9]*\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", version)
+                    or any(int(part) > 2**64 - 1 for part in version.split("."))
+                    or (identifier, version) in seen):
+                raise ValueError("capability の ID または version が不正です")
+            seen.add((identifier, version))
+
+
+def package(source: Path, output: Path, *, seed: bytes | None, key_id: str | None) -> None:
+    source = source.resolve(strict=True)
+    metadata_path = source / "extension.json"
+    if metadata_path.is_symlink() or metadata_path.stat().st_size > 1024 * 1024:
+        raise ValueError("extension.json が不正または大きすぎます")
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    validate_manifest(metadata)
     if (seed is None) != (key_id is None) or (key_id is not None and not key_id):
         raise ValueError("署名には秘密鍵と key ID の両方が必要です")
     if seed is not None and len(seed) != 32:
         raise ValueError("秘密鍵 seed は 32 byte 必要です")
     paths = metadata["files"]
-    if not isinstance(paths, list) or not paths or len(paths) > 1023:
-        raise ValueError("files は 1〜1023 個の path が必要です")
     entries = {}
     folded = {"manifest.json"}
     total = 0
@@ -82,24 +105,8 @@ def package(source: Path, output: Path, *, seed: bytes | None, key_id: str | Non
         "files": [{"path": name, "sha256": hashlib.sha256(data).hexdigest()} for name, data in sorted(entries.items())],
     }
     if "capabilities" in metadata:
-        capabilities = metadata["capabilities"]
-        if (not isinstance(capabilities, list) or len(capabilities) > 64
-                or any(not isinstance(item, dict) or set(item) != {"id", "version"}
-                       or not isinstance(item["id"], str) or not isinstance(item["version"], str)
-                       for item in capabilities)):
-            raise ValueError("capabilities が不正です")
-        seen = set()
-        for item in capabilities:
-            identifier, version = item["id"], item["version"]
-            if (len(identifier) > 64 or not re.fullmatch(r"[a-z0-9_.-]+", identifier)
-                    or identifier.startswith(".") or identifier.endswith(".")
-                    or not re.fullmatch(r"[1-9][0-9]*\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", version)
-                    or any(int(part) > 2**64 - 1 for part in version.split("."))
-                    or (identifier, version) in seen):
-                raise ValueError("capability の ID または version が不正です")
-            seen.add((identifier, version))
         manifest["schema"] = 2
-        manifest["capabilities"] = capabilities
+        manifest["capabilities"] = metadata["capabilities"]
     if metadata.get("bundled") is True:
         # 署名対象に含めるため、署名の前に manifest へ写す。
         manifest["bundled"] = True

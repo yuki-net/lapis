@@ -66,8 +66,8 @@ jobs:
         run: cargo build --locked --release -p snowfairy -p host -p snowfairy-launcher -p extension-runtime --bins
 
       - name: Build bundled extensions
-        # extensions/（切り離し可能な拡張）と host/bundled/（バンドル拡張、#462）の宣言を対象にする。
-        run: python -m tools.extensions.stage extensions host/bundled target/bundled-extension-input
+        # external-extensions/（切り離し可能な拡張）と host/bundled/（バンドル拡張、#462）の宣言を対象にする。
+        run: python -m tools.extensions.stage external-extensions host/bundled target/bundled-extension-input
 
       - name: Assemble package input
         shell: pwsh

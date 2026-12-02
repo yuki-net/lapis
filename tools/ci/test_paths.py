@@ -95,7 +95,7 @@ class TestPathRouting(unittest.TestCase):
             {"rust_core", "host", "desktop"},
         )
         self.assertEqual(
-            jobs_for_paths(["extensions/git/contract/src/lib.rs"]),
+            jobs_for_paths(["external-extensions/git/contract/src/lib.rs"]),
             {"repository", "rust_core", "host", "desktop", "web", "extensions"},
         )
 
@@ -104,10 +104,10 @@ class TestPathRouting(unittest.TestCase):
         実 git を使う検証の受け皿となる extensions route を起こす。"""
         expected = {"rust_core", "extensions"}
         for path in (
-            "extensions/git/adapter/src/lib.rs",
-            "extensions/git/adapter/Cargo.toml",
-            "extensions/git/adapter/src/git_action.rs",
-            "extensions/git/adapter/src/git_watch.rs",
+            "external-extensions/git/adapter/src/lib.rs",
+            "external-extensions/git/adapter/Cargo.toml",
+            "external-extensions/git/adapter/src/git_action.rs",
+            "external-extensions/git/adapter/src/git_watch.rs",
         ):
             self.assertEqual(jobs_for_paths([path]), expected, path)
 
@@ -116,10 +116,10 @@ class TestPathRouting(unittest.TestCase):
         extensions route が持ち、宣言の検査は repository が持つ。"""
         expected = {"repository", "rust_core", "extensions"}
         for path in (
-            "extensions/git/native/src/lib.rs",
-            "extensions/git/native/Cargo.toml",
-            "extensions/git/native/extension.json",
-            "extensions/git/native-build.json",
+            "external-extensions/git/native/src/lib.rs",
+            "external-extensions/git/native/Cargo.toml",
+            "external-extensions/git/native/extension.json",
+            "external-extensions/git/native-build.json",
         ):
             self.assertEqual(jobs_for_paths([path]), expected, path)
 
@@ -142,13 +142,50 @@ class TestPathRouting(unittest.TestCase):
         """拡張の事前登録がなくても、コードと宣言・アセットを検証する。"""
         expected = {"repository", "rust_core", "host", "desktop", "web", "extensions"}
         for path in (
-            "extensions/new-plugin/manifest.json",
-            "extensions/new-plugin/host/src/lib.rs",
-            "extensions/new-plugin/assets/messages/ja.json",
-            "extensions/language-ja/extension.json",
-            "extensions/language-ja/contributions.json",
+            "external-extensions/new-plugin/manifest.json",
+            "external-extensions/new-plugin/host/src/lib.rs",
+            "external-extensions/new-plugin/assets/messages/ja.json",
+            "external-extensions/language-ja/extension.json",
+            "external-extensions/language-ja/contributions.json",
         ):
             self.assertEqual(jobs_for_paths([path]), expected, path)
+
+    def test_legacy_extension_and_example_paths_stay_in_their_surfaces(self):
+        """#500 の移設前 path は削除差分として現れるため、同じ面へ割り当てる。"""
+        self.assertEqual(
+            jobs_for_paths(["extensions/git/contract/src/lib.rs"]),
+            {"repository", "rust_core", "host", "desktop", "web", "extensions"},
+        )
+        self.assertEqual(
+            jobs_for_paths(["extensions/git/adapter/src/lib.rs"]),
+            {"rust_core", "extensions"},
+        )
+        self.assertEqual(
+            jobs_for_paths(["extensions/git/native/src/lib.rs"]),
+            {"repository", "rust_core", "extensions"},
+        )
+        self.assertEqual(
+            jobs_for_paths(["examples/native-extension/src/lib.rs"]),
+            {"repository", "rust_core", "extensions"},
+        )
+
+    def test_legacy_extension_routes_match_the_current_paths(self):
+        """legacy rule が新配置と同じ route 集合を選ぶことを固定する（#500）。"""
+        for old, new in (
+            ("extensions/git/adapter/src/lib.rs", "external-extensions/git/adapter/src/lib.rs"),
+            ("extensions/git/native/src/lib.rs", "external-extensions/git/native/src/lib.rs"),
+            ("extensions/git/native-build.json", "external-extensions/git/native-build.json"),
+            ("extensions/git/contract/src/lib.rs", "external-extensions/git/contract/src/lib.rs"),
+            ("extensions/language-ja/extension.json", "external-extensions/language-ja/extension.json"),
+            ("examples/native-extension/src/lib.rs", "external-extensions/examples/native-extension/src/lib.rs"),
+        ):
+            self.assertEqual(jobs_for_paths([old]), jobs_for_paths([new]), old)
+
+    def test_extension_readme_runs_only_repository(self):
+        """外部拡張領域の README は記述だけなので、コードの job を起こさない。"""
+        self.assertEqual(
+            jobs_for_paths(["external-extensions/README.md"]), {"repository"}
+        )
 
     def test_extension_packaging_scripts_also_run_host_tests(self):
         self.assertEqual(jobs_for_paths(["tools/extensions/package.py"]), {"repository", "rust_core", "host", "extensions"})
@@ -165,7 +202,7 @@ class TestPathRouting(unittest.TestCase):
     def test_examples_run_repository_and_the_routes_that_build_them(self):
         """例は rust_core と extensions route がビルドし、repository が検査する。"""
         self.assertEqual(
-            jobs_for_paths(["examples/native-extension/src/lib.rs"]),
+            jobs_for_paths(["external-extensions/examples/native-extension/src/lib.rs"]),
             {"repository", "rust_core", "extensions"},
         )
 

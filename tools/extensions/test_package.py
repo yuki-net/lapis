@@ -55,7 +55,7 @@ class PackageTests(unittest.TestCase):
             root = Path(temporary)
             source, output, target = root / "extensions", root / "staged", root / "target"
             # native/extension.json + native/Cargo.toml + native-build.json の
-            # native-only 拡張（extensions/git/native と同じ形）。
+            # native-only 拡張（external-extensions/git/native と同じ形）。
             native = source / "git" / "native"
             native.mkdir(parents=True)
             (native / "extension.json").write_text(json.dumps({
@@ -143,31 +143,44 @@ class PackageTests(unittest.TestCase):
     def test_external_example_uses_current_public_wit(self):
         root = Path(__file__).resolve().parents[2]
         self.assertEqual(
-            (root / "examples/external-extension/wit/deps/lifecycle/extension.wit").read_bytes(),
+            (root / "external-extensions/examples/external-extension/wit/deps/lifecycle/extension.wit").read_bytes(),
             (root / "protocol/extension-api/wit/v1/extension.wit").read_bytes(),
         )
         self.assertEqual(
-            (root / "examples/external-extension/wit/deps/dispatch/dispatch.wit").read_bytes(),
+            (root / "external-extensions/examples/external-extension/wit/deps/dispatch/dispatch.wit").read_bytes(),
             (root / "protocol/extension-api/wit/dispatch-v1/dispatch.wit").read_bytes(),
         )
         self.assertEqual(
-            (root / "examples/pty-extension/wit/deps/pty/pty.wit").read_bytes(),
+            (root / "external-extensions/examples/pty-extension/wit/deps/pty/pty.wit").read_bytes(),
             (root / "protocol/extension-api/wit/pty-v1/pty.wit").read_bytes(),
         )
         self.assertEqual(
-            (root / "examples/pty-extension/wit/deps/dispatch/dispatch.wit").read_bytes(),
+            (root / "external-extensions/examples/pty-extension/wit/deps/dispatch/dispatch.wit").read_bytes(),
             (root / "protocol/extension-api/wit/dispatch-v1/dispatch.wit").read_bytes(),
         )
 
     def test_japanese_package_matches_current_bundled_messages(self):
         root = Path(__file__).resolve().parents[2]
-        package = json.loads((root / "extensions/language-ja/contributions.json").read_text(encoding="utf-8"))
+        package = json.loads((root / "external-extensions/language-ja/contributions.json").read_text(encoding="utf-8"))
         messages = json.loads((root / "assets/locales/ja-JP/messages/common.json").read_text(encoding="utf-8"))
         self.assertEqual(package["translations"][0]["messages"], messages)
         self.assertEqual(
-            (root / "examples/pty-extension/wit/deps/pty/pty.wit").read_bytes(),
+            (root / "external-extensions/examples/pty-extension/wit/deps/pty/pty.wit").read_bytes(),
             (root / "protocol/extension-api/wit/pty-v1/pty.wit").read_bytes(),
         )
+
+    def test_check_validates_native_manifest_without_a_built_image(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "extensions"
+            native = source / "git" / "native"
+            native.mkdir(parents=True)
+            (native / "extension.json").write_text(json.dumps({
+                "id": "lapis.git", "version": "1.0.0",
+                "requires": [{"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
+                "capabilities": [{"id": "workspace.git.read", "version": "1.0.0"}],
+                "files": ["extension.wasm"]
+            }), encoding="utf-8")
+            self.assertEqual(check(source), ["lapis.git"])
 
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
@@ -221,12 +234,13 @@ class PackageTests(unittest.TestCase):
 
     def test_repository_bundled_extensions_are_marked_bundled(self):
         root = Path(__file__).resolve().parents[2]
-        # バンドル拡張の宣言は host/bundled/、切り離し可能な拡張は extensions/ に置く（#462）。
+        # バンドル拡張の宣言は host/bundled/、切り離し可能な拡張は external-extensions/ に置く（#462 / #500）。
         discovered = check(*bundled_roots(root))
         metadata = json.loads((root / "host/bundled/terminal/extension.json").read_text(encoding="utf-8"))
         self.assertIs(metadata.get("bundled"), True)
         self.assertIn(metadata["id"], discovered)
         self.assertIn("lapis.language.ja", discovered)
+        self.assertIn("lapis.git", discovered)
 
     def test_capabilities_are_signed_in_new_schema(self):
         self.metadata["capabilities"] = [{"id": "process.pty", "version": "1.0.0"}]

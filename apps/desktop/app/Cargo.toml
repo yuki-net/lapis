@@ -17,7 +17,7 @@ zeroize.workspace = true
 desktop-client = { path = "../../../workbench/state" }
 desktop-ui = { path = "../../../workbench/ui" }
 editor-core = { path = "../../../protocol/types/editor-core" }
-git-state = { path = "../../../extensions/git/state" }
+git-state = { path = "../../../external-extensions/git/state" }
 terminal = { package = "terminal-types", path = "../../../protocol/types/terminal" }
 terminal-state = { path = "../../../workbench/terminal/state" }
 futures-channel = "0.3"

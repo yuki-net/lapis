@@ -193,7 +193,7 @@ Host は git を実行せず、Git の型・状態・UI を知らない。Git �
 
 ### 要求（Client → Git 拡張）
 
-- Git UI の client 実装（`extensions/git/state`）は `host.extensions.dispatch` に
+- Git UI の client 実装（`external-extensions/git/state`）は `host.extensions.dispatch` に
   `id: "lapis.git"` と `git.v1.*` 操作を送る。呼び出しには `extensions.execute` を要する。
 - Host は dispatch payload の JSON object に、Session の Workspace から解決した `root` と
   `workspace_id` を補う。Client は相対 path と worktree ID だけを送り、Host の絶対 path は
@@ -241,7 +241,7 @@ Host は git を実行せず、Git の型・状態・UI を知らない。Git �
 
 ### capability の対応
 
-- Git 拡張の package（`extensions/git/native/extension.json`、id `lapis.git`）は能力
+- Git 拡張の package（`external-extensions/git/native/extension.json`、id `lapis.git`）は能力
   `workspace.git.read` / `workspace.git.write` を宣言し、承認は `host/extensions-entry` の
   `CapabilityApprovals` に保存される（既定は未承認。package が変われば再承認が必要）。
 - Host の `dispatch_extension` は Client payload の `root` / `workspace_id` を Session の
