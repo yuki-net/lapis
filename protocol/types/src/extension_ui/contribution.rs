@@ -1,6 +1,6 @@
 use crate::localization::MessageId;
 
-use crate::extension_ui::{CommandId, IconId, ViewId, WorkspaceCapabilityId};
+use crate::extension_ui::{CommandId, IconId, PanelUiId, ViewId, WorkspaceCapabilityId};
 
 /// DesktopのZone位置。Viewの種類ではなくレイアウト上の所属です。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -45,8 +45,10 @@ pub enum ViewVisibility {
     WorkspaceCapability(WorkspaceCapabilityId),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ScrollAxis {
+    #[default]
     Vertical,
     Horizontal,
     Both,
@@ -87,6 +89,9 @@ pub struct UiContribution {
     pub visibility: ViewVisibility,
     pub scroll_policy: PanelScrollPolicy,
     pub tab_reference: TabReference,
+    /// 将来、この View の中身を宣言ツリーから描画するための参照。
+    /// Stage 3 では登録と参照だけを持ち、解決は描画側の後続作業で行う。
+    pub panel_ui: Option<PanelUiId>,
 }
 
 impl UiContribution {
@@ -111,6 +116,7 @@ impl UiContribution {
             visibility: ViewVisibility::Always,
             scroll_policy: PanelScrollPolicy::Panel(ScrollAxis::Both),
             tab_reference: TabReference::ViewInstance,
+            panel_ui: None,
         }
     }
 
@@ -137,6 +143,7 @@ impl UiContribution {
             visibility: ViewVisibility::Always,
             scroll_policy: PanelScrollPolicy::Panel(ScrollAxis::Both),
             tab_reference: TabReference::ViewInstance,
+            panel_ui: None,
         }
     }
 
@@ -165,6 +172,7 @@ impl UiContribution {
             visibility: ViewVisibility::Always,
             scroll_policy: PanelScrollPolicy::Panel(ScrollAxis::Both),
             tab_reference: TabReference::ViewInstance,
+            panel_ui: None,
         }
     }
 
@@ -190,6 +198,7 @@ impl UiContribution {
             visibility: ViewVisibility::Always,
             scroll_policy: PanelScrollPolicy::Disabled,
             tab_reference: TabReference::ViewInstance,
+            panel_ui: None,
         }
     }
 
@@ -244,6 +253,12 @@ impl UiContribution {
 
     pub fn scroll_disabled(mut self) -> Self {
         self.scroll_policy = PanelScrollPolicy::Disabled;
+        self
+    }
+
+    /// この View の中身を宣言ツリーから描画するための参照を付ける。
+    pub fn with_panel_ui(mut self, panel_ui: impl Into<PanelUiId>) -> Self {
+        self.panel_ui = Some(panel_ui.into());
         self
     }
 }

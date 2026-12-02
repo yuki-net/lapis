@@ -1,7 +1,10 @@
 use crate::{client_adapter::ClientWorker, features::id};
-use types::extension_ui::{ActivationCondition, FeatureDescriptor, UiContribution, UiSlot, ViewId};
-use types::process::{ProcessKind, ProcessOrigin, ProcessRoot, ProcessRootId, ProcessSnapshot};
+use types::extension_ui::{
+    ActivationCondition, FeatureDescriptor, UiActionEvent, UiContribution, UiSlot, ViewId,
+};
+use types::process::{ProcessKind, ProcessRootId, ProcessSnapshot};
 
+mod panel_ui;
 mod state;
 mod view;
 
@@ -109,51 +112,43 @@ impl TerminationFeedback {
     }
 }
 
+impl ResourceManagerFeature {
+    /// 宣言ツリーの描画器から返る操作を処理する。
+    pub(super) fn on_panel_action(&mut self, event: UiActionEvent, cx: &mut gpui::Context<Self>) {
+        match event.action.as_str() {
+            panel_ui::REFRESH => self.refresh(cx),
+            panel_ui::TERMINATE_REQUEST => {
+                let Some(item) = event.item else {
+                    return;
+                };
+                let Ok(root_id) = ProcessRootId::try_new(item.as_str()) else {
+                    return;
+                };
+                self.request_terminate(root_id, cx);
+            }
+            panel_ui::TERMINATE_CONFIRM => self.confirm_terminate(cx),
+            panel_ui::TERMINATE_CANCEL => self.cancel_terminate(cx),
+            _ => {}
+        }
+    }
+}
+
 pub(super) fn descriptor() -> FeatureDescriptor {
     FeatureDescriptor::bundled(
         id::FEATURE_RESOURCES,
         [ActivationCondition::OnView(ViewId::new(id::VIEW_RESOURCES))],
     )
-    .contributes(UiContribution::view(
-        id::VIEW_RESOURCES,
-        UiSlot::BottomDock,
-        "view.resources",
-        "problems",
-        40,
-    ))
+    .contributes(
+        UiContribution::view(
+            id::VIEW_RESOURCES,
+            UiSlot::BottomDock,
+            "view.resources",
+            "problems",
+            40,
+        )
+        .with_panel_ui("lapis.core.resources.panel"),
+    )
     .requires("workspace.process.read")
-}
-
-/// 一覧に出す行。root とその子孫を深さ付きで返す。
-pub(crate) enum ResourceRow<'a> {
-    Origin(ProcessOrigin),
-    Root(&'a ProcessRoot),
-    Child {
-        root: &'a ProcessRoot,
-        node: &'a types::process::ProcessNode,
-    },
-}
-
-pub(crate) fn rows(snapshot: &ProcessSnapshot) -> Vec<ResourceRow<'_>> {
-    let mut rows = Vec::new();
-    for origin in [ProcessOrigin::Host, ProcessOrigin::Desktop] {
-        let roots = snapshot
-            .roots
-            .iter()
-            .filter(|root| root.origin == origin)
-            .collect::<Vec<_>>();
-        if roots.is_empty() {
-            continue;
-        }
-        rows.push(ResourceRow::Origin(origin));
-        for root in roots {
-            rows.push(ResourceRow::Root(root));
-            for node in root.nodes.iter().filter(|node| node.pid != root.pid) {
-                rows.push(ResourceRow::Child { root, node });
-            }
-        }
-    }
-    rows
 }
 
 pub(crate) fn kind_label(kind: ProcessKind) -> &'static str {
@@ -188,57 +183,6 @@ pub(crate) fn format_memory(bytes: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use types::process::{ProcessNode, ProcessOwner, ProcessSample, ProcessState};
-
-    fn node(pid: u32, depth: u16) -> ProcessNode {
-        ProcessNode {
-            pid,
-            parent_pid: None,
-            name: "child".into(),
-            depth,
-            cpu_centipercent: 0,
-            memory_bytes: 0,
-            started_at_ms: 0,
-        }
-    }
-
-    fn root(origin: ProcessOrigin, pid: u32) -> ProcessRoot {
-        ProcessRoot {
-            root_id: ProcessRootId::try_new(format!("process-{pid}")).unwrap(),
-            origin,
-            kind: ProcessKind::Terminal,
-            owner: ProcessOwner::terminal("terminal-1"),
-            pid,
-            label: "Terminal".into(),
-            started_at_ms: 0,
-            state: ProcessState::Running,
-            cpu_centipercent: 0,
-            memory_bytes: 0,
-            samples: Vec::<ProcessSample>::new(),
-            nodes: vec![node(pid, 0), node(pid + 1, 1)],
-            terminable: true,
-        }
-    }
-
-    #[test]
-    fn rows_group_origins_and_skip_the_root_node_duplicate() {
-        let snapshot = ProcessSnapshot {
-            sampled_at_ms: 0,
-            roots: vec![
-                root(ProcessOrigin::Host, 10),
-                root(ProcessOrigin::Desktop, 20),
-            ],
-        };
-        let rows = rows(&snapshot);
-        assert_eq!(rows.len(), 6);
-        assert!(matches!(rows[0], ResourceRow::Origin(ProcessOrigin::Host)));
-        assert!(matches!(rows[1], ResourceRow::Root(root) if root.pid == 10));
-        assert!(matches!(rows[2], ResourceRow::Child { node, .. } if node.pid == 11));
-        assert!(matches!(
-            rows[3],
-            ResourceRow::Origin(ProcessOrigin::Desktop)
-        ));
-    }
 
     #[test]
     fn memory_is_formatted_with_binary_units() {
