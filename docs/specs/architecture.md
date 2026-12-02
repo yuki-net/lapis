@@ -60,7 +60,7 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 - アプリ共通の値・規則・port は `protocol/types`（crate `types`）のモジュールで分割する。通信契約は `protocol/wire`（crate `wire`）が `types` に依存し、request/response/event と transport 固有 DTO を持つ。逆方向の依存は作らない。
 - 画面モデルのようにターゲット固有の重い依存（vt100 / wezterm）を持つものは `protocol/types/terminal-renderer` として分ける。値と実装の境界が crate のまま必要な例として残す。
 - 拡張の公開契約（WIT / Native ABI / UI 宣言）は実装を持たない契約なので protocol に置く。配置の最終判断は外部拡張整理 Issue（#500）に委ねる。
-- クレート内のモジュール境界は依存検査で強制しない。`tools/check_architecture.py` は crate 間の層と crate をまたぐ同名公開型を検査し、モジュール分割はコンパイル時の参照とレビューで保つ。
+- クレート内のモジュール境界は依存検査で強制しない。`tools/check_architecture.py` は crate 間の層と、crate および統合 crate 内のモジュールをまたぐ同名公開型を検査し、モジュール分割はコンパイル時の参照とレビューで保つ。
 
 ### `protocol/types` の集約方針
 
@@ -145,4 +145,4 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 Desktop の Composition Root は `apps/desktop/app/` として具体実装を組み立てる。Client 側の crate（`workbench/state`・`workbench/ui` 等）は models/protocol への依存に限定し、Backend の実装に直接依存させない。Desktop UI は `workbench/state/` と models/protocol のみへ依存できる。`workbench/state/` は models/protocol、Desktop 表示状態を保存する persistence は state/models のみへ依存できる。Backend からこれらの Client 実装への依存は dev-dependency も禁止する。
 Backend と共通契約から GPUI/native dialog への依存は禁止。
 
-既存違反は `tools/architecture-exceptions.json` の完全一致した crate 対と理由に限定する。未使用例外も失敗するため、削除した違反を再導入する余地を残さない。新規違反を「移行中」として追加しない。
+既存違反は `tools/architecture-exceptions.json` の完全一致した crate 対（crate 内のモジュールを限定する `crate::module` を含む）と理由に限定する。未使用例外も失敗するため、削除した違反を再導入する余地を残さない。新規違反を「移行中」として追加しない。

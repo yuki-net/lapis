@@ -1,6 +1,6 @@
 //! Terminal 拡張の `TerminalBackend` port。
 //!
-//! 参照側は crate 名 `terminal`（package `terminal-types`）で依存する。
+//! 参照側は crate `types` の `terminal` モジュールとして参照する。
 
 use crate::terminal::{
     TerminalDelta, TerminalError, TerminalEvent, TerminalId, TerminalInput, TerminalProfileId,

@@ -282,24 +282,46 @@ class ArchitectureTests(unittest.TestCase):
         self.assertIn("launcher -> infra", "\n".join(check(self.metadata, {})))
 
     def test_launcher_can_reference_app_identity_but_not_other_models(self):
-        """launcher の models 例外は app-identity への 1 辺だけに限定する。"""
-        self.metadata["workspace_members"].extend(
-            ["launcher", "app-identity", "document"]
-        )
-        self.metadata["packages"].extend([
-            package("launcher", "apps/launcher", ["app-identity"]),
-            package("app-identity", "protocol/types/app-identity"),
-            package("document", "protocol/types/document"),
-        ])
-        exceptions = {
-            "launcher -> app-identity": "更新対象の Desktop 実行ファイル名と保存先だけを参照する"
-        }
-        self.assertEqual(check(self.metadata, exceptions), [])
-        self.metadata["packages"][-3]["dependencies"].append({"name": "document"})
-        self.assertIn(
-            "launcher -> document",
-            "\n".join(check(self.metadata, exceptions)),
-        )
+        """launcher の models 例外は types::app_identity への参照だけに限定する。"""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for path, name in (
+                ("apps/launcher", "snowfairy-launcher"),
+                ("protocol/types", "types"),
+            ):
+                manifest = root / path / "Cargo.toml"
+                manifest.parent.mkdir(parents=True)
+                manifest.write_text(f'[package]\nname = "{name}"\n', encoding="utf-8")
+            source = root / "apps/launcher/src/lib.rs"
+            source.parent.mkdir(parents=True)
+            source.write_text("pub use types::app_identity::LAUNCHER;\n", encoding="utf-8")
+            metadata = {
+                "workspace_members": ["snowfairy-launcher", "types"],
+                "packages": [
+                    {
+                        "name": "snowfairy-launcher",
+                        "id": "snowfairy-launcher",
+                        "manifest_path": str(root / "apps/launcher/Cargo.toml"),
+                        "dependencies": [{"name": "types"}],
+                    },
+                    {
+                        "name": "types",
+                        "id": "types",
+                        "manifest_path": str(root / "protocol/types/Cargo.toml"),
+                        "dependencies": [],
+                    },
+                ],
+            }
+            exceptions = {
+                "snowfairy-launcher -> types::app_identity":
+                    "更新対象の Desktop 実行ファイル名と保存先だけを参照する"
+            }
+            self.assertEqual(check(metadata, exceptions, root=root), [])
+            source.write_text("pub use types::document::DocumentId;\n", encoding="utf-8")
+            self.assertIn(
+                "types::app_identity だけを参照できる",
+                "\n".join(check(metadata, exceptions, root=root)),
+            )
 
     def test_extension_role_directories_keep_their_layer(self):
         """自己完結した拡張でも `host` は runtime、`adapter` は infrastructure として検査する。"""
@@ -402,31 +424,23 @@ class ArchitectureTests(unittest.TestCase):
             second.write_text("mod inner {\n    pub(crate) struct Shared;\n}\n", encoding="utf-8")
             self.assertEqual(check_duplicate_type_names(root), [])
 
-    def test_duplicate_type_allowlist_covers_only_the_registered_pair(self):
-        """DUPLICATE_TYPE_ALLOWLIST は既知の組だけを許し、3 crate 目は拒否する。"""
+    def test_duplicate_type_names_cover_modules_of_consolidated_crate(self):
+        """types / wire のように crate をモジュールへ統合した領域も同名を拒否する。"""
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            paths = {
-                "terminal-host": root / "host/adapters/local-terminal/src/lib.rs",
-                "terminal-session-api": root / "protocol/types/terminal-session-api/src/lib.rs",
-                "other": root / "host/runtime/src/lib.rs",
-            }
-            for name, path in paths.items():
-                path.parent.mkdir(parents=True, exist_ok=True)
-                (path.parents[1] / "Cargo.toml").write_text(
-                    f'[package]\nname = "{name}"\n', encoding="utf-8"
-                )
-            for name in ("terminal-host", "terminal-session-api"):
-                paths[name].write_text(
-                    "mod inner {\n    pub struct PtyFlavor;\n}\n", encoding="utf-8"
-                )
-            self.assertEqual(check_duplicate_type_names(root), [])
-            paths["other"].write_text(
-                "mod inner {\n    pub struct PtyFlavor;\n}\n", encoding="utf-8"
-            )
+            manifest = root / "protocol/types/Cargo.toml"
+            manifest.parent.mkdir(parents=True)
+            manifest.write_text('[package]\nname = "types"\n', encoding="utf-8")
+            first = root / "protocol/types/src/terminal.rs"
+            second = root / "protocol/types/src/document.rs"
+            first.parent.mkdir(parents=True)
+            first.write_text("pub struct Shared;\n", encoding="utf-8")
+            second.write_text("pub struct Shared;\n", encoding="utf-8")
             self.assertTrue(
-                any("PtyFlavor" in error for error in check_duplicate_type_names(root))
+                any("Shared" in error for error in check_duplicate_type_names(root))
             )
+            second.write_text("pub struct Other;\n", encoding="utf-8")
+            self.assertEqual(check_duplicate_type_names(root), [])
 
     def test_desktop_ui_cannot_depend_on_infrastructure(self):
         self.metadata["workspace_members"].append("infra")

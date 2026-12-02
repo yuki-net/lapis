@@ -22,7 +22,7 @@ use types::terminal::{
 
 /// 保持する差分の上限。これより古い読み取り位置は snapshot で再同期する。
 const MAX_DELTA_HISTORY: usize = 128;
-/// 1 回の読み取りで受け取る上限。`terminal-session-api` の dispatch 上限に合わせる。
+/// 1 回の読み取りで受け取る上限。`types::terminal_session_api` の dispatch 上限に合わせる。
 const MAX_READ_BYTES: u32 = 8 * 1024;
 
 /// 接続ごとの読み取り位置と、最後に通知した操作権。
