@@ -52,6 +52,16 @@ impl SettingsFeature {
     }
 
     fn page_matches_search(&self, page: &types::settings::SettingPage) -> bool {
+        if matches!(
+            page.content,
+            types::settings::SettingPageContent::Feature(types::settings::FeaturePage::WebDevices)
+        ) {
+            return self.matches_search(&[
+                self.t("settings.web.title"),
+                self.t("settings.web.devices"),
+                self.t("settings.web.invite"),
+            ]);
+        }
         if self.page_heading_matches_search(page)
             || types::settings::catalog()
                 .settings_of(page.id)
@@ -60,12 +70,6 @@ impl SettingsFeature {
             return true;
         }
         match page.content {
-            types::settings::SettingPageContent::Feature(
-                types::settings::FeaturePage::WebDevices,
-            ) => self.matches_search(&[
-                self.t("settings.web.devices"),
-                self.t("settings.web.invite"),
-            ]),
             types::settings::SettingPageContent::Feature(
                 types::settings::FeaturePage::Extensions,
             ) => self.extension_page_matches_search(),
@@ -319,13 +323,22 @@ impl SettingsFeature {
     ) -> gpui::Stateful<gpui::Div> {
         let selected = page.id == self.page;
         let id = page.id;
+        let debug = match page.content {
+            types::settings::SettingPageContent::Feature(
+                types::settings::FeaturePage::WebDevices,
+            ) => Some("settings-host-web"),
+            types::settings::SettingPageContent::Feature(
+                types::settings::FeaturePage::Extensions,
+            ) => Some("settings-extensions"),
+            _ => None,
+        };
         div()
             .id(id)
-            .debug_selector(move || format!("settings-nav-{id}"))
+            .when_some(debug, |row, debug| row.debug_selector(move || debug.into()))
             .px_5()
             .py_2()
             .rounded(px(6.0))
-            .focusable()
+            .when(page.on_open.is_some(), |row| row.focusable())
             .when(selected, |row| {
                 row.bg(theme::colors(cx).button_background_selected)
             })

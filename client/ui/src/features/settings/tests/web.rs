@@ -166,7 +166,7 @@ fn web_management_page_can_be_opened_from_settings_navigation(cx: &mut gpui::Tes
         window.draw(cx).clear();
     });
     let button = visual
-        .debug_bounds("settings-nav-host.web")
+        .debug_bounds("settings-host-web")
         .expect("Web navigation");
     visual.simulate_click(button.center(), gpui::Modifiers::none());
     feature.read_with(visual, |feature, _| assert_eq!(feature.page, "host.web"));

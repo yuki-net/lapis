@@ -81,19 +81,13 @@ pub(super) fn start_background(
                                     });
                                 }
                                 if extension_terminal {
-                                    // 稼働中の機能 ID を設定画面へ渡す。ページの表示条件は
-                                    // 宣言の feature 名をこの集合で引くだけにする。
-                                    let active_features = snapshot
-                                        .as_ref()
-                                        .map(|snapshot| {
-                                            snapshot
-                                                .active_views()
-                                                .map(|(owner, _)| owner.to_owned())
-                                                .collect::<Vec<_>>()
-                                        })
-                                        .unwrap_or_default();
+                                    // 稼働中の View を設定画面へ渡す。ページの表示条件は
+                                    // 宣言の (owner, content_type) をこの集合で引くだけにする。
+                                    let active_views = crate::features::settings::active_extension_views(
+                                        snapshot.as_ref(),
+                                    );
                                     root.settings.update(cx, |settings, _| {
-                                        settings.set_active_extension_features(active_features)
+                                        settings.set_active_extension_views(active_views)
                                     });
                                     let available = extension_view_available(snapshot.as_ref(), "lapis.terminal", "lapis.content.terminal-grid.v1");
                                     let hidden = extension_view_hidden(snapshot.as_ref(), "lapis.terminal", "lapis.content.terminal-grid.v1");

@@ -2,6 +2,7 @@ use gpui::prelude::*;
 use web::{WebOperation, WebState};
 
 mod availability;
+pub(crate) use availability::active_extension_views;
 #[cfg(test)]
 mod coordinator_tests;
 mod extensions;
@@ -29,8 +30,8 @@ pub(crate) struct SettingsFeature {
     _subscription: gpui::Subscription,
     _catalogs: Vec<gpui::Subscription>,
     values: ResolvedSettings,
-    /// 稼働中の拡張機能。ページの表示条件はこの集合を参照する。
-    active_extension_features: BTreeSet<String>,
+    /// 稼働中の拡張 View。ページの表示条件はこの (owner, content_type) 集合を参照する。
+    active_extension_views: BTreeSet<(String, String)>,
     root: Option<PathBuf>,
     locale: Localizer,
     message: String,
@@ -164,7 +165,7 @@ impl SettingsFeature {
             _subscription: subscription,
             _catalogs: catalogs,
             values,
-            active_extension_features: BTreeSet::new(),
+            active_extension_views: BTreeSet::new(),
             root: None,
             locale,
             message: String::new(),
@@ -278,8 +279,10 @@ impl SettingsFeature {
 }
 
 fn default_page() -> &'static str {
-    types::settings::catalog()
+    let catalog = types::settings::catalog();
+    catalog
         .first_page()
+        .or_else(|| catalog.appended_pages().next())
         .map_or("", |page| page.id)
 }
 

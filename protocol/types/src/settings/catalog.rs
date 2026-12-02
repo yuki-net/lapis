@@ -3,9 +3,8 @@
 use std::sync::OnceLock;
 
 use crate::settings::definition::{
-    DefinitionCatalog, FeaturePage, PAGE_FEATURE_TERMINAL, PAGE_PROVIDER_EXTENSION_SETTINGS,
-    PAGE_PROVIDER_WEB_ACCESS, PAGE_PROVIDER_WEB_CONTROL, PageAction, PageAvailability,
-    SettingCategory, SettingGroup, SettingPage, SettingPageContent,
+    DefinitionCatalog, FeaturePage, PAGE_FEATURE_TERMINAL, PAGE_VIEW_TERMINAL_GRID, PageAction,
+    PageAvailability, PageProvider, SettingCategory, SettingGroup, SettingPage, SettingPageContent,
 };
 use crate::settings::scope::ScopeKind;
 use crate::settings::syntax::{SyntaxTheme, TerminalCaretShape};
@@ -129,8 +128,9 @@ fn pages() -> Vec<SettingPage> {
             label: "settings.page.terminal.font",
             description: None,
             content: SettingPageContent::Settings,
-            availability: PageAvailability::UnlessFeatureActive {
-                feature: PAGE_FEATURE_TERMINAL,
+            availability: PageAvailability::UnlessFeatureViewActive {
+                owner: PAGE_FEATURE_TERMINAL,
+                content_type: PAGE_VIEW_TERMINAL_GRID,
             },
             on_open: None,
         },
@@ -141,8 +141,9 @@ fn pages() -> Vec<SettingPage> {
             label: "settings.page.terminal.startup",
             description: Some("settings.page.terminal.startup.description"),
             content: SettingPageContent::Settings,
-            availability: PageAvailability::UnlessFeatureActive {
-                feature: PAGE_FEATURE_TERMINAL,
+            availability: PageAvailability::UnlessFeatureViewActive {
+                owner: PAGE_FEATURE_TERMINAL,
+                content_type: PAGE_VIEW_TERMINAL_GRID,
             },
             on_open: None,
         },
@@ -164,7 +165,7 @@ fn pages() -> Vec<SettingPage> {
             description: Some("settings.page.connection.web.description"),
             content: SettingPageContent::Feature(FeaturePage::WebConnection),
             availability: PageAvailability::Provided {
-                provider: PAGE_PROVIDER_WEB_ACCESS,
+                provider: PageProvider::WebAccess,
             },
             on_open: None,
         },
@@ -187,7 +188,7 @@ fn pages() -> Vec<SettingPage> {
             description: Some("settings.web.description"),
             content: SettingPageContent::Feature(FeaturePage::WebDevices),
             availability: PageAvailability::Provided {
-                provider: PAGE_PROVIDER_WEB_CONTROL,
+                provider: PageProvider::WebControl,
             },
             on_open: Some(PageAction::RefreshWeb),
         },
@@ -199,7 +200,7 @@ fn pages() -> Vec<SettingPage> {
             description: None,
             content: SettingPageContent::Feature(FeaturePage::Extensions),
             availability: PageAvailability::Provided {
-                provider: PAGE_PROVIDER_EXTENSION_SETTINGS,
+                provider: PageProvider::ExtensionSettings,
             },
             on_open: None,
         },
@@ -275,6 +276,7 @@ mod tests {
     fn catalog_is_consistent() {
         assert_eq!(catalog().validate(), Ok(()));
     }
+
     #[test]
     fn every_page_is_reachable_from_the_navigation_or_declared_as_appended() {
         let catalog = catalog();
@@ -462,15 +464,16 @@ mod tests {
             .expect("terminal ページがある");
         assert_eq!(
             terminal.availability,
-            PageAvailability::UnlessFeatureActive {
-                feature: PAGE_FEATURE_TERMINAL
+            PageAvailability::UnlessFeatureViewActive {
+                owner: PAGE_FEATURE_TERMINAL,
+                content_type: PAGE_VIEW_TERMINAL_GRID,
             }
         );
         let web = catalog.page("host.web").expect("Web 管理ページがある");
         assert_eq!(
             web.availability,
             PageAvailability::Provided {
-                provider: PAGE_PROVIDER_WEB_CONTROL
+                provider: PageProvider::WebControl
             }
         );
         assert_eq!(web.on_open, Some(PageAction::RefreshWeb));
@@ -482,15 +485,11 @@ mod tests {
     fn validate_rejects_unknown_availability_references() {
         let page = SettingPage {
             id: "test.page",
-            category: None,
-            group: None,
-            label: "test.page",
-            description: None,
-            content: SettingPageContent::Feature(FeaturePage::Extensions),
-            availability: PageAvailability::UnlessFeatureActive {
-                feature: "unknown.feature",
+            availability: PageAvailability::UnlessFeatureViewActive {
+                owner: "unknown.feature",
+                content_type: PAGE_VIEW_TERMINAL_GRID,
             },
-            on_open: None,
+            ..catalog_appended_page()
         };
         let catalog = DefinitionCatalog::new(Vec::new(), vec![page], Vec::new());
         assert_eq!(
@@ -499,15 +498,16 @@ mod tests {
         );
 
         let page = SettingPage {
-            availability: PageAvailability::Provided {
-                provider: "unknown.provider",
+            availability: PageAvailability::UnlessFeatureViewActive {
+                owner: PAGE_FEATURE_TERMINAL,
+                content_type: "unknown.view",
             },
             ..catalog_appended_page()
         };
         let catalog = DefinitionCatalog::new(Vec::new(), vec![page], Vec::new());
         assert_eq!(
             catalog.validate(),
-            Err("未知の供給元を参照しています: test.page -> unknown.provider".to_owned())
+            Err("未知の View を参照しています: test.page -> unknown.view".to_owned())
         );
     }
 

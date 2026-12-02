@@ -76,6 +76,7 @@ fn web_feature(
     })
 }
 
+mod availability;
 mod extensions_a;
 mod extensions_b;
 mod shared;
