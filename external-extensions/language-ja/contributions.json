@@ -287,6 +287,7 @@
         "chrome.customize.add-shortcut": "カスタムショートカットを作成",
         "chrome.customize.add-shortcut-hint": "登録済みのコマンドを選ぶと、バーへボタンを追加します。",
         "chrome.customize.reset": "配置を初期化",
+        "chrome.customize.remove-shortcut": "削除",
         "chrome.tab-display.default": "デフォルト",
         "chrome.tab-display.text": "テキストのみ",
         "chrome.tab-display.icon": "アイコンのみ",

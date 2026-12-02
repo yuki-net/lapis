@@ -16,6 +16,18 @@ impl Shell {
         let drag_keys = cx.intercept_keystrokes(move |event, window, cx| {
             if event.keystroke.key == "escape" {
                 let _ = shell.update(cx, |shell, cx| {
+                    if shell.custom_shortcut_picker.is_some() {
+                        shell.custom_shortcut_picker = None;
+                        cx.stop_propagation();
+                        cx.notify();
+                        return;
+                    }
+                    if shell.customize_open {
+                        shell.customize_open = false;
+                        cx.stop_propagation();
+                        cx.notify();
+                        return;
+                    }
                     if shell.tab_drag.cancel() {
                         shell.drop_target = None;
                         shell.close_drag_preview(cx);

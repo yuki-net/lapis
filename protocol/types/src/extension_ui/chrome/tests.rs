@@ -68,13 +68,47 @@ fn layout_defaults_keep_icons_and_clamps_bottom_height() {
 #[test]
 fn display_modes_map_to_icon_and_label() {
     assert!(TabDisplay::Default.shows_icon());
-    assert!(TabDisplay::Default.shows_label());
+    assert!(TabDisplay::Default.shows_label(false));
+    assert!(!TabDisplay::Default.shows_label(true));
     assert!(!TabDisplay::Text.shows_icon());
-    assert!(TabDisplay::Text.shows_label());
+    assert!(TabDisplay::Text.shows_label(false));
+    assert!(TabDisplay::Text.shows_label(true));
     assert!(TabDisplay::Icon.shows_icon());
-    assert!(!TabDisplay::Icon.shows_label());
+    assert!(!TabDisplay::Icon.shows_label(false));
+    assert!(!TabDisplay::Icon.shows_label(true));
     assert!(TabDisplay::Both.shows_icon());
-    assert!(TabDisplay::Both.shows_label());
+    assert!(TabDisplay::Both.shows_label(false));
+    assert!(TabDisplay::Both.shows_label(true));
+}
+
+#[test]
+fn old_item_declaration_with_command_migrates_to_source() {
+    let declaration: ChromeItemDeclaration = serde_json::from_str(
+        r#"{"id":"chrome.save","command":"lapis.command.save-document","surface":"top-bar","region":"start","order":1}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        declaration.source,
+        ChromeSlotSource::Command("lapis.command.save-document".into())
+    );
+}
+
+#[test]
+fn old_layout_with_top_items_is_read_as_legacy_order() {
+    let layout: ChromeLayout = serde_json::from_str(
+        r#"{"top_items":["lapis.command.open-quick-search","lapis.command.open-notifications"]}"#,
+    )
+    .unwrap();
+    assert!(layout.slots.is_empty());
+    assert_eq!(
+        layout.legacy_top_items,
+        [
+            "lapis.command.open-quick-search".into(),
+            "lapis.command.open-notifications".into()
+        ]
+    );
+    let encoded = serde_json::to_string(&layout).unwrap();
+    assert!(!encoded.contains("top_items"));
 }
 
 #[test]
@@ -93,7 +127,7 @@ fn layout_round_trips_through_json() {
         }],
         custom_shortcuts: vec![CustomShortcut {
             id: "chrome.custom.1".into(),
-            label: "Save".into(),
+            label: "command.save-document".into(),
             command: "lapis.command.save-document".into(),
             icon: "save".into(),
         }],

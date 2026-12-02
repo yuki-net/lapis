@@ -50,8 +50,17 @@ impl Shell {
             ZonePosition::Bottom | ZonePosition::Main => None,
         };
         // 2 列表示は左右サイドバーだけ。固定幅 24px のアイコンを 2 列に並べる。
+        // 高さが際限なく伸びないよう、上限行数を超えるときは 1 列の横スクロールへ戻す。
+        let visible_tabs = panel
+            .tabs
+            .iter()
+            .filter(|tab| self.shell.view_visible(tab))
+            .count();
+        let grid_items = visible_tabs + usize::from(!self.detached);
         let two_columns = sidebar_surface.is_some()
-            && self.shell.chrome.sidebar_columns() == types::extension_ui::SidebarColumns::Two;
+            && self.shell.chrome.sidebar_columns() == types::extension_ui::SidebarColumns::Two
+            && visible_tabs > 0
+            && grid_items.div_ceil(2) <= MAX_SIDEBAR_GRID_ROWS;
         // 同じ Zone の分割パネルでバー項目を重複して描画しない。
         let show_sidebar_chrome = sidebar_surface.is_some()
             && self.shell.layout.first_panel_in_zone(position).as_ref() == Some(panel_id);
@@ -106,7 +115,7 @@ impl Shell {
                 let show_label = if two_columns {
                     !has_icon
                 } else {
-                    tab_display.shows_label() || !has_icon
+                    tab_display.shows_label(sidebar_surface.is_some()) || !has_icon
                 };
                 let file_icon = show_icon.then_some(file_icon).flatten();
                 let tool_icon = show_icon.then_some(tool_icon).flatten();
@@ -312,14 +321,18 @@ impl Shell {
             })
             .collect();
 
-        if !has_overflow && !self.detached {
+        if !has_overflow && !self.detached && !two_columns {
             tab_items.push(add_tool_button(panel_id, "inline", cx).into_any_element());
         }
 
         let mut grid_rows = 0;
         let tab_container = if two_columns {
             if !self.detached {
-                tab_items.push(add_tool_button(panel_id, "grid", cx).into_any_element());
+                tab_items.push(
+                    add_tool_button(panel_id, "grid", cx)
+                        .h(px(22.0))
+                        .into_any_element(),
+                );
             }
             // 1 列目へ上から詰め、あふれた分を 2 列目へ置く（列優先）。
             let rows = tab_items.len().div_ceil(2);
@@ -401,7 +414,14 @@ impl Shell {
             container
         };
 
-        let mut header = ui_kit::components::panel_header();
+        let header_debug = match position {
+            ZonePosition::Left => "panel-header-left",
+            ZonePosition::Right => "panel-header-right",
+            ZonePosition::Bottom => "panel-header-bottom",
+            ZonePosition::Main => "panel-header-main",
+        };
+        let mut header =
+            ui_kit::components::panel_header().debug_selector(move || header_debug.into());
         if two_columns {
             let rows = grid_rows.max(1) as f32;
             header = header.h(px(rows * 22.0 + (rows - 1.0) * 2.0 + 6.0));
@@ -439,6 +459,9 @@ impl Shell {
         })
     }
 }
+
+/// 左右サイドバーの 2 列グリッドで許す最大行数。超えるときは 1 列へ戻す。
+const MAX_SIDEBAR_GRID_ROWS: usize = 4;
 
 /// タブ列へ足す「ツールを開く」ボタン。`cx` の借用を保持しないよう関数へ切り出す。
 fn add_tool_button(

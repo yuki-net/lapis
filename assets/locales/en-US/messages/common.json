@@ -281,6 +281,7 @@
   "chrome.customize.add-shortcut": "Create Custom Shortcut",
   "chrome.customize.add-shortcut-hint": "Choose a registered command to add a button to the bar.",
   "chrome.customize.reset": "Reset layout",
+  "chrome.customize.remove-shortcut": "Remove",
   "chrome.tab-display.default": "Default",
   "chrome.tab-display.text": "Text only",
   "chrome.tab-display.icon": "Icon only",

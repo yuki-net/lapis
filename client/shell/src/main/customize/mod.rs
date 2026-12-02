@@ -40,6 +40,7 @@ impl Render for ChromeDragPreview {
 }
 
 mod editor;
+mod picker;
 
 impl Shell {
     pub(super) fn open_chrome_customizer(
@@ -85,7 +86,7 @@ impl Shell {
                 .chrome
                 .layout()
                 .custom_shortcut(id)
-                .map(|shortcut| shortcut.label.clone())
+                .map(|shortcut| self.t(shortcut.label.as_str()))
                 .unwrap_or_else(|| id.clone()),
         }
     }
@@ -313,6 +314,7 @@ impl Shell {
         &self,
     ) -> Vec<(
         String,
+        types::extension_ui::MessageId,
         types::extension_ui::CommandId,
         types::extension_ui::IconId,
     )> {
@@ -321,6 +323,7 @@ impl Shell {
             let declaration = command.declaration();
             candidates.push((
                 self.t(declaration.label.as_str()),
+                declaration.label,
                 declaration.id,
                 declaration.icon,
             ));
@@ -332,6 +335,7 @@ impl Shell {
             if let Some(command) = contribution.command.clone() {
                 candidates.push((
                     self.locale.resolve(&contribution.title),
+                    contribution.title.clone(),
                     command,
                     contribution.icon.clone(),
                 ));
@@ -341,66 +345,18 @@ impl Shell {
             if let Some(declaration) = self.feature_registry.declaration(view) {
                 candidates.push((
                     self.contribution_title(declaration),
+                    declaration.title.clone(),
                     command.clone(),
                     declaration.icon.clone(),
                 ));
             }
         }
         let mut seen = std::collections::HashSet::new();
-        candidates.retain(|(_, command, _)| seen.insert(command.as_str().to_owned()));
+        candidates.retain(|(_, _, command, _)| seen.insert(command.as_str().to_owned()));
         candidates.sort_by(|a, b| a.0.cmp(&b.0));
         candidates
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    struct DocumentFixture;
-
-    impl Render for DocumentFixture {
-        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            div()
-        }
-    }
-
-    #[gpui::test]
-    fn right_click_on_the_header_opens_the_customizer(cx: &mut gpui::TestAppContext) {
-        cx.update(|cx| {
-            ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx)
-        });
-        let (shell, visual) = cx.add_window_view(|_, cx| {
-            let document = cx.new(|_| DocumentFixture);
-            Shell::new(
-                document.into(),
-                HashMap::new(),
-                crate::test_support::registry(),
-                cx,
-            )
-        });
-        visual.simulate_resize(gpui::size(px(900.0), px(600.0)));
-        visual.update(|window, cx| {
-            window.refresh();
-            window.draw(cx).clear();
-        });
-        let header = visual
-            .debug_bounds("app-header")
-            .expect("header is rendered");
-        visual.simulate_mouse_down(header.center(), MouseButton::Right, gpui::Modifiers::none());
-        visual.simulate_mouse_up(header.center(), MouseButton::Right, gpui::Modifiers::none());
-        visual.update(|window, cx| {
-            window.refresh();
-            window.draw(cx).clear();
-        });
-        assert!(
-            shell.read_with(visual, |shell, _| shell.customize_open),
-            "right click opens customization"
-        );
-        assert!(
-            visual.debug_bounds("chrome-customizer").is_some(),
-            "customization panel is rendered"
-        );
-        assert!(visual.debug_bounds("chrome-palette").is_some());
-    }
-}
+mod tests;

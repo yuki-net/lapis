@@ -78,6 +78,21 @@ impl Shell {
             let surface = slot.surface;
             let slot_region = slot.region;
             let hide_id = slot.id.clone();
+            let is_custom = matches!(slot.source, ChromeSlotSource::Custom(_));
+            let remove_id = slot.id.clone();
+            let remove_button = div()
+                .id(ElementId::Name(format!("chrome-remove-{}", slot.id).into()))
+                .px_1()
+                .cursor(CursorStyle::PointingHand)
+                .text_size(tokens::typography::FONT_XS)
+                .text_color(theme::colors(cx).text_dangerous)
+                .hover(|style| style.text_color(theme::colors(cx).text_primary))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if this.shell.chrome.remove_custom_shortcut(&remove_id) {
+                        cx.notify();
+                    }
+                }))
+                .child(self.t("chrome.customize.remove-shortcut"));
             placed = placed.child(
                 div()
                     .id(ElementId::Name(format!("chrome-placed-{}", slot.id).into()))
@@ -127,7 +142,8 @@ impl Shell {
                                 this.hide_chrome_item(&hide_id, cx);
                             }))
                             .child(Icon::new(IconName::X).size(px(10.0))),
-                    ),
+                    )
+                    .when(is_custom, |row| row.child(remove_button)),
             );
         }
         if placed_empty {
@@ -163,6 +179,23 @@ impl Shell {
             };
             let preview_label = label.clone();
             let show_id = slot.id.clone();
+            let is_custom = matches!(slot.source, ChromeSlotSource::Custom(_));
+            let remove_id = slot.id.clone();
+            let remove_button = div()
+                .id(ElementId::Name(
+                    format!("chrome-palette-remove-{}", slot.id).into(),
+                ))
+                .px_1()
+                .cursor(CursorStyle::PointingHand)
+                .text_size(tokens::typography::FONT_XS)
+                .text_color(theme::colors(cx).text_dangerous)
+                .hover(|style| style.text_color(theme::colors(cx).text_primary))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if this.shell.chrome.remove_custom_shortcut(&remove_id) {
+                        cx.notify();
+                    }
+                }))
+                .child(self.t("chrome.customize.remove-shortcut"));
             palette = palette.child(
                 div()
                     .id(ElementId::Name(
@@ -197,7 +230,8 @@ impl Shell {
                                 this.show_chrome_item(&show_id, cx);
                             }))
                             .child("＋"),
-                    ),
+                    )
+                    .when(is_custom, |row| row.child(remove_button)),
             );
         }
         if palette_empty {
@@ -356,6 +390,7 @@ impl Shell {
                             ButtonSize::Xs,
                             cx,
                         )
+                        .debug_selector(|| "chrome-add-custom-shortcut".into())
                         .px_2()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.open_custom_shortcut_picker(surface, cx);
@@ -375,104 +410,5 @@ impl Shell {
                         })),
                     ),
             )
-            .on_mouse_down_out(cx.listener(|this, _, _, cx| {
-                this.close_chrome_customizer(cx);
-            }))
-    }
-
-    pub(in crate::main) fn render_custom_shortcut_picker(
-        &self,
-        surface: ChromeSurface,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
-        let candidates = self.shortcut_candidates();
-        let rows = candidates
-            .into_iter()
-            .enumerate()
-            .map(|(index, (label, command, icon))| {
-                let icon_name = IconName::for_tool(icon.as_str());
-                let icon_id = icon.clone();
-                let row_label = label.clone();
-                div()
-                    .id(("chrome-shortcut-candidate", index))
-                    .debug_selector(move || format!("chrome-shortcut-candidate-{index}"))
-                    .h(px(28.0))
-                    .px_1()
-                    .rounded(tokens::radius::MENU_ITEM)
-                    .flex()
-                    .items_center()
-                    .gap_1()
-                    .text_size(tokens::typography::FONT_SM)
-                    .hover(|style| style.bg(theme::colors(cx).button_background_hover))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        let _ = this.shell.chrome.add_custom_shortcut(
-                            label.clone(),
-                            command.clone(),
-                            icon_id.clone(),
-                            surface,
-                        );
-                        this.custom_shortcut_picker = None;
-                        this.customize_open = true;
-                        this.customize_surface = surface;
-                        cx.notify();
-                    }))
-                    .child(Icon::new(icon_name).size(px(12.0)))
-                    .child(row_label)
-            })
-            .collect::<Vec<_>>();
-        ui_kit::components::floating_panel("chrome-shortcut-picker", SurfaceVariant::Popover, cx)
-            .debug_selector(|| "chrome-shortcut-picker".into())
-            .absolute()
-            .top(px(70.0))
-            .left(relative(0.5))
-            .ml(px(-190.0))
-            .w(px(380.0))
-            .max_h(px(460.0))
-            .p(tokens::spacing::SM)
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .child(
-                        div()
-                            .flex_1()
-                            .text_size(tokens::typography::FONT_MD)
-                            .child(self.t("chrome.customize.add-shortcut")),
-                    )
-                    .child(
-                        div()
-                            .id("chrome-shortcut-picker-close")
-                            .cursor(CursorStyle::PointingHand)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.custom_shortcut_picker = None;
-                                cx.notify();
-                            }))
-                            .child(Icon::new(IconName::X).size(px(12.0))),
-                    ),
-            )
-            .child(
-                div()
-                    .text_size(tokens::typography::FONT_XS)
-                    .text_color(theme::colors(cx).text_tertiary)
-                    .child(self.t("chrome.customize.add-shortcut-hint")),
-            )
-            .child(
-                scroll_viewport(
-                    "chrome-shortcut-picker-scroll",
-                    ScrollAxis::Vertical,
-                    &self.scroll_states.chrome_shortcuts(),
-                    div().flex().flex_col().gap_1().children(rows),
-                    cx,
-                )
-                .max_h(px(390.0)),
-            )
-            .on_mouse_down_out(cx.listener(|this, _, _, cx| {
-                this.custom_shortcut_picker = None;
-                cx.notify();
-            }))
     }
 }

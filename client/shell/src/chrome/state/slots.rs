@@ -103,6 +103,35 @@ impl ChromeState {
                 slots.push(Self::custom_slot(shortcut, placement));
             }
         }
+        // Stage 1A の top_items だけを持つ保存値を、上バーの並びへ引き継ぐ。
+        if self.layout.slots.is_empty() && !self.layout.legacy_top_items.is_empty() {
+            let listed = self
+                .layout
+                .legacy_top_items
+                .iter()
+                .filter_map(|command| {
+                    slots
+                        .iter()
+                        .find(|slot| {
+                            slot.surface == ChromeSurface::TopBar
+                                && slot.source == ChromeSlotSource::Command(command.clone())
+                        })
+                        .map(|slot| slot.id.clone())
+                })
+                .collect::<Vec<_>>();
+            let mut next = listed.len() as i32 * SLOT_ORDER_STEP;
+            for slot in slots
+                .iter_mut()
+                .filter(|slot| slot.surface == ChromeSurface::TopBar)
+            {
+                if let Some(index) = listed.iter().position(|id| id == &slot.id) {
+                    slot.order = (index as i32 + 1) * SLOT_ORDER_STEP;
+                } else {
+                    next += SLOT_ORDER_STEP;
+                    slot.order = next;
+                }
+            }
+        }
         // 配置がまだ無いカスタムショートカットはパレットに出す。
         for shortcut in &self.layout.custom_shortcuts {
             if !slots.iter().any(|slot| slot.id == shortcut.id) {
@@ -284,7 +313,7 @@ impl ChromeState {
     /// 登録済みコマンドへ結び付けたショートカットを作り、指定面の末尾へ置く。
     pub fn add_custom_shortcut(
         &mut self,
-        label: impl Into<String>,
+        label: types::extension_ui::MessageId,
         command: types::extension_ui::CommandId,
         icon: types::extension_ui::IconId,
         surface: ChromeSurface,
@@ -305,7 +334,7 @@ impl ChromeState {
         };
         let shortcut = CustomShortcut {
             id: id.clone(),
-            label: label.into(),
+            label,
             command,
             icon,
         };
@@ -324,6 +353,19 @@ impl ChromeState {
 
     pub fn custom_shortcuts(&self) -> &[CustomShortcut] {
         &self.layout.custom_shortcuts
+    }
+
+    /// カスタムショートカットとその配置を削除する。組み込み項目は削除しない。
+    pub fn remove_custom_shortcut(&mut self, id: &str) -> bool {
+        let before = self.layout.custom_shortcuts.len();
+        self.layout
+            .custom_shortcuts
+            .retain(|shortcut| shortcut.id != id);
+        if self.layout.custom_shortcuts.len() == before {
+            return false;
+        }
+        self.layout.slots.retain(|placement| placement.id != id);
+        true
     }
 }
 
@@ -391,7 +433,7 @@ mod tests {
         let mut chrome = ChromeState::default();
         let id = chrome
             .add_custom_shortcut(
-                "Save",
+                "command.save-document".into(),
                 "lapis.command.save-document".into(),
                 "save".into(),
                 ChromeSurface::TopBar,
@@ -400,6 +442,37 @@ mod tests {
         let top = chrome.slots(ChromeSurface::TopBar, ChromeRegion::End);
         assert!(top.iter().any(|slot| slot.id == id));
         assert_eq!(chrome.custom_shortcuts().len(), 1);
+        assert!(chrome.remove_custom_shortcut(&id));
+        assert!(chrome.custom_shortcuts().is_empty());
+        assert!(
+            chrome
+                .slots(ChromeSurface::TopBar, ChromeRegion::End)
+                .iter()
+                .all(|slot| slot.id != id)
+        );
+        assert!(!chrome.remove_custom_shortcut(&id));
+    }
+
+    #[test]
+    fn legacy_top_items_order_is_migrated_on_restore() {
+        let layout = types::extension_ui::ChromeLayout {
+            legacy_top_items: vec![
+                "lapis.command.open-notifications".into(),
+                "lapis.command.open-quick-search".into(),
+            ],
+            ..Default::default()
+        };
+        let mut chrome = ChromeState::default();
+        chrome.restore_layout(layout);
+        let end = chrome.slots(ChromeSurface::TopBar, ChromeRegion::End);
+        assert_eq!(
+            end.iter().map(|slot| slot.id.as_str()).collect::<Vec<_>>(),
+            [
+                "chrome.open-notifications",
+                "chrome.open-search",
+                "chrome.open-settings-menu"
+            ]
+        );
     }
 
     #[test]
