@@ -10,7 +10,7 @@ reviews:
     base_branches: ["develop"]
     auto_incremental_review: true
     auto_pause_after_reviewed_commits: 5
-    ignore_title_keywords: ["WIP", "draft", "test", "検証"]
+    ignore_title_keywords: ["WIP", "draft", "検証"]
   path_filters:
     - "!**/target/**"
     - "!**/Cargo.lock"
