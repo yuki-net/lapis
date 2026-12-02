@@ -2,11 +2,11 @@
 use std::collections::BTreeMap;
 
 use crate::{
-    WorkerState,
     process_info_bindings::lapis::process_info::host::{
         self as info, Command, Information, PtyFlavor,
     },
     pty_bindings::lapis::pty::sessions::{self, ExitStatus, Output, Size, SpawnRequest},
+    runtime::WorkerState,
 };
 use serde_json::{Value, json};
 
