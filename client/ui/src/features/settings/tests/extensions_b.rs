@@ -129,9 +129,12 @@ fn extension_terminal_hides_legacy_settings_pages(cx: &mut gpui::TestAppContext)
     cx.update(|cx| {
         feature.update(cx, |feature, _| {
             assert!(feature.visible_pages().contains(&"terminal.font"));
-            feature.set_legacy_terminal_settings_hidden(true);
+            feature
+                .set_active_extension_features([types::settings::PAGE_FEATURE_TERMINAL.to_owned()]);
             assert!(!feature.visible_pages().contains(&"terminal.font"));
             assert!(!feature.visible_pages().contains(&"terminal.startup"));
+            feature.set_active_extension_features(std::iter::empty());
+            assert!(feature.visible_pages().contains(&"terminal.font"));
         });
     });
 }

@@ -1,5 +1,60 @@
 use super::*;
 
+#[derive(Default)]
+struct CountingWeb(std::sync::atomic::AtomicUsize);
+
+impl WebAccessControl for CountingWeb {
+    fn invite(&self, _: &std::path::Path, _: &str) -> Result<zeroize::Zeroizing<String>, String> {
+        Ok(zeroize::Zeroizing::new(String::new()))
+    }
+    fn devices(&self, _: &std::path::Path) -> Result<Vec<client_state::HostDevice>, String> {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(Vec::new())
+    }
+    fn revoke(&self, _: &std::path::Path, _: &str) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+/// ページを開いたときの再取得は、ページ ID ではなく宣言の `on_open` から実行する。
+#[gpui::test]
+fn selecting_a_page_with_the_refresh_action_reloads_web_devices(cx: &mut gpui::TestAppContext) {
+    let control = Arc::new(CountingWeb::default());
+    let feature = cx.update(|cx| {
+        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        SettingsCoordinator::init(
+            client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap(),
+            cx,
+        );
+        let control: Arc<dyn WebAccessControl> = control.clone();
+        let feature = cx.new(|cx| SettingsFeature::with_web_access(cx, None, Some(control)));
+        feature.update(cx, |feature, cx| {
+            feature.set_workspace(Some(PathBuf::from("workspace")), None, cx);
+        });
+        feature
+    });
+    let wait = |cx: &mut gpui::TestAppContext| {
+        let deadline = crate::time::Instant::now() + std::time::Duration::from_secs(5);
+        while cx.update(|cx| feature.read(cx).web.as_ref().unwrap().busy) {
+            assert!(crate::time::Instant::now() < deadline);
+            cx.run_until_parked();
+            std::thread::yield_now();
+        }
+    };
+    wait(cx);
+    let page = types::settings::catalog()
+        .pages()
+        .iter()
+        .find(|page| page.on_open == Some(types::settings::PageAction::RefreshWeb))
+        .expect("再取得を宣言したページがある");
+    let page = page.id;
+    let before = control.0.load(std::sync::atomic::Ordering::SeqCst);
+    feature.update(cx, |feature, cx| feature.select_page(page, cx));
+    wait(cx);
+    let after = control.0.load(std::sync::atomic::Ordering::SeqCst);
+    assert!(after > before, "選択時に端末一覧を取り直す");
+}
+
 #[gpui::test]
 fn web_invitation_uses_the_configured_page_url(cx: &mut gpui::TestAppContext) {
     let control = Arc::new(TestWeb::default());
@@ -111,7 +166,7 @@ fn web_management_page_can_be_opened_from_settings_navigation(cx: &mut gpui::Tes
         window.draw(cx).clear();
     });
     let button = visual
-        .debug_bounds("settings-host-web")
+        .debug_bounds("settings-nav-host.web")
         .expect("Web navigation");
     visual.simulate_click(button.center(), gpui::Modifiers::none());
     feature.read_with(visual, |feature, _| assert_eq!(feature.page, "host.web"));

@@ -1,6 +1,7 @@
 use gpui::prelude::*;
 use web::{WebOperation, WebState};
 
+mod availability;
 #[cfg(test)]
 mod coordinator_tests;
 mod extensions;
@@ -15,6 +16,7 @@ use crate::client_adapter::ClientWorker;
 use crate::components::ScrollState;
 use client_state::{ResolvedSettings, WebAccessControl};
 use gpui::{Context, Render, Window, div, px};
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 use types::settings::{SettingKey, SettingValue, SettingsScope};
@@ -27,7 +29,8 @@ pub(crate) struct SettingsFeature {
     _subscription: gpui::Subscription,
     _catalogs: Vec<gpui::Subscription>,
     values: ResolvedSettings,
-    extension_terminal: bool,
+    /// 稼働中の拡張機能。ページの表示条件はこの集合を参照する。
+    active_extension_features: BTreeSet<String>,
     root: Option<PathBuf>,
     locale: Localizer,
     message: String,
@@ -161,7 +164,7 @@ impl SettingsFeature {
             _subscription: subscription,
             _catalogs: catalogs,
             values,
-            extension_terminal: false,
+            active_extension_features: BTreeSet::new(),
             root: None,
             locale,
             message: String::new(),
@@ -277,7 +280,7 @@ impl SettingsFeature {
 fn default_page() -> &'static str {
     types::settings::catalog()
         .first_page()
-        .map_or("appearance.theme", |page| page.id)
+        .map_or("", |page| page.id)
 }
 
 fn scope_label(scope: &SettingsScope) -> &'static str {

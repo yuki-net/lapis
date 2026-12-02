@@ -76,9 +76,6 @@ impl DesktopRoot {
                 services.web_access_control.clone(),
             )
         });
-        settings.update(cx, |settings, _| {
-            settings.set_legacy_terminal_settings_hidden(false)
-        });
         #[cfg(target_family = "wasm")]
         let extension_contributions = client_state::web_host::extension_contributions();
         let locale_contributions = extension_contributions.clone();
