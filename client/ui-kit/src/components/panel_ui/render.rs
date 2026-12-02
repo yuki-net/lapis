@@ -48,9 +48,9 @@ impl Renderer<'_> {
     fn node(&self, node: &UiNode, item: Option<&UiItem>) -> Option<AnyElement> {
         let rendered = self.rendered.get() + 1;
         if rendered > MAX_PANEL_UI_NODES {
-            debug_assert!(
-                false,
-                "パネル UI の描画ノード数が上限 {MAX_PANEL_UI_NODES} を超えました"
+            tracing::warn!(
+                limit = MAX_PANEL_UI_NODES,
+                "パネル UI の描画ノード数が上限を超えたため切り捨てます"
             );
             return None;
         }
@@ -336,7 +336,7 @@ impl Renderer<'_> {
         match self.resolve(binding, item) {
             Ok(UiValue::Text(text)) => text.clone(),
             Ok(_) => {
-                debug_assert!(false, "テキストバインディングの値が文字列ではありません");
+                tracing::warn!("テキストバインディングの値が文字列ではないため空文字にします");
                 String::new()
             }
             // 未解決キーは表示を空にする。可視バインディングは false で隠す。
@@ -348,7 +348,7 @@ impl Renderer<'_> {
         match self.resolve(binding, item) {
             Ok(UiValue::Bool(value)) => *value,
             Ok(_) => {
-                debug_assert!(false, "可視バインディングの値が真偽値ではありません");
+                tracing::warn!("可視バインディングの値が真偽値ではないため非表示にします");
                 false
             }
             Err(()) => false,
@@ -359,7 +359,7 @@ impl Renderer<'_> {
         match self.resolve(binding, item) {
             Ok(UiValue::Items(items)) => items,
             Ok(_) => {
-                debug_assert!(false, "行リストバインディングの値が行リストではありません");
+                tracing::warn!("行リストバインディングの値が行リストではないため空にします");
                 &[]
             }
             Err(()) => &[],
@@ -370,9 +370,9 @@ impl Renderer<'_> {
     fn rows<'b>(&'b self, binding: &'b UiBinding, item: Option<&'b UiItem>) -> &'b [UiItem] {
         let items = self.items(binding, item);
         if items.len() > MAX_PANEL_UI_ROWS {
-            debug_assert!(
-                false,
-                "パネル UI の行数が上限 {MAX_PANEL_UI_ROWS} を超えました"
+            tracing::warn!(
+                limit = MAX_PANEL_UI_ROWS,
+                "パネル UI の行数が上限を超えたため切り捨てます"
             );
             &items[..MAX_PANEL_UI_ROWS]
         } else {
@@ -400,6 +400,18 @@ mod tests {
             assert!(!renderer.boolean(&missing, None));
             assert_eq!(renderer.text_value(&missing, None), "");
             assert!(renderer.items(&missing, None).is_empty());
+
+            let mut mistyped = UiState::new();
+            mistyped.text("flag", "yes");
+            mistyped.boolean("label", true);
+            let renderer = Renderer {
+                state: &mistyped,
+                handler: Rc::new(|_, _, _| {}),
+                cx,
+                rendered: Cell::new(0),
+            };
+            assert!(!renderer.boolean(&UiBinding::state("flag"), None));
+            assert_eq!(renderer.text_value(&UiBinding::state("label"), None), "");
 
             let item = UiItem::new("row-1");
             assert_eq!(

@@ -85,7 +85,7 @@ fn walk(
             validate_action(button.action.as_str(), owner)?;
         }
         UiNodeKind::Input(input) => {
-            validate_binding(&input.value, owner, BindingKind::Text)?;
+            validate_binding(&input.value, owner, BindingKind::InputText)?;
             if let Some(placeholder) = &input.placeholder {
                 validate_binding(placeholder, owner, BindingKind::Text)?;
             }
@@ -147,6 +147,8 @@ fn validate_text_size(node: &UiNode, size: f32) -> Result<(), String> {
 #[derive(Clone, Copy)]
 enum BindingKind {
     Text,
+    /// 入力欄の現在値。空文字は placeholder 表示のために許す。
+    InputText,
     Bool,
     Items,
 }
@@ -157,7 +159,7 @@ fn validate_binding(binding: &UiBinding, owner: &str, kind: BindingKind) -> Resu
             (BindingKind::Text, UiValue::Text(text)) if text.trim().is_empty() => {
                 Err("表示テキストが空です".into())
             }
-            (BindingKind::Text, UiValue::Text(_)) => Ok(()),
+            (BindingKind::Text | BindingKind::InputText, UiValue::Text(_)) => Ok(()),
             (BindingKind::Bool, UiValue::Bool(_)) => Ok(()),
             (BindingKind::Items, UiValue::Items(_)) => Ok(()),
             _ => Err("バインディングの値の型が用途と一致しません".into()),

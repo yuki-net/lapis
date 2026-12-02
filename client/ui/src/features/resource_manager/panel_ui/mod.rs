@@ -7,10 +7,9 @@
 use std::sync::OnceLock;
 
 use types::extension_ui::{
-    CORE_OWNER, PanelUi, UiAction, UiBinding, UiBox, UiButton, UiFill, UiItem, UiJustify, UiList,
-    UiNode, UiNodeKind, UiState, UiText, UiTone, UiTree, UiValue, UiWeight,
+    CORE_OWNER, PanelUi, UiAction, UiBinding, UiBox, UiButton, UiFill, UiJustify, UiList, UiNode,
+    UiNodeKind, UiText, UiTone, UiTree, UiWeight,
 };
-use types::process::{ProcessOrigin, ProcessRoot, ProcessSnapshot, ProcessState};
 
 use super::{ProcessPanelState, kind_label};
 
@@ -156,6 +155,15 @@ fn panel_tree_inner() -> PanelUi {
             gap: 4.0,
         }),
     );
+    let truncated = text(
+        "truncated",
+        UiBinding::state("processes.truncated-label"),
+        UiTone::Secondary,
+        UiWeight::Normal,
+        11.0,
+        4.0,
+    )
+    .visible(UiBinding::state("processes.truncated"));
     PanelUi::new(UiNode::new(
         PANEL_ID,
         UiNodeKind::Column(UiBox {
@@ -169,6 +177,7 @@ fn panel_tree_inner() -> PanelUi {
                 terminate_status,
                 empty,
                 rows,
+                truncated,
             ],
             ..Default::default()
         }),
@@ -352,119 +361,8 @@ pub(super) fn panel_tree() -> &'static PanelUi {
     })
 }
 
-/// 現在のスナップショットと操作状態を、宣言ツリーが参照するキーへ写す。
-pub(super) fn panel_state(panel: &ProcessPanelState) -> UiState {
-    let mut state = UiState::new();
-    let sampled = panel.snapshot.roots.len();
-    state.text("processes.count", format!("{sampled} owned roots"));
-    let (refresh, terminate) = panel.status_lines();
-    state.boolean("processes.refresh.show", refresh.is_some());
-    state.text("processes.refresh", refresh.unwrap_or_default());
-    state.boolean("processes.terminate.show", terminate.is_some());
-    state.text(
-        "processes.terminate",
-        terminate
-            .map(|error| format!("Termination failed: {error}"))
-            .unwrap_or_default(),
-    );
-    state.boolean("processes.empty", panel.snapshot.roots.is_empty());
-    state.text(
-        "processes.empty-label",
-        "No managed processes. Terminal and task usage appears here while they run.",
-    );
-    let mut roots = Vec::new();
-    for origin in [ProcessOrigin::Host, ProcessOrigin::Desktop] {
-        for (index, root) in origin_roots(&panel.snapshot, origin)
-            .into_iter()
-            .enumerate()
-        {
-            roots.push(root_item_state(root, panel, index == 0));
-        }
-    }
-    state.items("processes.items", roots);
-    state
-}
+mod state;
 
-fn origin_roots(snapshot: &ProcessSnapshot, origin: ProcessOrigin) -> Vec<&ProcessRoot> {
-    snapshot
-        .roots
-        .iter()
-        .filter(|root| root.origin == origin)
-        .collect()
-}
-
-fn origin_label(origin: ProcessOrigin) -> &'static str {
-    match origin {
-        ProcessOrigin::Host => "Host",
-        ProcessOrigin::Desktop => "Desktop",
-    }
-}
-
-fn root_item_state(root: &ProcessRoot, panel: &ProcessPanelState, show_origin: bool) -> UiItem {
-    let pending = panel.pending_terminate.as_ref() == Some(&root.root_id);
-    let mut item = UiItem::new(root.root_id.as_str())
-        .with(
-            "origin",
-            UiValue::Text(origin_label(root.origin).to_owned()),
-        )
-        .with("show_origin", UiValue::Bool(show_origin))
-        .with("label", UiValue::Text(root.label.clone()))
-        .with("kind", UiValue::Text(kind_label(root.kind).to_owned()))
-        .with(
-            "state",
-            UiValue::Text(
-                match root.state {
-                    ProcessState::Running => "running",
-                    ProcessState::Exited => "exited",
-                }
-                .to_owned(),
-            ),
-        )
-        .with("pid", UiValue::Text(format!("PID {}", root.pid)))
-        .with("owner", UiValue::Text(owner_label(root)))
-        .with(
-            "cpu",
-            UiValue::Text(format!("CPU {:.1}%", root.cpu_percent())),
-        )
-        .with(
-            "memory",
-            UiValue::Text(format!("MEM {}", super::format_memory(root.memory_bytes))),
-        )
-        .with("show_terminate", UiValue::Bool(root.terminable && !pending))
-        .with("pending", UiValue::Bool(pending));
-    let children = root
-        .nodes
-        .iter()
-        .filter(|node| node.pid != root.pid)
-        .enumerate()
-        .map(|(index, node)| {
-            UiItem::new(format!("{}/{index}", node.pid))
-                .with(
-                    "text",
-                    UiValue::Text(format!("{} (PID {})", node.name, node.pid)),
-                )
-                .with(
-                    "cpu",
-                    UiValue::Text(format!("CPU {:.1}%", node.cpu_percent())),
-                )
-                .with(
-                    "memory",
-                    UiValue::Text(format!("MEM {}", super::format_memory(node.memory_bytes))),
-                )
-                .with("exited", UiValue::Bool(root.state == ProcessState::Exited))
-                .with("depth", UiValue::Number(f64::from(node.depth)))
-        })
-        .collect();
-    item = item.with("children", UiValue::Items(children));
-    item
-}
-
-fn owner_label(root: &ProcessRoot) -> String {
-    match &root.owner.id {
-        Some(id) => format!("{}: {id}", kind_label(root.owner.kind)),
-        None => kind_label(root.owner.kind).to_owned(),
-    }
-}
-
+pub(super) use state::panel_state;
 #[cfg(test)]
 mod tests;

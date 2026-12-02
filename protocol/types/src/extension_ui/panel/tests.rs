@@ -147,6 +147,30 @@ fn nesting_limit_and_split_child_count_are_enforced() {
 }
 
 #[test]
+fn input_may_start_empty_but_labels_may_not() {
+    let owner = "dev.example.one";
+    let input = UiNode::new(
+        format!("{owner}.input"),
+        UiNodeKind::Input(UiInput {
+            value: UiBinding::text(""),
+            placeholder: Some(UiBinding::text("name")),
+            action: Some(UiAction::new(format!("{owner}.focus"))),
+        }),
+    );
+    assert!(PanelUi::new(input).validate(owner).is_ok());
+
+    let button = UiNode::new(
+        format!("{owner}.button"),
+        UiNodeKind::Button(UiButton {
+            label: UiBinding::text(""),
+            action: UiAction::new(format!("{owner}.run")),
+            primary: false,
+        }),
+    );
+    assert!(PanelUi::new(button).validate(owner).is_err());
+}
+
+#[test]
 fn depth_limit_is_exclusive_and_numeric_ranges_are_validated() {
     let owner = "dev.example.one";
     let mut node = text(&format!("{owner}.leaf"), "leaf");

@@ -1,15 +1,20 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use gpui::AppContext;
+
 use super::*;
 use crate::client_adapter::ClientWorker;
 use crate::features::resource_manager::{ProcessWorker, ResourceManagerFeature};
 use client_state::ProcessSession;
 use types::editor_core::WorkspaceId;
-use types::extension_ui::{CORE_OWNER, UiBinding, UiItem, UiNode, UiNodeKind, UiState, UiValue};
+use types::extension_ui::{
+    CORE_OWNER, UiAction, UiActionEvent, UiBinding, UiItem, UiItemKey, UiNode, UiNodeId,
+    UiNodeKind, UiState, UiValue,
+};
 use types::process::{
-    ProcessConnection, ProcessError, ProcessKind, ProcessNode, ProcessOwner, ProcessRootId,
-    ProcessSample,
+    ProcessConnection, ProcessError, ProcessKind, ProcessNode, ProcessOrigin, ProcessOwner,
+    ProcessRoot, ProcessRootId, ProcessSample, ProcessSnapshot, ProcessState,
 };
 
 fn node(pid: u32, depth: u16, name: &str) -> ProcessNode {
@@ -47,6 +52,24 @@ fn snapshot() -> ProcessSnapshot {
         sampled_at_ms: 0,
         roots: vec![
             root(ProcessOrigin::Host, 10),
+            root(ProcessOrigin::Desktop, 20),
+        ],
+    }
+}
+
+fn over_limit_root(origin: ProcessOrigin, pid: u32, children: u32) -> ProcessRoot {
+    let mut root = root(origin, pid);
+    root.nodes = vec![node(pid, 0, "root")];
+    root.nodes
+        .extend((0..children).map(|index| node(pid + 1 + index, 1, "child")));
+    root
+}
+
+fn over_limit_snapshot() -> ProcessSnapshot {
+    ProcessSnapshot {
+        sampled_at_ms: 0,
+        roots: vec![
+            over_limit_root(ProcessOrigin::Host, 10, 300),
             root(ProcessOrigin::Desktop, 20),
         ],
     }
@@ -262,6 +285,86 @@ fn tree_bindings_are_supplied_by_panel_state() {
     let mut missing = Vec::new();
     check_item_keys(&tree.root, None, &state, &mut missing);
     assert!(missing.is_empty(), "item keys are missing: {missing:?}");
+}
+
+#[test]
+fn over_limit_snapshot_is_clamped_and_surfaces_the_omitted_count() {
+    let panel = ProcessPanelState {
+        snapshot: over_limit_snapshot(),
+        ..Default::default()
+    };
+    let state = panel_state(&panel);
+    assert!(state.get("processes.truncated").unwrap().boolean().unwrap());
+    let label = state
+        .get("processes.truncated-label")
+        .unwrap()
+        .text()
+        .unwrap();
+    assert!(
+        label.contains("more"),
+        "omitted count must be visible: {label}"
+    );
+
+    let items = state.get("processes.items").unwrap().items().unwrap();
+    assert_eq!(items.len(), 2, "both Host and Desktop roots must remain");
+    let host_children = items[0].get("children").unwrap().items().unwrap().len();
+    assert!(host_children > 0);
+    assert!(
+        host_children < 300,
+        "host children must be clamped to the node budget"
+    );
+    assert!(items[1].get("children").unwrap().items().unwrap().len() <= 1);
+}
+
+fn action_event(action: &str, item: Option<&str>) -> UiActionEvent {
+    UiActionEvent {
+        node: UiNodeId::new("lapis.core.resources.test"),
+        action: UiAction::new(action),
+        item: item.map(UiItemKey::new),
+        value: None,
+    }
+}
+
+#[gpui::test]
+fn panel_actions_route_terminate_requests(cx: &mut gpui::TestAppContext) {
+    let entity = cx.update(|cx| cx.new(|_| test_feature(|_| {})));
+    entity.update(cx, |feature, cx| {
+        feature.on_panel_action(action_event(TERMINATE_REQUEST, Some("process-10")), cx);
+        assert_eq!(
+            feature.state.pending_terminate,
+            Some(ProcessRootId::try_new("process-10").unwrap())
+        );
+
+        feature.on_panel_action(action_event(TERMINATE_CANCEL, Some("process-10")), cx);
+        assert!(feature.state.pending_terminate.is_none());
+
+        feature.on_panel_action(action_event(TERMINATE_REQUEST, None), cx);
+        assert!(feature.state.pending_terminate.is_none());
+
+        feature.on_panel_action(action_event(TERMINATE_REQUEST, Some("not a root id")), cx);
+        assert!(feature.state.pending_terminate.is_none());
+    });
+}
+
+#[gpui::test]
+fn over_limit_snapshot_renders_without_dropping_the_desktop_root(cx: &mut gpui::TestAppContext) {
+    cx.update(|cx| ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
+    let (_, visual) = cx.add_window_view(|_, _| {
+        test_feature(|feature| feature.state.snapshot = over_limit_snapshot())
+    });
+    draw(visual);
+    assert!(
+        visual
+            .debug_bounds("lapis.core.resources.truncated")
+            .is_some(),
+        "the omitted-count node must be rendered"
+    );
+    assert!(
+        visual
+            .debug_bounds("process-20/lapis.core.resources.root-card")
+            .is_some(),
+        "the Desktop root must survive clamping"
+    );
 }
 
 struct TestHost;
