@@ -3,13 +3,15 @@
 //! 機能側は「ツリー + 状態 + アクションハンドラ」だけを渡す。値の解決、
 //! リストの繰り返し、イベントの組み立てはここで行う。
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{AnyElement, App, FontWeight, SharedString, Window, div, prelude::*, px};
 use types::extension_ui::{
-    PanelUi, ScrollAxis, UiAction, UiActionEvent, UiAxis, UiBinding, UiBox, UiButton, UiFill,
-    UiForm, UiInput, UiItem, UiJustify, UiList, UiNode, UiNodeId, UiNodeKind, UiScroll,
-    UiSeparator, UiSplit, UiState, UiText, UiTone, UiTree, UiValue, UiWeight,
+    MAX_PANEL_UI_NODES, MAX_PANEL_UI_ROWS, PanelUi, ScrollAxis, UiAction, UiActionEvent, UiAxis,
+    UiBinding, UiBox, UiButton, UiFill, UiForm, UiInput, UiItem, UiJustify, UiList, UiNode,
+    UiNodeId, UiNodeKind, UiScroll, UiSeparator, UiSplit, UiState, UiText, UiTone, UiTree, UiValue,
+    UiWeight,
 };
 
 use crate::components::{action_button_with_id, separator};
@@ -28,6 +30,7 @@ pub fn panel_ui(
         state,
         handler: Rc::new(on_action),
         cx,
+        rendered: Cell::new(0),
     };
     renderer
         .node(&ui.root, None)
@@ -38,10 +41,20 @@ struct Renderer<'a> {
     state: &'a UiState,
     handler: Handler,
     cx: &'a App,
+    rendered: Cell<usize>,
 }
 
 impl Renderer<'_> {
     fn node(&self, node: &UiNode, item: Option<&UiItem>) -> Option<AnyElement> {
+        let rendered = self.rendered.get() + 1;
+        if rendered > MAX_PANEL_UI_NODES {
+            debug_assert!(
+                false,
+                "パネル UI の描画ノード数が上限 {MAX_PANEL_UI_NODES} を超えました"
+            );
+            return None;
+        }
+        self.rendered.set(rendered);
         if let Some(visible) = &node.visible
             && !self.boolean(visible, item)
         {
@@ -69,8 +82,11 @@ impl Renderer<'_> {
         horizontal: bool,
         item: Option<&UiItem>,
     ) -> AnyElement {
+        let element_id = self.element_id(node, item);
+        let debug_id = element_id.to_string();
         let mut element = div()
-            .id(SharedString::new(node.id.as_str()))
+            .debug_selector(move || debug_id)
+            .id(element_id)
             .flex()
             .when(horizontal, |element| element.flex_row().items_center())
             .when(!horizontal, |element| element.flex_col())
@@ -107,8 +123,11 @@ impl Renderer<'_> {
 
     fn split(&self, node: &UiNode, split: &UiSplit, item: Option<&UiItem>) -> AnyElement {
         let horizontal = split.direction == UiAxis::Horizontal;
+        let element_id = self.element_id(node, item);
+        let debug_id = element_id.to_string();
         div()
-            .id(SharedString::new(node.id.as_str()))
+            .debug_selector(move || debug_id)
+            .id(element_id)
             .flex()
             .when(horizontal, |element| element.flex_row())
             .when(!horizontal, |element| element.flex_col())
@@ -125,8 +144,11 @@ impl Renderer<'_> {
             UiTone::Secondary => theme::colors(self.cx).text_secondary,
             UiTone::Danger => theme::colors(self.cx).danger_text,
         };
+        let element_id = self.element_id(node, item);
+        let debug_id = element_id.to_string();
         div()
-            .id(SharedString::new(node.id.as_str()))
+            .debug_selector(move || debug_id)
+            .id(element_id)
             .when(text.weight == UiWeight::Semibold, |element| {
                 element.font_weight(FontWeight::SEMIBOLD)
             })
@@ -144,7 +166,7 @@ impl Renderer<'_> {
         let event = self.event(node, &button.action, item, None);
         let handler = self.handler.clone();
         action_button_with_id(
-            SharedString::new(node.id.as_str()),
+            self.element_id(node, item),
             SharedString::new(label),
             button.primary,
             self.cx,
@@ -161,8 +183,11 @@ impl Renderer<'_> {
             .map(|binding| self.text_value(binding, item))
             .unwrap_or_default();
         let empty = value.is_empty();
+        let element_id = self.element_id(node, item);
+        let debug_id = element_id.to_string();
         let mut field = div()
-            .id(SharedString::new(node.id.as_str()))
+            .debug_selector(move || debug_id)
+            .id(element_id)
             .h(px(24.0))
             .px_2()
             .flex()
@@ -189,13 +214,16 @@ impl Renderer<'_> {
     }
 
     fn list(&self, node: &UiNode, list: &UiList, item: Option<&UiItem>) -> AnyElement {
+        let element_id = self.element_id(node, item);
+        let debug_id = element_id.to_string();
         div()
-            .id(SharedString::new(node.id.as_str()))
+            .debug_selector(move || debug_id)
+            .id(element_id)
             .flex()
             .flex_col()
             .gap(px(list.gap))
             .children(
-                self.items(&list.items, item)
+                self.rows(&list.items, item)
                     .iter()
                     .filter_map(|entry| self.node(&list.item, Some(entry))),
             )
@@ -203,13 +231,16 @@ impl Renderer<'_> {
     }
 
     fn tree(&self, node: &UiNode, tree: &UiTree, item: Option<&UiItem>) -> AnyElement {
+        let element_id = self.element_id(node, item);
+        let debug_id = element_id.to_string();
         div()
-            .id(SharedString::new(node.id.as_str()))
+            .debug_selector(move || debug_id)
+            .id(element_id)
             .flex()
             .flex_col()
             .gap(px(tree.gap))
-            .children(self.items(&tree.items, item).iter().filter_map(|entry| {
-                let depth = entry.get("depth").map(UiValue::as_number).unwrap_or(0.0);
+            .children(self.rows(&tree.items, item).iter().filter_map(|entry| {
+                let depth = entry.get("depth").and_then(UiValue::number).unwrap_or(0.0);
                 self.node(&tree.item, Some(entry))
                     .map(|element| div().pl(px(tree.indent * depth as f32)).child(element))
             }))
@@ -217,8 +248,11 @@ impl Renderer<'_> {
     }
 
     fn form(&self, node: &UiNode, form: &UiForm, item: Option<&UiItem>) -> AnyElement {
+        let element_id = self.element_id(node, item);
+        let debug_id = element_id.to_string();
         div()
-            .id(SharedString::new(node.id.as_str()))
+            .debug_selector(move || debug_id)
+            .id(element_id)
             .flex()
             .flex_col()
             .gap(px(form.gap))
@@ -230,7 +264,14 @@ impl Renderer<'_> {
         let child = self
             .node(&scroll.child, item)
             .unwrap_or_else(|| div().into_any_element());
-        let mut element = div().id(SharedString::new(node.id.as_str())).size_full();
+        let element_id = self.element_id(node, item);
+        let debug_id = element_id.to_string();
+        let mut element = div()
+            .debug_selector(move || debug_id)
+            .id(element_id)
+            .flex_1()
+            .min_h(px(0.0))
+            .min_w(px(0.0));
         element = match scroll.axis {
             ScrollAxis::Vertical => element.overflow_y_scroll(),
             ScrollAxis::Horizontal => element.overflow_x_scroll(),
@@ -254,6 +295,15 @@ impl Renderer<'_> {
             .collect()
     }
 
+    /// リスト項目内のノードは項目キーを前置し、行ごとに hover / scroll /
+    /// focus の ElementId を分ける。
+    fn element_id(&self, node: &UiNode, item: Option<&UiItem>) -> SharedString {
+        match item {
+            Some(item) => SharedString::new(format!("{}/{}", item.key.as_str(), node.id.as_str())),
+            None => SharedString::new(node.id.as_str()),
+        }
+    }
+
     fn event(
         &self,
         node: &UiNode,
@@ -269,33 +319,96 @@ impl Renderer<'_> {
         }
     }
 
+    /// `Err(())` はキー未解決。型不一致は `Ok` の値を見て呼び出し側が判定する。
     fn resolve<'b>(
         &'b self,
         binding: &'b UiBinding,
         item: Option<&'b UiItem>,
-    ) -> Option<&'b UiValue> {
+    ) -> Result<&'b UiValue, ()> {
         match binding {
-            UiBinding::Literal { value } => Some(value),
-            UiBinding::State { key } => self.state.get(key),
-            UiBinding::Item { key } => item.and_then(|entry| entry.get(key)),
+            UiBinding::Literal { value } => Ok(value),
+            UiBinding::State { key } => self.state.get(key).ok_or(()),
+            UiBinding::Item { key } => item.and_then(|entry| entry.get(key)).ok_or(()),
         }
     }
 
     fn text_value(&self, binding: &UiBinding, item: Option<&UiItem>) -> String {
-        self.resolve(binding, item)
-            .map(UiValue::as_text)
-            .unwrap_or_default()
+        match self.resolve(binding, item) {
+            Ok(UiValue::Text(text)) => text.clone(),
+            Ok(_) => {
+                debug_assert!(false, "テキストバインディングの値が文字列ではありません");
+                String::new()
+            }
+            // 未解決キーは表示を空にする。可視バインディングは false で隠す。
+            Err(()) => String::new(),
+        }
     }
 
     fn boolean(&self, binding: &UiBinding, item: Option<&UiItem>) -> bool {
-        self.resolve(binding, item)
-            .map(UiValue::as_bool)
-            .unwrap_or(false)
+        match self.resolve(binding, item) {
+            Ok(UiValue::Bool(value)) => *value,
+            Ok(_) => {
+                debug_assert!(false, "可視バインディングの値が真偽値ではありません");
+                false
+            }
+            Err(()) => false,
+        }
     }
 
     fn items<'b>(&'b self, binding: &'b UiBinding, item: Option<&'b UiItem>) -> &'b [UiItem] {
-        self.resolve(binding, item)
-            .map(UiValue::as_items)
-            .unwrap_or(&[])
+        match self.resolve(binding, item) {
+            Ok(UiValue::Items(items)) => items,
+            Ok(_) => {
+                debug_assert!(false, "行リストバインディングの値が行リストではありません");
+                &[]
+            }
+            Err(()) => &[],
+        }
+    }
+
+    /// 1 回の描画で展開する行数を上限で切る。
+    fn rows<'b>(&'b self, binding: &'b UiBinding, item: Option<&'b UiItem>) -> &'b [UiItem] {
+        let items = self.items(binding, item);
+        if items.len() > MAX_PANEL_UI_ROWS {
+            debug_assert!(
+                false,
+                "パネル UI の行数が上限 {MAX_PANEL_UI_ROWS} を超えました"
+            );
+            &items[..MAX_PANEL_UI_ROWS]
+        } else {
+            items
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[gpui::test]
+    fn unresolved_and_mistyped_bindings_use_visible_fallbacks(test_cx: &mut gpui::TestAppContext) {
+        test_cx.update(|cx| {
+            crate::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx);
+            let state = UiState::new();
+            let renderer = Renderer {
+                state: &state,
+                handler: Rc::new(|_, _, _| {}),
+                cx,
+                rendered: Cell::new(0),
+            };
+            let missing = UiBinding::state("missing");
+            assert!(!renderer.boolean(&missing, None));
+            assert_eq!(renderer.text_value(&missing, None), "");
+            assert!(renderer.items(&missing, None).is_empty());
+
+            let item = UiItem::new("row-1");
+            assert_eq!(
+                renderer.element_id(
+                    &UiNode::new("node", UiNodeKind::Separator(UiSeparator { spacing: 0.0 })),
+                    Some(&item)
+                ),
+                SharedString::new("row-1/node")
+            );
+        });
     }
 }

@@ -26,7 +26,7 @@ fn walk(
     ids: &mut BTreeSet<String>,
     count: &mut usize,
 ) -> Result<(), String> {
-    if depth > MAX_PANEL_UI_DEPTH {
+    if depth >= MAX_PANEL_UI_DEPTH {
         return Err("パネル UI の入れ子が深すぎます".into());
     }
     *count += 1;
@@ -47,6 +47,17 @@ fn walk(
     }
     match &node.kind {
         UiNodeKind::Column(container) | UiNodeKind::Row(container) => {
+            validate_dimensions(
+                node,
+                &[
+                    container.gap,
+                    container.padding,
+                    container.padding_x,
+                    container.padding_top,
+                    container.padding_bottom,
+                    container.margin_top,
+                ],
+            )?;
             for child in &container.children {
                 walk(child, depth + 1, owner, ids, count)?;
             }
@@ -62,7 +73,13 @@ fn walk(
                 walk(child, depth + 1, owner, ids, count)?;
             }
         }
-        UiNodeKind::Text(text) => validate_binding(&text.value, owner, BindingKind::Text)?,
+        UiNodeKind::Text(text) => {
+            if let Some(size) = text.size {
+                validate_text_size(node, size)?;
+            }
+            validate_dimensions(node, &[text.margin_top])?;
+            validate_binding(&text.value, owner, BindingKind::Text)?;
+        }
         UiNodeKind::Button(button) => {
             validate_binding(&button.label, owner, BindingKind::Text)?;
             validate_action(button.action.as_str(), owner)?;
@@ -77,14 +94,17 @@ fn walk(
             }
         }
         UiNodeKind::List(list) => {
+            validate_dimensions(node, &[list.gap])?;
             validate_binding(&list.items, owner, BindingKind::Items)?;
             walk(&list.item, depth + 1, owner, ids, count)?;
         }
         UiNodeKind::Tree(tree) => {
+            validate_dimensions(node, &[tree.gap, tree.indent])?;
             validate_binding(&tree.items, owner, BindingKind::Items)?;
             walk(&tree.item, depth + 1, owner, ids, count)?;
         }
         UiNodeKind::Form(form) => {
+            validate_dimensions(node, &[form.gap])?;
             for child in &form.children {
                 walk(child, depth + 1, owner, ids, count)?;
             }
@@ -92,9 +112,36 @@ fn walk(
         UiNodeKind::Scroll(scroll) => {
             walk(&scroll.child, depth + 1, owner, ids, count)?;
         }
-        UiNodeKind::Separator(_) => {}
+        UiNodeKind::Separator(separator) => {
+            validate_dimensions(node, &[separator.spacing])?;
+        }
     }
     Ok(())
+}
+
+fn validate_dimensions(node: &UiNode, values: &[f32]) -> Result<(), String> {
+    if values
+        .iter()
+        .all(|value| value.is_finite() && (0.0..=4096.0).contains(value))
+    {
+        Ok(())
+    } else {
+        Err(format!(
+            "パネル UI の寸法が範囲外です: {}",
+            node.id.as_str()
+        ))
+    }
+}
+
+fn validate_text_size(node: &UiNode, size: f32) -> Result<(), String> {
+    if size.is_finite() && (1.0..=128.0).contains(&size) {
+        Ok(())
+    } else {
+        Err(format!(
+            "パネル UI の文字サイズが範囲外です: {}",
+            node.id.as_str()
+        ))
+    }
 }
 
 #[derive(Clone, Copy)]

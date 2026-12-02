@@ -154,3 +154,63 @@ fn extension_declarations_render_without_builtin_state(test_cx: &mut gpui::TestA
         let _ = panel_ui(&ui, &state, |_, _, _| {}, cx);
     });
 }
+
+struct ScrollColumn {
+    ui: PanelUi,
+    state: UiState,
+}
+
+impl gpui::Render for ScrollColumn {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        cx: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
+        panel_ui(&self.ui, &self.state, |_, _, _| {}, cx)
+    }
+}
+
+#[gpui::test]
+fn scroll_in_a_column_keeps_its_sibling_and_stays_bounded(cx: &mut gpui::TestAppContext) {
+    cx.update(|cx| crate::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
+    let ui = PanelUi::new(UiNode::new(
+        "lapis.core.scroll-column",
+        UiNodeKind::Column(UiBox {
+            gap: 4.0,
+            children: vec![
+                text("lapis.core.heading", "Heading"),
+                UiNode::new(
+                    "lapis.core.body",
+                    UiNodeKind::Scroll(UiScroll {
+                        axis: ScrollAxis::Vertical,
+                        child: Box::new(text("lapis.core.body-text", "Body")),
+                    }),
+                ),
+            ],
+            ..Default::default()
+        }),
+    ));
+    let (_, visual) = cx.add_window_view(|_, _| ScrollColumn {
+        ui,
+        state: UiState::new(),
+    });
+    visual.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear();
+    });
+    let heading = visual
+        .debug_bounds("lapis.core.heading")
+        .expect("heading must be drawn");
+    let body = visual
+        .debug_bounds("lapis.core.body")
+        .expect("scroll body must be drawn");
+    let window_height = visual.update(|window, _| window.bounds().size.height);
+    assert!(
+        body.origin.y >= heading.origin.y + heading.size.height - gpui::px(1.0),
+        "scroll must stay below its sibling"
+    );
+    assert!(
+        body.size.height < window_height,
+        "scroll must take the remaining height instead of the whole column"
+    );
+}

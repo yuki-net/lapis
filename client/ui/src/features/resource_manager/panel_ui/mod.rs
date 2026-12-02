@@ -7,13 +7,14 @@
 use std::sync::OnceLock;
 
 use types::extension_ui::{
-    PanelUi, UiAction, UiBinding, UiBox, UiButton, UiFill, UiItem, UiJustify, UiList, UiNode,
-    UiNodeKind, UiState, UiText, UiTone, UiTree, UiValue, UiWeight,
+    CORE_OWNER, PanelUi, UiAction, UiBinding, UiBox, UiButton, UiFill, UiItem, UiJustify, UiList,
+    UiNode, UiNodeKind, UiState, UiText, UiTone, UiTree, UiValue, UiWeight,
 };
 use types::process::{ProcessOrigin, ProcessRoot, ProcessSnapshot, ProcessState};
 
 use super::{ProcessPanelState, kind_label};
 
+pub(super) const PANEL_ID: &str = "lapis.core.resources.panel";
 pub(super) const REFRESH: &str = "lapis.core.resources.refresh";
 pub(super) const TERMINATE_REQUEST: &str = "lapis.core.resources.terminate.request";
 pub(super) const TERMINATE_CONFIRM: &str = "lapis.core.resources.terminate.confirm";
@@ -152,11 +153,11 @@ fn panel_tree_inner() -> PanelUi {
         UiNodeKind::List(UiList {
             items: UiBinding::state("processes.items"),
             item: Box::new(root_item()),
-            gap: 0.0,
+            gap: 4.0,
         }),
     );
     PanelUi::new(UiNode::new(
-        id("panel"),
+        PANEL_ID,
         UiNodeKind::Column(UiBox {
             gap: 4.0,
             padding_top: 8.0,
@@ -292,11 +293,11 @@ fn root_item() -> UiNode {
         UiNodeKind::Tree(UiTree {
             items: UiBinding::item("children"),
             item: Box::new(child_item()),
-            gap: 0.0,
+            gap: 4.0,
             indent: 12.0,
         }),
     );
-    container("root-group", 0.0, vec![origin, card, children])
+    container("root-group", 4.0, vec![origin, card, children])
 }
 
 fn child_item() -> UiNode {
@@ -343,7 +344,12 @@ fn child_item() -> UiNode {
 
 pub(super) fn panel_tree() -> &'static PanelUi {
     static TREE: OnceLock<PanelUi> = OnceLock::new();
-    TREE.get_or_init(panel_tree_inner)
+    TREE.get_or_init(|| {
+        let tree = panel_tree_inner();
+        tree.validate(CORE_OWNER)
+            .expect("Resource Manager の宣言ツリーは起動時に検証済みである必要がある");
+        tree
+    })
 }
 
 /// 現在のスナップショットと操作状態を、宣言ツリーが参照するキーへ写す。

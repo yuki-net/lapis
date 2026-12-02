@@ -24,6 +24,8 @@ pub const PANEL_UI_VERSION: &str = "1.0.0";
 pub const PANEL_UI_SCHEMA: u32 = 1;
 /// 1 パネルで描画できるノード数。大量リストは専用ビューに残す。
 pub const MAX_PANEL_UI_NODES: usize = 1024;
+/// 1 つの list / tree が描画時に展開する最大行数。超過分は切り捨てる。
+pub const MAX_PANEL_UI_ROWS: usize = 256;
 /// ツリーの最大深さ。テンプレート内の入れ子も含む。
 pub const MAX_PANEL_UI_DEPTH: usize = 32;
 
@@ -347,36 +349,32 @@ pub enum UiValue {
 }
 
 impl UiValue {
-    pub fn as_text(&self) -> String {
+    /// 表示用の文字列。型が違う場合は `None`（呼び出し側がフォールバックを決める）。
+    pub fn text(&self) -> Option<&str> {
         match self {
-            Self::Text(text) => text.clone(),
-            Self::Bool(value) => value.to_string(),
-            Self::Number(value) => {
-                if value.fract() == 0.0 {
-                    format!("{value:.0}")
-                } else {
-                    value.to_string()
-                }
-            }
-            Self::Items(_) => String::new(),
+            Self::Text(text) => Some(text),
+            _ => None,
         }
     }
 
-    pub fn as_bool(&self) -> bool {
-        matches!(self, Self::Bool(true))
-    }
-
-    pub fn as_number(&self) -> f64 {
+    pub fn boolean(&self) -> Option<bool> {
         match self {
-            Self::Number(value) => *value,
-            _ => 0.0,
+            Self::Bool(value) => Some(*value),
+            _ => None,
         }
     }
 
-    pub fn as_items(&self) -> &[UiItem] {
+    pub fn number(&self) -> Option<f64> {
         match self {
-            Self::Items(items) => items,
-            _ => &[],
+            Self::Number(value) => Some(*value),
+            _ => None,
+        }
+    }
+
+    pub fn items(&self) -> Option<&[UiItem]> {
+        match self {
+            Self::Items(items) => Some(items),
+            _ => None,
         }
     }
 }

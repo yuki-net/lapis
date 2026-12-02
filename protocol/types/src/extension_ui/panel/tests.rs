@@ -147,6 +147,44 @@ fn nesting_limit_and_split_child_count_are_enforced() {
 }
 
 #[test]
+fn depth_limit_is_exclusive_and_numeric_ranges_are_validated() {
+    let owner = "dev.example.one";
+    let mut node = text(&format!("{owner}.leaf"), "leaf");
+    for index in (0..MAX_PANEL_UI_DEPTH - 1).rev() {
+        node = UiNode::new(
+            format!("{owner}.allowed-{index}"),
+            UiNodeKind::Column(UiBox {
+                children: vec![node],
+                ..Default::default()
+            }),
+        );
+    }
+    assert!(PanelUi::new(node).validate(owner).is_ok());
+
+    let mut node = text(&format!("{owner}.leaf"), "leaf");
+    for index in (0..MAX_PANEL_UI_DEPTH).rev() {
+        node = UiNode::new(
+            format!("{owner}.too-deep-{index}"),
+            UiNodeKind::Column(UiBox {
+                children: vec![node],
+                ..Default::default()
+            }),
+        );
+    }
+    assert!(PanelUi::new(node).validate(owner).is_err());
+
+    let mut panel = sample(owner);
+    let UiNodeKind::Column(container) = &mut panel.root.kind else {
+        panic!("root must be a column");
+    };
+    let UiNodeKind::Text(text_node) = &mut container.children[0].kind else {
+        panic!("first child must be text");
+    };
+    text_node.size = Some(-1.0);
+    assert!(panel.validate(owner).is_err());
+}
+
+#[test]
 fn list_bindings_and_actions_require_a_target() {
     let owner = "dev.example.one";
     let mut panel = sample(owner);

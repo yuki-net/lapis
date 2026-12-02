@@ -32,10 +32,10 @@ pub use ids::{
     WorkspaceCapabilityId,
 };
 pub use panel::{
-    MAX_PANEL_UI_DEPTH, MAX_PANEL_UI_NODES, PANEL_UI_CONTRACT, PANEL_UI_SCHEMA, PANEL_UI_VERSION,
-    PanelUi, PanelUiId, UiAction, UiActionEvent, UiAxis, UiBinding, UiBox, UiButton, UiFill,
-    UiForm, UiInput, UiItem, UiItemKey, UiJustify, UiList, UiNode, UiNodeId, UiNodeKind, UiScroll,
-    UiSeparator, UiSplit, UiState, UiText, UiTone, UiTree, UiValue, UiWeight,
+    MAX_PANEL_UI_DEPTH, MAX_PANEL_UI_NODES, MAX_PANEL_UI_ROWS, PANEL_UI_CONTRACT, PANEL_UI_SCHEMA,
+    PANEL_UI_VERSION, PanelUi, PanelUiId, UiAction, UiActionEvent, UiAxis, UiBinding, UiBox,
+    UiButton, UiFill, UiForm, UiInput, UiItem, UiItemKey, UiJustify, UiList, UiNode, UiNodeId,
+    UiNodeKind, UiScroll, UiSeparator, UiSplit, UiState, UiText, UiTone, UiTree, UiValue, UiWeight,
 };
 pub use persistence::PersistedResource;
 pub use static_chrome::{

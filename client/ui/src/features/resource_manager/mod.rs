@@ -146,7 +146,7 @@ pub(super) fn descriptor() -> FeatureDescriptor {
             "problems",
             40,
         )
-        .with_panel_ui("lapis.core.resources.panel"),
+        .with_panel_ui(panel_ui::PANEL_ID),
     )
     .requires("workspace.process.read")
 }
