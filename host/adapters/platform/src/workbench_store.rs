@@ -1,6 +1,6 @@
 //! HostのWorkspaceごとの作業画面状態を原子的に保存する。
 
-use backend_state::{WorkbenchPersistence, WorkbenchStoreResult};
+use runtime::{WorkbenchPersistence, WorkbenchStoreResult};
 use std::{
     fs,
     io::{self, Read, Write},

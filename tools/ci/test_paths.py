@@ -158,7 +158,7 @@ class TestPathRouting(unittest.TestCase):
         expected = {"rust_core", "host", "desktop", "extensions"}
         for path in (
             "host/adapters/extension-runtime/src/lib.rs",
-            "host/adapters/process/src/lib.rs",
+            "host/adapters/local-process/src/lib.rs",
         ):
             self.assertEqual(jobs_for_paths([path]), expected, path)
 
@@ -191,12 +191,10 @@ class TestPathRouting(unittest.TestCase):
             jobs_for_paths(["protocol/extension-api/native/src/lib.rs"]),
             {"rust_core", "host", "desktop", "extensions"},
         )
-        # Terminal の host/adapter は host/adapters/terminal/ へ移した（#460）。
+        # Terminal の Host 実装は host/adapters/local-terminal/ に集約した（#492, #494）。
         for path in (
-            "host/adapters/terminal/service/src/lib.rs",
-            "host/adapters/terminal/service/Cargo.toml",
-            "host/adapters/terminal/host/src/lib.rs",
-            "host/adapters/terminal/host/Cargo.toml",
+            "host/adapters/local-terminal/src/lib.rs",
+            "host/adapters/local-terminal/Cargo.toml",
         ):
             self.assertEqual(
                 jobs_for_paths([path]), {"rust_core", "host", "desktop"}, path
@@ -326,7 +324,7 @@ class TestPathRouting(unittest.TestCase):
 
     def test_web_page_server_runs_web_and_rust_surfaces(self):
         expected = {"rust_core", "host", "desktop", "web"}
-        self.assertEqual(jobs_for_paths(["host/transport/web/src/main.rs"]), expected)
+        self.assertEqual(jobs_for_paths(["host/transport/snowfairy-web/src/main.rs"]), expected)
 
     def test_rust_core_path_runs_rust_core(self):
         jobs = jobs_for_paths(["protocol/types/workspace/src/lib.rs"])
@@ -334,7 +332,7 @@ class TestPathRouting(unittest.TestCase):
 
     def test_host_domain_path_runs_rust_surfaces(self):
         self.assertEqual(
-            jobs_for_paths(["host/domains/documents/src/lib.rs"]),
+            jobs_for_paths(["host/runtime/src/domain/document.rs"]),
             {"rust_core", "host", "desktop"},
         )
 
@@ -384,7 +382,7 @@ class TestPathRouting(unittest.TestCase):
 
     def test_infrastructure_runs_rust_core_and_host(self):
         """infrastructureはRust CoreとHostの両方に影響する。"""
-        jobs = jobs_for_paths(["host/adapters/local/src/lib.rs"])
+        jobs = jobs_for_paths(["host/adapters/platform/src/lib.rs"])
         self.assertIn("rust_core", jobs)
         self.assertIn("host", jobs)
 

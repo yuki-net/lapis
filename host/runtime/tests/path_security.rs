@@ -1,7 +1,7 @@
 use std::fs;
 
-use backend_state::{PathSecurityError, WorkspacePathResolver};
 use client_api::WorkspaceRelativePath;
+use runtime::{PathSecurityError, WorkspacePathResolver};
 
 #[test]
 fn existing_and_new_paths_remain_inside_workspace() {

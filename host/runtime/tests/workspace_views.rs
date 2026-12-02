@@ -6,10 +6,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use backend_state::{
-    BackendEventReceiver, BackendService, BackendSession, BackendState, WorkspaceEntry,
-    WorkspaceFileBackend, WorkspaceRegistration,
-};
 use client_api::{
     EventBody, RequestBody, RequestEnvelope, RequestId, ResponseBody, SessionId,
     WorkspaceCloseRequest, WorkspaceConnectRequest, WorkspaceDocumentView, WorkspaceId,
@@ -17,6 +13,10 @@ use client_api::{
     WorkspaceViewUpdateRequest,
 };
 use document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
+use runtime::{
+    BackendEventReceiver, BackendService, BackendSession, BackendState, WorkspaceEntry,
+    WorkspaceFileBackend, WorkspaceRegistration,
+};
 
 #[derive(Default)]
 struct EmptyFiles;

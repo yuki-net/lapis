@@ -2,7 +2,7 @@
 
 use std::{error::Error, fmt, path::Path};
 
-use backend_state::{DeviceStatus, StoredCredential, StoredDevice};
+use runtime::{DeviceStatus, StoredCredential, StoredDevice};
 use rusqlite::{Connection, params};
 
 pub struct CredentialStore {

@@ -45,7 +45,7 @@ impl git_state::GitHost for TestGitHost {
 }
 
 struct TestGitEvents {
-    receiver: backend_state::BackendEventReceiver,
+    receiver: runtime::BackendEventReceiver,
 }
 
 impl git_state::GitEventStream for TestGitEvents {

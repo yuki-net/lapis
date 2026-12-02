@@ -2,14 +2,14 @@
 
 use std::{path::Path, sync::Arc};
 
-use backend_state::{
-    BackendService, BackendState, WorkspaceEntry, WorkspaceFileBackend, WorkspaceRegistration,
-};
 use client_api::{
     CapabilityId, CapabilitySet, EventBody, RequestBody, RequestEnvelope, RequestId, ResponseBody,
     SessionId, WorkspaceConnectRequest, WorkspaceId,
 };
 use document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
+use runtime::{
+    BackendService, BackendState, WorkspaceEntry, WorkspaceFileBackend, WorkspaceRegistration,
+};
 
 use crate::{BackendRemoteHandler, RemoteRequestHandler, SessionGrant};
 

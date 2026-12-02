@@ -2,8 +2,8 @@ use crate::{
     AuthenticateRequest, ClientMessage, CredentialHandle, PairRequest, QuicClient, RemoteLimits,
     ServerMessage,
 };
-use backend_state::{BackendEventReceiver, BackendServiceError};
 use client_api::*;
+use runtime::{BackendEventReceiver, BackendServiceError};
 use rustls::pki_types::CertificateDer;
 use std::{
     net::SocketAddr,

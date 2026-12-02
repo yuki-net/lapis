@@ -1,4 +1,4 @@
-//! 複数の Local adapter が共有するファイルシステム操作。
+//! Git の作業状態を原子的に保存するファイルシステム操作。
 
 use std::{fs, io, path::Path};
 

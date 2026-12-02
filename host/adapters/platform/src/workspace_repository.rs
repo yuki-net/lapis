@@ -8,9 +8,9 @@ use std::{
     time::UNIX_EPOCH,
 };
 
-use backend_state::{FileMetadata, WorkspaceEntry, WorkspaceEntryKind, WorkspaceFileBackend};
 use document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
 use notify::Watcher;
+use runtime::{FileMetadata, WorkspaceEntry, WorkspaceEntryKind, WorkspaceFileBackend};
 use workspace::{FileEntry, FileEntryKind, WorkspaceError, WorkspaceRepository};
 
 /// 監視 root を持つ Local 実装。`Default` は監視なしで使う。

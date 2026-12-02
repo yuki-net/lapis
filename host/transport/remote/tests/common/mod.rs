@@ -14,12 +14,12 @@ use std::{
     time::Duration,
 };
 
-use backend_state::{
-    BackendService, BackendState, WorkspaceEntry, WorkspaceFileBackend, WorkspaceRegistration,
-};
 use client_api::*;
 use document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
 use remote::*;
+use runtime::{
+    BackendService, BackendState, WorkspaceEntry, WorkspaceFileBackend, WorkspaceRegistration,
+};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
 
 /// ファイル読み書きを伴わない workspace。dirty document は FS に触れないのでこれで足りる。

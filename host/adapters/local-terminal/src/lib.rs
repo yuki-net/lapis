@@ -1,6 +1,6 @@
 //! Local Host の PTY を使う Terminal backend。
 //!
-//! Terminal の PTY 実装の正本はこの crate（`host/adapters/terminal`）だけ。
+//! Terminal の PTY 実装の正本はこの crate（`host/adapters/local-terminal`）だけ。
 //! 参照側は crate 名 `local_terminal`（package `local-terminal`）で依存し、
 //! この crate の複製を置かない。
 mod host;

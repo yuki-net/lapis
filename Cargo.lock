@@ -581,14 +581,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
 
 [[package]]
-name = "auth-state"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "autocfg"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -736,25 +728,6 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tower-service",
-]
-
-[[package]]
-name = "backend-state"
-version = "0.1.0"
-dependencies = [
- "auth-state",
- "client-api",
- "document",
- "document-state",
- "editor-core",
- "process",
- "serde",
- "serde_json",
- "tempfile",
- "text",
- "workbench",
- "workbench-state",
- "workspace-state",
 ]
 
 [[package]]
@@ -2342,14 +2315,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d4b8a88685455ed29a21542a33abd9cb6510b6b129abadabdcef0f4c55bc8f61"
 dependencies = [
  "litrs",
-]
-
-[[package]]
-name = "document-state"
-version = "0.1.0"
-dependencies = [
- "client-api",
- "document",
 ]
 
 [[package]]
@@ -4270,7 +4235,6 @@ name = "host"
 version = "0.1.0"
 dependencies = [
  "app-identity",
- "backend-state",
  "base64",
  "client-api",
  "document",
@@ -4283,13 +4247,13 @@ dependencies = [
  "futures-util",
  "getrandom 0.3.4",
  "libc",
- "local-identity",
  "local-process",
  "local-terminal",
  "platform",
  "process",
  "rcgen",
  "remote",
+ "runtime",
  "rustls",
  "semver",
  "serde",
@@ -5136,47 +5100,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4744e383959f0db86ede514b809b1c53251889093803c05267acc7d4e7030d70"
 
 [[package]]
-name = "local-credentials"
-version = "0.1.0"
-dependencies = [
- "backend-state",
- "rusqlite",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "local-fs"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
 name = "local-git"
 version = "0.1.0"
 dependencies = [
  "app-identity",
  "editor-core",
  "git-contract",
- "local-fs",
  "notify",
+ "serde",
  "serde_json",
  "tempfile",
-]
-
-[[package]]
-name = "local-identity"
-version = "0.1.0"
-dependencies = [
- "rcgen",
- "rustls",
- "tempfile",
- "time",
- "windows-sys 0.61.2",
- "zeroize",
 ]
 
 [[package]]
@@ -5194,14 +5127,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "local-search"
-version = "0.1.0"
-dependencies = [
- "tempfile",
- "workspace",
-]
-
-[[package]]
 name = "local-terminal"
 version = "0.1.0"
 dependencies = [
@@ -5214,38 +5139,6 @@ dependencies = [
  "terminal-renderer",
  "terminal-session-api",
  "terminal-types",
-]
-
-[[package]]
-name = "local-workbench"
-version = "0.1.0"
-dependencies = [
- "backend-state",
- "editor-core",
- "serde_json",
- "tempfile",
- "workbench",
-]
-
-[[package]]
-name = "local-workspace"
-version = "0.1.0"
-dependencies = [
- "backend-state",
- "document",
- "notify",
- "tempfile",
- "workspace",
-]
-
-[[package]]
-name = "local-workspace-store"
-version = "0.1.0"
-dependencies = [
- "getrandom 0.3.4",
- "rusqlite",
- "serde_json",
- "tempfile",
 ]
 
 [[package]]
@@ -6622,14 +6515,19 @@ version = "0.1.0"
 dependencies = [
  "document",
  "editor-core",
- "local-credentials",
- "local-search",
- "local-workbench",
- "local-workspace",
- "local-workspace-store",
+ "getrandom 0.3.4",
+ "notify",
+ "rcgen",
+ "runtime",
+ "rusqlite",
+ "rustls",
+ "serde_json",
  "tempfile",
+ "time",
+ "windows-sys 0.61.2",
  "workbench",
  "workspace",
+ "zeroize",
 ]
 
 [[package]]
@@ -7394,7 +7292,6 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "axum-server",
- "backend-state",
  "bytes",
  "client-api",
  "client-core",
@@ -7407,6 +7304,7 @@ dependencies = [
  "quinn",
  "rcgen",
  "reqwest",
+ "runtime",
  "rustls",
  "serde",
  "serde_json",
@@ -7571,6 +7469,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9da7f59328b09405b181fee1018925fad50f157afb43c0c0f5c522c256dd5907"
 dependencies = [
  "memchr",
+]
+
+[[package]]
+name = "runtime"
+version = "0.1.0"
+dependencies = [
+ "client-api",
+ "document",
+ "editor-core",
+ "process",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "text",
+ "workbench",
 ]
 
 [[package]]
@@ -8374,7 +8287,6 @@ name = "snowfairy"
 version = "0.1.0"
 dependencies = [
  "app-identity",
- "backend-state",
  "base64",
  "client-api",
  "desktop-client",
@@ -8393,6 +8305,7 @@ dependencies = [
  "remote",
  "reqwest",
  "rfd",
+ "runtime",
  "serde_json",
  "settings",
  "sha2 0.10.9",
@@ -11915,30 +11828,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "workbench-state"
-version = "0.1.0"
-dependencies = [
- "client-api",
- "serde_json",
- "workbench",
-]
-
-[[package]]
 name = "workspace"
 version = "0.1.0"
 dependencies = [
  "editor-core",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "workspace-state"
-version = "0.1.0"
-dependencies = [
- "client-api",
- "document",
- "tempfile",
 ]
 
 [[package]]

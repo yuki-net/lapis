@@ -119,7 +119,7 @@ impl SessionViewConnection for HostSessionView {
 struct HostSessionViewEvents {
     _client: Client,
     workspace: client_api::WorkspaceId,
-    receiver: backend_state::BackendEventReceiver,
+    receiver: runtime::BackendEventReceiver,
     watermark: Option<u64>,
 }
 

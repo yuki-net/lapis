@@ -9,7 +9,7 @@ license.workspace = true
 app-identity = { path = "../../../protocol/types/app-identity" }
 editor-core = { path = "../../../protocol/types/editor-core" }
 git = { package = "git-contract", path = "../contract" }
-local-fs = { path = "../../../host/adapters/fs" }
 notify = "8.2.0"
+serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true

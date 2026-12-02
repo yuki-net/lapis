@@ -1,6 +1,6 @@
 # Host
 
-Snowfairyの状態・実行・外部環境への接続を扱う実装領域です。現在のcrate境界は検討中の構成であり、変更可能です。
+Snowfairyの状態・実行・外部環境への接続を扱う実装領域です。crate 境界は #494 で役割単位に統合済みです。
 
 ## 役割と理由
 
@@ -11,13 +11,19 @@ Snowfairyの状態・実行・外部環境への接続を扱う実装領域で�
 
 全体に関わる意味は [Architecture](../docs/ARCHITECTURE.md)、Remote固有の検討事項は [Remote internal specifications](../docs/specs/remote.md) を参照してください。
 
-## 実装領域
+## クレート構成
 
-- `application/`：操作判断とユースケース。
-- `runtime/`：Workspace 等の正規状態と実行リソースの寿命。
-- `infrastructure/`：ファイルシステム、Git CLI、PTY、Agent、永続化の具体実装。自己完結した拡張の実装は `extensions/<機能>/` に置く。
-- `transport/`：認証と通信経路。独立した正規状態を作らない。
-- `host/`：Runtime と具体実装の組み立て、Desktop向けport、実行リソースの起動・終了。Desktop の接続を破棄しても Host 自体は終了しない。
+- `runtime/`（package `runtime`）：正規状態、操作判断、実行リソースの寿命。Workbench / Document / Workspace / Auth の値・検証・port は `src/domain/` のモジュールとして持つ（#494 で domains クレートを統合）。
+- `adapters/platform/`（package `platform`）：ファイルシステム、検索、Workspace / Workbench の永続化、credential、Host 同一性（証明書・DPAPI）のローカル実装。独立したプロセスを持たないため 1 crate のモジュールとして持つ（#494 で credentials / identity / search / workbench / workspace / workspace-store を統合）。
+- `adapters/local-process/`（package `local-process`）：OS プロセスの spawn・計測・終了と PTY の実行境界。Desktop も同じ実装を使う。
+- `adapters/local-terminal/`（package `local-terminal`）：Terminal の Host 実装。セッション判断・Workspace ごとの状態・PTY port 配線を持つ。
+- `adapters/extension-runtime/`（package `extension-runtime`）：別バイナリ `lapis-extension-host` と wasm / native 拡張の実行。
+- `extensions-entry/`（package `extensions-entry`）：拡張 package の読み込み・互換照合・署名検証・目録。
+- `transport/remote/`（package `remote`）：Remote 認証・wire・接続と Runtime への配送。
+- `transport/snowfairy-web/`（package `snowfairy-web`）：Web ページサーバー。
+- `app/`（package `host`）：Runtime と具体実装の組み立て、Desktop向けport、実行リソースの起動・終了。Desktop の接続を破棄しても Host 自体は終了しない。package 名 `host` は CI（`-p host`）と Desktop（`host::`）が参照するため維持し、ディレクトリは役割名 `app/` とする。
+
+`host/domains/*` と `host/adapters/{credentials,identity,search,workbench,workspace,workspace-store,local,fs}` は #494 で廃止した。
 
 依存方向は [責務と依存方向](../docs/specs/architecture.md) を参照してください。
 
@@ -35,7 +41,7 @@ Hostの標準入力で `invite <Clientから到達可能なip:port> <新規の�
 
 `--state-directory` を指定したHostは、秘密鍵と証明書を `<state>/identity` に保存して再利用するため、再起動しても同じ証明書で接続できます。未指定の場合はメモリ内だけで保持するため、再起動後は新しい公開証明書とペアリングが必要です。保存済みの同一性を読めない場合は作り直し、その場合だけ証明書が変わります。credentialは状態ディレクトリの `credentials.sqlite3` に保存し、Host再起動後に復元します。単独起動 Host の credential の期限は100年です。状態ディレクトリを指定したHostは登録済みWorkspaceを再起動後に復元します。見つからないフォルダの登録情報は削除しません。旧形式には登録一覧がないため、既存Workspaceは次に開いたとき一覧へ記録し、従来のWorkbench状態を引き続き使います。Desktopは「ファイル → Hostに接続…」または `cargo run -p snowfairy -- --host <招待.jsonまたは保存済みprofile.host>` で接続します。取り込んだ証明書とcredentialはWindowsのユーザー単位DPAPIで保護して保存し、以後はprofileから接続します。同じHostへ接続済みなら、使用済みの招待を開いても保存済みprofileを使います。別のHost（証明書が違う）の招待は流用せず、認証・証明書の不一致時に自動で信頼し直しません。
 
-Terminal の PTY とセッションサービスは `adapters/terminal/` が Host の組み込みとして持ち、profile とセッションを管理します。Host は承認された拡張に汎用 PTY 能力を提供します。
+Terminal の PTY とセッションサービスは `adapters/local-terminal/` が Host の組み込みとして持ち、profile とセッションを管理します。Host は承認された拡張に汎用 PTY 能力を提供します。
 
 `.lapis` package の読み込みは標準入力の `ext-install <file.lapis> [--disabled]` で行います。manifest の署名・SHA-256・`requires` の契約と版を検証し、合わなければ読み込まずに「非互換」として目録へ宣言します。署名が一致しない package は目録にも載せません。`ext-enable <id>` / `ext-disable <id>` は目録の状態を変えるだけで、反映は Host の再起動です。`ext-remove <id>` は導入済み package を取り除き、拡張データは残します。宣言は `host.extensions.list` に現れます。形式と配置は [拡張の入口](extensions-entry/README.md) を参照してください。拡張ホストの実行ファイルは通常は現在の実行ファイルと同じディレクトリの `lapis-extension-host.exe` ですが、開発モード（`--development-extensions`）では環境変数 `LAPIS_DEV_EXTENSION_HOST` で絶対 path を指定できます（cargo test の実行ファイルは別ディレクトリに置かれるため）。本番モードではこの環境変数を見ません。
 

@@ -1,6 +1,5 @@
 use std::{path::Path, sync::Arc};
 
-use backend_state::{BackendState, WorkspaceEntry, WorkspaceFileBackend, WorkspaceRegistration};
 use client_api::CapabilityId;
 use client_api::{
     CapabilitySet, DocumentCreateRequest, DocumentEncoding, EventBody, RequestBody, RequestId,
@@ -9,6 +8,7 @@ use client_api::{
     WorkspaceViewSubscribeRequest, WorkspaceViewUpdateRequest,
 };
 use document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
+use runtime::{BackendState, WorkspaceEntry, WorkspaceFileBackend, WorkspaceRegistration};
 
 use super::*;
 
@@ -43,7 +43,7 @@ impl WorkspaceFileBackend for EmptyFiles {
 }
 
 #[test]
-fn dispatches_granted_session_and_disconnects_backend_state() {
+fn dispatches_granted_session_and_disconnects_runtime() {
     let root = tempfile::tempdir().unwrap();
     let workspace_id = WorkspaceId::try_new("workspace-1").unwrap();
     let state = BackendState::new([WorkspaceRegistration::new(

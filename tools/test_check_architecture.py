@@ -23,27 +23,17 @@ def package(name, path, dependencies=()):
 
 
 class ArchitectureTests(unittest.TestCase):
-    def test_host_reaches_terminal_host_and_adapter(self):
-        """Host は Terminal の runtime と Host 実装へ依存できる。"""
+    def test_host_reaches_local_terminal_adapter(self):
+        """Host は Terminal の Host 実装（local-terminal）へ依存できる。"""
         metadata = {
-            "workspace_members": ["host", "client-api", "git-contract", "terminal-host"],
+            "workspace_members": ["host", "client-api", "git-contract", "local-terminal"],
             "packages": [
-                package("host", "host/app", ["client-api"]),
+                package("host", "host/app", ["client-api", "local-terminal"]),
                 package("client-api", "protocol/wire/client-api"),
                 package("git-contract", "extensions/git/contract"),
-                package("terminal-host", "host/adapters/terminal/host", ["git-contract"]),
+                package("local-terminal", "host/adapters/local-terminal", ["git-contract"]),
             ],
         }
-        self.assertEqual(check(metadata, {}), [])
-        metadata["workspace_members"].append("local-terminal")
-        metadata["packages"][0]["dependencies"].append({"name": "local-terminal"})
-        metadata["packages"].append(
-            package(
-                "local-terminal",
-                "host/adapters/terminal/service",
-                ["git-contract", "terminal-host"],
-            )
-        )
         self.assertEqual(check(metadata, {}), [])
 
     def test_shared_wire_contract_cannot_depend_on_extension_contract(self):
@@ -417,7 +407,7 @@ class ArchitectureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             paths = {
-                "terminal-host": root / "host/adapters/terminal/host/src/lib.rs",
+                "terminal-host": root / "host/adapters/local-terminal/src/lib.rs",
                 "terminal-session-api": root / "protocol/types/terminal-session-api/src/lib.rs",
                 "other": root / "host/runtime/src/lib.rs",
             }

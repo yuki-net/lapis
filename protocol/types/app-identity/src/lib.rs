@@ -115,7 +115,7 @@ mod tests {
         ),
         (
             WEB,
-            include_str!("../../../../host/transport/web/Cargo.toml"),
+            include_str!("../../../../host/transport/snowfairy-web/Cargo.toml"),
         ),
     ];
 

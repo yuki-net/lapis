@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use backend_state::BackendService;
+use runtime::BackendService;
 
 use crate::BackendHost;
 

@@ -1,7 +1,7 @@
 use crate::{BackendHost, HostProfileInfo};
-use backend_state::{BackendEventReceiver, BackendServiceError, EmbeddedClient};
 use client_api::{RequestBody, ResponseBody, SessionId, WorkspaceId, WorkspaceRelativePath};
 use remote::{QuicConnection, QuicConnectionConfig};
+use runtime::{BackendEventReceiver, BackendServiceError, EmbeddedClient};
 use std::{
     path::{Component, Path, PathBuf},
     sync::Arc,

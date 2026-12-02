@@ -67,7 +67,7 @@ impl GitHost for DesktopGitHost {
 }
 
 struct DesktopGitEvents {
-    receiver: backend_state::BackendEventReceiver,
+    receiver: runtime::BackendEventReceiver,
 }
 
 impl GitEventStream for DesktopGitEvents {

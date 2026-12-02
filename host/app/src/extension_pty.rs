@@ -18,7 +18,7 @@ pub(crate) struct PtyBroker {
     extensions: Arc<HostExtensions>,
     sessions: local_process::pty::LocalPtyService,
     gate: Mutex<()>,
-    resources: Arc<backend_state::ResourceGuard>,
+    resources: Arc<runtime::ResourceGuard>,
     workspaces: Arc<Mutex<HashMap<PathBuf, WorkspaceId>>>,
 }
 
@@ -36,14 +36,14 @@ impl PtyBroker {
         Self::with_guard(
             extensions,
             workspaces,
-            Arc::new(backend_state::ResourceGuard::default()),
+            Arc::new(runtime::ResourceGuard::default()),
         )
     }
 
     pub(crate) fn with_guard(
         extensions: Arc<HostExtensions>,
         workspaces: Arc<Mutex<HashMap<PathBuf, WorkspaceId>>>,
-        resources: Arc<backend_state::ResourceGuard>,
+        resources: Arc<runtime::ResourceGuard>,
     ) -> Self {
         Self {
             extensions,

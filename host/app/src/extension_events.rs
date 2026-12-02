@@ -8,10 +8,10 @@
 
 use std::sync::{Arc, OnceLock};
 
-use backend_state::{BackendService, BackendServiceError};
 use client_api::WorkspaceId;
 use extension_runtime::InvocationContext;
 use extension_runtime::supervisor::{HostCallHandler, WatchEventQueue, push_watch_event};
+use runtime::{BackendService, BackendServiceError};
 use serde::Deserialize;
 use serde_json::{Value, json};
 

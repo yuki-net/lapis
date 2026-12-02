@@ -5,7 +5,7 @@ use rustls::pki_types::{CertificateDer, PrivateKeyDer};
 use time::{Duration, OffsetDateTime};
 use zeroize::Zeroizing;
 
-use crate::protected::protect;
+use super::protected::protect;
 
 /// 保存形式の識別子。形式を変えたら末尾の版を上げる。
 /// v2 は `not_after`（有効期限）を含む。

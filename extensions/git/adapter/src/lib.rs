@@ -15,6 +15,7 @@ use git::{
     TaskWorktree, WorktreeState,
 };
 
+mod atomic;
 mod git_action;
 mod git_watch;
 #[derive(Clone)]
@@ -45,7 +46,7 @@ impl LocalGitBackend {
     }
 
     fn save_worktree(&self, worktree: &TaskWorktree) -> Result<(), GitError> {
-        local_fs::atomic_json_write(&self.record_path(&worktree.task_id), worktree)
+        atomic::atomic_json_write(&self.record_path(&worktree.task_id), worktree)
             .map_err(|error| GitError::new(GitErrorKind::Io, error.to_string()))
     }
 }
