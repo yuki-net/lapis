@@ -16,7 +16,7 @@ mod workspace_repository;
 mod workspace_store;
 
 pub use credentials::{CredentialStore, CredentialStoreError};
-pub use identity::{HostIdentity, certificate_lifetime, protect};
+pub use identity::{Error, HostIdentity, certificate_lifetime, protect};
 pub use search::LocalWorkspaceSearchBackend;
 pub use workbench_store::LocalWorkbenchStore;
 use workspace::WorkspaceRepository;
