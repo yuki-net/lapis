@@ -58,6 +58,7 @@ impl SettingsFeature {
         ) {
             return self.matches_search(&[
                 self.t("settings.web.title"),
+                page.description.map(|key| self.t(key)).unwrap_or_default(),
                 self.t("settings.web.devices"),
                 self.t("settings.web.invite"),
             ]);

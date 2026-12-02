@@ -131,6 +131,29 @@ fn every_page_provider_resolves_through_the_evaluator(cx: &mut gpui::TestAppCont
     });
 }
 
+/// host.web の検索語は title / description / 操作ラベルを同じ haystack で照合する。
+#[gpui::test]
+fn host_web_search_spans_title_description_and_actions(cx: &mut gpui::TestAppContext) {
+    let control: Arc<dyn WebAccessControl> = Arc::new(TestWeb::default());
+    let feature = cx.update(|cx| {
+        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        SettingsCoordinator::init(
+            client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap(),
+            cx,
+        );
+        cx.new(|cx| SettingsFeature::with_web_access(cx, None, Some(control)))
+    });
+    for query in ["web devices", "snowfairy"] {
+        feature.update(cx, |feature, _| feature.query = query.to_owned());
+        cx.update(|cx| {
+            assert!(
+                feature.read(cx).visible_pages().contains(&"host.web"),
+                "検索語 {query} で host.web が残る"
+            );
+        });
+    }
+}
+
 /// 分類を持たないページは host.web、extensions.settings の順でナビ末尾に並ぶ。
 #[gpui::test]
 fn appended_pages_keep_the_declared_order(cx: &mut gpui::TestAppContext) {
