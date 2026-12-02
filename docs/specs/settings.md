@@ -35,7 +35,7 @@
 - ページの表示条件は `SettingPage::availability` で宣言する。`Always` は常時、`UnlessFeatureViewActive` は指定した機能の View（owner と content type）が稼働中だけ非表示、`Provided` は指定した供給元が実行時に利用できるときだけ表示する。UI はページ ID を比較せず、単一の評価関数でこの宣言を解決する。
 - ページを開いたときの動作は `SettingPage::on_open` で宣言する。UI は選択されたページの宣言を見て動作を実行し、ページ ID ごとの分岐を持たない。
 - 分類ツリーを持たない機能ページは `category` / `group` を `None` として宣言し、ナビ末尾へ宣言順で並べる。これもページ ID の列挙ではなく宣言の有無で決まる。
-- 宣言が参照する機能 ID と供給元 ID は既知の一覧に限定し、`DefinitionCatalog::validate` が未知の参照を拒否する。新しい機能ページや供給元を追加するときは、本体の描画分岐ではなく宣言と評価器の既知一覧を更新する。
+- 宣言が参照する機能 ID と View の content type は既知の一覧に限定し、`DefinitionCatalog::validate` が未知の参照を拒否する。供給元は `PageProvider` の型で限定する。新しい機能ページや供給元を追加するときは、本体の描画分岐ではなく宣言と評価器の網羅 match を更新する。
 - 値は選択時に即時保存し、共有 state の更新購読で画面・テーマ・言語を反映する。保存を待つ間は選択だけを先行表示する。
 - 定義に無いキーの保存は拒否する。UI 側の分岐で新しい設定を追加しない。
 - Terminal の既定プロファイルの候補は Terminal Feature が Host から取得して登録した設定の供給元（`SettingsSourceProvider`）を読む。Settings は Terminal Feature の型や entity に依存せず、キーで登録された供給元だけを使う。
