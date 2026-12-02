@@ -9,7 +9,8 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use crate::extension_ui::{
-    ChromeItemDeclaration, CommandDeclaration, MenuDeclaration, MenuItemDeclaration,
+    ChromeItemDeclaration, ChromeSlotSource, CommandDeclaration, MenuDeclaration,
+    MenuItemDeclaration,
 };
 
 pub const STATIC_CHROME_CONTRACT: &str = "lapis.extension.chrome";
@@ -90,6 +91,12 @@ impl StaticChrome {
             if !owned(&item.id) || !item_ids.insert(item.id.as_str()) {
                 return Err(format!(
                     "バー項目の ID が不正または重複しています: {}",
+                    item.id
+                ));
+            }
+            if matches!(item.source, ChromeSlotSource::Custom(_)) {
+                return Err(format!(
+                    "バー項目の Custom 供給元は宣言できません: {}",
                     item.id
                 ));
             }
@@ -208,5 +215,12 @@ mod tests {
         };
         assert!(core.validate(CORE_OWNER).is_ok());
         assert!(core.validate("dev.example.one").is_err());
+    }
+
+    #[test]
+    fn custom_chrome_items_cannot_be_declared() {
+        let mut chrome = chrome();
+        chrome.items[0].source = ChromeSlotSource::Custom("chrome.custom.1".into());
+        assert!(chrome.validate("dev.example.one").is_err());
     }
 }

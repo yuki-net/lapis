@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use types::extension_ui::{
-    ChromeItemDeclaration, ChromeRegion, ChromeSurface, CommandDeclaration, CommandId,
+    ChromeItemDeclaration, ChromeRegion, ChromeSlotSource, ChromeSurface, CommandDeclaration,
     MenuDeclaration, MenuItemDeclaration, StaticChrome,
 };
 
@@ -142,36 +142,6 @@ impl ChromeRegistry {
         self.commands.iter()
     }
 
-    /// 利用者の並び順を先に適用し、宣言に無い ID は無視する。
-    pub fn items(
-        &self,
-        surface: ChromeSurface,
-        region: ChromeRegion,
-        order: &[CommandId],
-    ) -> Vec<&ChromeItemDeclaration> {
-        let mut items = self
-            .items
-            .iter()
-            .filter(|item| item.surface == surface && item.region == region)
-            // 外部拡張コマンドの実行経路ができるまでは、押しても動かない項目を出さない。
-            .filter(|item| {
-                item.source
-                    .command()
-                    .is_none_or(|command| find_command(command.as_str()).is_some())
-            })
-            .collect::<Vec<_>>();
-        items.sort_by_key(|item| {
-            (
-                item.source
-                    .command()
-                    .and_then(|command| order.iter().position(|candidate| candidate == command))
-                    .unwrap_or(usize::MAX),
-                item.order,
-            )
-        });
-        items
-    }
-
     /// 拡張が追加した項目。コア項目は ChromeState が利用者配置を持つため除く。
     pub fn extension_items(
         &self,
@@ -186,6 +156,13 @@ impl ChromeRegistry {
                 self.item_owners
                     .get(&item.id)
                     .is_some_and(|owner| owner != CORE_OWNER)
+            })
+            // Custom は利用者作成専用。拡張側は validate でも拒否する。
+            .filter(|item| {
+                matches!(
+                    item.source,
+                    ChromeSlotSource::Command(_) | ChromeSlotSource::Widget(_)
+                )
             })
             .filter(|item| {
                 item.source
@@ -262,9 +239,10 @@ mod tests {
                 .command(crate::ids::COMMAND_SAVE_DOCUMENT)
                 .is_some()
         );
+        assert!(!builtin_chrome().items.is_empty());
         assert!(
-            !registry
-                .items(ChromeSurface::TopBar, ChromeRegion::End, &[])
+            registry
+                .extension_items(ChromeSurface::TopBar, ChromeRegion::End)
                 .is_empty()
         );
         assert!(!registry.menu_items("file").is_empty());
