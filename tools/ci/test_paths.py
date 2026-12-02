@@ -91,7 +91,7 @@ class TestPathRouting(unittest.TestCase):
     def test_extension_paths_run_both_backends(self):
         """拡張の contract は Host と Client の両方から参照するため両方の job を実行する。"""
         self.assertEqual(
-            jobs_for_paths(["host/extensions/git/src/git_action.rs"]),
+            jobs_for_paths(["host/extensions-entry/src/lib.rs"]),
             {"rust_core", "host", "desktop"},
         )
         self.assertEqual(
@@ -106,7 +106,7 @@ class TestPathRouting(unittest.TestCase):
         for path in (
             "external-extensions/git/adapter/src/lib.rs",
             "external-extensions/git/adapter/Cargo.toml",
-            "external-extensions/git/adapter/src/git_action.rs",
+            "external-extensions/git/adapter/src/git_action/mod.rs",
             "external-extensions/git/adapter/src/git_watch.rs",
         ):
             self.assertEqual(jobs_for_paths([path]), expected, path)
