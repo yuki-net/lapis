@@ -1,6 +1,6 @@
 # External extensions
 
-製品本体のコードと分離した**外部拡張**の実装・サンプルを置く領域です。Host / protocol の本体はこの領域へ依存せず、拡張の内部実装を所有しません。Desktop / Web の Composition Root は、導入する拡張の Client 実装（Git の `ui/` / `state/`）を組み立てるために参照する場合があります。トップレベルで本体（`apps/`、`workbench/`、`host/`、`protocol/`）と外部拡張の境界が分かるようにするため、`external-extensions/` という名前で独立させています（#500）。
+製品本体のコードと分離した**外部拡張**の実装・サンプルを置く領域です。Host / protocol の本体はこの領域へ依存せず、拡張の内部実装を所有しません。Desktop / Web の Composition Root は、導入する拡張の Client 実装（Git の `ui/` / `state/`）を組み立てるために参照する場合があります。トップレベルで本体（`apps/`、`client/`、`host/`、`protocol/`）と外部拡張の境界が分かるようにするため、`external-extensions/` という名前で独立させています（#500）。
 
 ## 何を置くか
 

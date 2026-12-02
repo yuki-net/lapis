@@ -43,22 +43,22 @@ class CheckTests(unittest.TestCase):
                         self.assertIn("--workspace", command)
                         self.assertEqual(command.count("--exclude"), 7)
                         self.assertIn("snowfairy", command)
-                        self.assertIn("desktop-ui", command)
+                        self.assertIn("client-ui", command)
                         self.assertIn("git-ui", command)
                         self.assertIn("ui-kit", command)
-                        self.assertIn("ui-runtime", command)
+                        self.assertIn("client-runtime", command)
                         self.assertIn("terminal-ui", command)
-                        self.assertIn("workbench-shell", command)
+                        self.assertIn("client-shell", command)
                     else:
                         self.assertNotIn("--exclude", command)
                         self.assertIn("snowfairy", command)
                         self.assertIn("git-ui", command)
                         self.assertIn("ui-kit", command)
-                        self.assertIn("ui-runtime", command)
+                        self.assertIn("client-runtime", command)
                         self.assertIn("terminal-ui", command)
-                        self.assertIn("workbench-shell", command)
+                        self.assertIn("client-shell", command)
                         if stage != "build":
-                            self.assertIn("desktop-ui", command)
+                            self.assertIn("client-ui", command)
                     if stage == "lint":
                         self.assertEqual(command[-3:], ["--", "-D", "warnings"])
 

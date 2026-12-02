@@ -2,7 +2,7 @@
 //!
 //! - どの設定をどの所有者（User / Host / Project）が持てるかは [`definition`] の定義データが決める。
 //! - 保存は所有者ごとの [`crate::settings::document::SettingsRepository`] が担う。
-//! - UI は解決済みの設定値（`desktop-client` クレートの `ResolvedSettings`）だけを読み、[`state::SettingsModel`] の購読で更新を受け取る。
+//! - UI は解決済みの設定値（`client-state` クレートの `ResolvedSettings`）だけを読み、[`state::SettingsModel`] の購読で更新を受け取る。
 
 pub mod catalog;
 pub mod definition;

@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use desktop_client::{SettingsSession, UpdateController, UpdateStatus, UpdateWatch};
+use client_state::{SettingsSession, UpdateController, UpdateStatus, UpdateWatch};
 use snowfairy_launcher::{StageOptions, Verifier};
 use types::settings::{UpdateMode, UpdateSource};
 

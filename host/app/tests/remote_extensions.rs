@@ -388,7 +388,7 @@ fn extension_event_publish_requires_host_manage() {
 fn web_session_cannot_publish_as_the_git_extension() {
     let env = env();
     let rt = runtime();
-    // workbench/client-core/src/web_capabilities.rs の Web Session と同じ集合。
+    // client/core/src/web_capabilities.rs の Web Session と同じ集合。
     let (_web_credential, web) = grant(
         &env,
         Scope::Workspace,

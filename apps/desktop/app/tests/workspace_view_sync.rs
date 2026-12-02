@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use desktop_client::{
+use client_state::{
     EditorSession, SessionViewSync, SessionViewWatch, WorkspaceStateRepository, WorkspaceViewState,
 };
 use host::BackendHost;
@@ -10,7 +10,7 @@ struct Client {
     editor: EditorSession,
     sync: Arc<SessionViewSync>,
     applied: u64,
-    published: Option<desktop_client::WorkspaceView>,
+    published: Option<client_state::WorkspaceView>,
 }
 
 impl Client {
@@ -84,7 +84,7 @@ fn wait_until(mut condition: impl FnMut() -> bool) {
 }
 
 #[test]
-fn two_desktop_clients_share_tab_set_and_active_document() {
+fn two_client_states_share_tab_set_and_active_document() {
     let root = tempfile::tempdir().unwrap();
     let root = root.path().canonicalize().unwrap();
     std::fs::write(root.join("a.rs"), "fn a() {}").unwrap();
@@ -128,10 +128,7 @@ fn two_desktop_clients_share_tab_set_and_active_document() {
     let id = second.editor.tabs()[1].id.clone();
     second
         .editor
-        .close_document(
-            &id,
-            desktop_client::DocumentCloseDisposition::DiscardChanges,
-        )
+        .close_document(&id, client_state::DocumentCloseDisposition::DiscardChanges)
         .unwrap();
     second.publish();
     wait_until(|| {
@@ -231,7 +228,7 @@ impl WorkspaceStateRepository for ViewStore {
 
 struct NoDialog;
 
-impl desktop_client::WorkspaceDialog for NoDialog {
+impl client_state::WorkspaceDialog for NoDialog {
     fn choose_workspace_path(&self) -> Option<std::path::PathBuf> {
         None
     }

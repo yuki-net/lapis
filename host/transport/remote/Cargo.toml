@@ -7,7 +7,7 @@ license.workspace = true
 
 [dependencies]
 wire = { path = "../../../protocol/wire" }
-client-core = { path = "../../../workbench/client-core" }
+client-core = { path = "../../../client/core" }
 axum.workspace = true
 axum-server.workspace = true
 runtime = { path = "../../runtime" }

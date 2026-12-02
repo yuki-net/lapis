@@ -1219,6 +1219,93 @@ dependencies = [
 ]
 
 [[package]]
+name = "client-runtime"
+version = "0.1.0"
+dependencies = [
+ "client-state",
+ "gpui",
+ "gpui-pre",
+ "serde_json",
+ "terminal-state",
+ "types",
+ "ui-kit",
+]
+
+[[package]]
+name = "client-shell"
+version = "0.1.0"
+dependencies = [
+ "client-state",
+ "getrandom 0.3.4",
+ "gpui",
+ "gpui-pre",
+ "serde_json",
+ "tracing",
+ "types",
+ "ui-kit",
+]
+
+[[package]]
+name = "client-state"
+version = "0.1.0"
+dependencies = [
+ "client-core",
+ "futures-channel",
+ "futures-util",
+ "getrandom 0.3.4",
+ "gloo-timers",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "terminal-state",
+ "types",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "wire",
+ "zeroize",
+]
+
+[[package]]
+name = "client-ui"
+version = "0.1.0"
+dependencies = [
+ "async-channel 2.5.0",
+ "chrono",
+ "client-runtime",
+ "client-shell",
+ "client-state",
+ "console_error_panic_hook",
+ "dioxus-devtools",
+ "futures-util",
+ "getrandom 0.3.4",
+ "git-ui",
+ "gloo-timers",
+ "gpui",
+ "gpui-pre",
+ "gpui-pre-platform",
+ "gpui-pre-web",
+ "raw-window-handle",
+ "serde",
+ "serde_json",
+ "subsecond",
+ "syntect",
+ "terminal-state",
+ "terminal-ui",
+ "tracing",
+ "tracing-subscriber",
+ "types",
+ "ui-kit",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "web-time",
+ "windows 0.61.3",
+ "wire",
+ "zeroize",
+]
+
+[[package]]
 name = "cmake"
 version = "0.1.58"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2016,66 +2103,6 @@ dependencies = [
  "quote",
  "rustc_version",
  "syn 2.0.119",
-]
-
-[[package]]
-name = "desktop-client"
-version = "0.1.0"
-dependencies = [
- "client-core",
- "futures-channel",
- "futures-util",
- "getrandom 0.3.4",
- "gloo-timers",
- "serde",
- "serde_json",
- "tempfile",
- "terminal-state",
- "types",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "wire",
- "zeroize",
-]
-
-[[package]]
-name = "desktop-ui"
-version = "0.1.0"
-dependencies = [
- "async-channel 2.5.0",
- "chrono",
- "console_error_panic_hook",
- "desktop-client",
- "dioxus-devtools",
- "futures-util",
- "getrandom 0.3.4",
- "git-ui",
- "gloo-timers",
- "gpui",
- "gpui-pre",
- "gpui-pre-platform",
- "gpui-pre-web",
- "raw-window-handle",
- "serde",
- "serde_json",
- "subsecond",
- "syntect",
- "terminal-state",
- "terminal-ui",
- "tracing",
- "tracing-subscriber",
- "types",
- "ui-kit",
- "ui-runtime",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "web-time",
- "windows 0.61.3",
- "wire",
- "workbench-shell",
- "zeroize",
 ]
 
 [[package]]
@@ -3141,7 +3168,7 @@ dependencies = [
 name = "git-state"
 version = "0.1.0"
 dependencies = [
- "desktop-client",
+ "client-state",
  "git-contract",
  "serde",
  "serde_json",
@@ -3153,15 +3180,15 @@ dependencies = [
 name = "git-ui"
 version = "0.1.0"
 dependencies = [
- "desktop-client",
+ "client-runtime",
+ "client-shell",
+ "client-state",
  "git-contract",
  "git-state",
  "gpui",
  "gpui-pre",
  "types",
  "ui-kit",
- "ui-runtime",
- "workbench-shell",
 ]
 
 [[package]]
@@ -6253,7 +6280,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 name = "persistence"
 version = "0.1.0"
 dependencies = [
- "desktop-client",
+ "client-state",
  "serde",
  "serde_json",
  "tempfile",
@@ -8152,17 +8179,20 @@ name = "snowfairy"
 version = "0.1.0"
 dependencies = [
  "base64",
- "desktop-client",
- "desktop-ui",
+ "client-shell",
+ "client-state",
+ "client-ui",
  "ed25519-dalek",
  "extension-runtime",
  "futures-channel",
  "getrandom 0.3.4",
  "git-state",
+ "gpui",
  "host",
  "local-process",
  "persistence",
  "platform",
+ "raw-window-handle",
  "remote",
  "reqwest",
  "rfd",
@@ -8174,6 +8204,7 @@ dependencies = [
  "tempfile",
  "terminal-state",
  "types",
+ "windows 0.61.3",
  "winresource",
  "wire",
  "zeroize",
@@ -8776,7 +8807,9 @@ dependencies = [
 name = "terminal-ui"
 version = "0.1.0"
 dependencies = [
- "desktop-client",
+ "client-runtime",
+ "client-shell",
+ "client-state",
  "futures-util",
  "gpui",
  "gpui-pre",
@@ -8785,8 +8818,6 @@ dependencies = [
  "tracing",
  "types",
  "ui-kit",
- "ui-runtime",
- "workbench-shell",
 ]
 
 [[package]]
@@ -9432,19 +9463,6 @@ dependencies = [
  "ttf-parser 0.25.1",
  "types",
  "web-time",
-]
-
-[[package]]
-name = "ui-runtime"
-version = "0.1.0"
-dependencies = [
- "desktop-client",
- "gpui",
- "gpui-pre",
- "serde_json",
- "terminal-state",
- "types",
- "ui-kit",
 ]
 
 [[package]]
@@ -10342,9 +10360,9 @@ name = "web"
 version = "0.1.0"
 dependencies = [
  "client-core",
+ "client-state",
+ "client-ui",
  "console_error_panic_hook",
- "desktop-client",
- "desktop-ui",
  "futures-channel",
  "futures-util",
  "git-state",
@@ -11620,22 +11638,6 @@ dependencies = [
  "serde_json",
  "unicode-ident",
  "wasmparser 0.254.2",
-]
-
-[[package]]
-name = "workbench-shell"
-version = "0.1.0"
-dependencies = [
- "desktop-client",
- "getrandom 0.3.4",
- "gpui",
- "gpui-pre",
- "raw-window-handle",
- "serde_json",
- "tracing",
- "types",
- "ui-kit",
- "windows 0.61.3",
 ]
 
 [[package]]

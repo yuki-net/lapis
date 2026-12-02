@@ -6,13 +6,15 @@ mod install;
 mod update_fetch;
 mod updater;
 mod web_access;
+#[cfg(target_os = "windows")]
+mod window_platform;
 mod workspace_dialog;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use desktop_client::{
+use client_state::{
     ConversationRepository, ConversationSession, EditorSession, ProcessSession, SettingsSession,
     WorkspaceSearchSession,
 };
@@ -57,7 +59,7 @@ fn main() {
         startup.directory.join("session-v1.txt"),
     ));
     let mut session = if let Some(root) = startup.root.as_ref() {
-        use desktop_client::WorkspaceStateRepository;
+        use client_state::WorkspaceStateRepository;
         let mut session = EditorSession::new_empty(
             host.workspaces(),
             Arc::new(workspace_dialog::RemoteWorkspaceDialog(root.clone())),
@@ -110,13 +112,13 @@ fn main() {
     let local_conversations = Arc::new(LocalConversationRepository::new(
         startup.directory.join("conversations-v1.json"),
     ));
-    let workbench_watch = desktop_client::WorkbenchWatch::new();
+    let workbench_watch = client_state::WorkbenchWatch::new();
     // Workspace view の共有は接続時に遅延して購読する。Workspace を持たない Window でも
     // 後から Workspace を開いたときに同じ SessionViewSync を使えるよう常に作る。
-    let session_view = desktop_client::SessionViewHandle::new(std::sync::Arc::new(
-        desktop_client::SessionViewSync::new(
+    let session_view = client_state::SessionViewHandle::new(std::sync::Arc::new(
+        client_state::SessionViewSync::new(
             host.session_view(),
-            desktop_client::SessionViewWatch::new(),
+            client_state::SessionViewWatch::new(),
         ),
     ));
     // Workbench 共有は起動時の Workspace に依存させない。Workspace を持たない Window でも
@@ -198,24 +200,24 @@ fn main() {
     };
 
     let show_terminal = arguments.iter().any(|value| value == "--show-terminal");
-    let initial_view = desktop_ui::InitialView {
+    let initial_view = client_ui::InitialView {
         empty_window: false,
         native_window_smoke: arguments.iter().any(|value| value == "--window-host-smoke"),
         show_terminal,
     };
     let connection_identity = host_profile
-        .map(|info| desktop_ui::ConnectionIdentity {
+        .map(|info| client_ui::ConnectionIdentity {
             host_name: Some(info.name),
             host_id: info.host_id,
             ..Default::default()
         })
         .or_else(|| {
-            (!is_remote).then(|| desktop_ui::ConnectionIdentity {
+            (!is_remote).then(|| client_ui::ConnectionIdentity {
                 host_name: Some("Local Host".to_owned()),
                 ..Default::default()
             })
         });
-    let mut desktop_services = desktop_ui::DesktopServices::new(
+    let mut desktop_services = client_ui::DesktopServices::new(
         git_host,
         terminal_session,
         search_session,
@@ -294,7 +296,7 @@ fn main() {
             move || updater.settings_changed()
         };
         desktop_services = desktop_services.with_updater(
-            desktop_ui::UpdaterHandle::new(
+            client_ui::UpdaterHandle::new(
                 updater.clone(),
                 updater.watch(),
                 updater::CHECK_INTERVAL,

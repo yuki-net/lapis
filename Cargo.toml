@@ -2,11 +2,8 @@
 members = [
     "apps/desktop/*",
     "apps/launcher",
-    "workbench/*",
-    # workbench/terminal/ は crate を持たず、Terminal の client 側 subcrate を明示する。
-    # glob 展開からは exclude で外す。
-    "workbench/terminal/state",
-    "workbench/terminal/ui",
+    # client 配下はすべて 1 階層の crate なので glob で列挙できる。
+    "client/*",
     "apps/web/wasm",
     "host/runtime",
     "host/app",
@@ -29,9 +26,7 @@ members = [
     "external-extensions/git/state",
     "external-extensions/git/ui",
 ]
-# workbench/terminal/ は crate を持たず subcrate を明示メンバーにするため、
-# glob 展開からは外す。
-exclude = ["vendor/gpui", "vendor/portable-pty", "workbench/terminal"]
+exclude = ["vendor/gpui", "vendor/portable-pty"]
 resolver = "3"
 
 [workspace.package]

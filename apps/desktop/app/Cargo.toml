@@ -6,7 +6,7 @@ description.workspace = true
 license.workspace = true
 
 [features]
-hot-reload = ["desktop-ui/hot-reload"]
+hot-reload = ["client-ui/hot-reload"]
 
 [dependencies]
 wire = { path = "../../../protocol/wire" }
@@ -14,10 +14,11 @@ types = { path = "../../../protocol/types" }
 host = { path = "../../../host/app" }
 runtime = { path = "../../../host/runtime" }
 zeroize.workspace = true
-desktop-client = { path = "../../../workbench/state" }
-desktop-ui = { path = "../../../workbench/ui" }
+client-state = { path = "../../../client/state" }
+client-ui = { path = "../../../client/ui" }
+client-shell = { path = "../../../client/shell" }
 git-state = { path = "../../../external-extensions/git/state" }
-terminal-state = { path = "../../../workbench/terminal/state" }
+terminal-state = { path = "../../../client/terminal-state" }
 futures-channel = "0.3"
 snowfairy-launcher = { path = "../../launcher" }
 platform = { path = "../../../host/adapters/platform" }
@@ -44,3 +45,8 @@ zip = { version = "9.5.1", default-features = false, features = ["deflate-flate2
 [build-dependencies]
 types = { path = "../../../protocol/types" }
 winresource.workspace = true
+
+[target.'cfg(target_os = "windows")'.dependencies]
+gpui.workspace = true
+raw-window-handle = "0.6"
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi"] }

@@ -7,12 +7,12 @@ license.workspace = true
 
 [dependencies]
 types = { path = "../../../protocol/types" }
-desktop-client = { path = "../../../workbench/state" }
+client-state = { path = "../../../client/state" }
 git = { package = "git-contract", path = "../contract" }
 git-state = { path = "../state" }
-ui-kit = { path = "../../../workbench/ui-kit" }
-ui-runtime = { path = "../../../workbench/ui-runtime" }
-workbench-shell = { path = "../../../workbench/shell" }
+ui-kit = { path = "../../../client/ui-kit" }
+client-runtime = { path = "../../../client/runtime" }
+client-shell = { path = "../../../client/shell" }
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }

@@ -1,10 +1,10 @@
+use client_runtime::client_adapter::{ClientWorker, ResponseGate};
 use git::{GitAction, GitActionRequest, GitDiffSnapshot, GitSnapshot};
 use git_state::GitSession;
 use gpui::{Context, PromptButton, PromptLevel, Window};
 use std::time::Duration;
 use types::editor_core::{TaskId, WorkspaceId};
 use ui_kit::timer::Timer;
-use ui_runtime::client_adapter::{ClientWorker, ResponseGate};
 
 fn merge_repository_statuses(
     mut base: Vec<(git::GitRepositorySnapshot, GitSnapshot)>,

@@ -7,11 +7,11 @@ license.workspace = true
 
 [dependencies]
 types = { path = "../../../protocol/types" }
-desktop-client = { path = "../../../workbench/state" }
+client-state = { path = "../../../client/state" }
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 
 [dev-dependencies]
 types = { path = "../../../protocol/types" }
-terminal-state = { path = "../../../workbench/terminal/state" }
+terminal-state = { path = "../../../client/terminal-state" }

@@ -22,13 +22,14 @@ UIの共通の意図は [Design](../../docs/DESIGN.md)、手動検証の扱い�
 
 ## ディレクトリの責務
 
-- `app/` は Desktop の起動・終了と依存注入を行う Composition Root。Backend の具体実装を組み立てるのはここに限定します。ネイティブ window の起動 entry は `app/src/desktop.rs` が持ち、`desktop_ui` の初期化 API をイベントループから呼びます。
+- `app/` は Desktop の起動・終了と依存注入を行う Composition Root。Backend の具体実装を組み立てるのはここに限定します。ネイティブ window の起動 entry は `app/src/desktop.rs` が持ち、`client_ui` の初期化 API をイベントループから呼びます。
 - `../launcher/` は起動時に staging 済みの更新を適用してから本体を起動します。manifest の取得・download・更新の同意画面は持ちません（[配布と更新の内部契約](../../docs/specs/release.md)）。
   - library として検証・staging・適用を公開し、`app/` の更新処理と同じ規則を使います。manifest の取得と download は `app/` が行うため、launcher の実行ファイルは network をリンクしません。
-- `../../workbench/state/` は Host の表示 cache・Client 操作・復元用表示状態を所有し、GPUI や具体的な OS 実装には依存しません。
+- `../../client/state/` は Host の表示 cache・Client 操作・復元用表示状態を所有し、GPUI や具体的な OS 実装には依存しません。
 - `persistence/` は Desktop の Conversation・Window 表示状態・設定を保存します。Backend の実行資源を復元・再起動する責務は持ちません。
+- `app/src/window_platform.rs` は Desktop のネイティブ window 操作（画面座標・ウィンドウ配置・drag preview）を実装し、共通 shell の `platform::NativeWindowAdapter` として起動時に登録します。共通 UI / Shell は OS API を直接参照しません。
 - Local Host は Web 等の端末 credential と失効状態を Host の状態ディレクトリに保存します。Desktop bootstrap 用の credential は起動ごとに生成し、端末用の保存対象から除きます。
-- `../../workbench/shell/` は Window・Panel・Tab・Layout、`../../workbench/ui/src/features/` は個別機能の表示・入力・描画を担当します。
+- `../../client/shell/` は Window・Panel・Tab・Layout、`../../client/ui/src/features/` は個別機能の表示・入力・描画を担当します。
 - 左のProject / Conversationで既存フォルダをProjectへ登録し、登録先からPrimaryを一つ、Subを任意で一つ選んで会話を作成します。Git管理されていない既存ソースフォルダも選べます。
 - 会話の選択・Primary/Sub・文書とPanelの復元参照はDesktopの保存状態です。既存のConversation IDを復元キーに再利用します。切替ではHostの文書・PTY・CLIを終了しません。Worktreeの作成・カスタマイズはGit操作として扱います。
 - Project / Conversationの保存状態が壊れている場合はエラーを表示して書き戻しを拒否します。従来の会話はrootごとのProjectへ移行し、Project未所属の下書きはProject外の復元項目として残します。
@@ -78,7 +79,7 @@ Web ページは Host とは別プロセスの `snowfairy-web` が配信しま�
 
 - GPUIの共通View dispatchにHot Reload境界を置き、各Entity / AnyViewの通常描画を対象とします。Theme / Syntaxの可変状態はApp Globalで所有します。
 - Document / 未保存編集 / Tab / Panel / Terminalの状態維持を意図しています。
-- 接続先はDioxus CLIが設定する環境変数から取得し、接続は起動時の1回だけです。実装は `workbench/ui/src/hot_reload.rs` を参照してください。
+- 接続先はDioxus CLIが設定する環境変数から取得し、接続は起動時の1回だけです。実装は `client/ui/src/hot_reload.rs` を参照してください。
 
 ## Host接続
 
@@ -95,7 +96,7 @@ Terminalはターミナルタブを開くと、設定で選んだ既定プロフ
 既定セルの背景は透明で、テーマの背景が見えます。フォントとサイズは設定の「ターミナル」から変更できます。シェルは Windows では PowerShell / cmd、macOS / Linux では bash / zsh / fish から設定の「新しいターミナル」で既定プロファイルとして選べます。
 ## Window の所有と検証
 
-Root ごとに WindowGroup を作り、Detached は元の Client worker と Document を共有する。Shell の共通描画を使い、Focus・Active Tab・scroll は Window ごとに持つ。Tool の実行資源を複製して移動することはない。終了・移動の契約は `workbench/shell` の WindowGroup 実装とテストを正本とする。
+Root ごとに WindowGroup を作り、Detached は元の Client worker と Document を共有する。Shell の共通描画を使い、Focus・Active Tab・scroll は Window ごとに持つ。Tool の実行資源を複製して移動することはない。終了・移動の契約は `client/shell` の WindowGroup 実装とテストを正本とする。
 
 Windows では `cargo build -p snowfairy` 後に `./tools/test_window_host.ps1` で隔離した Native Window のスモーク検証を実行できる。Release は `-Binary <target/release/snowfairy.exe>` を指定する。テストは一時 Workspace のみを編集し、利用者の設定は使用しない。
 
@@ -128,7 +129,7 @@ Scrollback は Host の Model に含まれる履歴を画面の前に描画し�
 ## 共通Tab操作
 
 - TabBar、TabItem、追加PickerはPanel固有の実装にせず、Shellの共通描画・`FeatureRegistry`の`UiContribution`を使う。Featureが独自のTab管理やPickerを持たない。
-- `UiContribution`は表示名、アイコン、カテゴリ、初期配置、複数起動方針、配置能力、表示条件、タブの参照方法を宣言する。Pickerは登録情報から表示し、未登録のダミー操作を追加しない。宣言の型は `protocol/types` が正本で、`FeatureRegistry`（GPUI の実体解決）は `workbench/ui/src/extension_ui` に残す。
+- `UiContribution`は表示名、アイコン、カテゴリ、初期配置、複数起動方針、配置能力、表示条件、タブの参照方法を宣言する。Pickerは登録情報から表示し、未登録のダミー操作を追加しない。宣言の型は `protocol/types` が正本で、`FeatureRegistry`（GPUI の実体解決）は `client/ui/src/extension_ui` に残す。
 - タブの個体を所有する機能は `ViewLifecycle` を実装して `FeatureRegistry` へ登録する。Terminalはこの形で「宣言の供給者」と「個体とSessionの所有者」を兼ね、Shellにターミナル固有の分岐を持たない。`references_external_resource` を宣言したタブは、Session IDを保存値へ持ち、Resourceの開始・接続・終了を所有する機能が行う。
 - Tool Pickerはクリックされた`+`の座標をアンカーにし、共通PopupのWindow端補正、外側クリック、Escape、上下キー、Enter、ShellへのFocus復帰を使う。
 - HeaderのZone開閉ボタン群は表示設定で隠せるが、ViewメニューとCommand Searchから同じZone Commandを実行できる。個別Panelの非表示はタブとHost Resourceを保持する。
@@ -158,4 +159,4 @@ Scrollback は Host の Model に含まれる履歴を画面の前に描画し�
 
 ## Layout の責務
 
-Shell の`DockLayout`はZone・Panel・Tabの配置と表示状態を所有します。`ZonePolicy`がMainの常設Panel、Sideの最大3 Panelと成長方向を定め、`PanelLayout`はZone内部の順序と比率を管理します。`DockGeometry`がWindow・Panelの描画と操作に使う矩形を計算します。Zoneの開閉入口は共通Commandを呼びます。Layout 変更時は `workbench/shell/src/layout.rs` の共通 Layout API を先に確認し、詳細な契約は `workbench/shell` の実装とテストを正本とします。
+Shell の`DockLayout`はZone・Panel・Tabの配置と表示状態を所有します。`ZonePolicy`がMainの常設Panel、Sideの最大3 Panelと成長方向を定め、`PanelLayout`はZone内部の順序と比率を管理します。`DockGeometry`がWindow・Panelの描画と操作に使う矩形を計算します。Zoneの開閉入口は共通Commandを呼びます。Layout 変更時は `client/shell/src/layout.rs` の共通 Layout API を先に確認し、詳細な契約は `client/shell` の実装とテストを正本とします。

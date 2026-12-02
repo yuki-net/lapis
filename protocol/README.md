@@ -7,6 +7,6 @@ Client と Host の双方が利用する型・操作契約を置く領域です�
 - `wire/`：Request・Response・Event、Revision、Capability 等の公開契約と、接続識別子・host 接続情報などの transport 固有 DTO を 1 つの crate `wire` にまとめる。内部の OS パスや UI 状態をそのまま公開しない。JSON 表現は `wire/tests/wire_fixtures.rs` で固定する。
 - `extension-api/`：拡張ホストと拡張が共有する ABI と WIT の契約。実装を持たない公開契約なので protocol に残す。配置の最終判断は外部拡張整理 Issue（#500）に委ね、ここでは移動しない。
 
-具体実装は原則 Host または Client 側で持ち、共通コードへ GPUI・外部プロセス・ネイティブダイアログの依存を持ち込まないでください。双方が参照する画面モデルは、値の crate に実装を混ぜず、独立した crate に閉じます。拡張として自己完結させる機能の契約は `external-extensions/<機能>/contract/` に置きます。Client 共通の非同期要求・応答照合と接続世代は `workbench/client-core`（crate `client-core`）が持ちます。
+具体実装は原則 Host または Client 側で持ち、共通コードへ GPUI・外部プロセス・ネイティブダイアログの依存を持ち込まないでください。双方が参照する画面モデルは、値の crate に実装を混ぜず、独立した crate に閉じます。拡張として自己完結させる機能の契約は `external-extensions/<機能>/contract/` に置きます。Client 共通の非同期要求・応答照合と接続世代は `client/core`（crate `client-core`）が持ちます。
 
 配置と依存方向は [責務と依存方向](../docs/specs/architecture.md) を参照してください。

@@ -16,7 +16,7 @@ EXTENSION_ROLES = {
     "contract": "extension_contract", "renderer": "models", "portable-renderer": "models",
     "logic": "runtime", "host": "runtime",
     "adapter": "infrastructure", "native": "infrastructure",
-    "ui": "ui", "state": "desktop_client",
+    "ui": "ui", "state": "client_state",
 }
 OLD_DESKTOP_LAYOUT = {
     "TabGroup", "TabGroupId", "PanelPosition", "LayoutNode", "SplitDirection",
@@ -46,7 +46,7 @@ def strip_rust_comments(text):
 
 
 def is_feature_path(path, root=ROOT):
-    """Feature 実装の path か。external-extensions/<name>/ui/ と workbench/terminal/ui/ も Feature として扱う。"""
+    """Feature 実装の path か。external-extensions/<name>/ui/ と client/terminal-ui/ も Feature として扱う。"""
     if "/features/" in path.as_posix():
         return True
     try:
@@ -56,15 +56,15 @@ def is_feature_path(path, root=ROOT):
     parts = relative.split("/")
     if len(parts) >= 3 and parts[0] == "external-extensions" and parts[2] == "ui":
         return True
-    # バンドル拡張 Terminal の client 側 ui は workbench/terminal/ui/ へ移した（#461）。
-    return len(parts) >= 4 and parts[:3] == ["workbench", "terminal", "ui"]
+    # バンドル拡張 Terminal の client 側 ui は client/terminal-ui/ へ移した（#461）。
+    return len(parts) >= 3 and parts[:2] == ["client", "terminal-ui"]
 
 
 def check_desktop_layout(root=ROOT):
     errors = []
     client_root = root / "clients"
     # Desktop の entry は apps/ 側にもあるため、Layout の旧識別子は両方から検査する。
-    sources = [client_root, root / "apps", root / "workbench", root / "tools", root / "external-extensions"]
+    sources = [client_root, root / "apps", root / "client", root / "tools", root / "external-extensions"]
     for path in (path for source in sources if source.exists() for path in source.rglob("*.rs")):
         text = path.read_text(encoding="utf-8")
         identifiers = set(rust_identifiers(text))
@@ -101,7 +101,7 @@ def check_desktop_layout(root=ROOT):
             for name in ("main-panel", "left-panel", "right-panel", "bottom-panel"):
                 if re.search(rf'"{name}"', code_text):
                     errors.append(f"{path.relative_to(root)}: 旧Zone保存識別子 {name}")
-    shell_mod = root / "workbench/shell/src/lib.rs"
+    shell_mod = root / "client/shell/src/lib.rs"
     if shell_mod.exists():
         module_text = shell_mod.read_text(encoding="utf-8")
         for module in ("panel_layout", "zone_policy", "zone"):
@@ -119,17 +119,18 @@ ALLOWED = {
     "infrastructure": {"infrastructure", "application", "runtime", "models", "extension_contract"},
     "transport": {"transport", "runtime", "protocol", "models", "client_core"},
     "host": {"host", "runtime", "application", "infrastructure", "transport", "models", "protocol"},
-    "ui": {"ui", "workbench_shell", "workbench_ui", "desktop_client", "models", "protocol", "extension_contract"},
-    "desktop_client": {"desktop_client", "models", "protocol", "client_core", "extension_contract"},
-    "desktop_persistence": {"desktop_persistence", "desktop_client", "models"},
-    "desktop_entry": {"desktop_entry", "ui", "desktop_client", "desktop_persistence", "desktop_launcher", "host", "runtime", "application", "infrastructure", "transport", "models", "protocol", "extension_contract"},
+    "ui": {"ui", "client_shell", "client_runtime", "ui_kit", "client_state", "models", "protocol", "extension_contract"},
+    "client_state": {"client_state", "models", "protocol", "client_core", "extension_contract"},
+    "desktop_persistence": {"desktop_persistence", "client_state", "models"},
+    "desktop_entry": {"desktop_entry", "ui", "client_state", "client_runtime", "client_shell", "ui_kit", "desktop_persistence", "desktop_launcher", "host", "runtime", "application", "infrastructure", "transport", "models", "protocol", "extension_contract"},
     "desktop_launcher": {"desktop_launcher"},
-    "web_entry": {"web_entry", "ui", "desktop_client", "models", "protocol", "client_core", "extension_contract"},
+    "web_entry": {"web_entry", "ui", "client_state", "models", "protocol", "client_core", "extension_contract"},
     "client": {"client", "models", "protocol", "client_core"},
     "client_core": {"client_core", "models", "protocol"},
-    "workbench_ui": {"workbench_ui", "models", "protocol"},
-    "workbench_shell": {"workbench_shell", "workbench_ui", "desktop_client", "models", "protocol", "extension_contract"},
-    "tools": {"tools", "desktop_client", "models", "protocol"},
+    "ui_kit": {"ui_kit", "models", "protocol"},
+    "client_runtime": {"client_runtime", "client_state", "ui_kit", "models", "protocol", "extension_contract"},
+    "client_shell": {"client_shell", "ui_kit", "client_state", "models", "protocol", "extension_contract"},
+    "tools": {"tools", "client_state", "models", "protocol"},
 }
 
 
@@ -146,24 +147,22 @@ def layer(manifest, root):
     for prefix, value in [
         ("protocol/extension-api/", "models"),
         ("protocol/types/", "models"), ("protocol/wire/", "protocol"),
-        ("workbench/client-core/", "client_core"),
+        ("client/core/", "client_core"),
         ("host/application/", "application"), ("host/runtime/", "runtime"),
         ("host/adapters/", "infrastructure"), ("host/extensions/", "infrastructure"),
         ("host/extensions-entry/", "infrastructure"),
         ("host/transport/", "transport"),
-        ("host/app/", "host"), ("workbench/ui/", "ui"),
-        ("workbench/ui-runtime/", "ui"),
-        ("workbench/ui-kit/", "workbench_ui"),
-        ("workbench/shell/", "workbench_shell"),
+        ("host/app/", "host"), ("client/ui/", "ui"),
+        ("client/runtime/", "client_runtime"),
+        ("client/ui-kit/", "ui_kit"),
+        ("client/shell/", "client_shell"),
         # バンドル拡張 Terminal の client 側 crate（#461）。移設前の役割ディレクトリと
-        # 同じ層に対応させる（state は desktop_client、ui は ui、renderer 系は models）。
-        ("workbench/terminal/state/", "desktop_client"),
-        ("workbench/terminal/ui/", "ui"),
-        ("workbench/terminal/renderer/", "models"),
-        ("workbench/terminal/portable-renderer/", "models"),
+        # 同じ層に対応させる（state は client_state、ui は ui）。
+        ("client/terminal-state/", "client_state"),
+        ("client/terminal-ui/", "ui"),
         ("tools/", "tools"),
         ("apps/web/", "web_entry"),
-        ("workbench/state/", "desktop_client"),
+        ("client/state/", "client_state"),
         ("apps/desktop/persistence/", "desktop_persistence"),
         ("apps/launcher/", "desktop_launcher"),
         ("apps/desktop/app/", "desktop_entry"),
@@ -224,7 +223,7 @@ def definition_scope(path, root):
 
 def check_duplicate_type_names(root=ROOT):
     """crate、および統合 crate 内のモジュールをまたいだ同名の公開型を検出する。"""
-    source = root / "apps", root / "clients", root / "host", root / "protocol", root / "external-extensions", root / "workbench", root / "tools"
+    source = root / "apps", root / "clients", root / "host", root / "protocol", root / "external-extensions", root / "client", root / "tools"
     found = {}
     for base in source:
         if not base.exists():
@@ -308,7 +307,7 @@ def check(metadata, exceptions, root=ROOT):
         for dependency in package["dependencies"]:
             target = dependency["name"]
             if target not in packages:
-                if layers.get(name) in {"models", "protocol", "client_core", "application", "runtime", "infrastructure", "transport", "host", "desktop_client", "desktop_persistence"} and target in {"gpui", "rfd"}:
+                if layers.get(name) in {"models", "protocol", "client_core", "application", "runtime", "infrastructure", "transport", "host", "client_state", "desktop_persistence"} and target in {"gpui", "rfd"}:
                     errors.append(f"{name} -> {target}: Client 固有依存")
                 continue
             if name not in layers or target not in layers:
@@ -416,7 +415,7 @@ def check_direct_path_modules(root=ROOT):
     """
     errors = []
     for base in (root / "apps", root / "clients", root / "host", root / "protocol",
-                 root / "external-extensions", root / "workbench", root / "tools"):
+                 root / "external-extensions", root / "client", root / "tools"):
         if not base.exists():
             continue
         for path in base.rglob("*.rs"):
