@@ -50,7 +50,7 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 
 ### 外部拡張の境界（#500）
 
-- `external-extensions/` は本体と分離した外部拡張の実装とサンプルだけを置く。Host / protocol の本体はこの領域へ依存しない。Desktop / Web の Composition Root は、導入する拡張の Client 実装（Git の `ui/` / `state/`）を組み立てる場合がある。
+- `external-extensions/` は本体と分離した外部拡張の実装とサンプルだけを置く。本体は拡張の内部実装を所有せず、Host / protocol はこの領域へ依存しない。Desktop / Web の Composition Root は、導入する拡張の Client 実装（Git の `ui/` / `state/`）を組み立てる場合がある。
 - 拡張ホストと拡張が共有する公開契約は `external-extensions/` に置かず、`protocol/extension-api/`（WIT / native ABI v1）と `protocol/types/extension-ui/`（UI 宣言）に置く。Host / Client の本体が契約を参照するため、契約を外部拡張領域へ移すと依存方向が逆転する。契約は 1 箇所を正本とし、サンプルの `wit/deps/` は test で一致を確認する。
 - サンプルは外部拡張の一部として `external-extensions/examples/` に置く。外部拡張に関係するものを 1 箇所にまとめ、トップレベルに別の `examples/` を作らない。
 - `host/bundled/` の bundled 拡張は Host と一緒にコンパイルされるため本体側に残す。切り離し可能な拡張（`external-extensions/`）とは導入経路が異なる。

@@ -169,6 +169,19 @@ class PackageTests(unittest.TestCase):
             (root / "protocol/extension-api/wit/pty-v1/pty.wit").read_bytes(),
         )
 
+    def test_check_validates_native_manifest_without_a_built_image(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "extensions"
+            native = source / "git" / "native"
+            native.mkdir(parents=True)
+            (native / "extension.json").write_text(json.dumps({
+                "id": "lapis.git", "version": "1.0.0",
+                "requires": [{"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
+                "capabilities": [{"id": "workspace.git.read", "version": "1.0.0"}],
+                "files": ["extension.wasm"]
+            }), encoding="utf-8")
+            self.assertEqual(check(source), ["lapis.git"])
+
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
@@ -221,12 +234,13 @@ class PackageTests(unittest.TestCase):
 
     def test_repository_bundled_extensions_are_marked_bundled(self):
         root = Path(__file__).resolve().parents[2]
-        # バンドル拡張の宣言は host/bundled/、切り離し可能な拡張は extensions/ に置く（#462）。
+        # バンドル拡張の宣言は host/bundled/、切り離し可能な拡張は external-extensions/ に置く（#462 / #500）。
         discovered = check(*bundled_roots(root))
         metadata = json.loads((root / "host/bundled/terminal/extension.json").read_text(encoding="utf-8"))
         self.assertIs(metadata.get("bundled"), True)
         self.assertIn(metadata["id"], discovered)
         self.assertIn("lapis.language.ja", discovered)
+        self.assertIn("lapis.git", discovered)
 
     def test_capabilities_are_signed_in_new_schema(self):
         self.metadata["capabilities"] = [{"id": "process.pty", "version": "1.0.0"}]

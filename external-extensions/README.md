@@ -1,12 +1,12 @@
 # External extensions
 
-製品本体のコードと分離した**外部拡張**の実装・サンプルを置く領域です。Host / protocol の本体はこの領域へ依存しません。Desktop / Web の Composition Root は、導入する拡張の Client 実装（Git の `ui/` / `state/`）を組み立てるために参照する場合があります。トップレベルで本体（`apps/`、`workbench/`、`host/`、`protocol/`）と外部拡張の境界が分かるようにするため、`external-extensions/` という名前で独立させています（#500）。
+製品本体のコードと分離した**外部拡張**の実装・サンプルを置く領域です。Host / protocol の本体はこの領域へ依存せず、拡張の内部実装を所有しません。Desktop / Web の Composition Root は、導入する拡張の Client 実装（Git の `ui/` / `state/`）を組み立てるために参照する場合があります。トップレベルで本体（`apps/`、`workbench/`、`host/`、`protocol/`）と外部拡張の境界が分かるようにするため、`external-extensions/` という名前で独立させています（#500）。
 
 ## 何を置くか
 
 - `git/`: Git の切り離し可能な native 拡張（package id `lapis.git`）。`contract/` は Git 固有の値・port、`adapter/` は git CLI 実装、`native/` は native ABI v1 の実行コードと package 宣言、`ui/` / `state/` は Client 実装を持つ。
 - `language-ja/`: 日本語翻訳の拡張宣言（リリース時に同梱 package として扱う）。
-- `examples/`: 外部拡張のサンプル（`external-extension/`、`native-extension/`、`pty-extension/`）。それぞれ独立した Cargo workspace で、リポジトリ本体の crate に依存しない。
+- `examples/`: 外部拡張のサンプル（`external-extension/`、`native-extension/`、`pty-extension/`）。それぞれ独立した Cargo workspace。`native-extension/` だけは公開 native ABI の crate `protocol/extension-api/native` を参照し、他の本体 crate には依存しない。
 
 `host/bundled/` は Host と一緒にコンパイルされる bundled 拡張の宣言であり、この領域の切り離し可能な拡張とは区別します。
 

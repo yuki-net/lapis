@@ -39,7 +39,7 @@ const WATCHED_DIRECTORIES: [&str; 6] = [
     "workbench/ui",
     "workbench/state",
     "protocol",
-    "extensions",
+    "external-extensions",
     "apps/web/src",
     "apps/web/wasm/src",
 ];

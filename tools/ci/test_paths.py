@@ -169,6 +169,18 @@ class TestPathRouting(unittest.TestCase):
             {"repository", "rust_core", "extensions"},
         )
 
+    def test_legacy_extension_routes_match_the_current_paths(self):
+        """legacy rule が新配置と同じ route 集合を選ぶことを固定する（#500）。"""
+        for old, new in (
+            ("extensions/git/adapter/src/lib.rs", "external-extensions/git/adapter/src/lib.rs"),
+            ("extensions/git/native/src/lib.rs", "external-extensions/git/native/src/lib.rs"),
+            ("extensions/git/native-build.json", "external-extensions/git/native-build.json"),
+            ("extensions/git/contract/src/lib.rs", "external-extensions/git/contract/src/lib.rs"),
+            ("extensions/language-ja/extension.json", "external-extensions/language-ja/extension.json"),
+            ("examples/native-extension/src/lib.rs", "external-extensions/examples/native-extension/src/lib.rs"),
+        ):
+            self.assertEqual(jobs_for_paths([old]), jobs_for_paths([new]), old)
+
     def test_extension_packaging_scripts_also_run_host_tests(self):
         self.assertEqual(jobs_for_paths(["tools/extensions/package.py"]), {"repository", "rust_core", "host", "extensions"})
 
