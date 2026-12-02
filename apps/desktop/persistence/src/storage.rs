@@ -7,6 +7,7 @@ use std::{
 use ::types::workspace::WorkspaceError;
 use serde::Serialize;
 
+/// Desktop がユーザー設定・会話・表示状態を置く既定の directory。
 pub fn user_data_directory() -> PathBuf {
     let base = env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
