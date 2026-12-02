@@ -184,6 +184,14 @@ fn main() {
     if host_profile.is_none() {
         host_profile = host.host_info();
     }
+    let cache_scope = host_profile
+        .as_ref()
+        .map(|info| info.host_id.clone().unwrap_or_else(|| info.name.clone()))
+        .or_else(|| (!is_remote).then(|| "local".to_owned()));
+    let declaration_cache = client_state::DeclarationCache::scoped(
+        std::sync::Arc::new(persistence::LocalDeclarationCacheRepository::user_default()),
+        cache_scope,
+    );
     let git_host: std::sync::Arc<dyn git_state::GitHost> =
         std::sync::Arc::new(git_host::DesktopGitHost::new(host.clone(), !is_remote));
     let local_processes =
@@ -217,9 +225,6 @@ fn main() {
                 ..Default::default()
             })
         });
-    let declaration_cache = client_state::DeclarationCache::new(std::sync::Arc::new(
-        persistence::LocalDeclarationCacheRepository::user_default(),
-    ));
     let poll_cache = declaration_cache.clone();
     let mut desktop_services = client_ui::DesktopServices::new(
         git_host,

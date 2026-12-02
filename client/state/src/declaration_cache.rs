@@ -24,6 +24,9 @@ pub const DECLARATION_CACHE_TTL_SECONDS: u64 = 7 * 24 * 60 * 60;
 pub struct DeclarationCacheRecord {
     #[serde(default)]
     pub cache_version: u32,
+    /// 接続先 Host の識別子。別 Host の宣言を混ぜないための名前空間。
+    #[serde(default)]
+    pub scope: Option<String>,
     #[serde(default)]
     pub saved_at_unix: u64,
     /// Host が最後に返した宣言。取得前は `None`。
@@ -37,6 +40,7 @@ impl Default for DeclarationCacheRecord {
     fn default() -> Self {
         Self {
             cache_version: DECLARATION_CACHE_VERSION,
+            scope: None,
             saved_at_unix: 0,
             response: None,
             chrome_layout: ChromeLayout::default(),
@@ -55,7 +59,12 @@ pub struct RestoredDeclarations {
 
 impl DeclarationCacheRecord {
     pub fn restore(self, now_unix: u64) -> RestoredDeclarations {
-        let version_reset = self.cache_version != DECLARATION_CACHE_VERSION;
+        self.restore_with_scope(now_unix, None)
+    }
+
+    pub fn restore_with_scope(self, now_unix: u64, scope: Option<&str>) -> RestoredDeclarations {
+        let scope_reset = self.scope.as_deref() != scope;
+        let version_reset = self.cache_version != DECLARATION_CACHE_VERSION || scope_reset;
         let expired = !version_reset
             && now_unix.saturating_sub(self.saved_at_unix) > DECLARATION_CACHE_TTL_SECONDS;
         let response = (!version_reset && !expired)
@@ -81,6 +90,7 @@ pub trait DeclarationCacheRepository: Send + Sync {
 #[derive(Clone)]
 pub struct DeclarationCache {
     repository: Arc<dyn DeclarationCacheRepository>,
+    scope: Option<String>,
     lock: Arc<Mutex<()>>,
 }
 
@@ -94,8 +104,14 @@ impl std::fmt::Debug for DeclarationCache {
 
 impl DeclarationCache {
     pub fn new(repository: Arc<dyn DeclarationCacheRepository>) -> Self {
+        Self::scoped(repository, None)
+    }
+
+    /// 接続先ごとに宣言を分ける。同じ file に別 Host の宣言を混ぜない。
+    pub fn scoped(repository: Arc<dyn DeclarationCacheRepository>, scope: Option<String>) -> Self {
         Self {
             repository,
+            scope,
             lock: Arc::new(Mutex::new(())),
         }
     }
@@ -108,7 +124,7 @@ impl DeclarationCache {
         Ok(self
             .repository
             .load()?
-            .map(|record| record.restore(now_unix())))
+            .map(|record| record.restore_with_scope(now_unix(), self.scope.as_deref())))
     }
 
     /// 取得に成功した宣言だけを更新する。既存の配置は保つ。
@@ -131,7 +147,9 @@ impl DeclarationCache {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut record = self.repository.load()?.unwrap_or_default();
-        if record.cache_version != DECLARATION_CACHE_VERSION {
+        if record.cache_version != DECLARATION_CACHE_VERSION
+            || record.scope.as_deref() != self.scope.as_deref()
+        {
             record = DeclarationCacheRecord {
                 chrome_layout: record.chrome_layout,
                 ..Default::default()
@@ -139,6 +157,7 @@ impl DeclarationCache {
         }
         change(&mut record);
         record.cache_version = DECLARATION_CACHE_VERSION;
+        record.scope = self.scope.clone();
         record.saved_at_unix = now_unix();
         self.repository.save(&record)
     }
@@ -201,6 +220,7 @@ mod tests {
     fn expired_declarations_are_dropped_but_the_layout_survives() {
         let memory = Arc::new(Memory(Mutex::new(Some(DeclarationCacheRecord {
             cache_version: DECLARATION_CACHE_VERSION,
+            scope: None,
             saved_at_unix: 1,
             response: Some(response()),
             chrome_layout: ChromeLayout {
@@ -219,6 +239,7 @@ mod tests {
     fn version_mismatch_resets_declarations_and_keeps_compatible_layout() {
         let record = DeclarationCacheRecord {
             cache_version: DECLARATION_CACHE_VERSION + 1,
+            scope: None,
             saved_at_unix: now_unix(),
             response: Some(response()),
             chrome_layout: ChromeLayout {
@@ -230,6 +251,21 @@ mod tests {
         assert!(restored.version_reset);
         assert!(restored.response.is_none());
         assert_eq!(restored.chrome_layout.bottom_bar_height, 64.0);
+    }
+
+    #[test]
+    fn another_host_cannot_reuse_the_cached_declarations() {
+        let memory = Arc::new(Memory(Mutex::new(Some(DeclarationCacheRecord {
+            cache_version: DECLARATION_CACHE_VERSION,
+            scope: Some("host-a".into()),
+            saved_at_unix: now_unix(),
+            response: Some(response()),
+            chrome_layout: ChromeLayout::default(),
+        }))));
+        let cache = DeclarationCache::scoped(memory, Some("host-b".into()));
+        let restored = cache.load().unwrap().unwrap();
+        assert!(restored.version_reset);
+        assert!(restored.response.is_none());
     }
 
     #[test]
