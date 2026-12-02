@@ -82,11 +82,7 @@ impl Shell {
                         .w_full()
                         .flex_shrink_0()
                         .overflow_hidden()
-                        .child(
-                            div()
-                                .mt(px(full_bottom - bottom_height))
-                                .child(self.render_footer(full_bottom, cx)),
-                        ),
+                        .child(self.render_footer(full_bottom, cx)),
                 )
             })
             .child(crate::chrome::window_controls_overlay(

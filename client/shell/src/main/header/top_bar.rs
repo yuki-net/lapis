@@ -1,6 +1,6 @@
 use super::*;
 use crate::chrome::declaration::{self, BuiltinChromeItem};
-use types::extension_ui::{ChromeItemVisibility, ChromeRegion};
+use types::extension_ui::{ChromeItemDeclaration, ChromeItemVisibility, ChromeRegion};
 use ui_kit::components::{Popup, PopupPlacement, PopupScope, icon_button};
 
 impl Shell {
@@ -14,12 +14,13 @@ impl Shell {
         let order = &self.shell.chrome.layout().top_items;
         let mut row = div().flex().items_center().gap(tokens::spacing::XS);
         for item in declaration::top_bar_items(region, order) {
-            if item.visibility == ChromeItemVisibility::PanelControls
+            let item_declaration = item.declaration();
+            if item_declaration.visibility == ChromeItemVisibility::PanelControls
                 && !self.shell.show_panel_controls
             {
                 continue;
             }
-            row = row.child(self.render_top_bar_item(item, window, cx));
+            row = row.child(self.render_top_bar_item(item, &item_declaration, window, cx));
         }
         row
     }
@@ -27,16 +28,18 @@ impl Shell {
     fn render_top_bar_item(
         &self,
         item: &'static BuiltinChromeItem,
+        declaration: &ChromeItemDeclaration,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
-        match item.command {
+        let command = declaration.command.clone();
+        match command.as_str() {
             id::COMMAND_OPEN_HEADER_MENU => self.render_header_menu_trigger(window, cx),
             id::COMMAND_OPEN_SETTINGS_MENU => self.render_settings_menu_trigger(cx),
             id::COMMAND_TOGGLE_LEFT_ZONE
             | id::COMMAND_TOGGLE_BOTTOM_ZONE
             | id::COMMAND_TOGGLE_RIGHT_ZONE => {
-                let position = zone_for_command(item.command).expect("zone command");
+                let position = zone_for_command(command.as_str()).expect("zone command");
                 let zone = match position {
                     controls::ZonePosition::Left => types::extension_ui::ZonePosition::Left,
                     controls::ZonePosition::Bottom => types::extension_ui::ZonePosition::Bottom,
@@ -45,22 +48,22 @@ impl Shell {
                 let open = self.shell.layout.zone_open(zone);
                 panel_toggle_button(item.id, position, panel_state(open), cx)
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        this.execute_command(item.command.into(), window, cx);
+                        this.execute_command(command.clone(), window, cx);
                     }))
                     .into_any_element()
             }
             _ => {
-                let declaration = declaration::find_command(item.command)
+                let command_declaration = declaration::find_command(command.as_str())
                     .expect("バー項目のコマンド宣言は登録済み");
                 let debug_id = match item.id {
                     "open-search" => "header-search",
                     "open-notifications" => "header-notifications",
                     other => other,
                 };
-                icon_button(item.id, IconName::for_tool(declaration.icon), cx)
+                icon_button(item.id, IconName::for_tool(command_declaration.icon), cx)
                     .debug_selector(move || debug_id.into())
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        this.execute_command(item.command.into(), window, cx);
+                        this.execute_command(command.clone(), window, cx);
                     }))
                     .into_any_element()
             }

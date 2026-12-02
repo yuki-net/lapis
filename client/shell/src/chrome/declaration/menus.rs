@@ -1,6 +1,6 @@
 //! メニュー宣言。
 
-use types::extension_ui::MenuItemDeclaration;
+use types::extension_ui::{MenuDeclaration, MenuItemDeclaration};
 
 use crate::HeaderMenuSection;
 
@@ -9,6 +9,17 @@ pub struct BuiltinMenu {
     pub label: &'static str,
     pub icon: &'static str,
     pub order: i32,
+}
+
+impl BuiltinMenu {
+    pub fn declaration(&self) -> MenuDeclaration {
+        MenuDeclaration {
+            id: menu_name(self.id).into(),
+            label: self.label.into(),
+            icon: self.icon.into(),
+            order: self.order,
+        }
+    }
 }
 
 pub const BUILTIN_MENUS: &[BuiltinMenu] = &[
@@ -48,6 +59,17 @@ pub fn menu(id: HeaderMenuSection) -> Option<&'static BuiltinMenu> {
     BUILTIN_MENUS.iter().find(|menu| menu.id == id)
 }
 
+/// メニューのショートカット表示元。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MenuShortcut {
+    /// Keymap の解決結果を使う。
+    Keymap,
+    /// Keymap に Binding が無い従来の表示値を維持する。
+    Hint(&'static str),
+    /// ショートカットを表示しない。
+    None,
+}
+
 /// メニュー項目。`command` が無い項目は無効表示にする。
 pub struct BuiltinMenuItem {
     pub id: &'static str,
@@ -56,8 +78,7 @@ pub struct BuiltinMenuItem {
     pub command: Option<&'static str>,
     pub order: i32,
     pub separator_before: bool,
-    /// Keymap に Binding が無い表示専用ショートカット。
-    pub shortcut_hint: Option<&'static str>,
+    pub shortcut: MenuShortcut,
 }
 
 impl BuiltinMenuItem {
@@ -69,6 +90,10 @@ impl BuiltinMenuItem {
             command: self.command.map(Into::into),
             order: self.order,
             separator_before: self.separator_before,
+            shortcut_hint: match self.shortcut {
+                MenuShortcut::Hint(hint) => Some(hint.into()),
+                MenuShortcut::Keymap | MenuShortcut::None => None,
+            },
         }
     }
 }
@@ -92,7 +117,7 @@ macro_rules! item {
             command: $command,
             order: $order,
             separator_before: false,
-            shortcut_hint: None,
+            shortcut: MenuShortcut::Keymap,
         }
     };
     ($id:literal, $menu:ident, $label:literal, $command:expr, $order:literal, sep) => {
@@ -101,10 +126,28 @@ macro_rules! item {
             ..item!($id, $menu, $label, $command, $order)
         }
     };
+    ($id:literal, $menu:ident, $label:literal, $command:expr, $order:literal, none) => {
+        BuiltinMenuItem {
+            shortcut: MenuShortcut::None,
+            ..item!($id, $menu, $label, $command, $order)
+        }
+    };
     ($id:literal, $menu:ident, $label:literal, $command:expr, $order:literal, hint $hint:literal) => {
         BuiltinMenuItem {
-            shortcut_hint: Some($hint),
+            shortcut: MenuShortcut::Hint($hint),
             ..item!($id, $menu, $label, $command, $order)
+        }
+    };
+    ($id:literal, $menu:ident, $label:literal, $command:expr, $order:literal, sep none) => {
+        BuiltinMenuItem {
+            separator_before: true,
+            ..item!($id, $menu, $label, $command, $order, none)
+        }
+    };
+    ($id:literal, $menu:ident, $label:literal, $command:expr, $order:literal, sep hint $hint:literal) => {
+        BuiltinMenuItem {
+            separator_before: true,
+            ..item!($id, $menu, $label, $command, $order, hint $hint)
         }
     };
 }
@@ -137,14 +180,16 @@ pub const MENU_ITEMS: &[BuiltinMenuItem] = &[
         File,
         "menu.file.new-folder",
         Some(crate::ids::COMMAND_NEW_FOLDER),
-        3
+        3,
+        none
     ),
     item!(
         "new-window",
         File,
         "menu.file.new-window",
         Some(crate::ids::COMMAND_NEW_WINDOW),
-        4
+        4,
+        hint "Ctrl+Shift+N"
     ),
     item!(
         "open-project",
@@ -152,23 +197,24 @@ pub const MENU_ITEMS: &[BuiltinMenuItem] = &[
         "menu.file.open-project",
         Some(crate::ids::COMMAND_OPEN_WORKSPACE),
         5,
-        sep
+        sep hint "Ctrl+O"
     ),
     item!(
         "open-file",
         File,
         "menu.file.open-file",
         Some(crate::ids::COMMAND_OPEN_DOCUMENT),
-        6
+        6,
+        none
     ),
-    item!("open-recent", File, "menu.file.open-recent", None, 7),
+    item!("open-recent", File, "menu.file.open-recent", None, 7, none),
     item!(
         "connect-host",
         File,
         "menu.file.connect-host",
         Some(crate::ids::COMMAND_CONNECT_HOST),
         8,
-        sep
+        sep none
     ),
     item!(
         "close-project",
@@ -176,14 +222,15 @@ pub const MENU_ITEMS: &[BuiltinMenuItem] = &[
         "menu.file.close-project",
         Some(crate::ids::COMMAND_CLOSE_PROJECT),
         9,
-        sep
+        sep none
     ),
     item!(
         "close-window",
         File,
         "menu.file.close-window",
         Some(crate::ids::COMMAND_CLOSE_WINDOW),
-        10
+        10,
+        hint "Ctrl+Shift+F4"
     ),
     item!(
         "undo",
@@ -205,28 +252,31 @@ pub const MENU_ITEMS: &[BuiltinMenuItem] = &[
         "menu.edit.cut",
         Some(crate::ids::COMMAND_CUT),
         2,
-        sep
+        sep hint "Ctrl+X"
     ),
     item!(
         "copy",
         Edit,
         "menu.edit.copy",
         Some(crate::ids::COMMAND_COPY),
-        3
+        3,
+        hint "Ctrl+C"
     ),
     item!(
         "paste",
         Edit,
         "menu.edit.paste",
         Some(crate::ids::COMMAND_PASTE),
-        4
+        4,
+        hint "Ctrl+V"
     ),
     item!(
         "toggle-left-zone",
         View,
         "menu.view.left-panel",
         Some(crate::ids::COMMAND_TOGGLE_LEFT_ZONE),
-        0
+        0,
+        none
     ),
     item!(
         "toggle-bottom-zone",
@@ -240,14 +290,16 @@ pub const MENU_ITEMS: &[BuiltinMenuItem] = &[
         View,
         "menu.view.right-panel",
         Some(crate::ids::COMMAND_TOGGLE_RIGHT_ZONE),
-        2
+        2,
+        none
     ),
     item!(
         "panel-controls",
         View,
         "menu.view.panel-controls",
         Some(crate::ids::COMMAND_TOGGLE_PANEL_CONTROLS),
-        3
+        3,
+        none
     ),
     item!(
         "command-palette",
@@ -255,21 +307,23 @@ pub const MENU_ITEMS: &[BuiltinMenuItem] = &[
         "menu.view.command-palette",
         None,
         4,
-        sep
+        sep none
     ),
     item!(
         "new-window",
         Window,
         "menu.window.new-window",
         Some(crate::ids::COMMAND_NEW_WINDOW),
-        0
+        0,
+        hint "Ctrl+Shift+N"
     ),
     item!(
         "close-window",
         Window,
         "menu.window.close-window",
         Some(crate::ids::COMMAND_CLOSE_WINDOW),
-        1
+        1,
+        hint "Ctrl+Shift+F4"
     ),
     item!(
         "switch-window",
@@ -277,14 +331,15 @@ pub const MENU_ITEMS: &[BuiltinMenuItem] = &[
         "menu.window.switch-window",
         None,
         2,
-        sep
+        sep none
     ),
     item!(
         "toggle-devtool",
         Help,
         "menu.help.toggle-devtool",
         Some(crate::ids::COMMAND_TOGGLE_DEVTOOL),
-        0
+        0,
+        hint "F12"
     ),
     item!(
         "keyboard-shortcuts",
@@ -292,10 +347,17 @@ pub const MENU_ITEMS: &[BuiltinMenuItem] = &[
         "menu.help.shortcuts",
         None,
         1,
-        sep
+        sep none
     ),
-    item!("documentation", Help, "menu.help.documentation", None, 2),
-    item!("about", Help, "menu.help.about", None, 3),
+    item!(
+        "documentation",
+        Help,
+        "menu.help.documentation",
+        None,
+        2,
+        none
+    ),
+    item!("about", Help, "menu.help.about", None, 3, none),
 ];
 
 pub fn menu_items(menu: HeaderMenuSection) -> Vec<&'static BuiltinMenuItem> {

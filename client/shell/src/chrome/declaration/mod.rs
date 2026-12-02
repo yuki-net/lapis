@@ -11,7 +11,7 @@ mod tab_context;
 
 pub use bar::{BuiltinChromeItem, TOP_BAR_ITEMS, top_bar_items};
 pub use menus::{
-    BUILTIN_MENUS, BuiltinMenu, BuiltinMenuItem, BuiltinSettingsItem, MENU_ITEMS,
+    BUILTIN_MENUS, BuiltinMenu, BuiltinMenuItem, BuiltinSettingsItem, MENU_ITEMS, MenuShortcut,
     SETTINGS_MENU_ITEMS, menu, menu_items, menu_name,
 };
 pub use tab_context::{
@@ -75,27 +75,27 @@ const fn invoke(mut command: BuiltinCommand) -> BuiltinCommand {
 }
 
 pub const BUILTIN_COMMANDS: &[BuiltinCommand] = &[
-    command(
+    palette(command(
         crate::ids::COMMAND_NEW_DOCUMENT,
         "command.new-document",
         "new-file",
         10,
         &["ctrl-n", "cmd-n"],
-    ),
-    command(
+    )),
+    palette(command(
         crate::ids::COMMAND_OPEN_DOCUMENT,
         "command.open-document",
         "files",
-        11,
+        19,
         &["ctrl-o", "cmd-o"],
-    ),
-    command(
+    )),
+    palette(command(
         crate::ids::COMMAND_SAVE_DOCUMENT,
         "command.save-document",
         "save",
-        12,
+        30,
         &["ctrl-s", "cmd-s"],
-    ),
+    )),
     command(
         crate::ids::COMMAND_SAVE_AS,
         "command.save-as",
@@ -152,48 +152,48 @@ pub const BUILTIN_COMMANDS: &[BuiltinCommand] = &[
         20,
         &["ctrl-q", "cmd-q"],
     ),
-    command(
+    palette(command(
         crate::ids::COMMAND_TOGGLE_PREVIEW,
         "command.toggle-preview",
         "preview",
-        21,
+        40,
         &["ctrl-alt-p"],
-    ),
-    command(
+    )),
+    palette(command(
         crate::ids::COMMAND_TOGGLE_BOTTOM_ZONE,
         "command.toggle-bottom-zone",
         "panel",
         50,
         &["ctrl-j"],
-    ),
-    command(
+    )),
+    palette(command(
         crate::ids::COMMAND_TOGGLE_LEFT_ZONE,
         "command.toggle-left-zone",
-        "toggle-left-zone",
+        "panel",
         51,
         &["ctrl-alt-l"],
-    ),
-    command(
+    )),
+    palette(command(
         crate::ids::COMMAND_TOGGLE_RIGHT_ZONE,
         "command.toggle-right-zone",
-        "toggle-right-zone",
+        "panel",
         52,
         &["ctrl-alt-r"],
-    ),
-    palette(command(
+    )),
+    palette(invoke(command(
         crate::ids::COMMAND_TOGGLE_PANEL_CONTROLS,
         "command.toggle-panel-controls",
         "panel",
         40,
         &[],
-    )),
-    palette(command(
+    ))),
+    palette(invoke(command(
         crate::ids::COMMAND_BIND_VIEW_SHARED,
         "command.bind-view-shared",
         "panel",
         41,
         &[],
-    )),
+    ))),
     palette(invoke(command(
         crate::ids::COMMAND_ACCEPT_REMOTE_WORKBENCH,
         "command.accept-remote-workbench",
@@ -222,13 +222,13 @@ pub const BUILTIN_COMMANDS: &[BuiltinCommand] = &[
         61,
         &[],
     ))),
-    command(
+    palette(invoke(command(
         crate::ids::COMMAND_OPEN_WORKSPACE,
         "command.open-workspace",
         "files",
-        30,
+        20,
         &[],
-    ),
+    ))),
     invoke(command(
         crate::ids::COMMAND_NEW_FOLDER,
         "command.new-folder",
@@ -422,6 +422,22 @@ mod tests {
                     item.id
                 );
             }
+        }
+    }
+
+    #[test]
+    fn zone_toggle_commands_resolve_to_the_panel_icon() {
+        for id in [
+            crate::ids::COMMAND_TOGGLE_LEFT_ZONE,
+            crate::ids::COMMAND_TOGGLE_BOTTOM_ZONE,
+            crate::ids::COMMAND_TOGGLE_RIGHT_ZONE,
+        ] {
+            let icon = find_command(id).unwrap().icon;
+            assert_eq!(
+                ui_kit::components::IconName::for_tool(icon),
+                ui_kit::components::IconName::PanelLeft,
+                "{id}"
+            );
         }
     }
 

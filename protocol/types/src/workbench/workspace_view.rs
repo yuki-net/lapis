@@ -16,9 +16,6 @@ pub struct ConversationViewState {
     /// Workspaceに属する文書と表示位置。端末側の絶対pathは含めない。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workspace: Option<SharedWorkspaceView>,
-    /// パネル外バーの利用者配置。端末ローカルで、共有 Workbench には送らない。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub chrome: Option<crate::extension_ui::ChromeLayout>,
 }
 
 fn default_show_panel_controls() -> bool {
@@ -32,7 +29,6 @@ impl Default for ConversationViewState {
             show_panel_controls: true,
             workbench: WorkbenchViewState::default(),
             workspace: None,
-            chrome: None,
         }
     }
 }
@@ -55,8 +51,6 @@ impl ConversationViewState {
     /// 配置とタブ一覧は共有し、Workspaceの表示位置とアクティブタブはClient固有に残す。
     pub fn for_shared_workbench(mut self) -> Self {
         self.workspace = None;
-        // バー配置は端末ローカル。共有先の Client に別端末の表示を押し付けない。
-        self.chrome = None;
         if let Some(layout) = &mut self.layout {
             layout.clear_active_tabs();
         }

@@ -154,7 +154,7 @@ pub fn window_controls_overlay(
     } else {
         px(8.0)
     };
-    div()
+    let overlay = div()
         .id("window-controls-overlay")
         .absolute()
         .top(px(0.0))
@@ -164,7 +164,14 @@ pub fn window_controls_overlay(
         .flex()
         .items_center()
         .justify_end()
-        .on_hover(on_hover)
+        .on_hover(on_hover);
+    // ヘッダー非表示時も、上部バンドからウィンドウを移動できるようにする。
+    let overlay = if top_bar_visible {
+        overlay
+    } else {
+        window_drag_band(overlay)
+    };
+    overlay
         .when(mounted, |overlay| {
             overlay.child(
                 controls::window_controls(close, cx)
@@ -173,6 +180,18 @@ pub fn window_controls_overlay(
             )
         })
         .into_any_element()
+}
+
+#[cfg(target_os = "windows")]
+fn window_drag_band(overlay: gpui::Stateful<Div>) -> gpui::Stateful<Div> {
+    overlay.window_control_area(WindowControlArea::Drag)
+}
+
+#[cfg(target_os = "linux")]
+fn window_drag_band(overlay: gpui::Stateful<Div>) -> gpui::Stateful<Div> {
+    overlay.on_mouse_down(gpui::MouseButton::Left, |_, window, _| {
+        window.start_window_move()
+    })
 }
 
 #[cfg(not(any(target_os = "windows", target_os = "linux")))]

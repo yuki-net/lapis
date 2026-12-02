@@ -96,6 +96,13 @@ pub struct FeatureState {
     pub running: bool,
 }
 
+/// 宣言登録の失敗理由。重複 ID とアイコン欠落を呼び出し側で区別する。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FeatureRegistrationError {
+    Duplicate(FeatureId),
+    MissingIcon(FeatureId),
+}
+
 /// 宣言（`FeatureDescriptor`）を受けて、表示状態と GPUI の実体を解決する内部レジストリ。
 #[derive(Default)]
 pub struct FeatureRegistry {

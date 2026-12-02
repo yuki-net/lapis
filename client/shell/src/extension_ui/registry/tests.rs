@@ -18,18 +18,12 @@ fn hidden_contributions_remain_available_for_layout() {
 #[test]
 fn registration_rejects_contributions_without_an_icon() {
     let mut registry = FeatureRegistry::default();
-    assert!(
-        registry
-            .register(
-                FeatureDescriptor::core("core.no-icon").contributes(UiContribution::view(
-                    "view.no-icon",
-                    UiSlot::ToolDock,
-                    "title",
-                    "",
-                    0,
-                )),
-            )
-            .is_err()
+    let feature = FeatureId::new("core.no-icon");
+    assert_eq!(
+        registry.register(FeatureDescriptor::core(feature.clone()).contributes(
+            UiContribution::view("view.no-icon", UiSlot::ToolDock, "title", "", 0,)
+        ),),
+        Err(FeatureRegistrationError::MissingIcon(feature))
     );
     assert!(registry.declaration(&ViewId::new("view.no-icon")).is_none());
 }

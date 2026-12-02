@@ -195,11 +195,34 @@ impl ChromeState {
         Self::full_frame_top() * ratio
     }
 
-    /// 外側余白を残す係数。左右バーは呼び出し側が Zone の表示係数と合成する。
+    /// 外側余白を残す係数。左右下バーは Zone の表示係数も含める。
     pub fn bar_factor(&self, now: Instant) -> f32 {
         let top = self.top_height(now) / Self::full_top_height().max(f32::EPSILON);
         let bottom = self.bottom_height(now) / self.layout.bottom_bar_height.max(f32::EPSILON);
         top.max(bottom).clamp(0.0, 1.0)
+    }
+
+    /// Dock へ渡す現在値。上端はバー高さに比例して移動し、全バー OFF で余白 0 になる。
+    pub fn metrics(
+        &self,
+        now: Instant,
+        layout: &crate::DockLayout,
+    ) -> crate::dock_geometry::ChromeMetrics {
+        let zone_factor = [
+            types::extension_ui::ZonePosition::Left,
+            types::extension_ui::ZonePosition::Right,
+            types::extension_ui::ZonePosition::Bottom,
+        ]
+        .into_iter()
+        .map(|position| layout.zone(position).visual_factor(now))
+        .fold(0.0, f32::max);
+        let padding_factor = self.bar_factor(now).max(zone_factor);
+        crate::dock_geometry::ChromeMetrics {
+            frame_top: self.frame_top(now),
+            top_height: self.top_height(now),
+            footer_height: self.bottom_height(now),
+            padding: f32::from(tokens::spacing::GAP) * padding_factor.clamp(0.0, 1.0),
+        }
     }
 
     pub fn controls_opacity(&self, now: Instant, top_visible: bool) -> f32 {

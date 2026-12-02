@@ -8,6 +8,9 @@ impl Shell {
         mut feature_registry: FeatureRegistry,
         cx: &mut Context<Self>,
     ) -> Self {
+        if let Err(error) = crate::chrome::declaration::validate() {
+            tracing::error!("組み込み chrome 宣言が不正です: {error}");
+        }
         let shell = cx.entity().downgrade();
         // Escape は通常の key binding / Tool の action より先に取り消す。
         let drag_keys = cx.intercept_keystrokes(move |event, window, cx| {

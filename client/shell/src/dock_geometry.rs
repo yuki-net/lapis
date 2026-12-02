@@ -31,6 +31,7 @@ impl DockRect {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ChromeMetrics {
     pub frame_top: f32,
+    pub top_height: f32,
     pub footer_height: f32,
     pub padding: f32,
 }
@@ -42,6 +43,7 @@ impl Default for ChromeMetrics {
                 + f32::from(ui_kit::tokens::size::HEADER_BUTTON))
                 / 2.0
                 + f32::from(ui_kit::tokens::spacing::XS),
+            top_height: f32::from(ui_kit::tokens::size::TITLE_BAR_HEIGHT),
             footer_height: f32::from(ui_kit::tokens::size::STATUS_BAR_HEIGHT),
             padding: f32::from(ui_kit::tokens::spacing::GAP),
         }
@@ -51,6 +53,8 @@ impl Default for ChromeMetrics {
 #[derive(Clone, Debug)]
 pub struct DockGeometry {
     pub frame: DockRect,
+    /// 上バーを差し引いた本体の上端余白。描画側はこの値だけを上へ詰める。
+    pub frame_margin: f32,
     pub zones: BTreeMap<ZonePosition, DockRect>,
     pub panels: BTreeMap<PanelId, DockRect>,
     pub panel_boundaries: Vec<PanelBoundary>,
@@ -289,11 +293,15 @@ impl DockGeometry {
                 .offset(frame.x, frame.y),
             );
         }
-        Self::from_zones(layout, frame, zones, gap)
+        let mut geometry = Self::from_zones(layout, frame, zones, gap);
+        geometry.frame_margin = chrome.frame_top - chrome.top_height;
+        geometry
     }
 
     pub fn reflow(&self, layout: &DockLayout) -> Self {
-        Self::from_zones(layout, self.frame, self.zones.clone(), self.gap)
+        let mut geometry = Self::from_zones(layout, self.frame, self.zones.clone(), self.gap);
+        geometry.frame_margin = self.frame_margin;
+        geometry
     }
 
     pub fn zone_resize(&self, position: ZonePosition, x: f32, y: f32) -> Option<(f32, f32)> {
@@ -382,6 +390,7 @@ impl DockGeometry {
         }
         Self {
             frame,
+            frame_margin: 0.0,
             zones,
             panels,
             panel_boundaries,

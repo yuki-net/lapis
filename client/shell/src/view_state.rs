@@ -18,7 +18,6 @@ pub fn capture_view_state(shell: &ShellState) -> ConversationViewState {
         show_panel_controls: shell.show_panel_controls,
         workbench: Default::default(),
         workspace: None,
-        chrome: Some(shell.chrome.layout().clone()),
     }
 }
 
@@ -90,10 +89,6 @@ pub fn apply_view_state(
         .filter(|view| registry.declaration(view).is_none())
         .collect();
     shell.show_panel_controls = view.show_panel_controls;
-    // 共有 Workbench には chrome を含めない。含まれない場合はこの端末の配置を残す。
-    if let Some(chrome) = view.chrome.take() {
-        shell.chrome.restore_layout(chrome);
-    }
     shell.synchronize_documents(documents);
 }
 

@@ -163,6 +163,9 @@ pub struct MenuItemDeclaration {
     pub order: i32,
     #[serde(default)]
     pub separator_before: bool,
+    /// Keymap に Binding が無い場合の表示専用ショートカット。
+    #[serde(default)]
+    pub shortcut_hint: Option<String>,
 }
 
 /// 利用者が所有する配置データ。宣言とは別に保存する。
@@ -185,7 +188,8 @@ impl Default for ChromeLayout {
             bottom_bar: true,
             bottom_bar_height: 31.0,
             top_items: Vec::new(),
-            tab_display: TabDisplay::Text,
+            // 既存のファイルアイコンを維持し、ツールタブにもアイコンを出す。
+            tab_display: TabDisplay::Both,
         }
     }
 }
@@ -243,11 +247,11 @@ mod tests {
     }
 
     #[test]
-    fn layout_defaults_preserve_text_tabs_and_clamps_bottom_height() {
+    fn layout_defaults_keep_icons_and_clamps_bottom_height() {
         let layout: ChromeLayout = serde_json::from_str("{}").unwrap();
         assert!(layout.top_bar);
         assert!(layout.bottom_bar);
-        assert_eq!(layout.tab_display, TabDisplay::Text);
+        assert_eq!(layout.tab_display, TabDisplay::Both);
         let mut layout = ChromeLayout {
             bottom_bar_height: 10_000.0,
             top_items: vec![

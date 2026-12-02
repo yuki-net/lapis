@@ -119,7 +119,7 @@ pub(super) fn start_background(
                                             if let Err(error) = shell.update(cx, |shell, cx| {
                                                 shell.sync_extension_declarations(declarations.clone(), cx)
                                             }) {
-                                                tracing::warn!(target: "lapis::extensions", "拡張宣言を登録できませんでした: {}", error.as_str());
+                                                tracing::warn!(target: "lapis::extensions", "拡張宣言を登録できませんでした: {error:?}");
                                             }
                                         }
                                     }

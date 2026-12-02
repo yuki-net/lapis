@@ -105,10 +105,13 @@ pub fn top_bar_items(
         .filter(|item| item.surface == ChromeSurface::TopBar && item.region == region)
         .collect::<Vec<_>>();
     items.sort_by_key(|item| {
-        order
-            .iter()
-            .position(|command| command.as_str() == item.command)
-            .unwrap_or(usize::MAX)
+        (
+            order
+                .iter()
+                .position(|command| command.as_str() == item.command)
+                .unwrap_or(usize::MAX),
+            item.order,
+        )
     });
     items
 }
