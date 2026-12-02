@@ -50,7 +50,7 @@ STEPS = (
         paths=(
             "examples/pty-extension/",
             "protocol/extension-api/wit/pty-v1/",
-            "host/adapters/process/",
+            "host/adapters/local-process/",
             "host/adapters/extension-runtime/",
             "Cargo.toml", "Cargo.lock", ".cargo/",
         ),
@@ -61,7 +61,7 @@ STEPS = (
         paths=(
             "examples/pty-extension/",
             "protocol/extension-api/wit/pty-v1/",
-            "host/adapters/process/",
+            "host/adapters/local-process/",
             "host/adapters/extension-runtime/",
             "Cargo.toml", "Cargo.lock", ".cargo/",
         ),

@@ -10,7 +10,6 @@ members = [
     "protocol/wire-client",
     "apps/web/wasm",
     "host/runtime",
-    "host/domains/*",
     "host/app",
     "host/adapters/*",
     "host/extensions-entry",

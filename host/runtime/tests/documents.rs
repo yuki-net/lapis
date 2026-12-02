@@ -7,10 +7,6 @@ use std::{
     time::Duration,
 };
 
-use backend_state::{
-    BackendService, BackendSession, BackendState, FileMetadata, WorkspaceEntry, WorkspaceEntryKind,
-    WorkspaceFileBackend, WorkspaceRegistration,
-};
 use client_api::{
     DocumentClaimRequest, DocumentCloseRequest, DocumentCreateRequest, DocumentEditRequest,
     DocumentEncoding, DocumentExternalChange, DocumentHistoryRequest, DocumentOpenRequest,
@@ -20,6 +16,10 @@ use client_api::{
     WorkspaceRelativePath,
 };
 use document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
+use runtime::{
+    BackendService, BackendSession, BackendState, FileMetadata, WorkspaceEntry, WorkspaceEntryKind,
+    WorkspaceFileBackend, WorkspaceRegistration,
+};
 
 #[derive(Default)]
 struct TestFiles;
@@ -258,7 +258,7 @@ fn workspace_files_document_revision_events_and_snapshot_form_one_flow() {
 }
 
 #[test]
-fn workspace_and_document_ownership_are_rechecked_in_backend_state() {
+fn workspace_and_document_ownership_are_rechecked_in_runtime() {
     let first = tempfile::tempdir().unwrap();
     let second = tempfile::tempdir().unwrap();
     fs::write(first.path().join("a.ts"), "a").unwrap();
@@ -810,7 +810,7 @@ fn snapshot_resync_survives_a_document_path_replaced_by_a_directory() {
 }
 
 #[test]
-fn slow_event_subscriber_is_dropped_without_blocking_backend_state() {
+fn slow_event_subscriber_is_dropped_without_blocking_runtime() {
     let root = tempfile::tempdir().unwrap();
     let (service, session, workspace_id) = service(root.path(), "workspace-1", "session-1");
     connect(&service, &session, workspace_id.clone(), 1);
@@ -948,7 +948,7 @@ fn fingerprint(path: &Path, bytes: &[u8]) -> Result<FileFingerprint, DocumentErr
 
 #[test]
 fn workbench_save_finishes_after_client_disconnect_without_blocking_other_requests() {
-    use backend_state::{WorkbenchPersistence, WorkbenchStoreResult};
+    use runtime::{WorkbenchPersistence, WorkbenchStoreResult};
     use std::sync::{Mutex, mpsc};
     use workbench::{ConversationViewState, VersionedViewState};
 
@@ -1313,7 +1313,7 @@ fn transaction(start: u64, end: u64, replacement: &str) -> DocumentTransaction {
 
 #[test]
 fn failed_workbench_save_does_not_advance_the_host_state() {
-    use backend_state::{WorkbenchPersistence, WorkbenchStoreResult};
+    use runtime::{WorkbenchPersistence, WorkbenchStoreResult};
     use workbench::{ConversationViewState, VersionedViewState};
     struct FailingStore;
     impl WorkbenchPersistence for FailingStore {

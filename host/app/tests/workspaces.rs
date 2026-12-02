@@ -93,10 +93,10 @@ fn desktop_tree_uses_the_same_workspace_and_file_contract_as_wire_clients() {
 }
 #[test]
 fn persistent_host_restores_registered_workspaces_and_retains_missing_records() {
-    use backend_state::BackendSession;
     use client_api::{
         RequestBody, RequestEnvelope, RequestId, ResponseBody, SessionId, WorkspaceListRequest,
     };
+    use runtime::BackendSession;
     let base = tempfile::tempdir().unwrap();
     let state = tempfile::tempdir().unwrap();
     let first_root = base.path().join("first");

@@ -5,8 +5,8 @@ mod oidc;
 mod profile;
 mod remote_handler;
 pub use local::run_managed_host;
-pub use local_identity::HostIdentity;
 pub use oidc::{HostOidc, configured as oidc_configured, from_env as oidc_from_env};
+pub use platform::HostIdentity;
 pub use profile::{
     HostInvitation, HostProfileInfo, OidcProfile, host_profile_info, open_host_file,
     read_invitation, write_invitation, write_invitation_replacing, write_oidc_profile,
@@ -56,11 +56,11 @@ pub fn supported_capabilities() -> client_api::CapabilitySet {
     .expect("bounded capabilities")
 }
 
-use backend_state::{
-    BackendService, BackendServiceError, BackendState, EmbeddedClient, WorkspaceRegistration,
-};
 use client_api::{SessionId, WorkspaceId};
 use platform::LocalWorkspaceRepository;
+use runtime::{
+    BackendService, BackendServiceError, BackendState, EmbeddedClient, WorkspaceRegistration,
+};
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -247,7 +247,7 @@ impl BackendHost {
         // 拡張イベントの発行を許すのは、起動時に検証した導入済み・有効化済みの拡張だけ。
         state.set_extension_publishers(extension_runtime_ids.iter().cloned());
         let git_extensions = extensions.git_extensions().map_err(|message| {
-            BackendServiceError::State(backend_state::BackendStateError::Operation(message))
+            BackendServiceError::State(runtime::BackendStateError::Operation(message))
         })?;
         let git_extension = git_extensions.primary;
         let git_extension_ids = git_extensions.declared;

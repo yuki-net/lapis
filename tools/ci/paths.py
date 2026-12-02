@@ -47,7 +47,7 @@ PATH_RULES = [
     (["apps/desktop/"], {"desktop"}),
     (["clients/ui/"], {"desktop", "web"}),
     # Terminal の client 側 crate は workbench/terminal/ へ移した（#461）。renderer は
-    # host/adapters/terminal/service からも参照するため host 面も、wasm でビルド
+    # host/adapters/local-terminal からも参照するため host 面も、wasm でビルド
     # される state/ui があるため web 面も検証する。
     (["workbench/terminal/"], {"rust_core", "host", "desktop", "web"}),
     (["workbench/state/"], {"desktop", "rust_core", "web"}),
@@ -74,15 +74,13 @@ PATH_RULES = [
     (["host/extensions/"], {"rust_core", "host", "desktop"}),
     (["host/extensions-entry/"], {"rust_core", "host", "desktop"}),
     (["host/runtime/"], {"rust_core", "host", "desktop"}),
-    (["host/domains/"], {"rust_core", "host", "desktop"}),
     # 拡張の native 実行と PTY は extensions route が持つため、その実装を
     # 含む adapter だけを先に拾う。
-    (["host/adapters/extension-runtime/", "host/adapters/process/"],
+    (["host/adapters/extension-runtime/", "host/adapters/local-process/"],
      {"rust_core", "host", "desktop", "extensions"}),
-    # Terminal の host/adapter は host/adapters/terminal/ へ移した（#460）。
-    (["host/adapters/terminal/"], {"rust_core", "host", "desktop"}),
+    (["host/adapters/local-terminal/"], {"rust_core", "host", "desktop"}),
     (["host/adapters/"], {"rust_core", "host", "desktop"}),
-    (["host/transport/web/"], {"rust_core", "host", "desktop", "web"}),
+    (["host/transport/snowfairy-web/"], {"rust_core", "host", "desktop", "web"}),
     (["host/transport/"], {"rust_core", "host", "desktop"}),
     (["host/application/"], {"rust_core", "host", "desktop"}),
     # バンドル拡張の同梱 package 宣言（#462 で host/bundled/ へ集約）。stage/package の
@@ -108,7 +106,7 @@ PATH_RULES = [
 
     # Extensions。
     # Terminal 拡張の契約は protocol/types/terminal、client 側 crate は
-    # workbench/terminal/、Host 側実装は host/adapters/terminal/ へ移し（#459-#461）、
+    # workbench/terminal/、Host 側実装は host/adapters/local-terminal/ へ移し（#459-#461）、
     # 同梱 package 宣言は host/bundled/ へ移した（#462）。それぞれの新 path の規則に当たる。
     # Git の Host 実装は adapter（infrastructure）として extensions 配下へ
     # 移した。契約と異なり Client の wasm ではビルドせず、#446 part 2 で

@@ -26,7 +26,7 @@ ROUTE = Route(
         Step(
             "Test Web page server",
             ["cargo", "test", "--locked", "-p", "snowfairy-web"],
-            paths=("host/transport/web/", "protocol/", "Cargo.toml", "Cargo.lock"),
+            paths=("host/transport/snowfairy-web/", "protocol/", "Cargo.toml", "Cargo.lock"),
         ),
     ),
 )

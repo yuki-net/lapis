@@ -26,16 +26,13 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 | `host/bundled/` | バンドル拡張の同梱 package 宣言（`terminal/` の `extension.json` / `contributions.json` / `views.json`。設定・翻訳・表示。#462 で `extensions/terminal/` から移動し、ディレクトリごと廃止した） | 実行時の挙動（Host の組み込みが持つ）、Client の画面モデル・状態、PTY 実装 |
 | `protocol/wire-client/` | Client共通の非同期要求・応答照合と接続世代 | UI、具体的な通信経路 |
 | `host/application/` | 操作と判断、port による外部連携 | GPUI、OS 固有 API |
-| `host/runtime/` | 正規状態、操作の直列化、購読・revision・実行資源の寿命 | Window、Panel、focus |
-| `host/domains/workbench/` | Workbench の wire 境界・容量検証・永続化 port | 画面描画、Workspace の正規状態全体 |
-| `host/domains/documents/` | Document 資源・未保存状態・snapshot | ファイル I/O、Workspace の正規状態全体 |
-| `host/domains/workspaces/` | Workspace の path 解決とファイル port | Workspace の正規状態全体、OS 固有のファイル I/O |
-| `host/domains/auth/` | 永続化する認証・端末の正規表現 | 認証処理、wire、OS 固有の実装 |
-| `host/adapters/` | FS、検索、永続化 | 画面の判断 |
+| `host/runtime/` | 正規状態、操作の直列化、購読・revision・実行資源の寿命。Workbench / Document / Workspace / Auth の値・検証・port は `src/domain/` のモジュールとして持つ（#494） | Window、Panel、focus |
+| `host/adapters/platform/` | FS、検索、Workspace / Workbench の永続化、credential、Host 同一性（証明書・DPAPI）のローカル実装。独立したプロセスを持たないため 1 crate のモジュールとして持つ（#494） | 画面の判断、正規状態の所有 |
+| `host/adapters/local-process/` | OS プロセスの spawn・計測・終了と PTY の実行境界（crate `local-process`） | 画面の判断、Terminal のセッション判断 |
+| `host/adapters/local-terminal/` | Terminal の Host 実装（crate `local-terminal`）。セッション判断・Workspace ごとの状態・PTY port 配線をモジュールで持つ | Client の画面モデル、Client の Window / Panel / Tab の正規状態 |
+| `host/adapters/extension-runtime/` | 別バイナリ `lapis-extension-host` と wasm / native 拡張の実行 | Host の正規状態、画面の判断 |
 
 > Task 機能は #443 part 2 で Host 側（domain / runner / 永続化 adapter / wire 操作・capability）から、#444 で Client 側（Task UI・TaskSession・`protocol/types/task`）からも削除済みで、再設計待ちです。
-| `host/adapters/identity/` | Host の同一性（証明書・鍵の生成・保存・更新）と OS に依存する保存データの保護（DPAPI） | 証明書を使う接続の判断、画面の判断 |
-| `host/adapters/terminal/` | Terminal の Host 実装（crate `local-terminal`）。実行方式に依存しないセッション判断（`session`）、Workspace ごとの正規状態と差分（`service`）、PTY port への配線（`host`）を 1 crate のモジュールとして持つ。バンドル拡張の Host 組み込みとしてコンパイルされる（#460, #492） | Client の画面モデル、Client の Window・Panel・Tab の正規状態 |
 | `extensions/git/adapter/` | Git 拡張の Host 実装（CLI 操作・監視） | 画面の判断、Workspace の正規状態 |
 | `host/extensions-entry/` | 拡張の入口（導入済み拡張の目録・状態、`.lapis` package の読み込み・互換照合・署名検証、package と拡張データの置き場所） | Wasm ランタイム上での実行、画面の判断 |
 | `host/transport/` | 認証・wire・接続と共通 Runtime への配送 | 独立した Workspace/Document 正本 |
@@ -43,7 +40,7 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 
 ### バンドル拡張と切り離し可能な拡張（#456）
 
-- バンドル拡張（現時点では Terminal）は Host と一緒にコンパイルされ、Host 内部に配置される。物理ディレクトリ `extensions/terminal/` は #462 で廃止済み。最終的な配置は #492 で確定した: 契約は `protocol/types/terminal`（#459）、共有する画面モデルは `protocol/types/terminal-renderer`、Host 実装は `host/adapters/terminal/`（crate `local-terminal`、#460/#492）、Client 実装は `workbench/terminal/{state,ui}`（#461）、同梱 package 宣言は `host/bundled/terminal/` とセッション操作 DTO は `protocol/types/terminal-session-api/`（#462）。Shell は Terminal の内部型を参照せず、保存する Resource は `extension-ui-contract::PersistedResource` として所有機能が種別と payload を決める。
+- バンドル拡張（現時点では Terminal）は Host と一緒にコンパイルされ、Host 内部に配置される。物理ディレクトリ `extensions/terminal/` は #462 で廃止済み。最終的な配置は #492 で確定した: 契約は `protocol/types/terminal`（#459）、共有する画面モデルは `protocol/types/terminal-renderer`、Host 実装は `host/adapters/local-terminal/`（crate `local-terminal`、#460/#492、ディレクトリ名は #494 で統一）、Client 実装は `workbench/terminal/{state,ui}`（#461）、同梱 package 宣言は `host/bundled/terminal/` とセッション操作 DTO は `protocol/types/terminal-session-api/`（#462）。Shell は Terminal の内部型を参照せず、保存する Resource は `extension-ui-contract::PersistedResource` として所有機能が種別と payload を決める。
 - バンドル拡張は拡張ストア（目録）に表示されるが、取り外し（uninstall）はできない。更新は同梱 package の規則（`InstallPolicy::BundledUpgrade` による版の更新のみ）に限る。
 - バンドル拡張の UI 宣言（`extension.json` / `views.json` / `contributions.json`）は `host/bundled/<name>/` に置き、他の拡張と同じ拡張スキーマ・同じ登録経路で扱う。スキーマは変えない。
 - 対して Git のような切り離し可能な拡張は Host 非依存であり、Host はその拡張なしでも成立する（#446）。同梱（bundled）にはせず、`extensions/git/native/` の package（id `lapis.git`）として導入する。
@@ -67,13 +64,13 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 - 拡張へ自己完結させる機能は、型・port を自分の contract crate が正本として持つ。Terminal は値・wire DTO と `TerminalBackend` port を `protocol/types/terminal` が正本として持つ。正本が二重にならないよう、移動は正本の移送と同じ PR で完結させる。
 - Host と Client の双方が参照する画面モデルは、値の crate に実装を混ぜず、`protocol/types/terminal-renderer` のように分離した crate に置く。Terminal はバイト列を画面へ反映するエンジンだけを共有し、PTY・セッション・画面構成は Host または Client の実装が持つ。
 - 自己完結した拡張は `extensions/<機能>/` の下を役割ディレクトリで分ける。`contract/` は契約、`host/` は Host 側の正規状態、`adapter/` は OS に触れる具体実装、`assets/` は拡張が配布する固定データを置く。役割を追加するときは、その領域の README に「誰が何を判断するために置くか」を書いてから増やす。層の意味は拡張の中でも変えない（`host/` は runtime、`adapter/` は infrastructure として依存検査する）。役割ディレクトリに未登録のサブディレクトリへ crate を置くと依存検査がエラーになる。
-- port（`WorkspaceRepository` / `TerminalBackend` / `WorkspaceSearchBackend` / `DocumentRepository` / `WorkbenchConnection` / `SettingsRepository`）は、実装ではなく利用側が正本を持つ crate に置く。`TerminalBackend` は `protocol/types/terminal`、それ以外は各機能の domain crate が持つ。Git の port（`GitBackend` / `GitConnection`）は `extensions/git/contract` が持ち、Client 側の worktree 切替は `workbench/state` の `WorktreeEnvironments` を経由する。実装は `host/adapters/*`（Terminal は `host/adapters/terminal/`）、および自己完結した拡張の `extensions/<機能>/host` / `extensions/<機能>/adapter` が持つ。（Task の port・値型は #443 part 2 と #444 で削除済み）
-- 追加の集約は行わない。現状の配置で「どの crate が正本か」が一意になっており、統合すると domain 間の依存が増えるだけで判断材料が増えない。
+- port（`WorkspaceRepository` / `TerminalBackend` / `WorkspaceSearchBackend` / `DocumentRepository` / `WorkbenchConnection` / `SettingsRepository`）は、実装ではなく利用側が正本を持つ crate に置く。`TerminalBackend` は `protocol/types/terminal`、それ以外は `host/runtime` の `domain` モジュールが持つ。Git の port（`GitBackend` / `GitConnection`）は `extensions/git/contract` が持ち、Client 側の worktree 切替は `workbench/state` の `WorktreeEnvironments` を経由する。実装は `host/adapters/*`（Terminal は `host/adapters/local-terminal/`）、および自己完結した拡張の `extensions/<機能>/host` / `extensions/<機能>/adapter` が持つ。（Task の port・値型は #443 part 2 と #444 で削除済み）
+- 追加の集約は行わない。`host` 配下は #494 で役割単位（Runtime / local platform / process / terminal / extension runtime）まで統合済みで、これ以上まとめると独立した寿命やプロセス境界が失われる。
 
 ### `host/application` を独立させない
 
 - 操作の判断は `host/runtime`（`state` / `operations` / `state/*`）が持ち、`runtime` を application とみなす。`host/application` は作らない。
-- 理由: 判断と正規状態が同じ lock と寿命を共有しており、crate を分けると状態の受け渡しだけの層が増える。実際の境界は `host/domains/workbench` / `host/domains/documents` / `host/domains/workspaces` として既に切り出している。
+- 理由: 判断と正規状態が同じ lock と寿命を共有しており、crate を分けると状態の受け渡しだけの層が増える。ドメイン値・検証・port も #494 で `host/runtime/src/domain/` のモジュールへ統合した。
 - 将来、外部 I/O を伴わない純粋な判断が増え、`runtime` から独立した寿命を持つ場合だけ再検討する。
 
 ### Runtime を分割しない

@@ -1,7 +1,3 @@
-use backend_state::{
-    BackendService, BackendState, EmbeddedClient, WorkspaceEntry, WorkspaceFileBackend,
-    WorkspaceRegistration,
-};
 use client_api::{
     RequestBody, ResponseBody, SessionId, WorkspaceId, WorkspaceOperation as Operation,
     WorkspaceOperationRequest, WorkspaceOperationResponse as Outcome,
@@ -11,6 +7,10 @@ use editor_core::WorkspaceId as CoreWorkspaceId;
 use process::{
     ProcessError, ProcessErrorKind, ProcessKind, ProcessOwner, ProcessRegistry, ProcessRoot,
     ProcessRootId, ProcessRootSpec, ProcessSnapshot, ProcessState,
+};
+use runtime::{
+    BackendService, BackendState, EmbeddedClient, WorkspaceEntry, WorkspaceFileBackend,
+    WorkspaceRegistration,
 };
 use std::{
     path::Path,

@@ -1,10 +1,10 @@
 use crate::BackendHost;
-use backend_state::{BackendServiceError, BackendSession, BackendStateError};
 use client_api::*;
 use remote::{
     BackendRemoteHandler, RemoteRequestHandler, RemoteResponseFuture, RemoteSubscriptionFuture,
     SessionGrant, SharedRemoteAuth,
 };
+use runtime::{BackendServiceError, BackendSession, BackendStateError};
 use std::path::Path;
 
 pub struct HostRemoteHandler {
@@ -146,9 +146,9 @@ impl RemoteRequestHandler for HostRemoteHandler {
                                     name: device.name,
                                     kind: device.kind,
                                     status: match device.status {
-                                        backend_state::DeviceStatus::Pending => "pending",
-                                        backend_state::DeviceStatus::Approved => "approved",
-                                        backend_state::DeviceStatus::Revoked => "revoked",
+                                        runtime::DeviceStatus::Pending => "pending",
+                                        runtime::DeviceStatus::Approved => "approved",
+                                        runtime::DeviceStatus::Revoked => "revoked",
                                     }
                                     .to_owned(),
                                     last_seen_at: device.last_seen_at,

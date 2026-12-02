@@ -266,7 +266,7 @@ class StepPathsTests(unittest.TestCase):
     def test_step_paths_skip_when_no_changed_path_matches(self):
         step = Step(
             "web", [sys.executable, "-c", "pass"],
-            paths=("host/transport/web/", "host/app/src/local.rs"),
+            paths=("host/transport/snowfairy-web/", "host/app/src/local.rs"),
         )
         self.assertFalse(run.step_paths_match(step, ["host/app/src/client.rs"]))
         self.assertFalse(run.step_paths_match(step, []))
@@ -274,19 +274,19 @@ class StepPathsTests(unittest.TestCase):
     def test_step_paths_run_when_a_changed_path_matches(self):
         step = Step(
             "web", [sys.executable, "-c", "pass"],
-            paths=("host/transport/web/", "host/app/src/local.rs"),
+            paths=("host/transport/snowfairy-web/", "host/app/src/local.rs"),
         )
-        self.assertTrue(run.step_paths_match(step, ["host/transport/web/src/main.rs"]))
+        self.assertTrue(run.step_paths_match(step, ["host/transport/snowfairy-web/src/main.rs"]))
         self.assertTrue(run.step_paths_match(step, ["host/app/src/local.rs"]))
 
     def test_unknown_base_runs_every_step(self):
         """base を解決できないときは安全側に倒して全 step を実行する。"""
-        step = Step("web", [sys.executable, "-c", "pass"], paths=("host/transport/web/",))
+        step = Step("web", [sys.executable, "-c", "pass"], paths=("host/transport/snowfairy-web/",))
         self.assertTrue(run.step_paths_match(step, None))
 
     def test_paths_skip_is_reported_as_a_skipped_step(self):
         route = route_with(
-            Step("web", [sys.executable, "-c", "pass"], paths=("host/transport/web/",)),
+            Step("web", [sys.executable, "-c", "pass"], paths=("host/transport/snowfairy-web/",)),
             Step("always", [sys.executable, "-c", "pass"]),
         )
 
@@ -315,7 +315,7 @@ class StepPathsTests(unittest.TestCase):
 
     def test_all_steps_run_when_changed_paths_are_unknown(self):
         route = route_with(
-            Step("web", [sys.executable, "-c", "pass"], paths=("host/transport/web/",)),
+            Step("web", [sys.executable, "-c", "pass"], paths=("host/transport/snowfairy-web/",)),
         )
 
         def fake_step(_route, step, _log, _writer=None, _os_name=None, _temp=None):

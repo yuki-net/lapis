@@ -324,7 +324,7 @@ fn concurrent_workbench_writers_cannot_silently_overwrite_each_other() {
     let second = host.connect(root.path()).unwrap();
     let workspace_id = first.workspace_id().clone();
     let barrier = Arc::new(Barrier::new(3));
-    let spawn = |client: backend_state::EmbeddedClient, label: &str| {
+    let spawn = |client: runtime::EmbeddedClient, label: &str| {
         let barrier = barrier.clone();
         let workspace_id = workspace_id.clone();
         let label = label.to_owned();
@@ -442,7 +442,7 @@ fn embedded_clients_share_document_revisions_and_reconnect_state() {
     let host = BackendHost::start().unwrap();
     let first = host.connect(root.path()).unwrap();
     let second = host.connect(root.path()).unwrap();
-    let open = |client: &backend_state::EmbeddedClient| {
+    let open = |client: &runtime::EmbeddedClient| {
         let ResponseBody::DocumentOpen(response) = client
             .request(RequestBody::DocumentOpen(DocumentOpenRequest {
                 workspace_id: client.workspace_id().clone(),

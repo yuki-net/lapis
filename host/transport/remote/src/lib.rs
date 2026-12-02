@@ -31,7 +31,6 @@ pub use auth::{
 };
 pub use authorization::{AuthorizationError, SessionGrant};
 pub use backend_handler::BackendRemoteHandler;
-pub use backend_state::{PathSecurityError, WorkspacePathResolver};
 pub use client_core::{AsyncHostConnection, workbench as async_workbench};
 pub use clock::{Clock, SystemClock};
 pub use credential::{CredentialHandle, CredentialId, InvalidCredentialId};
@@ -49,6 +48,7 @@ pub use pairing::PairingToken;
 pub use quic::{QUIC_PROTOCOL, QuicClient, QuicServer};
 pub use random::{OsRandom, RandomError, RandomSource};
 pub use rate_limit::{AuthenticationRateLimit, AuthenticationRateLimitError};
+pub use runtime::{PathSecurityError, WorkspacePathResolver};
 pub use server::{RemoteServer, RemoteServerConfig, RemoteServerError};
 pub use session::SharedRemoteAuth;
 pub use sync_client::{QuicAuth, QuicConnection, QuicConnectionConfig};

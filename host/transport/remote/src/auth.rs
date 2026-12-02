@@ -1,11 +1,11 @@
 use std::{collections::HashMap, error::Error, fmt, marker::PhantomData, sync::Arc};
 
-use backend_state::DeviceStatus;
-pub use backend_state::{StoredCredential, StoredDevice};
 use client_api::{
     AuthMethod, AuthRequired, CapabilityId, CapabilitySet, ClientId, HelloRequest,
     OidcClientConfig, RequestBody, SessionId, WorkspaceId,
 };
+use runtime::DeviceStatus;
+pub use runtime::{StoredCredential, StoredDevice};
 
 use crate::{
     authorization::{AuthorizationError, SessionGrant},

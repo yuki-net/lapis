@@ -8,7 +8,7 @@ license.workspace = true
 [dependencies]
 axum.workspace = true
 axum-server.workspace = true
-backend-state = { path = "../../runtime" }
+runtime = { path = "../../runtime" }
 bytes = "1"
 client-api = { path = "../../../protocol/wire/client-api" }
 client-core = { path = "../../../protocol/wire-client" }

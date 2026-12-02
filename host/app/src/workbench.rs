@@ -105,7 +105,7 @@ impl WorkbenchConnection for HostWorkbench {
 
 struct HostWorkbenchSubscription {
     _client: Client,
-    receiver: backend_state::BackendEventReceiver,
+    receiver: runtime::BackendEventReceiver,
     watermark: Option<u64>,
 }
 

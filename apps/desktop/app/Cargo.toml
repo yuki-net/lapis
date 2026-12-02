@@ -11,7 +11,7 @@ hot-reload = ["desktop-ui/hot-reload"]
 [dependencies]
 app-identity = { path = "../../../protocol/types/app-identity" }
 host = { path = "../../../host/app" }
-backend-state = { path = "../../../host/runtime" }
+runtime = { path = "../../../host/runtime" }
 client-api = { path = "../../../protocol/wire/client-api" }
 zeroize.workspace = true
 desktop-client = { path = "../../../workbench/state" }
@@ -22,8 +22,8 @@ terminal = { package = "terminal-types", path = "../../../protocol/types/termina
 terminal-state = { path = "../../../workbench/terminal/state" }
 futures-channel = "0.3"
 snowfairy-launcher = { path = "../../launcher" }
-platform = { path = "../../../host/adapters/local" }
-local-process = { path = "../../../host/adapters/process" }
+platform = { path = "../../../host/adapters/platform" }
+local-process = { path = "../../../host/adapters/local-process" }
 process = { path = "../../../protocol/types/process" }
 persistence = { path = "../persistence" }
 remote = { path = "../../../host/transport/remote" }

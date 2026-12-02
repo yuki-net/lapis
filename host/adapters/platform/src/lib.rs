@@ -7,13 +7,22 @@ use std::{
 };
 
 use document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
-pub use local_credentials::{CredentialStore, CredentialStoreError};
-pub use local_search::LocalWorkspaceSearchBackend;
-pub use local_workbench::LocalWorkbenchStore;
-pub use local_workspace::LocalWorkspaceRepository;
-pub use local_workspace_store::{WorkspaceRecord, WorkspaceStore, WorkspaceStoreError};
+
+mod credentials;
+mod identity;
+mod search;
+mod workbench_store;
+mod workspace_repository;
+mod workspace_store;
+
+pub use credentials::{CredentialStore, CredentialStoreError};
+pub use identity::{HostIdentity, certificate_lifetime, protect};
+pub use search::LocalWorkspaceSearchBackend;
+pub use workbench_store::LocalWorkbenchStore;
 use workspace::WorkspaceRepository;
 use workspace::{FileEntry, SearchError, SearchHit, WorkspaceError, WorkspaceSearchBackend};
+pub use workspace_repository::LocalWorkspaceRepository;
+pub use workspace_store::{WorkspaceRecord, WorkspaceStore, WorkspaceStoreError};
 
 #[derive(Clone, Default)]
 pub struct ConnectionGate(Arc<AtomicBool>);

@@ -7,7 +7,7 @@ license.workspace = true
 
 [dependencies]
 futures-channel = "0.3"
-local-process = { path = "../process" }
+local-process = { path = "../local-process" }
 process = { path = "../../../protocol/types/process" }
 terminal = { package = "terminal-types", path = "../../../protocol/types/terminal" }
 terminal-renderer = { path = "../../../protocol/types/terminal-renderer" }

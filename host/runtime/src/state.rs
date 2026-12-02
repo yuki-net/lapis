@@ -4,6 +4,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+use crate::domain::{DocumentRegistry, DocumentResource, workbench_state};
 use ::document::Document;
 use client_api::{
     DocumentCloseResponse, DocumentCreateResponse, DocumentEditResponse, DocumentEncoding,
@@ -15,7 +16,6 @@ use client_api::{
     WorkspaceIdentitySnapshot, WorkspaceListResponse, WorkspaceRelativePath, WorkspaceSnapshot,
     WorkspaceSummary,
 };
-use document_state::{DocumentRegistry, DocumentResource};
 use text::TextEdit;
 
 use crate::{BackendStateError, WorkspaceEntryKind, WorkspaceFileBackend, WorkspacePathResolver};

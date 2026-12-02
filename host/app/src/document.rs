@@ -513,13 +513,13 @@ impl DocumentConnection for HostDocuments {
                         relative(&destination_root, &path)?,
                     )
                     .map_err(|error| match error {
-                        backend_state::BackendServiceError::State(
-                            backend_state::BackendStateError::Document(error),
+                        runtime::BackendServiceError::State(
+                            runtime::BackendStateError::Document(error),
                         ) => error,
-                        backend_state::BackendServiceError::State(
-                            backend_state::BackendStateError::RevisionConflict(_),
+                        runtime::BackendServiceError::State(
+                            runtime::BackendStateError::RevisionConflict(_),
                         ) => DocumentError::conflict("Document revision が競合しています"),
-                        backend_state::BackendServiceError::Rejected(problem)
+                        runtime::BackendServiceError::Rejected(problem)
                             if problem.revision_conflict.is_some()
                                 || problem.code.as_str() == "document_conflict" =>
                         {

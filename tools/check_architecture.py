@@ -148,7 +148,6 @@ def layer(manifest, root):
         ("protocol/types/", "models"), ("protocol/wire/dto/", "models"),
         ("protocol/wire/client-api/", "protocol"), ("protocol/wire-client/", "client_core"),
         ("host/application/", "application"), ("host/runtime/", "runtime"),
-        ("host/domains/", "runtime"),
         ("host/adapters/", "infrastructure"), ("host/extensions/", "infrastructure"),
         ("host/extensions-entry/", "infrastructure"),
         ("host/transport/", "transport"),

@@ -113,10 +113,6 @@ impl DocumentRegistry {
         self.resources.remove(id)
     }
 
-    pub fn is_empty(&self) -> bool {
-        self.resources.is_empty()
-    }
-
     pub fn contains_path(&self, path: &Path) -> bool {
         self.by_path.contains_key(path)
     }

@@ -84,7 +84,7 @@ impl BackendService {
     pub fn start(state: BackendState) -> Result<Self, BackendServiceError> {
         let (sender, receiver) = mpsc::sync_channel(64);
         let thread = thread::Builder::new()
-            .name("lapis-backend-state".to_owned())
+            .name("lapis-runtime".to_owned())
             .spawn(move || run_worker(state, receiver))
             .map_err(BackendServiceError::ThreadSpawn)?;
         Ok(Self {
@@ -207,7 +207,7 @@ impl BackendService {
         let current: Option<workbench::ConversationViewState> =
             serde_json::from_value(snapshot.view.clone())
                 .map_err(|_| BackendServiceError::Unavailable)?;
-        let view = match workbench_state::parse_update_view(put.view, current.as_ref()) {
+        let view = match crate::domain::workbench::parse_update_view(put.view, current.as_ref()) {
             Ok(view) => view,
             Err(error) => {
                 return Ok(ResponseEnvelope {
@@ -216,7 +216,7 @@ impl BackendService {
                 });
             }
         };
-        if let Err(error) = workbench_state::validate_workspace(&view, &put.workspace_id) {
+        if let Err(error) = crate::domain::workbench::validate_workspace(&view, &put.workspace_id) {
             return Ok(ResponseEnvelope {
                 request_id: request.request_id,
                 body: ResponseBody::Error(crate::state::protocol_error(error.into())),
@@ -245,7 +245,7 @@ impl BackendService {
             .recv()
             .map_err(|_| BackendServiceError::Unavailable)?
             .map_err(BackendServiceError::State)?;
-        let snapshot = workbench_state::snapshot(&saved)
+        let snapshot = crate::domain::workbench::snapshot(&saved)
             .map_err(|error| BackendServiceError::State(error.into()))?;
         Ok(ResponseEnvelope {
             request_id: request.request_id,

@@ -3,11 +3,11 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use backend_state::{BackendEventSink, BackendService, BackendSession};
 use client_api::{
     ErrorCode, EventEnvelope, INTERNAL, ProtocolError, RequestBody, RequestEnvelope, ResponseBody,
     ResponseEnvelope, SessionId,
 };
+use runtime::{BackendEventSink, BackendService, BackendSession};
 
 use crate::{
     RemoteEventReceiver, RemoteRequestHandler, RemoteResponseFuture, RemoteSubscriptionError,

@@ -1,5 +1,5 @@
 [package]
-name = "backend-state"
+name = "runtime"
 version.workspace = true
 edition.workspace = true
 description.workspace = true
@@ -12,10 +12,6 @@ client-api = { path = "../../protocol/wire/client-api" }
 document = { path = "../../protocol/types/document" }
 text = { path = "../../protocol/types/text" }
 workbench = { path = "../../protocol/types/workbench" }
-workbench-state = { path = "../domains/workbench" }
-document-state = { path = "../domains/documents" }
-workspace-state = { path = "../domains/workspaces" }
-auth-state = { path = "../domains/auth" }
 serde.workspace = true
 serde_json.workspace = true
 

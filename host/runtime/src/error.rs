@@ -74,17 +74,17 @@ impl From<DocumentError> for BackendStateError {
     }
 }
 
-impl From<workbench_state::WorkbenchStateError> for BackendStateError {
-    fn from(_: workbench_state::WorkbenchStateError) -> Self {
+impl From<crate::domain::workbench::WorkbenchStateError> for BackendStateError {
+    fn from(_: crate::domain::workbench::WorkbenchStateError) -> Self {
         Self::InvalidWorkbench
     }
 }
 
-impl From<document_state::DocumentStateError> for BackendStateError {
-    fn from(error: document_state::DocumentStateError) -> Self {
+impl From<crate::domain::document::DocumentStateError> for BackendStateError {
+    fn from(error: crate::domain::document::DocumentStateError) -> Self {
         match error {
-            document_state::DocumentStateError::NotFound => Self::DocumentNotFound,
-            document_state::DocumentStateError::NotAttached => Self::DocumentNotAttached,
+            crate::domain::document::DocumentStateError::NotFound => Self::DocumentNotFound,
+            crate::domain::document::DocumentStateError::NotAttached => Self::DocumentNotAttached,
         }
     }
 }
