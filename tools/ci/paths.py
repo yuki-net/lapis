@@ -104,8 +104,9 @@ PATH_RULES = [
     (["clients/transport/"], {"rust_core", "host", "desktop", "web"}),
 
     # Extensions。
-    # Terminal ?????? protocol/types/terminal?client ? crate ?
-    # client/terminal-state/ ? client/terminal-ui/?Host ????
+    # Terminal 拡張の契約は protocol/types/terminal、client 側 crate は
+    # client/terminal-state/ と client/terminal-ui/、Host 側実装は
+    # host/adapters/local-terminal/ へ移した（#459-#461）。
     # 同梱 package 宣言は host/bundled/ へ移した（#462）。それぞれの新 path の規則に当たる。
     # Git の Host 実装は adapter（infrastructure）として external-extensions 配下へ
     # 移した。契約と異なり Client の wasm ではビルドせず、#446 part 2 で

@@ -487,6 +487,18 @@ class ArchitectureTests(unittest.TestCase):
                     metadata["packages"].append(package("native", path, [dependency]))
                     self.assertIn("Client 固有依存", "\n".join(check(metadata, {})))
 
+    def test_client_common_layers_cannot_depend_on_os_window_crates(self):
+        """client 共通層は windows / raw-window-handle を直接持たない（#495）。"""
+        for path in ("client/shell", "client/runtime", "client/state", "client/ui-kit"):
+            for dependency in ("windows", "raw-window-handle"):
+                with self.subTest(path=path, dependency=dependency):
+                    metadata = copy.deepcopy(self.metadata)
+                    metadata["workspace_members"].append("native")
+                    metadata["packages"].append(package("native", path, [dependency]))
+                    self.assertIn(
+                        "Client 共通基盤の OS 固有依存", "\n".join(check(metadata, {}))
+                    )
+
     def test_comment_old_zone_api_is_allowed(self):
         """コメント内の旧Zone API署名はエラーにしない。"""
         with tempfile.TemporaryDirectory() as directory:

@@ -133,6 +133,11 @@ ALLOWED = {
     "tools": {"tools", "client_state", "models", "protocol"},
 }
 
+# OS API を直接持たない Client 共通層。ネイティブ window 操作は Desktop entry
+# （apps/desktop/app）が所有し、client-shell は adapter 経由でだけ使う（#495）。
+CLIENT_OS_FREE_LAYERS = {"client_shell", "client_runtime", "client_state", "client_core", "ui_kit"}
+CLIENT_OS_DEPENDENCIES = {"windows", "raw-window-handle"}
+
 
 def layer(manifest, root):
     relative = Path(manifest).resolve().relative_to(root.resolve()).as_posix()
@@ -307,6 +312,8 @@ def check(metadata, exceptions, root=ROOT):
         for dependency in package["dependencies"]:
             target = dependency["name"]
             if target not in packages:
+                if layers.get(name) in CLIENT_OS_FREE_LAYERS and target in CLIENT_OS_DEPENDENCIES:
+                    errors.append(f"{name} -> {target}: Client 共通基盤の OS 固有依存")
                 if layers.get(name) in {"models", "protocol", "client_core", "application", "runtime", "infrastructure", "transport", "host", "client_state", "desktop_persistence"} and target in {"gpui", "rfd"}:
                     errors.append(f"{name} -> {target}: Client 固有依存")
                 continue
