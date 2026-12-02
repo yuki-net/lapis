@@ -23,7 +23,7 @@ fn worker_reports_each_supported_contract_version() {
 
 #[cfg(windows)]
 #[test]
-#[ignore = "cargo build --locked --manifest-path examples/native-extension/Cargo.toml --target-dir target/native-extension が必要"]
+#[ignore = "cargo build --locked --manifest-path external-extensions/examples/native-extension/Cargo.toml --target-dir target/native-extension が必要"]
 fn native_image_runs_in_worker_and_preserves_invocation_context() {
     use extension_runtime::{InvocationContext, supervisor::HostCallHandler};
     use std::sync::{Arc, Mutex};

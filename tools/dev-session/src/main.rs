@@ -143,9 +143,9 @@ fn argument_value(arguments: &[OsString], flag: &str) -> Result<Option<OsString>
     Ok(found)
 }
 
-/// 同梱拡張宣言の source 根。切り離し可能な拡張は `extensions/`、バンドル拡張は
+/// 同梱拡張宣言の source 根。切り離し可能な拡張は `external-extensions/`、バンドル拡張は
 /// Host 側の `host/bundled/` に置く（#462）。
-const BUNDLED_SOURCES: [&str; 2] = ["extensions", "host/bundled"];
+const BUNDLED_SOURCES: [&str; 2] = ["external-extensions", "host/bundled"];
 
 fn prepare_extensions(
     root: &Path,

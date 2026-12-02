@@ -22,7 +22,7 @@ fn fixture_path() -> std::path::PathBuf {
 
 /// 実際の共有ライブラリを使うため、先に native fixture をビルドする。
 #[test]
-#[ignore = "cargo build --locked --manifest-path examples/native-extension/Cargo.toml --target-dir target/native-extension が必要"]
+#[ignore = "cargo build --locked --manifest-path external-extensions/examples/native-extension/Cargo.toml --target-dir target/native-extension が必要"]
 fn native_extension_uses_generic_host_broker_and_lifecycle() {
     let path = fixture_path();
     let calls = Arc::new(Mutex::new(Vec::new()));
@@ -72,7 +72,7 @@ fn native_extension_uses_generic_host_broker_and_lifecycle() {
 }
 
 #[test]
-#[ignore = "cargo build --locked --manifest-path examples/native-extension/Cargo.toml --target-dir target/native-extension が必要"]
+#[ignore = "cargo build --locked --manifest-path external-extensions/examples/native-extension/Cargo.toml --target-dir target/native-extension が必要"]
 fn native_and_wasm_share_the_runtime_lifecycle() {
     let path = fixture_path();
     let broker = Arc::new(
@@ -132,7 +132,7 @@ fn native_and_wasm_share_the_runtime_lifecycle() {
 
 #[cfg(windows)]
 #[test]
-#[ignore = "cargo build --locked --manifest-path examples/native-extension/Cargo.toml --target-dir target/native-extension が必要"]
+#[ignore = "cargo build --locked --manifest-path external-extensions/examples/native-extension/Cargo.toml --target-dir target/native-extension が必要"]
 fn verified_native_bytes_can_be_loaded_without_reopening_package_path() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../target/native-extension/debug/lapis_native_example.dll");

@@ -22,7 +22,7 @@ Ed25519 seed を file から読む。秘密鍵を repository や package に含�
 発行者公開鍵は Host 管理者が信頼鍵一覧へ明示的に追加する。読み込み時の厳密な manifest・
 署名・ハッシュ・互換性の検証は Host が行う。
 
-同梱拡張は source 根（`extensions/` と `host/bundled/`。バンドル拡張の宣言は #462 で
+同梱拡張は source 根（`external-extensions/` と `host/bundled/`。バンドル拡張の宣言は #462 で
 Host 側の `host/bundled/` へ集約）の `<name>/extension.json` の存在で自動発見し、
 repository check で package 作成を検証する。まだ package 化していない既存のディレクトリは対象にしない。
 
@@ -31,7 +31,7 @@ repository check で package 作成を検証する。まだ package 化してい
 （`{"manifest": "native/Cargo.toml"}`）を添えると win32/amd64 で cdylib を
 `native/windows-x86_64.dll` としてビルドし、`lapis.extension.native-abi` 契約を
 requires へ追加する。`native/` の定義だけを持つ拡張は native-only で、image をビルド
-できない platform では staging を skip する。現在は `extensions/git/native/` がこの形
+できない platform では staging を skip する。現在は `external-extensions/git/native/` がこの形
 （#446 part 3）。
 
 リリース時は `python -m tools.extensions.bundle <staging 済み入力> <同梱先>` で発見した拡張を

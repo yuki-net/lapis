@@ -17,7 +17,7 @@ def py(*args):
 EXTENSION_STEPS = (
     Step(
         "Build native extension fixture",
-        ["cargo", "build", "--locked", "--manifest-path", "examples/native-extension/Cargo.toml",
+        ["cargo", "build", "--locked", "--manifest-path", "external-extensions/examples/native-extension/Cargo.toml",
          "--target-dir", "target/native-extension"],
     ),
     Step("Test extension-runtime native", ["cargo", "test", "--locked", "-p", "extension-runtime", "--lib", "native::tests"]),
@@ -27,7 +27,7 @@ EXTENSION_STEPS = (
     ),
     Step(
         "Build external extension example",
-        ["cargo", "build", "--locked", "--manifest-path", "examples/external-extension/Cargo.toml",
+        ["cargo", "build", "--locked", "--manifest-path", "external-extensions/examples/external-extension/Cargo.toml",
          "--target", "wasm32-wasip2", "--target-dir", "target/external-extension"],
     ),
     Step(
@@ -38,7 +38,7 @@ EXTENSION_STEPS = (
     Step("Smoke pty extension", py("-m", "tools.extensions.smoke_pty")),
     Step(
         "Stage bundled extensions",
-        # 宣言の source 根は extensions/（切り離し可能な拡張）と host/bundled/（バンドル拡張、#462）。
+        # 宣言の source 根は external-extensions/（切り離し可能な拡張）と host/bundled/（バンドル拡張、#462）。
         py("-m", "tools.extensions.stage", *BUNDLED_SOURCES, "{runner_temp}/lapis-bundled-input",
            "--debug"),
     ),

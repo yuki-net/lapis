@@ -10,8 +10,8 @@ from tools.extensions.package import package
 
 # repository 内で同梱拡張の宣言を探す source 根。バンドル拡張（Host と一緒に配布される
 # 拡張）の宣言は Host 側の `host/bundled/<name>/` に置き（#462）、切り離し可能な拡張は
-# 従来どおり `extensions/<name>/` に置く。
-BUNDLED_SOURCES = ("extensions", "host/bundled")
+# `external-extensions/<name>/` に置く。
+BUNDLED_SOURCES = ("external-extensions", "host/bundled")
 
 
 def bundled_roots(repository: Path) -> list[Path]:

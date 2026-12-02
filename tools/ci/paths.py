@@ -108,22 +108,30 @@ PATH_RULES = [
     # Terminal 拡張の契約は protocol/types/terminal、client 側 crate は
     # workbench/terminal/、Host 側実装は host/adapters/local-terminal/ へ移し（#459-#461）、
     # 同梱 package 宣言は host/bundled/ へ移した（#462）。それぞれの新 path の規則に当たる。
-    # Git の Host 実装は adapter（infrastructure）として extensions 配下へ
+    # Git の Host 実装は adapter（infrastructure）として external-extensions 配下へ
     # 移した。契約と異なり Client の wasm ではビルドせず、#446 part 2 で
     # Host 側の依存もなくなったため host / desktop は起こさない。
     # 実 git を使う統合検証は extensions route 側へ移す（part 3）。
-    (["extensions/git/adapter/"],
+    (["external-extensions/git/adapter/"],
      {"rust_core", "extensions"}),
     # git 拡張の native package（実行コード・package 宣言・ビルド定義、#446 part 3）。
     # native image のビルドと e2e は extensions route が持つ。
-    (["extensions/git/native/", "extensions/git/native-build.json"],
+    (["external-extensions/git/native/", "external-extensions/git/native-build.json"],
      {"repository", "rust_core", "extensions"}),
+    # 拡張の例は rust_core がビルドし、extensions route が native / PTY を
+    # 実行する。fixture 自体は repository の検査対象でもある。外部拡張の
+    # 実体と同じ領域に置き、generic の external-extensions/ より先に評価する。
+    (["external-extensions/examples/"], {"repository", "rust_core", "extensions"}),
     # 未登録の拡張・宣言・アセットも Client へ影響し得るため、既知の Host
     # 専用箇所以外は広く検証する。native / PTY は extensions route も見る。
-    (["extensions/"], {"repository", "rust_core", "host", "desktop", "web", "extensions"}),
+    (["external-extensions/"], {"repository", "rust_core", "host", "desktop", "web", "extensions"}),
 
-    # 拡張の例は rust_core がビルドし、extensions route が native / PTY を
-    # 実行する。fixture 自体は repository の検査対象でもある。
+    # 移設前の path は削除差分として現れるため、同じ面へ割り当てる（#500）。
+    # 全 route を起こすと削除だけの差分で CI が過剰になる。
+    (["extensions/git/adapter/"], {"rust_core", "extensions"}),
+    (["extensions/git/native/", "extensions/git/native-build.json"],
+     {"repository", "rust_core", "extensions"}),
+    (["extensions/"], {"repository", "rust_core", "host", "desktop", "web", "extensions"}),
     (["examples/"], {"repository", "rust_core", "extensions"}),
 
     # Web。

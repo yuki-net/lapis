@@ -179,7 +179,7 @@ mod tests {
     #[test]
     fn bundled_japanese_package_has_valid_core_translations() {
         let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../extensions/language-ja/contributions.json");
+            .join("../../../external-extensions/language-ja/contributions.json");
         let declaration: StaticContributions =
             serde_json::from_slice(&std::fs::read(source).unwrap()).unwrap();
         declaration.validate("lapis.language.ja").unwrap();

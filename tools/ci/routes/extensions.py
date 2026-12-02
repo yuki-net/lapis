@@ -15,7 +15,7 @@ def py(*args):
 STEPS = (
     Step(
         "Build native extension fixture",
-        ["cargo", "build", "--locked", "--manifest-path", "examples/native-extension/Cargo.toml",
+        ["cargo", "build", "--locked", "--manifest-path", "external-extensions/examples/native-extension/Cargo.toml",
          "--target-dir", "target/native-extension"],
     ),
     Step("Test extension-runtime native", ["cargo", "test", "--locked", "-p", "extension-runtime", "--lib", "native::tests"]),
@@ -44,11 +44,11 @@ STEPS = (
     ),
     Step(
         "Build pty example extension",
-        ["cargo", "build", "--locked", "--manifest-path", "examples/pty-extension/Cargo.toml",
+        ["cargo", "build", "--locked", "--manifest-path", "external-extensions/examples/pty-extension/Cargo.toml",
          "--target", "wasm32-wasip2", "--target-dir", "target/pty-extension"],
         # PTY 拡張の wasm と、それを動かす Host 側の PTY 実装だけが入力。
         paths=(
-            "examples/pty-extension/",
+            "external-extensions/examples/pty-extension/",
             "protocol/extension-api/wit/pty-v1/",
             "host/adapters/local-process/",
             "host/adapters/extension-runtime/",
@@ -59,7 +59,7 @@ STEPS = (
         "Test approved wasm pty",
         ["cargo", "test", "--locked", "-p", "host", "approved_wasm_uses_host_pty_and_shutdown_reclaims_it", "--", "--ignored"],
         paths=(
-            "examples/pty-extension/",
+            "external-extensions/examples/pty-extension/",
             "protocol/extension-api/wit/pty-v1/",
             "host/adapters/local-process/",
             "host/adapters/extension-runtime/",
@@ -81,7 +81,7 @@ STEPS = (
     Step(
         "Test git extension native unit",
         ["cargo", "test", "--locked", "-p", "git-extension-native"],
-        paths=("extensions/git/native/",),
+        paths=("external-extensions/git/native/",),
     ),
     Step(
         "Test git extension e2e (host)",
@@ -96,7 +96,7 @@ STEPS = (
         paths=(
             "host/app/tests/git_extension_e2e.rs",
             "host/app/src/",
-            "extensions/git/",
+            "external-extensions/git/",
             "host/adapters/extension-runtime/",
             "protocol/extension-api/native/",
             "Cargo.toml", "Cargo.lock", ".cargo/",
@@ -114,7 +114,7 @@ STEPS = (
         },
         paths=(
             "apps/desktop/app/tests/git_extension_worktrees.rs",
-            "extensions/git/",
+            "external-extensions/git/",
             "host/",
             "Cargo.toml", "Cargo.lock", ".cargo/",
         ),

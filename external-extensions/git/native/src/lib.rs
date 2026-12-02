@@ -1,6 +1,6 @@
 //! Git 拡張の native 実行コード (#446 part 3)。
 //!
-//! `extensions/git/adapter`（crate `local-git`）の Git CLI 実装を native 拡張プロセスとして
+//! `external-extensions/git/adapter`（crate `local-git`）の Git CLI 実装を native 拡張プロセスとして
 //! 公開する。Wasm では fs / process に触れないため native を選ぶ（win / linux / mac で
 //! platform ごとの image をビルドする。現状 Host が読み込むのは windows-x86_64 のみ）。
 //!

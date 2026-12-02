@@ -30,7 +30,7 @@ class ArchitectureTests(unittest.TestCase):
             "packages": [
                 package("host", "host/app", ["client-api", "local-terminal"]),
                 package("client-api", "protocol/wire/client-api"),
-                package("git-contract", "extensions/git/contract"),
+                package("git-contract", "external-extensions/git/contract"),
                 package("local-terminal", "host/adapters/local-terminal", ["git-contract"]),
             ],
         }
@@ -42,7 +42,7 @@ class ArchitectureTests(unittest.TestCase):
             "workspace_members": ["client-api", "git-contract"],
             "packages": [
                 package("client-api", "protocol/wire/client-api", ["git-contract"]),
-                package("git-contract", "extensions/git/contract"),
+                package("git-contract", "external-extensions/git/contract"),
             ],
         }
         self.assertIn(
@@ -53,7 +53,7 @@ class ArchitectureTests(unittest.TestCase):
         metadata["packages"][0]["dependencies"] = []
         metadata["workspace_members"].extend(["git-state"])
         metadata["packages"].append(
-            package("git-state", "extensions/git/state", ["git-contract"])
+            package("git-state", "external-extensions/git/state", ["git-contract"])
         )
         self.assertEqual(check(metadata, {}), [])
 
@@ -166,11 +166,11 @@ class ArchitectureTests(unittest.TestCase):
             )
 
     def test_duplicate_type_names_use_package_names_not_directories(self):
-        """`extensions/*/contract` のようにディレクトリ名が同じ crate を区別する。"""
+        """`external-extensions/*/contract` のようにディレクトリ名が同じ crate を区別する。"""
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            first = root / "extensions/alpha/contract/src/lib.rs"
-            second = root / "extensions/beta/contract/src/lib.rs"
+            first = root / "external-extensions/alpha/contract/src/lib.rs"
+            second = root / "external-extensions/beta/contract/src/lib.rs"
             for path, name in ((first, "alpha-contract"), (second, "beta-contract")):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 (path.parents[1] / "Cargo.toml").write_text(
@@ -307,18 +307,18 @@ class ArchitectureTests(unittest.TestCase):
             ["git-contract", "example-logic", "example-host", "example-adapter"]
         )
         self.metadata["packages"].extend([
-            package("git-contract", "extensions/git/contract"),
-            package("example-logic", "extensions/example/logic"),
-            package("example-host", "extensions/example/host", ["example-logic"]),
-            package("example-adapter", "extensions/example/adapter", ["git-contract"]),
+            package("git-contract", "external-extensions/git/contract"),
+            package("example-logic", "external-extensions/example/logic"),
+            package("example-host", "external-extensions/example/host", ["example-logic"]),
+            package("example-adapter", "external-extensions/example/adapter", ["git-contract"]),
         ])
         self.assertEqual(check(self.metadata, {}), [])
 
     def test_extension_contract_cannot_depend_on_host_state(self):
         self.metadata["workspace_members"].extend(["git-contract", "example-host"])
         self.metadata["packages"].extend([
-            package("git-contract", "extensions/git/contract", ["example-host"]),
-            package("example-host", "extensions/example/host"),
+            package("git-contract", "external-extensions/git/contract", ["example-host"]),
+            package("example-host", "external-extensions/example/host"),
         ])
         self.assertIn(
             "git-contract -> example-host",
@@ -332,7 +332,7 @@ class ArchitectureTests(unittest.TestCase):
             with self.subTest(role=role):
                 metadata = {
                     "workspace_members": ["ext"],
-                    "packages": [package("ext", f"extensions/example/{role}")],
+                    "packages": [package("ext", f"external-extensions/example/{role}")],
                 }
                 self.assertEqual(check(metadata, {}), [])
 
@@ -340,12 +340,12 @@ class ArchitectureTests(unittest.TestCase):
         """未登録の拡張サブディレクトリは models へ暗黙に倒さずエラーにする。"""
         metadata = {
             "workspace_members": ["mystery"],
-            "packages": [package("mystery", "extensions/example/mystery")],
+            "packages": [package("mystery", "external-extensions/example/mystery")],
         }
         errors = check(metadata, {})
         self.assertEqual(len(errors), 1)
         self.assertIn("未登録の拡張サブディレクトリ", errors[0])
-        self.assertIn("extensions/example/mystery", errors[0])
+        self.assertIn("external-extensions/example/mystery", errors[0])
 
     def test_workbench_terminal_crates_keep_the_extension_role_layers(self):
         """workbench/terminal/ の client 側 crate は元の役割ディレクトリと同じ層を持つ（#461）。"""

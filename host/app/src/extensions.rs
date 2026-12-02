@@ -1591,7 +1591,7 @@ mod tests {
         command
             .current_dir(&root)
             .args(["-m", "tools.extensions.package"])
-            .arg(root.join("extensions/language-ja"))
+            .arg(root.join("external-extensions/language-ja"))
             .arg(bundled.path().join("language.lapis"))
             .arg("--seed-file")
             .arg(seed_file)
