@@ -162,15 +162,18 @@ impl KeymapRegistry {
 
     pub fn bundled() -> Self {
         // 既定ショートカットはコアコマンド宣言を唯一の正本にする。
+        let builtin = client_shell::chrome::declaration::builtin_chrome();
         let fallback = KeymapDefinition::new(
             "lapis.default-keymap",
-            client_shell::chrome::declaration::BUILTIN_COMMANDS
-                .iter()
-                .flat_map(|command| {
-                    command.shortcuts.iter().map(move |shortcut| {
-                        KeyBindingDefinition::new(command.id, *shortcut, *shortcut)
-                    })
-                }),
+            builtin.commands.iter().flat_map(|command| {
+                command.shortcuts.iter().map(move |shortcut| {
+                    KeyBindingDefinition::new(
+                        command.id.as_str(),
+                        shortcut.as_str(),
+                        shortcut.as_str(),
+                    )
+                })
+            }),
         );
         let id = fallback.id.clone();
         Self {

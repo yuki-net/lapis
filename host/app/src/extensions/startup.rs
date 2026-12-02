@@ -80,10 +80,18 @@ impl HostExtensions {
                     let views_declared = package.manifest.requires.iter().any(|requirement| {
                         requirement.contract.as_str() == types::extension_ui::STATIC_VIEWS_CONTRACT
                     });
+                    let chrome_bytes = package.files.remove("chrome.json");
+                    let chrome_declared = package.manifest.requires.iter().any(|requirement| {
+                        requirement.contract.as_str() == types::extension_ui::STATIC_CHROME_CONTRACT
+                    });
                     if view_bytes.is_some() != views_declared
-                        || (view_bytes.is_some()
+                        || chrome_bytes.is_some() != chrome_declared
+                        || ((view_bytes.is_some() || chrome_bytes.is_some())
                             && !package.files.contains_key("contributions.json"))
                         || view_bytes
+                            .as_ref()
+                            .is_some_and(|bytes| bytes.len() > 256 * 1024)
+                        || chrome_bytes
                             .as_ref()
                             .is_some_and(|bytes| bytes.len() > 256 * 1024)
                     {
@@ -142,10 +150,34 @@ impl HostExtensions {
                                         }
                                         None => None,
                                     };
+                                    let chrome = match chrome_bytes {
+                                        Some(bytes) => {
+                                            let parsed: Result<
+                                                types::extension_ui::StaticChrome,
+                                                _,
+                                            > = serde_json::from_slice(&bytes);
+                                            match parsed {
+                                                Ok(chrome)
+                                                    if chrome.validate(id.as_str()).is_ok() =>
+                                                {
+                                                    Some(chrome)
+                                                }
+                                                _ => {
+                                                    failures.insert(
+                                                        id.as_str().to_owned(),
+                                                        "パネル外宣言が不正です".into(),
+                                                    );
+                                                    continue;
+                                                }
+                                            }
+                                        }
+                                        None => None,
+                                    };
                                     let payload = wire::HostExtensionContributions {
                                         extension_id: id.as_str().to_owned(),
                                         declaration,
                                         views,
+                                        chrome,
                                     };
                                     let encoded_size = serde_json::to_vec(&payload)
                                         .map_or(usize::MAX, |encoded| {

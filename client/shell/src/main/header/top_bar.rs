@@ -1,6 +1,7 @@
 use super::*;
-use crate::chrome::declaration::{self, BuiltinChromeItem};
-use types::extension_ui::{ChromeItemDeclaration, ChromeItemVisibility, ChromeRegion};
+use types::extension_ui::{
+    ChromeItemDeclaration, ChromeItemVisibility, ChromeRegion, ChromeSurface,
+};
 use ui_kit::components::{Popup, PopupPlacement, PopupScope, icon_button};
 
 impl Shell {
@@ -13,26 +14,28 @@ impl Shell {
     ) -> gpui::Div {
         let order = &self.shell.chrome.layout().top_items;
         let mut row = div().flex().items_center().gap(tokens::spacing::XS);
-        for item in declaration::top_bar_items(region, order) {
-            let item_declaration = item.declaration();
-            if item_declaration.visibility == ChromeItemVisibility::PanelControls
+        for item in self
+            .shell
+            .chrome_declarations
+            .items(ChromeSurface::TopBar, region, order)
+        {
+            if item.visibility == ChromeItemVisibility::PanelControls
                 && !self.shell.show_panel_controls
             {
                 continue;
             }
-            row = row.child(self.render_top_bar_item(item, &item_declaration, window, cx));
+            row = row.child(self.render_top_bar_item(item, window, cx));
         }
         row
     }
 
     fn render_top_bar_item(
         &self,
-        item: &'static BuiltinChromeItem,
-        declaration: &ChromeItemDeclaration,
+        item: &ChromeItemDeclaration,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
-        let command = declaration.command.clone();
+        let command = item.command.clone();
         match command.as_str() {
             id::COMMAND_OPEN_HEADER_MENU => self.render_header_menu_trigger(window, cx),
             id::COMMAND_OPEN_SETTINGS_MENU => self.render_settings_menu_trigger(cx),
@@ -46,26 +49,34 @@ impl Shell {
                     controls::ZonePosition::Right => types::extension_ui::ZonePosition::Right,
                 };
                 let open = self.shell.layout.zone_open(zone);
-                panel_toggle_button(item.id, position, panel_state(open), cx)
+                panel_toggle_button(item.id.clone(), position, panel_state(open), cx)
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.execute_command(command.clone(), window, cx);
                     }))
                     .into_any_element()
             }
             _ => {
-                let command_declaration = declaration::find_command(command.as_str())
+                let command_declaration = self
+                    .shell
+                    .chrome_declarations
+                    .command(command.as_str())
                     .expect("バー項目のコマンド宣言は登録済み");
-                let debug_id = match item.id {
+                let debug_id = match item.id.as_str() {
                     "open-search" => "header-search",
                     "open-notifications" => "header-notifications",
                     other => other,
                 };
-                icon_button(item.id, IconName::for_tool(command_declaration.icon), cx)
-                    .debug_selector(move || debug_id.into())
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.execute_command(command.clone(), window, cx);
-                    }))
-                    .into_any_element()
+                let debug_id = debug_id.to_owned();
+                icon_button(
+                    ElementId::Name(item.id.clone().into()),
+                    IconName::for_tool(command_declaration.icon.as_str()),
+                    cx,
+                )
+                .debug_selector(move || debug_id.clone())
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.execute_command(command.clone(), window, cx);
+                }))
+                .into_any_element()
             }
         }
     }
@@ -147,11 +158,15 @@ fn panel_state(open: bool) -> controls::PanelState {
 }
 
 fn panel_toggle_button(
-    id: &'static str,
+    id: String,
     position: controls::ZonePosition,
     state: controls::PanelState,
     cx: &gpui::App,
 ) -> gpui::Stateful<gpui::Div> {
-    ui_kit::components::header_button(id, controls::PanelToggleIcon::new(position, state), cx)
-        .w(tokens::size::HEADER_BUTTON)
+    ui_kit::components::header_button(
+        ElementId::Name(id.into()),
+        controls::PanelToggleIcon::new(position, state),
+        cx,
+    )
+    .w(tokens::size::HEADER_BUTTON)
 }

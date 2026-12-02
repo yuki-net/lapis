@@ -10,6 +10,7 @@ mod contribution;
 mod feature;
 mod ids;
 mod persistence;
+mod static_chrome;
 mod static_contributions;
 mod static_views;
 
@@ -29,6 +30,9 @@ pub use ids::{
     WorkspaceCapabilityId,
 };
 pub use persistence::PersistedResource;
+pub use static_chrome::{
+    CORE_MENUS, CORE_OWNER, STATIC_CHROME_CONTRACT, STATIC_CHROME_VERSION, StaticChrome,
+};
 pub use static_contributions::{
     ContributedSetting, ContributedTheme, ContributedTranslation, STATIC_CONTRIBUTIONS_CONTRACT,
     STATIC_CONTRIBUTIONS_VERSION, StaticContributions,

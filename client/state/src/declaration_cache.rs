@@ -1,0 +1,250 @@
+//! 直近の公開宣言とウィンドウ配置のローカルキャッシュ。
+//!
+//! 低回線・切断時でも画面枠と基本操作を維持し、再接続後は Host の宣言で
+//! 置き換える。保存形式は端末ごとの実装（Desktop は file）に任せ、ここでは
+//! 有効期限とリセット条件だけを決める。
+//!
+//! - 宣言の有効期限は [`DECLARATION_CACHE_TTL_SECONDS`]。期限切れでは宣言だけを
+//!   捨て、利用者の配置は残す。
+//! - `cache_version` が変わったら宣言を捨てる。配置は互換な限り残す。
+//! - Host が返した宣言が正本。再接続時は常に応答で置き換え、ローカル配置は
+//!   削除しない。宣言に無い ID は描画時に無視する（登録側で解決できなければ出さない）。
+
+use std::sync::{Arc, Mutex};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use serde::{Deserialize, Serialize};
+use types::extension_ui::ChromeLayout;
+use wire::HostExtensionsListResponse;
+
+pub const DECLARATION_CACHE_VERSION: u32 = 1;
+pub const DECLARATION_CACHE_TTL_SECONDS: u64 = 7 * 24 * 60 * 60;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct DeclarationCacheRecord {
+    #[serde(default)]
+    pub cache_version: u32,
+    #[serde(default)]
+    pub saved_at_unix: u64,
+    /// Host が最後に返した宣言。取得前は `None`。
+    #[serde(default)]
+    pub response: Option<HostExtensionsListResponse>,
+    #[serde(default)]
+    pub chrome_layout: ChromeLayout,
+}
+
+impl Default for DeclarationCacheRecord {
+    fn default() -> Self {
+        Self {
+            cache_version: DECLARATION_CACHE_VERSION,
+            saved_at_unix: 0,
+            response: None,
+            chrome_layout: ChromeLayout::default(),
+        }
+    }
+}
+
+/// 復元結果。宣言だけが期限・版で無効になりうる。
+#[derive(Clone, Debug, PartialEq)]
+pub struct RestoredDeclarations {
+    pub response: Option<HostExtensionsListResponse>,
+    pub chrome_layout: ChromeLayout,
+    pub expired: bool,
+    pub version_reset: bool,
+}
+
+impl DeclarationCacheRecord {
+    pub fn restore(self, now_unix: u64) -> RestoredDeclarations {
+        let version_reset = self.cache_version != DECLARATION_CACHE_VERSION;
+        let expired = !version_reset
+            && now_unix.saturating_sub(self.saved_at_unix) > DECLARATION_CACHE_TTL_SECONDS;
+        let response = (!version_reset && !expired)
+            .then_some(self.response)
+            .flatten();
+        RestoredDeclarations {
+            response,
+            chrome_layout: self.chrome_layout.normalized(),
+            expired,
+            version_reset,
+        }
+    }
+}
+
+/// 保存先。読み書きの失敗は UI を止めず、呼び出し側が警告に留める。
+pub trait DeclarationCacheRepository: Send + Sync {
+    fn load(&self) -> Result<Option<DeclarationCacheRecord>, String>;
+    fn save(&self, record: &DeclarationCacheRecord) -> Result<(), String>;
+    fn clear(&self) -> Result<(), String>;
+}
+
+/// 複数スレッド（宣言取得と UI 配置保存）が同じ記録を壊さないための入口。
+#[derive(Clone)]
+pub struct DeclarationCache {
+    repository: Arc<dyn DeclarationCacheRepository>,
+    lock: Arc<Mutex<()>>,
+}
+
+impl std::fmt::Debug for DeclarationCache {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("DeclarationCache")
+            .finish_non_exhaustive()
+    }
+}
+
+impl DeclarationCache {
+    pub fn new(repository: Arc<dyn DeclarationCacheRepository>) -> Self {
+        Self {
+            repository,
+            lock: Arc::new(Mutex::new(())),
+        }
+    }
+
+    pub fn load(&self) -> Result<Option<RestoredDeclarations>, String> {
+        let _guard = self
+            .lock
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        Ok(self
+            .repository
+            .load()?
+            .map(|record| record.restore(now_unix())))
+    }
+
+    /// 取得に成功した宣言だけを更新する。既存の配置は保つ。
+    pub fn store_declarations(&self, response: &HostExtensionsListResponse) -> Result<(), String> {
+        self.update(|record| {
+            record.response = Some(response.clone());
+        })
+    }
+
+    /// 利用者の配置だけを更新する。宣言の取得前でも保存できる。
+    pub fn store_chrome_layout(&self, layout: &ChromeLayout) -> Result<(), String> {
+        self.update(|record| {
+            record.chrome_layout = layout.clone().normalized();
+        })
+    }
+
+    fn update(&self, change: impl FnOnce(&mut DeclarationCacheRecord)) -> Result<(), String> {
+        let _guard = self
+            .lock
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut record = self.repository.load()?.unwrap_or_default();
+        if record.cache_version != DECLARATION_CACHE_VERSION {
+            record = DeclarationCacheRecord {
+                chrome_layout: record.chrome_layout,
+                ..Default::default()
+            };
+        }
+        change(&mut record);
+        record.cache_version = DECLARATION_CACHE_VERSION;
+        record.saved_at_unix = now_unix();
+        self.repository.save(&record)
+    }
+}
+
+fn now_unix() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Memory(Mutex<Option<DeclarationCacheRecord>>);
+    impl DeclarationCacheRepository for Memory {
+        fn load(&self) -> Result<Option<DeclarationCacheRecord>, String> {
+            Ok(self.0.lock().unwrap().clone())
+        }
+        fn save(&self, record: &DeclarationCacheRecord) -> Result<(), String> {
+            *self.0.lock().unwrap() = Some(record.clone());
+            Ok(())
+        }
+        fn clear(&self) -> Result<(), String> {
+            *self.0.lock().unwrap() = None;
+            Ok(())
+        }
+    }
+
+    fn response() -> HostExtensionsListResponse {
+        serde_json::from_value(serde_json::json!({
+            "extensions":[{"id":"dev.example.one","version":"1.0.0","installed":true,"enabled":true,"active":true}],
+            "contributions":[]
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn declarations_and_layout_are_stored_independently() {
+        let memory = Arc::new(Memory(Mutex::new(None)));
+        let cache = DeclarationCache::new(memory.clone());
+        let layout = ChromeLayout {
+            top_bar: false,
+            bottom_bar_height: 48.0,
+            ..Default::default()
+        };
+        cache.store_chrome_layout(&layout).unwrap();
+        assert!(cache.load().unwrap().unwrap().response.is_none());
+
+        cache.store_declarations(&response()).unwrap();
+        let restored = cache.load().unwrap().unwrap();
+        assert_eq!(restored.response, Some(response()));
+        assert_eq!(restored.chrome_layout, layout);
+        assert!(!restored.expired);
+    }
+
+    #[test]
+    fn expired_declarations_are_dropped_but_the_layout_survives() {
+        let memory = Arc::new(Memory(Mutex::new(Some(DeclarationCacheRecord {
+            cache_version: DECLARATION_CACHE_VERSION,
+            saved_at_unix: 1,
+            response: Some(response()),
+            chrome_layout: ChromeLayout {
+                top_bar: false,
+                ..Default::default()
+            },
+        }))));
+        let cache = DeclarationCache::new(memory);
+        let restored = cache.load().unwrap().unwrap();
+        assert!(restored.expired);
+        assert!(restored.response.is_none());
+        assert!(!restored.chrome_layout.top_bar);
+    }
+
+    #[test]
+    fn version_mismatch_resets_declarations_and_keeps_compatible_layout() {
+        let record = DeclarationCacheRecord {
+            cache_version: DECLARATION_CACHE_VERSION + 1,
+            saved_at_unix: now_unix(),
+            response: Some(response()),
+            chrome_layout: ChromeLayout {
+                bottom_bar_height: 64.0,
+                ..Default::default()
+            },
+        };
+        let restored = record.restore(now_unix());
+        assert!(restored.version_reset);
+        assert!(restored.response.is_none());
+        assert_eq!(restored.chrome_layout.bottom_bar_height, 64.0);
+    }
+
+    #[test]
+    fn storing_new_declarations_keeps_the_current_layout() {
+        let memory = Arc::new(Memory(Mutex::new(None)));
+        let cache = DeclarationCache::new(memory);
+        cache
+            .store_chrome_layout(&ChromeLayout {
+                top_bar: false,
+                ..Default::default()
+            })
+            .unwrap();
+        cache.store_declarations(&response()).unwrap();
+        let restored = cache.load().unwrap().unwrap();
+        assert!(!restored.chrome_layout.top_bar);
+        assert!(restored.response.is_some());
+    }
+}

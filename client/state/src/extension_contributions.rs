@@ -69,6 +69,25 @@ impl ExtensionContributionSnapshot {
     pub fn has_active_view(&self, owner: &str, content_type: &str) -> bool {
         self.active_view(owner, content_type).is_some()
     }
+
+    /// 稼働中の拡張が公開したパネル外宣言。停止中の拡張は含めない。
+    pub fn active_chrome(
+        &self,
+    ) -> impl Iterator<Item = (&str, &types::extension_ui::StaticChrome)> + '_ {
+        self.contributions()
+            .iter()
+            .filter(move |entry| {
+                self.extensions().iter().any(|extension| {
+                    extension.id == entry.extension_id && extension.active == Some(true)
+                })
+            })
+            .filter_map(|entry| {
+                entry
+                    .chrome
+                    .as_ref()
+                    .map(|chrome| (entry.extension_id.as_str(), chrome))
+            })
+    }
     pub fn core_locales(&self) -> &[LocalePack] {
         &self.0.core_locales
     }
@@ -261,6 +280,10 @@ fn build_snapshot(
     let mut translations = ExtensionLocalizations::default();
     let mut core_locales = Vec::new();
     let mut owners = BTreeSet::new();
+    let mut chrome_commands = BTreeSet::new();
+    let mut chrome_menus = BTreeSet::new();
+    let mut chrome_items = BTreeSet::new();
+    let mut chrome_menu_items = BTreeSet::new();
     for contribution in &contributions {
         let owner = &contribution.extension_id;
         if !valid_extension_id(owner) || owner == "lapis.core" {
@@ -284,6 +307,57 @@ fn build_snapshot(
             views
                 .validate(owner, declaration)
                 .map_err(SettingsError::new)?;
+        }
+        if let Some(chrome) = &contribution.chrome {
+            chrome.validate(owner).map_err(SettingsError::new)?;
+            let fallback = declaration
+                .translations
+                .iter()
+                .find(|pack| pack.target == *owner && pack.locale == declaration.default_locale);
+            let labeled = |label: &types::localization::MessageId| {
+                fallback.is_some_and(|pack| pack.messages.contains_key(label.as_str()))
+            };
+            if chrome
+                .commands
+                .iter()
+                .any(|command| !labeled(&command.label))
+                || chrome.menus.iter().any(|menu| !labeled(&menu.label))
+                || chrome.menu_items.iter().any(|item| !labeled(&item.label))
+            {
+                return Err(SettingsError::new("パネル外宣言の既定文言がありません"));
+            }
+            for command in &chrome.commands {
+                if !chrome_commands.insert(command.id.clone()) {
+                    return Err(SettingsError::new(format!(
+                        "パネル外コマンド ID が重複しています: {}",
+                        command.id.as_str()
+                    )));
+                }
+            }
+            for menu in &chrome.menus {
+                if !chrome_menus.insert(menu.id.clone()) {
+                    return Err(SettingsError::new(format!(
+                        "パネル外メニュー ID が重複しています: {}",
+                        menu.id
+                    )));
+                }
+            }
+            for item in &chrome.items {
+                if !chrome_items.insert(item.id.clone()) {
+                    return Err(SettingsError::new(format!(
+                        "パネル外バー項目 ID が重複しています: {}",
+                        item.id
+                    )));
+                }
+            }
+            for item in &chrome.menu_items {
+                if !chrome_menu_items.insert(format!("{}/{}", item.menu, item.id)) {
+                    return Err(SettingsError::new(format!(
+                        "パネル外メニュー項目 ID が重複しています: {}",
+                        item.id
+                    )));
+                }
+            }
         }
         settings.register(
             owner,
@@ -552,6 +626,41 @@ mod tests {
         assert!(first.snapshot().is_none());
         assert!(second.snapshot().is_some());
         assert!(!first.apply(current, response(12)).unwrap());
+    }
+
+    #[test]
+    fn chrome_declarations_follow_running_extensions_and_reject_collisions() {
+        let mut response: HostExtensionsListResponse = serde_json::from_value(json!({
+            "extensions":[
+                {"id":"dev.example.one","version":"1.0.0","installed":true,"enabled":true,"active":true}
+            ],
+            "contributions":[{
+                "extension_id":"dev.example.one",
+                "declaration":{"schema":1,"translations":[
+                    {"target":"dev.example.one","locale":"en-US","messages":{"save":"Save"}}
+                ]},
+                "chrome":{"schema":1,
+                    "commands":[{"id":"dev.example.one.save","label":"save","icon":"save"}],
+                    "items":[{"id":"dev.example.one.save","command":"dev.example.one.save","surface":"top-bar","region":"end","order":0}],
+                    "menu_items":[{"id":"dev.example.one.save","menu":"file","label":"save","command":"dev.example.one.save","order":0}]
+                }
+            }]
+        })).unwrap();
+        let snapshot =
+            build_snapshot(response.extensions.clone(), response.contributions.clone()).unwrap();
+        assert_eq!(snapshot.active_chrome().count(), 1);
+        response.extensions[0].active = Some(false);
+        let snapshot =
+            build_snapshot(response.extensions.clone(), response.contributions.clone()).unwrap();
+        assert_eq!(snapshot.active_chrome().count(), 0);
+
+        let mut duplicate = response.contributions[0].clone();
+        duplicate.extension_id = "dev.example.two".into();
+        duplicate.chrome.as_mut().unwrap().commands[0].id = "dev.example.one.save".into();
+        duplicate.chrome.as_mut().unwrap().items.clear();
+        duplicate.chrome.as_mut().unwrap().menu_items.clear();
+        response.contributions.push(duplicate);
+        assert!(build_snapshot(response.extensions, response.contributions).is_err());
     }
 
     #[test]

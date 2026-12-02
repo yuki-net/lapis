@@ -69,6 +69,12 @@ impl HostExtensions {
             semver::Version::parse(types::extension_ui::STATIC_VIEWS_VERSION)
                 .expect("valid contract version"),
         );
+        contracts.add_version(
+            ContractId::try_new(types::extension_ui::STATIC_CHROME_CONTRACT)
+                .expect("valid contract id"),
+            semver::Version::parse(types::extension_ui::STATIC_CHROME_VERSION)
+                .expect("valid contract version"),
+        );
         if worker_executable.is_some() {
             if supports_native {
                 contracts.add_version(

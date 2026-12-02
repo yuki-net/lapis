@@ -7,6 +7,7 @@ pub use wire::{
 };
 
 mod connection_display;
+mod declaration_cache;
 mod extension_contributions;
 #[cfg(any(target_arch = "wasm32", test))]
 mod extension_management;
@@ -24,6 +25,10 @@ mod session_view;
 pub use connection_display::{
     connected_workspace_name, connection_label, host_label, host_name_from_url,
     short_workspace_label, window_title, workspace_label,
+};
+pub use declaration_cache::{
+    DECLARATION_CACHE_TTL_SECONDS, DECLARATION_CACHE_VERSION, DeclarationCache,
+    DeclarationCacheRecord, DeclarationCacheRepository, RestoredDeclarations,
 };
 pub use extension_contributions::{ExtensionContributionSession, ExtensionContributionSnapshot};
 pub use notifications::{SessionViewHandle, SyncEvent, SyncNotifications};

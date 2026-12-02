@@ -3,20 +3,24 @@
 //! ラベル・必須アイコン・推奨位置・既定ショートカットをここに集約する。
 //! 描画側と Keymap はこの表を読み、同じコマンドを別々に定義しない。
 
-use types::extension_ui::CommandDeclaration;
+use types::extension_ui::{ChromeItemDeclaration, MenuDeclaration, MenuItemDeclaration};
+use types::extension_ui::{CommandDeclaration, StaticChrome};
 
 mod bar;
 mod menus;
+mod registry;
 mod tab_context;
 
 pub use bar::{BuiltinChromeItem, TOP_BAR_ITEMS, top_bar_items};
 pub use menus::{
     BUILTIN_MENUS, BuiltinMenu, BuiltinMenuItem, BuiltinSettingsItem, MENU_ITEMS, MenuShortcut,
-    SETTINGS_MENU_ITEMS, menu, menu_items, menu_name,
+    SETTINGS_MENU_ITEMS, menu, menu_items, menu_name, menu_section,
 };
+pub use registry::ChromeRegistry;
 pub use tab_context::{
     TAB_CONTEXT_ITEMS, TabContextAction, TabContextEnabled, TabContextItem, TabContextVisibility,
 };
+pub use types::extension_ui::CORE_OWNER;
 /// コアコマンドの静的宣言。`shortcuts` は既定 Keymap の正本になる。
 #[derive(Clone, Copy, Debug)]
 pub struct BuiltinCommand {
@@ -328,6 +332,32 @@ pub const BUILTIN_COMMANDS: &[BuiltinCommand] = &[
     )),
 ];
 
+/// 組み込み機能の宣言を、外部拡張と同じ公開型へ変換する。
+///
+/// コアの表をここで一度だけ `StaticChrome` にし、描画側は
+/// [`ChromeRegistry`] を通して読む。組み込み専用の別経路を増やさない。
+pub fn builtin_chrome() -> StaticChrome {
+    StaticChrome {
+        schema: 1,
+        commands: BUILTIN_COMMANDS
+            .iter()
+            .map(|command| command.declaration())
+            .collect(),
+        items: TOP_BAR_ITEMS
+            .iter()
+            .map(|item| item.declaration())
+            .collect::<Vec<ChromeItemDeclaration>>(),
+        menus: BUILTIN_MENUS
+            .iter()
+            .map(|menu| menu.declaration())
+            .collect::<Vec<MenuDeclaration>>(),
+        menu_items: MENU_ITEMS
+            .iter()
+            .map(|item| item.declaration())
+            .collect::<Vec<MenuItemDeclaration>>(),
+    }
+}
+
 pub fn find_command(id: &str) -> Option<&'static BuiltinCommand> {
     BUILTIN_COMMANDS.iter().find(|command| command.id == id)
 }
@@ -346,6 +376,7 @@ pub fn default_shortcuts(id: &str) -> &'static [&'static str] {
 
 /// 宣言の検証。ID 重複・参照切れ・空アイコンを登録時に拒否する。
 pub fn validate() -> Result<(), String> {
+    builtin_chrome().validate(CORE_OWNER)?;
     let mut command_ids = std::collections::HashSet::new();
     for command in BUILTIN_COMMANDS {
         command.declaration().validate()?;

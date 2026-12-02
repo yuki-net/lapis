@@ -9,9 +9,19 @@ pub(crate) fn run(
     generation: u64,
     cancelled: mpsc::Receiver<()>,
     interval: Duration,
+    declaration_cache: Option<client_state::DeclarationCache>,
     mut fetch: impl FnMut() -> Result<HostExtensionsListResponse, String>,
 ) {
-    let mut previous = None;
+    // 再接続前の最初の取得が失敗しても、直近の宣言で画面枠を維持する。
+    let mut previous = declaration_cache
+        .as_ref()
+        .and_then(|cache| cache.load().ok().flatten())
+        .and_then(|restored| restored.response);
+    if let Some(cached) = previous.clone()
+        && session.apply(generation, cached).is_err()
+    {
+        previous = None;
+    }
     let mut failed = false;
     while let Err(mpsc::TryRecvError::Empty) = cancelled.try_recv() {
         match fetch() {
@@ -19,7 +29,14 @@ pub(crate) fn run(
                 failed = false;
                 if previous.as_ref() != Some(&response) {
                     match session.apply(generation, response.clone()) {
-                        Ok(true) => previous = Some(response),
+                        Ok(true) => {
+                            previous = Some(response.clone());
+                            if let Some(cache) = &declaration_cache
+                                && let Err(error) = cache.store_declarations(&response)
+                            {
+                                eprintln!("拡張宣言をキャッシュできません: {error}");
+                            }
+                        }
                         Ok(false) => break,
                         Err(error) => eprintln!("拡張宣言の適用に失敗しました: {error}"),
                     }
@@ -29,11 +46,9 @@ pub(crate) fn run(
                 if !failed {
                     eprintln!("拡張宣言の取得に失敗しました: {error}");
                 }
+                // 直前の宣言は保持する。接続が戻ったら同じ内容でも再適用する。
                 failed = true;
                 previous = None;
-                if !session.clear_if_current(generation) {
-                    break;
-                }
             }
         }
         if !matches!(
@@ -63,7 +78,7 @@ mod tests {
     }
 
     #[test]
-    fn connection_loss_clears_snapshot_and_recovery_restores_it() {
+    fn connection_loss_keeps_the_snapshot_and_recovery_reapplies_it() {
         let settings = SettingsSession::load(Arc::new(Memory)).unwrap();
         let session = settings.extension_contributions();
         let generation = session.begin_reload();
@@ -77,6 +92,7 @@ mod tests {
                 generation,
                 cancelled,
                 Duration::from_millis(1),
+                None,
                 || responses.recv().unwrap(),
             )
         });
@@ -85,11 +101,9 @@ mod tests {
             .send(Ok(HostExtensionsListResponse::default()))
             .unwrap();
         assert!(events.recv_timeout(timeout).unwrap().is_some());
-        source
-            .send(Ok(HostExtensionsListResponse::default()))
-            .unwrap();
         source.send(Err("offline".into())).unwrap();
-        assert!(events.recv_timeout(timeout).unwrap().is_none());
+        // 切断中は最後の宣言を保持し、UI へ空を配らない。
+        assert!(session.snapshot().is_some());
         source
             .send(Ok(HostExtensionsListResponse::default()))
             .unwrap();

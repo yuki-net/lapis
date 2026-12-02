@@ -10,7 +10,41 @@ pub(super) fn start_background(
     theme_source: u64,
     notifications: Option<client_state::SyncNotifications>,
     has_session_view_watch: bool,
+    declaration_cache: Option<client_state::DeclarationCache>,
 ) {
+    // 起動直後は Host の応答を待たず、直近の宣言とバー配置で画面枠を復元する。
+    if let Some(cache) = declaration_cache {
+        let session = locale_contributions.clone();
+        cx.spawn(async move |root, cx| {
+            let loader = cache.clone();
+            let restored = cx
+                .background_executor()
+                .spawn(async move { loader.load() })
+                .await;
+            let Ok(Some(restored)) = restored else {
+                return;
+            };
+            let layout = restored.chrome_layout;
+            let alive = root
+                .update(cx, |root, cx| {
+                    root.shell.update(cx, |shell, cx| {
+                        shell.shell.chrome.restore_layout(layout);
+                        cx.notify();
+                    });
+                })
+                .is_ok();
+            if !alive {
+                return;
+            }
+            if let (Some(session), Some(response)) = (session, restored.response) {
+                let generation = session.begin_reload();
+                if let Err(error) = session.apply(generation, response) {
+                    tracing::warn!(target: "lapis::extensions", "キャッシュした宣言を適用できません: {error}");
+                }
+            }
+        })
+        .detach();
+    }
     if let Some(session) = locale_contributions {
         let receiver = session.subscribe();
         let settings_watch = settings_session.subscribe();
@@ -32,6 +66,21 @@ pub(super) fn start_background(
                                 let snapshot = session.snapshot();
                                 for entity in root.terminal.borrow().entities() {
                                     entity.update(cx, |terminal, cx| terminal.refresh_extension_settings(cx));
+                                }
+                                let all_shells = root.group.read(cx).members.values().map(|member| member.shell.clone()).collect::<Vec<_>>();
+                                if let Some(snapshot) = snapshot.as_ref() {
+                                    let chrome = snapshot
+                                        .active_chrome()
+                                        .map(|(owner, chrome)| (owner.to_owned(), chrome.clone()))
+                                        .collect::<Vec<_>>();
+                                    for shell in &all_shells {
+                                        shell.update(cx, |shell, cx| {
+                                            shell.sync_extension_chrome(
+                                                chrome.iter().map(|(owner, chrome)| (owner.as_str(), chrome)),
+                                                cx,
+                                            )
+                                        });
+                                    }
                                 }
                                 if extension_terminal {
                                     let terminal_active = snapshot

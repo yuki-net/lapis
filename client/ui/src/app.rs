@@ -57,6 +57,8 @@ pub struct DesktopServices {
     pub(crate) updater: Option<UpdaterHandle>,
     /// Workspace の view state 共有。Web は接続側の watch をそのまま渡す。
     pub(crate) session_view: Option<SessionViewHandle>,
+    /// 直近の公開宣言とウィンドウ配置。保存先を持たない実行では `None`。
+    pub(crate) declaration_cache: Option<client_state::DeclarationCache>,
     #[cfg(not(target_family = "wasm"))]
     pub(crate) extension_loader: Option<crate::extension_loading::Loader>,
     #[cfg(not(target_family = "wasm"))]
@@ -124,6 +126,7 @@ impl DesktopServices {
             workbench_watch: None,
             updater: None,
             session_view: None,
+            declaration_cache: None,
             #[cfg(not(target_family = "wasm"))]
             extension_loader: None,
             #[cfg(not(target_family = "wasm"))]
@@ -137,6 +140,11 @@ impl DesktopServices {
         web: std::sync::Arc<dyn client_state::WebAccessControl>,
     ) -> Self {
         self.web_access_control = Some(web);
+        self
+    }
+    /// 宣言とウィンドウ配置のローカルキャッシュを有効にする。
+    pub fn with_declaration_cache(mut self, cache: client_state::DeclarationCache) -> Self {
+        self.declaration_cache = Some(cache);
         self
     }
     /// 拡張版 Terminal を使用する構成では Host の宣言で利用可否を決める。

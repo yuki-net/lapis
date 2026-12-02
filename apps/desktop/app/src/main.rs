@@ -217,6 +217,10 @@ fn main() {
                 ..Default::default()
             })
         });
+    let declaration_cache = client_state::DeclarationCache::new(std::sync::Arc::new(
+        persistence::LocalDeclarationCacheRepository::user_default(),
+    ));
+    let poll_cache = declaration_cache.clone();
     let mut desktop_services = client_ui::DesktopServices::new(
         git_host,
         terminal_session,
@@ -224,6 +228,7 @@ fn main() {
         conversation_session,
         settings_session.clone(),
     )
+    .with_declaration_cache(declaration_cache)
     .with_extension_terminal(true)
     .with_workbench_watch(workbench_watch)
     .with_session_view(session_view)
@@ -231,12 +236,14 @@ fn main() {
         let host = host.clone();
         move |workspace, generation, contributions, cancelled| {
             let host = host.clone();
+            let declaration_cache = poll_cache.clone();
             let _worker = std::thread::spawn(move || {
                 extension_poll::run(
                     contributions,
                     generation,
                     cancelled,
                     Duration::from_secs(2),
+                    Some(declaration_cache),
                     || {
                         wire::WorkspaceId::try_from(&workspace)
                             .map_err(|error| error.to_string())

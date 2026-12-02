@@ -79,6 +79,26 @@ impl Shell {
         Ok(())
     }
 
+    /// 稼働中拡張のパネル外宣言を、組み込み宣言と同じレジストリへ反映する。
+    ///
+    /// 不正な宣言は現在の表示を保ったまま拒否する。停止した拡張の項目は
+    /// `replace_extensions` が builtin + 現行分で作り直すため残らない。
+    pub fn sync_extension_chrome<'a>(
+        &mut self,
+        declarations: impl IntoIterator<Item = (&'a str, &'a types::extension_ui::StaticChrome)>,
+        cx: &mut Context<Self>,
+    ) {
+        if let Err(error) = self
+            .shell
+            .chrome_declarations
+            .replace_extensions(declarations)
+        {
+            tracing::warn!(target: "lapis::extensions", "パネル外宣言を登録できませんでした: {error}");
+            return;
+        }
+        cx.notify();
+    }
+
     /// 目録と実際に稼働中の拡張から、公開する View を更新する。
     pub fn sync_extension_availability(
         &mut self,
