@@ -68,19 +68,22 @@ pub(super) fn start_background(
                                     entity.update(cx, |terminal, cx| terminal.refresh_extension_settings(cx));
                                 }
                                 let all_shells = root.group.read(cx).members.values().map(|member| member.shell.clone()).collect::<Vec<_>>();
-                                if let Some(snapshot) = snapshot.as_ref() {
-                                    let chrome = snapshot
-                                        .active_chrome()
-                                        .map(|(owner, chrome)| (owner.to_owned(), chrome.clone()))
-                                        .collect::<Vec<_>>();
-                                    for shell in &all_shells {
-                                        shell.update(cx, |shell, cx| {
-                                            shell.sync_extension_chrome(
-                                                chrome.iter().map(|(owner, chrome)| (owner.as_str(), chrome)),
-                                                cx,
-                                            )
-                                        });
-                                    }
+                                let chrome = snapshot
+                                    .as_ref()
+                                    .map(|snapshot| {
+                                        snapshot
+                                            .active_chrome()
+                                            .map(|(owner, chrome)| (owner.to_owned(), chrome.clone()))
+                                            .collect::<Vec<_>>()
+                                    })
+                                    .unwrap_or_default();
+                                for shell in &all_shells {
+                                    shell.update(cx, |shell, cx| {
+                                        shell.sync_extension_chrome(
+                                            chrome.iter().map(|(owner, chrome)| (owner.as_str(), chrome)),
+                                            cx,
+                                        )
+                                    });
                                 }
                                 if extension_terminal {
                                     let terminal_active = snapshot
