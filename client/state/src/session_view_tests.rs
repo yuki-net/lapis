@@ -1,7 +1,10 @@
 use super::*;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
-use types::workbench::{SessionViewConnection, SessionViewEvent, SessionViewEvents, SessionViewSnapshot};
+use types::editor_core::WorkspaceId;
+use types::workbench::{
+    SessionViewConnection, SessionViewEvent, SessionViewEvents, SessionViewSnapshot, WorkspaceView,
+};
 
 /// 1 つの Workspace の view を保持する、Host 相当の共有先。
 struct SharedView {
