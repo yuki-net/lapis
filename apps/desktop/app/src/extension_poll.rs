@@ -1,7 +1,7 @@
 //! 接続中に拡張 Host の状態変化を取り込む。
 use std::{sync::mpsc, time::Duration};
 
-use desktop_client::ExtensionContributionSession;
+use client_state::ExtensionContributionSession;
 use wire::HostExtensionsListResponse;
 
 pub(crate) fn run(
@@ -48,7 +48,7 @@ pub(crate) fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use desktop_client::SettingsSession;
+    use client_state::SettingsSession;
     use std::{sync::Arc, thread};
     use types::settings::{SettingsDocument, SettingsError, SettingsRepository, SettingsScope};
 

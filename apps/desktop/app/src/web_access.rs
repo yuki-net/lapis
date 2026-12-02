@@ -5,7 +5,7 @@
 
 use std::path::Path;
 
-use desktop_client::{HostDevice, WebAccess, WebAccessControl, split_host_port};
+use client_state::{HostDevice, WebAccess, WebAccessControl, split_host_port};
 
 /// 接続ページに表示する Web の情報。候補アドレスは保存せず、既定の loopback だけを出す。
 pub(super) fn local_web_access() -> WebAccess {

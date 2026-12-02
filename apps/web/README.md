@@ -2,7 +2,7 @@
 
 Desktop と同じ Rust/GPUI の UI を WebAssembly でブラウザーに表示します。ページの HTML は GPUI を起動するための最小限のシェルだけです。
 
-`apps/web/wasm` が GPUI の Wasm エントリ（Host 接続とページ起動）を持ち、`workbench/ui`（`desktop-ui`）は Desktop と共通の UI を提供します。このディレクトリはその Wasm を読み込んで配信します。Host へ接続した場合は、ファイルの読み込み・編集・保存を Host 経由で行います。
+`apps/web/wasm` が GPUI の Wasm エントリ（Host 接続とページ起動）を持ち、`client/ui`（`client-ui`）は Desktop と共通の UI を提供します。このディレクトリはその Wasm を読み込んで配信します。Host へ接続した場合は、ファイルの読み込み・編集・保存を Host 経由で行います。
 
 ## Host へ接続する
 
@@ -61,12 +61,12 @@ Workbench（タブ構成・パネルの開閉と配置）は Host を正本と�
 
 ## フォント
 
-Web の GPUI は空の fontdb から起動し、ブラウザーや OS のフォントを引けません。使えるのは `workbench/ui` と `workbench/ui-kit` が同梱して読み込むフォントだけです。
+Web の GPUI は空の fontdb から起動し、ブラウザーや OS のフォントを引けません。使えるのは `client/ui` と `client/ui-kit` が同梱して読み込むフォントだけです。
 
-- UI テキストは `workbench/ui/assets/IBMPlexSans-*.ttf`。
-- Terminal は罫線・ブロック要素・点字を等幅で描く必要があるため、`workbench/ui-kit/assets/CascadiaMono-*.ttf` を同梱し、`workbench/ui-kit/src/bundled_font.rs` で読み込みます。Desktop (Windows) の既定と同じ family です。
+- UI テキストは `client/ui/assets/IBMPlexSans-*.ttf`。
+- Terminal は罫線・ブロック要素・点字を等幅で描く必要があるため、`client/ui-kit/assets/CascadiaMono-*.ttf` を同梱し、`client/ui-kit/src/bundled_font.rs` で読み込みます。Desktop (Windows) の既定と同じ family です。
 
-ブラウザーや OS のフォントに頼る chain は Web では成立しません。`monospace` のような総称名は解決できず、読み込んだ UI フォントへ落ちて等幅でなくなり、罫線・ブロック要素が豆腐 (□) になります。そのため Web の Terminal の family は同梱フォントへ固定します。同梱フォントが family 名・グリフ被覆・等幅性を満たすことは `workbench/ui-kit` のテストで検証します。
+ブラウザーや OS のフォントに頼る chain は Web では成立しません。`monospace` のような総称名は解決できず、読み込んだ UI フォントへ落ちて等幅でなくなり、罫線・ブロック要素が豆腐 (□) になります。そのため Web の Terminal の family は同梱フォントへ固定します。同梱フォントが family 名・グリフ被覆・等幅性を満たすことは `client/ui-kit` のテストで検証します。
 
 ## 開発
 

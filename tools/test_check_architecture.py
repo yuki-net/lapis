@@ -60,7 +60,7 @@ class ArchitectureTests(unittest.TestCase):
     def test_desktop_layout_contract_rejects_old_identifiers_and_feature_internals(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source = root / "workbench/ui/src/features/example.rs"
+            source = root / "client/ui/src/features/example.rs"
             source.parent.mkdir(parents=True)
             source.write_text('// TabGroupId was removed\nconst TEXT: &str = "DropZone";\n', encoding="utf-8")
             self.assertEqual(check_desktop_layout(root), [])
@@ -85,7 +85,7 @@ class ArchitectureTests(unittest.TestCase):
     def test_feature_viewport_and_user_agent_access_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source = root / "workbench/ui/src/features/example.rs"
+            source = root / "client/ui/src/features/example.rs"
             source.parent.mkdir(parents=True)
             source.write_text('// viewport_size() は共通 wrapper を使う\n', encoding="utf-8")
             self.assertEqual(check_desktop_layout(root), [])
@@ -101,7 +101,7 @@ class ArchitectureTests(unittest.TestCase):
     def test_dialog_access_from_feature_and_root_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            feature = root / "workbench/ui/src/features/example.rs"
+            feature = root / "client/ui/src/features/example.rs"
             feature.parent.mkdir(parents=True)
             feature.write_text(
                 '// file_dialog() は client wrapper を使う\n', encoding="utf-8"
@@ -117,7 +117,7 @@ class ArchitectureTests(unittest.TestCase):
             )
 
             feature.unlink()
-            root_file = root / "workbench/ui/src/root.rs"
+            root_file = root / "client/ui/src/root.rs"
             root_file.write_text(
                 'fn f(client: &Client) { client.editor.file_dialog().choose_workspace_path(); }\n',
                 encoding="utf-8",
@@ -129,7 +129,7 @@ class ArchitectureTests(unittest.TestCase):
     def test_feature_manual_scroll_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            feature = root / "workbench/ui/src/features/example.rs"
+            feature = root / "client/ui/src/features/example.rs"
             feature.parent.mkdir(parents=True)
             feature.write_text(
                 '// overflow_y_scroll() は scroll_viewport を使う\n', encoding="utf-8"
@@ -185,7 +185,7 @@ class ArchitectureTests(unittest.TestCase):
     def test_zone_persistence_rejects_legacy_names_and_helpers(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source = root / "workbench/shell/src/layout.rs"
+            source = root / "client/shell/src/layout.rs"
             source.parent.mkdir(parents=True)
             source.write_text('fn panel_position() {}\nconst ZONE: &str = "left-panel";', encoding="utf-8")
             errors = check_desktop_layout(root)
@@ -197,7 +197,7 @@ class ArchitectureTests(unittest.TestCase):
     def test_removed_zone_api_names_are_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source = root / "workbench/shell/src/example.rs"
+            source = root / "client/shell/src/example.rs"
             source.parent.mkdir(parents=True)
             for name in ("open_panel", "close_panel", "request_panel_open_with_duration", "ToggleBottomPanel", "panel_contributions", "set_panel_active_view"):
                 source.write_text(f"fn {name}(zone: ZonePosition) {{}}", encoding="utf-8")
@@ -211,7 +211,7 @@ class ArchitectureTests(unittest.TestCase):
         self.metadata = {"workspace_members": ["model", "runtime", "ui"], "packages": [
             package("model", "protocol/types/example"),
             package("runtime", "host/runtime", ["model"]),
-            package("ui", "workbench/ui", ["model"]),
+            package("ui", "client/ui", ["model"]),
         ]}
 
     def test_allowed_dependencies(self):
@@ -369,32 +369,27 @@ class ArchitectureTests(unittest.TestCase):
         self.assertIn("未登録の拡張サブディレクトリ", errors[0])
         self.assertIn("external-extensions/example/mystery", errors[0])
 
-    def test_workbench_terminal_crates_keep_the_extension_role_layers(self):
-        """workbench/terminal/ の client 側 crate は元の役割ディレクトリと同じ層を持つ（#461）。"""
+    def test_client_terminal_crates_keep_the_extension_role_layers(self):
+        """client/terminal-state/ と client/terminal-ui/ の client 側 crate は元の役割ディレクトリと同じ層を持つ（#461）。"""
         metadata = {
             "workspace_members": [
-                "terminal-types", "terminal-state", "terminal-portable-renderer",
-                "terminal-renderer", "terminal-ui", "desktop-client",
+                "terminal-types", "terminal-state", "terminal-ui", "client-state",
             ],
             "packages": [
                 package("terminal-types", "protocol/types/terminal"),
-                package("terminal-state", "workbench/terminal/state",
-                        ["terminal-types", "terminal-portable-renderer", "terminal-renderer"]),
-                package("terminal-portable-renderer", "workbench/terminal/portable-renderer",
-                        ["terminal-types"]),
-                package("terminal-renderer", "workbench/terminal/renderer", ["terminal-types"]),
-                package("terminal-ui", "workbench/terminal/ui",
-                        ["terminal-state", "desktop-client"]),
-                package("desktop-client", "workbench/state", ["terminal-state", "terminal-types"]),
+                package("terminal-state", "client/terminal-state", ["terminal-types"]),
+                package("terminal-ui", "client/terminal-ui",
+                        ["terminal-state", "client-state"]),
+                package("client-state", "client/state", ["terminal-state", "terminal-types"]),
             ],
         }
         self.assertEqual(check(metadata, {}), [])
 
-    def test_workbench_terminal_ui_is_a_feature_path(self):
-        """workbench/terminal/ui/ も Feature として扱い、viewport への直接依存を拒否する（#461）。"""
+    def test_client_terminal_ui_is_a_feature_path(self):
+        """client/terminal-ui/ も Feature として扱い、viewport への直接依存を拒否する（#461）。"""
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source = root / "workbench/terminal/ui/src/view.rs"
+            source = root / "client/terminal-ui/src/view.rs"
             source.parent.mkdir(parents=True)
             source.write_text('fn f(window: &Window) { window.viewport_size(); }\n', encoding="utf-8")
             self.assertTrue(
@@ -442,7 +437,7 @@ class ArchitectureTests(unittest.TestCase):
             second.write_text("pub struct Other;\n", encoding="utf-8")
             self.assertEqual(check_duplicate_type_names(root), [])
 
-    def test_desktop_ui_cannot_depend_on_infrastructure(self):
+    def test_client_ui_cannot_depend_on_infrastructure(self):
         self.metadata["workspace_members"].append("infra")
         self.metadata["packages"].append(package("infra", "host/adapters/local"))
         self.metadata["packages"][2]["dependencies"].append({"name": "infra"})
@@ -465,11 +460,11 @@ class ArchitectureTests(unittest.TestCase):
                 self.assertEqual(len(errors), 1)
                 self.assertIn(f"{client} -> host", errors[0])
 
-    def test_desktop_client_and_persistence_are_not_backend_or_ui(self):
+    def test_client_state_and_persistence_are_not_backend_or_ui(self):
         self.metadata["workspace_members"].extend(["desktop", "adapter", "store", "infra"])
         self.metadata["packages"].extend([
             package("desktop", "apps/desktop/app", ["ui", "adapter", "store"]),
-            package("adapter", "workbench/state", ["model"]),
+            package("adapter", "client/state", ["model"]),
             package("store", "apps/desktop/persistence", ["adapter", "model"]),
             package("infra", "host/adapters/local", ["runtime"]),
         ])
@@ -484,7 +479,7 @@ class ArchitectureTests(unittest.TestCase):
                 self.assertIn(f"{source} -> {target}", "\n".join(check(metadata, {})))
 
     def test_client_adapter_and_store_cannot_import_gpui_or_native_dialog(self):
-        for path in ("workbench/state", "apps/desktop/persistence"):
+        for path in ("client/state", "apps/desktop/persistence"):
             for dependency in ("gpui", "rfd"):
                 with self.subTest(path=path, dependency=dependency):
                     metadata = copy.deepcopy(self.metadata)
@@ -492,11 +487,23 @@ class ArchitectureTests(unittest.TestCase):
                     metadata["packages"].append(package("native", path, [dependency]))
                     self.assertIn("Client 固有依存", "\n".join(check(metadata, {})))
 
+    def test_client_common_layers_cannot_depend_on_os_window_crates(self):
+        """client 共通層は windows / raw-window-handle を直接持たない（#495）。"""
+        for path in ("client/shell", "client/runtime", "client/state", "client/ui-kit"):
+            for dependency in ("windows", "raw-window-handle"):
+                with self.subTest(path=path, dependency=dependency):
+                    metadata = copy.deepcopy(self.metadata)
+                    metadata["workspace_members"].append("native")
+                    metadata["packages"].append(package("native", path, [dependency]))
+                    self.assertIn(
+                        "Client 共通基盤の OS 固有依存", "\n".join(check(metadata, {}))
+                    )
+
     def test_comment_old_zone_api_is_allowed(self):
         """コメント内の旧Zone API署名はエラーにしない。"""
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source = root / "workbench/shell/src/example.rs"
+            source = root / "client/shell/src/example.rs"
             source.parent.mkdir(parents=True)
             source.write_text('// fn close_panel(zone: ZonePosition) {}\n', encoding="utf-8")
             self.assertEqual(check_desktop_layout(root), [])
@@ -505,7 +512,7 @@ class ArchitectureTests(unittest.TestCase):
         """実コードの旧Zone API署名はエラーにする。"""
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source = root / "workbench/shell/src/example.rs"
+            source = root / "client/shell/src/example.rs"
             source.parent.mkdir(parents=True)
             source.write_text('fn close_panel(zone: ZonePosition) {}', encoding="utf-8")
             self.assertTrue(any("close_panel" in error for error in check_desktop_layout(root)))
@@ -514,7 +521,7 @@ class ArchitectureTests(unittest.TestCase):
         """コメント内のPanelHost.positionはエラーにしない。"""
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source = root / "workbench/shell/src/example.rs"
+            source = root / "client/shell/src/example.rs"
             source.parent.mkdir(parents=True)
             source.write_text('// struct PanelHost { position: ZonePosition }', encoding="utf-8")
             self.assertEqual(check_desktop_layout(root), [])
@@ -523,7 +530,7 @@ class ArchitectureTests(unittest.TestCase):
         """実コードのPanelHost.positionはエラーにする。"""
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source = root / "workbench/shell/src/example.rs"
+            source = root / "client/shell/src/example.rs"
             source.parent.mkdir(parents=True)
             source.write_text('struct PanelHost { position: ZonePosition }', encoding="utf-8")
             self.assertTrue(any("二重保持" in error for error in check_desktop_layout(root)))
@@ -532,7 +539,7 @@ class ArchitectureTests(unittest.TestCase):
         """コメント内の旧Zone保存名はエラーにしない。"""
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source = root / "workbench/shell/src/layout.rs"
+            source = root / "client/shell/src/layout.rs"
             source.parent.mkdir(parents=True)
             source.write_text('// legacy value: "left-panel"', encoding="utf-8")
             self.assertEqual(check_desktop_layout(root), [])
@@ -541,7 +548,7 @@ class ArchitectureTests(unittest.TestCase):
         """実文字列の旧Zone保存名はエラーにする。"""
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source = root / "workbench/shell/src/layout.rs"
+            source = root / "client/shell/src/layout.rs"
             source.parent.mkdir(parents=True)
             source.write_text('const VALUE: &str = "left-panel";', encoding="utf-8")
             self.assertTrue(any("left-panel" in error for error in check_desktop_layout(root)))
@@ -550,7 +557,7 @@ class ArchitectureTests(unittest.TestCase):
         """ブロックコメント内の旧Zone API署名もエラーにしない。"""
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source = root / "workbench/shell/src/example.rs"
+            source = root / "client/shell/src/example.rs"
             source.parent.mkdir(parents=True)
             source.write_text('/* fn close_panel(zone: ZonePosition) {} */', encoding="utf-8")
             self.assertEqual(check_desktop_layout(root), [])
@@ -559,7 +566,7 @@ class ArchitectureTests(unittest.TestCase):
         """`..` を含む `#[path]` で crate 外のソースを読む参照は、path ごとの免除なしでエラーにする。"""
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source = root / "workbench/ui/src/lib.rs"
+            source = root / "client/ui/src/lib.rs"
             source.parent.mkdir(parents=True)
             source.write_text(
                 '#[path = "../../../tools/devtools/mod.rs"]\nmod devtools;\n',

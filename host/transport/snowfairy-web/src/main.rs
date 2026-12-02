@@ -36,8 +36,8 @@ const DEFAULT_LISTEN: &str = "127.0.0.1:4747";
 const DEFAULT_DIST: &str = "apps/web/dist";
 /// Wasm UI の依存が収まるディレクトリ。ここにある `.rs` を監視する。
 const WATCHED_DIRECTORIES: [&str; 8] = [
-    "workbench/ui",
-    "workbench/state",
+    "client/ui",
+    "client/state",
     "protocol",
     "external-extensions/git/contract",
     "external-extensions/git/ui",
@@ -424,7 +424,7 @@ mod tests {
 
     #[test]
     fn generated_artifacts_do_not_trigger_rebuilds() {
-        assert!(is_relevant(Path::new("workbench/ui/src/lib.rs")));
+        assert!(is_relevant(Path::new("client/ui/src/lib.rs")));
         assert!(is_relevant(Path::new(
             "external-extensions/git/contract/src/lib.rs"
         )));

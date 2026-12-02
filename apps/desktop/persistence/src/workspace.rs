@@ -5,7 +5,7 @@ use std::{
 };
 
 use ::types::workspace::WorkspaceError;
-use desktop_client::{DocumentViewState, WorkspaceStateRepository, WorkspaceViewState};
+use client_state::{DocumentViewState, WorkspaceStateRepository, WorkspaceViewState};
 use types::editor_core::DocumentId;
 
 pub struct LocalWorkspaceStateRepository {

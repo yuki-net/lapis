@@ -19,7 +19,7 @@ BACKEND_SCOPE = [
     "--exclude",
     "snowfairy",
     "--exclude",
-    "desktop-ui",
+    "client-ui",
     "--exclude",
     "snowfairy-launcher",
     "--exclude",

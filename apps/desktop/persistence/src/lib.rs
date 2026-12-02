@@ -7,7 +7,7 @@ use std::{
 };
 
 use ::types::workspace::WorkspaceError;
-use desktop_client::{
+use client_state::{
     ConversationRecord, ConversationRepository, ConversationState, ConversationViewState, Project,
     WorkbenchSync, WorkbenchSyncResult, WorkbenchWatch, WorkspaceViewState, ZoneLayoutViewState,
 };
@@ -168,7 +168,7 @@ fn discard_invalid_layout(view: &mut serde_json::Map<String, serde_json::Value>)
     if let Some(layout) = view.get("layout")
         && !layout.is_null()
         && !serde_json::from_value::<ZoneLayoutViewState>(layout.clone())
-            .is_ok_and(|layout| layout.version == desktop_client::ZONE_LAYOUT_VERSION)
+            .is_ok_and(|layout| layout.version == client_state::ZONE_LAYOUT_VERSION)
     {
         view.remove("layout");
     }
@@ -510,7 +510,7 @@ fn atomic_json_write(path: &Path, value: &impl Serialize) -> Result<(), Workspac
 
 #[cfg(test)]
 mod tests {
-    use desktop_client::{ConversationViewState, DocumentViewState, WorkspaceViewState};
+    use client_state::{ConversationViewState, DocumentViewState, WorkspaceViewState};
     use terminal_state::RestoredTerminal;
     use types::editor_core::DocumentId;
     use types::terminal::TerminalStatus;
@@ -548,7 +548,7 @@ mod tests {
 
     #[test]
     fn legacy_settings_file_is_read_and_rewritten_in_the_new_format() {
-        use desktop_client::SettingsSession;
+        use client_state::SettingsSession;
         use types::settings::SyntaxTheme;
         let directory = tempfile::tempdir().unwrap();
         fs::write(
@@ -634,8 +634,8 @@ mod tests {
         assert_eq!(restored, (Vec::new(), records, Some(active)));
 
         let mut with_layout = restored.1.clone();
-        with_layout[0].view.layout = Some(desktop_client::ZoneLayoutViewState {
-            version: desktop_client::ZONE_LAYOUT_VERSION,
+        with_layout[0].view.layout = Some(client_state::ZoneLayoutViewState {
+            version: client_state::ZONE_LAYOUT_VERSION,
             zones: Vec::new(),
             bottom_span_left: false,
             bottom_span_right: false,
@@ -674,10 +674,10 @@ mod tests {
         assert_eq!(recovered.1[0].workspace, restored.1[0].workspace);
         assert_eq!(
             recovered.1[0].view.workbench,
-            desktop_client::WorkbenchViewState {
-                bindings: vec![desktop_client::ViewBindingState {
+            client_state::WorkbenchViewState {
+                bindings: vec![client_state::ViewBindingState {
                     view: "terminal:terminal-1".into(),
-                    scope: desktop_client::ViewScopeState::Resource("terminal-1".into()),
+                    scope: client_state::ViewScopeState::Resource("terminal-1".into()),
                 }],
             }
         );
@@ -880,7 +880,7 @@ mod tests {
             terminals: Vec::new(),
             sub_root: None,
             active_worktree: None,
-            source_role: desktop_client::SourceRole::Primary,
+            source_role: client_state::SourceRole::Primary,
             other_workspace: None,
             other_terminals: Vec::new(),
             parked_sources: Vec::new(),
@@ -1108,7 +1108,7 @@ mod tests {
         ] {
             assert!(matches!(
                 remote.save(tabs_view(&tabs)).unwrap(),
-                desktop_client::WorkbenchSyncResult::Updated(_)
+                client_state::WorkbenchSyncResult::Updated(_)
             ));
             let (revision, view) = wait_for_workbench(&watch, expected_revision - 1);
             assert_eq!(revision, expected_revision);

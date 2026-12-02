@@ -8,7 +8,7 @@ license.workspace = true
 [dependencies]
 wire = { path = "../../../protocol/wire" }
 types = { path = "../../../protocol/types" }
-desktop-client = { path = "../../../workbench/state" }
+client-state = { path = "../../../client/state" }
 git = { package = "git-contract", path = "../contract" }
 serde.workspace = true
 serde_json.workspace = true

@@ -10,16 +10,16 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 types = { path = "../../../protocol/types" }
-desktop-client = { path = "../../../workbench/state" }
+client-state = { path = "../../../client/state" }
 git-state = { path = "../../../external-extensions/git/state" }
-terminal-state = { path = "../../../workbench/terminal/state" }
+terminal-state = { path = "../../../client/terminal-state" }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wire = { path = "../../../protocol/wire" }
-client-core = { path = "../../../workbench/client-core" }
+client-core = { path = "../../../client/core" }
 types = { path = "../../../protocol/types" }
 console_error_panic_hook = "0.1"
-desktop-ui = { path = "../../../workbench/ui" }
+client-ui = { path = "../../../client/ui" }
 futures-channel = "0.3"
 futures-util = "0.3"
 gloo-timers = { version = "0.3", features = ["futures"] }

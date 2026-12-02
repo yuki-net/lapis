@@ -1,6 +1,6 @@
 # Git 拡張
 
-Git の契約、拡張プロセスの実装、Client の画面と状態を配置する領域です。Git の値・操作・状態 DTO と port の正本はこの領域の `contract/` が持ち、本体（`protocol/wire`、`host`、`workbench/state`）は Git を知りません。
+Git の契約、拡張プロセスの実装、Client の画面と状態を配置する領域です。Git の値・操作・状態 DTO と port の正本はこの領域の `contract/` が持ち、本体（`protocol/wire`、`host`、`client/state`）は Git を知りません。
 
 #446 part 3 で Git は切り離し可能な拡張 package として配布され、Host 非依存の拡張プロセスで動きます（同梱（bundled）にはしない。バンドル拡張は Terminal だけ、#456）。
 
@@ -28,16 +28,16 @@ Git は **native 拡張** とする。git は fs と process（git CLI）に触�
 - `contract/`（crate `git-contract`、参照名 `git`）: Git の値・操作・状態 DTO と `GitConnection` port の正本。
 - `adapter/`（crate `local-git`）: `GitConnection` port の CLI 実装とリポジトリ監視。git 拡張プロセス（`native/`）が組み立てる。
 - `native/`（crate `git-extension-native`）: 上記の native 実行コードと package 宣言。
-- `ui/`（crate `git-ui`）: Git / Changes Feature の画面と表示状態。`desktop-ui` は内部で `features::git` として参照する。
-- `state/`（crate `git-state`）: Git の Client 状態（`GitSession` と差分選択）と、汎用 `host.extensions.dispatch` / `extension.event` を `GitConnection` へ写す adapter。`desktop-ui` は `git-ui` 経由で参照する。
+- `ui/`（crate `git-ui`）: Git / Changes Feature の画面と表示状態。`client-ui` は内部で `features::git` として参照する。
+- `state/`（crate `git-state`）: Git の Client 状態（`GitSession` と差分選択）と、汎用 `host.extensions.dispatch` / `extension.event` を `GitConnection` へ写す adapter。`client-ui` は `git-ui` 経由で参照する。
 
 ## ディレクトリ規約の判断
 
 役割ディレクトリで分けます。契約・OS に触れる実装・Client 状態のどれが正本か読み取れなくなるためです。
 
 - `contract/` は `protocol/types/` と同じ「models」層由来だが、本体の wire 契約から参照させないため `extension_contract` 層として `tools/check_architecture.py` が依存を検査する。`adapter/` と `native/` は `host/adapters/*` と同じ「infrastructure」層。
-- `ui/` は「ui」層、`state/` は `workbench/state` と同じ「desktop_client」層として扱う。
-- `ui/` は `desktop-ui` の内部パスを参照せず、`ui_kit::*` / `ui_runtime::*` / `workbench_shell::*` を直接使う。他 crate のソースを `#[path]` で読み込まない。
+- `ui/` は「ui」層、`state/` は `client/state` と同じ「client_state」層として扱う。
+- `ui/` は `client-ui` の内部パスを参照せず、`ui_kit::*` / `client_runtime::*` / `client_shell::*` を直接使う。他 crate のソースを `#[path]` で読み込まない。
 
 ## 検証
 

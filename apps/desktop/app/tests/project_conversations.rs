@@ -1,4 +1,4 @@
-use desktop_client::{ConversationSession, EditorSession, SourceRole, WorkspaceDialog};
+use client_state::{ConversationSession, EditorSession, SourceRole, WorkspaceDialog};
 use host::BackendHost;
 use persistence::{LocalConversationRepository, LocalWorkspaceStateRepository};
 use std::{path::PathBuf, sync::Arc};
@@ -19,7 +19,7 @@ fn terminal_test_backend(host: &BackendHost) -> Arc<dyn types::terminal::Termina
 
 #[test]
 fn resolving_selected_conversation_keeps_dirty_editor_and_running_terminal_context() {
-    use desktop_client::ConversationViewState;
+    use client_state::ConversationViewState;
 
     let directory = tempfile::tempdir().unwrap();
     let primary = directory.path().join("a");
@@ -209,7 +209,7 @@ fn unchanged_window_adopts_latest_conversation_on_capture_and_switch_without_for
 
 #[test]
 fn concurrent_conversation_saves_preserve_both_drafts_and_allow_further_saves() {
-    use desktop_client::{ConversationViewState, ViewBindingState, ViewScopeState};
+    use client_state::{ConversationViewState, ViewBindingState, ViewScopeState};
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().canonicalize().unwrap();
     for name in ["a.ts", "b.ts"] {
@@ -371,7 +371,7 @@ fn independently_started_clients_keep_both_initial_conversations_when_saving() {
 
 #[test]
 fn existing_sequential_conversation_id_is_preserved_when_reopened() {
-    use desktop_client::ConversationRepository;
+    use client_state::ConversationRepository;
     use types::editor_core::ConversationId;
 
     let directory = tempfile::tempdir().unwrap();
@@ -393,7 +393,7 @@ fn existing_sequential_conversation_id_is_preserved_when_reopened() {
 
 #[test]
 fn concurrent_removal_does_not_persist_a_missing_active_conversation() {
-    use desktop_client::ConversationRepository;
+    use client_state::ConversationRepository;
 
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().canonicalize().unwrap();

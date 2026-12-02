@@ -20,4 +20,4 @@ WebTransport の web-sys バインディングは同じ cfg を要求するた�
 
 - 基準版の更新は `Cargo.toml` の `[patch.crates-io]` と本ディレクトリを同時に置き換える
 - `cargo check -p web --target wasm32-unknown-unknown` と
-  `cargo check -p desktop-ui` の双方で確認する
+  `cargo check -p client-ui` の双方で確認する

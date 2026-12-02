@@ -27,7 +27,7 @@ PATH_RULES = [
     (["tools/check.py", "tools/test_check.py", "tools/ci/", ".github/workflows/"],
      set(ALL_JOBS)),
     # Desktop 関連。
-    # workbench/state と workbench/ui は Web の wasm ビルド（apps/web/wasm）でも
+    # client/state と client/ui は Web の wasm ビルド（apps/web/wasm）でも
     # コンパイルされる。clients/state と clients/ui は移設前の path で、削除差分として
     # 現れるため同じ面へ割り当てる。
     (["clients/state/"], {"desktop", "rust_core", "web"}),
@@ -46,17 +46,16 @@ PATH_RULES = [
     (["apps/web/index.html"], {"web", "rust_core"}),
     (["apps/desktop/"], {"desktop"}),
     (["clients/ui/"], {"desktop", "web"}),
-    # Terminal の client 側 crate は workbench/terminal/ へ移した（#461）。renderer は
-    # host/adapters/local-terminal からも参照するため host 面も、wasm でビルド
-    # される state/ui があるため web 面も検証する。
-    (["workbench/terminal/"], {"rust_core", "host", "desktop", "web"}),
+    # Terminal の client 側 crate は client/terminal-state/ と client/terminal-ui/ に平坦化した。
+    # wasm でもビルドされるため web 面も検証する。
+    (["client/terminal-state/", "client/terminal-ui/"], {"rust_core", "host", "desktop", "web"}),
     # protocol から移した Client 共通の通信実装。Host の remote/web からも参照する。
-    (["workbench/client-core/"], {"rust_core", "host", "desktop", "web"}),
-    (["workbench/state/"], {"desktop", "rust_core", "web"}),
-    # devtools は debug の desktop-ui 内の module（wasm ではビルドしない）。
-    (["workbench/ui/src/devtools/"], {"desktop"}),
-    (["workbench/ui/"], {"desktop", "web"}),
-    (["workbench/"], {"rust_core", "desktop", "web"}),
+    (["client/core/"], {"rust_core", "host", "desktop", "web"}),
+    (["client/state/"], {"desktop", "rust_core", "web"}),
+    # devtools は debug の client-ui 内の module（wasm ではビルドしない）。
+    (["client/ui/src/devtools/"], {"desktop"}),
+    (["client/ui/"], {"desktop", "web"}),
+    (["client/"], {"rust_core", "desktop", "web"}),
     (["vendor/gpui/"], {"desktop"}),
     (["tools/patches/gpui-"], {"desktop"}),
 
@@ -106,7 +105,8 @@ PATH_RULES = [
 
     # Extensions。
     # Terminal 拡張の契約は protocol/types/terminal、client 側 crate は
-    # workbench/terminal/、Host 側実装は host/adapters/local-terminal/ へ移し（#459-#461）、
+    # client/terminal-state/ と client/terminal-ui/、Host 側実装は
+    # host/adapters/local-terminal/ へ移した（#459-#461）。
     # 同梱 package 宣言は host/bundled/ へ移した（#462）。それぞれの新 path の規則に当たる。
     # Git の Host 実装は adapter（infrastructure）として external-extensions 配下へ
     # 移した。契約と異なり Client の wasm ではビルドせず、#446 part 2 で

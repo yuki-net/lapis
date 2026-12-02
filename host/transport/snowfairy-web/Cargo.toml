@@ -10,7 +10,7 @@ name = "snowfairy-web"
 path = "src/main.rs"
 
 [dependencies]
-client-core = { path = "../../../workbench/client-core" }
+client-core = { path = "../../../client/core" }
 types = { path = "../../../protocol/types" }
 axum.workspace = true
 futures-util.workspace = true

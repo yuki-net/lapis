@@ -10,7 +10,7 @@
 //! extensions route は `LAPIS_REQUIRE_GIT_FIXTURE=1` を渡す。この環境変数があるときに
 //! fixture が無ければ失敗するため、route の緑は実 git を実行したことを意味する。
 
-use desktop_client::{ConversationSession, EditorSession, SourceRole, WorkspaceDialog};
+use client_state::{ConversationSession, EditorSession, SourceRole, WorkspaceDialog};
 use host::BackendHost;
 use persistence::{LocalConversationRepository, LocalWorkspaceStateRepository};
 use std::io::Write as _;
@@ -198,7 +198,7 @@ fn git_extension_host() -> Option<(tempfile::TempDir, BackendHost)> {
 
 #[test]
 fn unused_worktree_can_be_removed_after_switching_back_and_catalog_save_must_succeed_first() {
-    use desktop_client::{ConversationRecord, ConversationRepository, ConversationState, Project};
+    use client_state::{ConversationRecord, ConversationRepository, ConversationState, Project};
     use types::editor_core::ConversationId;
     use types::workspace::WorkspaceError;
     struct Repository {

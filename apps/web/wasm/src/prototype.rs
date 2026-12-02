@@ -10,7 +10,7 @@ use std::{
     },
 };
 
-use desktop_client::{
+use client_state::{
     ConversationRecord, ConversationRepository, ConversationState, WorkspaceDialog,
     WorkspaceStateRepository, WorkspaceViewState,
 };
@@ -378,7 +378,7 @@ impl ConversationRepository for PrototypeBackend {
     fn save(
         &self,
         _: &ConversationState,
-        projects: &[desktop_client::Project],
+        projects: &[client_state::Project],
         records: &[ConversationRecord],
         active: &ConversationId,
     ) -> Result<(), WorkspaceError> {

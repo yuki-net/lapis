@@ -449,7 +449,7 @@ mod tests {
             let settings =
                 persistence::LocalUserSettingsRepository::in_directory(&startup.directory);
             let settings =
-                desktop_client::SettingsSession::load(std::sync::Arc::new(settings)).unwrap();
+                client_state::SettingsSession::load(std::sync::Arc::new(settings)).unwrap();
             if directory == &first {
                 settings.set_theme("lapis.white".into()).unwrap();
             } else {
