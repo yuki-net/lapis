@@ -2,7 +2,9 @@
 
 use std::collections::VecDeque;
 
-use wire::{DocumentId, EventBody, EventEnvelope, EventSequence, Revision, RevisionConflict};
+use protocol_wire::{
+    DocumentId, EventBody, EventEnvelope, EventSequence, Revision, RevisionConflict,
+};
 
 use crate::BackendStateError;
 
@@ -63,7 +65,7 @@ pub(crate) fn require_revision(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use wire::WorkspaceId;
+    use protocol_wire::WorkspaceId;
 
     #[test]
     fn sequence_increments_and_watermark_tracks_last_event() {

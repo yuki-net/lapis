@@ -8,12 +8,12 @@
 
 use std::sync::{Arc, Mutex};
 
-use host::{BackendHost, HostRemoteHandler};
-use remote::{
+use host_app::{BackendHost, HostRemoteHandler};
+use host_remote::{
     AuthConfig, AuthPolicy, CredentialHandle, CredentialLifetime, PairingLifetime, RemoteAuth,
     RemoteRequestHandler, SessionGrant, SharedRemoteAuth,
 };
-use wire::*;
+use protocol_wire::*;
 
 pub struct Env {
     pub state: tempfile::TempDir,
@@ -56,13 +56,13 @@ pub fn hello(id: &str) -> HelloRequest {
         client_id: ClientId::try_new(id).unwrap(),
         client_name: id.to_owned(),
         client_kind: ClientKind::Desktop,
-        requested_capabilities: host::supported_capabilities(),
+        requested_capabilities: host_app::supported_capabilities(),
     }
 }
 
 pub fn owner_capabilities() -> CapabilitySet {
     CapabilitySet::try_new(
-        host::supported_capabilities()
+        host_app::supported_capabilities()
             .iter()
             .cloned()
             .chain([CapabilityId::try_new(capability::HOST_MANAGE).unwrap()]),

@@ -316,8 +316,8 @@ fn main() {
     if env::current_exe().unwrap().file_stem().unwrap() == "cargo-fixture" {
         fs::write("cargo-called", "yes").unwrap();
         assert_eq!(args, ["build", "--locked", "--target-dir", "target", "--target",
-            "x86_64-pc-windows-msvc", "--profile", "hot-reload", "--package", "host",
-            "--package", "extension-runtime", "--bins"]);
+            "x86_64-pc-windows-msvc", "--profile", "hot-reload", "--package", "host-app",
+            "--package", "host-extension-runtime", "--bins"]);
         if env::var("LAPIS_TEST_SCENARIO").unwrap() == "build-failure" { process::exit(23); }
         let host = Path::new("target/x86_64-pc-windows-msvc/hot-reload/snowfairy-host.exe");
         fs::create_dir_all(host.parent().unwrap()).unwrap();

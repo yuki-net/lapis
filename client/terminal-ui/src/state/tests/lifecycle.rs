@@ -6,13 +6,13 @@ fn retries_a_temporarily_unavailable_profile_catalog(cx: &mut gpui::TestAppConte
     let (entity, backend) = cx.update(|cx| {
         let (_, backend) = feature();
         backend.fail_profiles.store(true, Ordering::Relaxed);
-        *backend.profiles.lock().unwrap() = types::terminal::TerminalProfiles::new(
-            vec![types::terminal::TerminalProfile::new(
+        *backend.profiles.lock().unwrap() = protocol_types::terminal::TerminalProfiles::new(
+            vec![protocol_types::terminal::TerminalProfile::new(
                 "cmd",
                 "Command Prompt",
                 "cmd.exe",
             )],
-            Some(types::terminal::TerminalProfileId::new("cmd")),
+            Some(protocol_types::terminal::TerminalProfileId::new("cmd")),
         );
         let entity = cx.new(|cx| {
             TerminalFeature::test_new(
@@ -23,7 +23,7 @@ fn retries_a_temporarily_unavailable_profile_catalog(cx: &mut gpui::TestAppConte
             )
         });
         entity.update(cx, |feature, cx| {
-            feature.default_profile = Some(types::terminal::TerminalProfileId::new("cmd"));
+            feature.default_profile = Some(protocol_types::terminal::TerminalProfileId::new("cmd"));
             // 描画前でも、既に表示領域が分かっている状況を再現する。
             feature.pending_size = Some((80, 24));
             feature.sync_tab_presence(true, cx);
@@ -45,7 +45,9 @@ fn retries_a_temporarily_unavailable_profile_catalog(cx: &mut gpui::TestAppConte
     });
     assert_eq!(
         *backend.started_profiles.lock().unwrap(),
-        vec![Some(types::terminal::TerminalProfileId::new("cmd"))]
+        vec![Some(protocol_types::terminal::TerminalProfileId::new(
+            "cmd"
+        ))]
     );
 }
 
@@ -56,12 +58,18 @@ fn opening_the_terminal_tab_auto_starts_the_configured_default_profile(
     use gpui::AppContext;
     let opened = cx.update(|cx| {
         let (_, backend) = feature();
-        *backend.profiles.lock().unwrap() = types::terminal::TerminalProfiles::new(
+        *backend.profiles.lock().unwrap() = protocol_types::terminal::TerminalProfiles::new(
             vec![
-                types::terminal::TerminalProfile::new("powershell", "PowerShell", "powershell.exe"),
-                types::terminal::TerminalProfile::new("cmd", "Command Prompt", "cmd.exe"),
+                protocol_types::terminal::TerminalProfile::new(
+                    "powershell",
+                    "PowerShell",
+                    "powershell.exe",
+                ),
+                protocol_types::terminal::TerminalProfile::new("cmd", "Command Prompt", "cmd.exe"),
             ],
-            Some(types::terminal::TerminalProfileId::new("powershell")),
+            Some(protocol_types::terminal::TerminalProfileId::new(
+                "powershell",
+            )),
         );
         let entity = cx.new(|cx| {
             TerminalFeature::test_new(
@@ -77,7 +85,7 @@ fn opening_the_terminal_tab_auto_starts_the_configured_default_profile(
             "表示前には起動しない"
         );
         entity.update(cx, |feature, cx| {
-            feature.default_profile = Some(types::terminal::TerminalProfileId::new("cmd"));
+            feature.default_profile = Some(protocol_types::terminal::TerminalProfileId::new("cmd"));
             feature.pending_size = Some((80, 24));
             feature.load_profiles(cx);
             feature.sync_tab_presence(true, cx);
@@ -93,7 +101,9 @@ fn opening_the_terminal_tab_auto_starts_the_configured_default_profile(
     });
     assert_eq!(
         *backend.started_profiles.lock().unwrap(),
-        vec![Some(types::terminal::TerminalProfileId::new("cmd"))],
+        vec![Some(protocol_types::terminal::TerminalProfileId::new(
+            "cmd"
+        ))],
         "設定で選んだ profile を使う"
     );
 
@@ -207,13 +217,15 @@ fn auto_start_falls_back_to_the_host_default_when_the_setting_is_unknown(
     use gpui::AppContext;
     let (entity, backend) = cx.update(|cx| {
         let (_, backend) = feature();
-        *backend.profiles.lock().unwrap() = types::terminal::TerminalProfiles::new(
-            vec![types::terminal::TerminalProfile::new(
+        *backend.profiles.lock().unwrap() = protocol_types::terminal::TerminalProfiles::new(
+            vec![protocol_types::terminal::TerminalProfile::new(
                 "powershell",
                 "PowerShell",
                 "powershell.exe",
             )],
-            Some(types::terminal::TerminalProfileId::new("powershell")),
+            Some(protocol_types::terminal::TerminalProfileId::new(
+                "powershell",
+            )),
         );
         let entity = cx.new(|cx| {
             TerminalFeature::test_new(
@@ -224,7 +236,8 @@ fn auto_start_falls_back_to_the_host_default_when_the_setting_is_unknown(
             )
         });
         entity.update(cx, |feature, cx| {
-            feature.default_profile = Some(types::terminal::TerminalProfileId::new("removed"));
+            feature.default_profile =
+                Some(protocol_types::terminal::TerminalProfileId::new("removed"));
             feature.pending_size = Some((80, 24));
             feature.load_profiles(cx);
             feature.sync_tab_presence(true, cx);
@@ -425,7 +438,9 @@ fn releasing_a_stale_resource_allows_the_visible_tab_to_auto_start(cx: &mut gpui
     cx.update(|cx| {
         feature.update(cx, |feature, _| {
             // 前の Task の Terminal を固定参照として持つ。
-            feature.bind_resource(Some(types::terminal::TerminalId::new("terminal-a")));
+            feature.bind_resource(Some(protocol_types::terminal::TerminalId::new(
+                "terminal-a",
+            )));
             feature.tab_visible = true;
             feature.auto_start = AutoStart::Finished;
             feature.pending_auto_start = false;

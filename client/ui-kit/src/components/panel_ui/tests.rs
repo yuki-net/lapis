@@ -1,4 +1,4 @@
-use types::extension_ui::{
+use protocol_types::extension_ui::{
     PanelUi, ScrollAxis, UiAction, UiAxis, UiBinding, UiBox, UiButton, UiForm, UiInput, UiItem,
     UiList, UiNode, UiNodeKind, UiScroll, UiSeparator, UiSplit, UiState, UiText, UiTree, UiValue,
 };
@@ -137,9 +137,14 @@ fn tree(owner: &str) -> PanelUi {
 #[gpui::test]
 fn builtin_declarations_render_through_the_shared_renderer(test_cx: &mut gpui::TestAppContext) {
     test_cx.update(|cx| {
-        crate::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx);
+        crate::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        );
         let ui = tree("lapis.core");
-        ui.validate(types::extension_ui::CORE_OWNER).unwrap();
+        ui.validate(protocol_types::extension_ui::CORE_OWNER)
+            .unwrap();
         let _ = panel_ui(&ui, &state(), |_, _, _| {}, cx);
     });
 }
@@ -147,7 +152,11 @@ fn builtin_declarations_render_through_the_shared_renderer(test_cx: &mut gpui::T
 #[gpui::test]
 fn extension_declarations_render_without_builtin_state(test_cx: &mut gpui::TestAppContext) {
     test_cx.update(|cx| {
-        crate::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx);
+        crate::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        );
         let ui = tree("dev.example.one");
         ui.validate("dev.example.one").unwrap();
         let state = UiState::new();
@@ -172,7 +181,13 @@ impl gpui::Render for ScrollColumn {
 
 #[gpui::test]
 fn scroll_in_a_column_keeps_its_sibling_and_stays_bounded(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| crate::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| {
+        crate::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        )
+    });
     let ui = PanelUi::new(UiNode::new(
         "lapis.core.scroll-column",
         UiNodeKind::Column(UiBox {

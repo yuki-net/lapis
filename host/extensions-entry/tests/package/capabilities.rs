@@ -2,7 +2,9 @@ use super::support::*;
 
 #[test]
 fn capability_approval_is_scoped_to_signed_package_and_persists() {
-    use extensions_entry::{CAPABILITY_PACKAGE_SCHEMA, CapabilityApprovals, PackageCapability};
+    use host_extensions_entry::{
+        CAPABILITY_PACKAGE_SCHEMA, CapabilityApprovals, PackageCapability,
+    };
     let root = tempfile::tempdir().unwrap();
     let mut catalog = ExtensionCatalog::open(root.path().join("extensions")).unwrap();
     let files: &[(&str, &[u8])] = &[("extension.wasm", b"\0asm")];
@@ -106,7 +108,7 @@ fn capability_approval_is_scoped_to_signed_package_and_persists() {
 
 #[test]
 fn capability_declaration_is_signed_and_legacy_packages_stay_valid() {
-    use extensions_entry::CAPABILITY_PACKAGE_SCHEMA;
+    use host_extensions_entry::CAPABILITY_PACKAGE_SCHEMA;
     let root = tempfile::tempdir().unwrap();
     let mut catalog = ExtensionCatalog::open(root.path().join("extensions")).unwrap();
     let files: &[(&str, &[u8])] = &[("extension.wasm", b"\0asm")];
@@ -141,7 +143,7 @@ fn capability_declaration_is_signed_and_legacy_packages_stay_valid() {
 
 #[test]
 fn invalid_capability_declarations_are_rejected_even_when_signed() {
-    use extensions_entry::CAPABILITY_PACKAGE_SCHEMA;
+    use host_extensions_entry::CAPABILITY_PACKAGE_SCHEMA;
     let root = tempfile::tempdir().unwrap();
     let mut catalog = ExtensionCatalog::open(root.path().join("extensions")).unwrap();
     let files: &[(&str, &[u8])] = &[("extension.wasm", b"\0asm")];

@@ -1,9 +1,9 @@
 use std::path::Path;
 
-use types::language::{LanguageId, LanguageRegistry};
-use types::workspace::FileEntryKind;
+use protocol_types::language::{LanguageId, LanguageRegistry};
+use protocol_types::workspace::FileEntryKind;
 
-use ui_kit::components::FileIconId;
+use client_ui_kit::components::FileIconId;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileDisplayInfo {

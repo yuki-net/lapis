@@ -5,9 +5,9 @@ use std::{cell::RefCell, rc::Rc};
 use client_core::browser::{WebClientConnectOptions, connect_web_client};
 use client_core::browser_endpoint::WebTransportEndpoint;
 use futures_channel::mpsc;
-use types::editor_core::{SessionId, WorkspaceId};
-use types::workspace::WorkspaceIdentity;
-use wire::{
+use protocol_types::editor_core::{SessionId, WorkspaceId};
+use protocol_types::workspace::WorkspaceIdentity;
+use protocol_wire::{
     ClientKind, HostExtensionsListRequest, HostExtensionsListResponse, RequestBody, ResponseBody,
     WorkbenchGetRequest, WorkspaceConnectRequest, WorkspaceId as ApiWorkspaceId,
     WorkspaceListRequest,
@@ -64,7 +64,7 @@ pub async fn connect(config: HostConfig) -> Result<Option<String>, String> {
         endpoint: &config.endpoint,
         workspace: requested_workspace.clone(),
         client_id: &config.client_id,
-        client_name: types::app_identity::WEB.hello_client_name(),
+        client_name: protocol_types::app_identity::WEB.hello_client_name(),
         client_kind: ClientKind::Web,
         token: config.token.as_deref(),
         credential: config.credential.as_deref(),
@@ -95,16 +95,16 @@ pub async fn connect(config: HostConfig) -> Result<Option<String>, String> {
     let can_switch = connected
         .capabilities
         .iter()
-        .any(|capability| capability.as_str() == wire::capability::WORKSPACES_SWITCH);
+        .any(|capability| capability.as_str() == protocol_wire::capability::WORKSPACES_SWITCH);
     let host_id = connected.host_id.clone();
     let can_read_extensions = connected
         .capabilities
         .iter()
-        .any(|capability| capability.as_str() == wire::capability::EXTENSIONS_READ);
+        .any(|capability| capability.as_str() == protocol_wire::capability::EXTENSIONS_READ);
     let can_manage_extensions = connected
         .capabilities
         .iter()
-        .any(|capability| capability.as_str() == wire::capability::EXTENSIONS_MANAGE);
+        .any(|capability| capability.as_str() == protocol_wire::capability::EXTENSIONS_MANAGE);
     let extensions = if can_read_extensions {
         match request(
             &connection,

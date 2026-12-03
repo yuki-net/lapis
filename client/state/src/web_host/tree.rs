@@ -4,8 +4,8 @@
 use std::future::Future;
 use std::path::{Path, PathBuf};
 
-use types::workspace::{FileEntry, FileEntryKind};
-use wire::{FileTreeEntry, FileTreeKind, WorkspaceRelativePath};
+use protocol_types::workspace::{FileEntry, FileEntryKind};
+use protocol_wire::{FileTreeEntry, FileTreeKind, WorkspaceRelativePath};
 
 use crate::web_replica::ROOT;
 
@@ -75,8 +75,8 @@ mod tests {
     use std::future::Future;
 
     use futures_util::future::FutureExt;
-    use types::workspace::FileEntryKind;
-    use wire::{FileTreeEntry, FileTreeKind, WorkspaceRelativePath};
+    use protocol_types::workspace::FileEntryKind;
+    use protocol_wire::{FileTreeEntry, FileTreeKind, WorkspaceRelativePath};
 
     use super::{MAX_TREE_ENTRIES, TreeFetch, TreeLister, collect_tree};
     use crate::web_replica::ROOT;

@@ -5,8 +5,8 @@ use std::{
 
 use client_core::browser::BrowserConnection;
 use futures_channel::mpsc;
-use types::document::{ExternalChange, FileFingerprint};
-use wire::{
+use protocol_types::document::{ExternalChange, FileFingerprint};
+use protocol_wire::{
     DocumentClaimRequest, DocumentEditRequest, DocumentOpenRequest, DocumentReleaseRequest,
     DocumentSaveRequest, DocumentTextEdit, DocumentTransaction, RequestBody, ResponseBody,
     Revision as ApiRevision, WorkspaceRelativePath, WorkspaceViewSubscribeRequest,
@@ -208,7 +208,7 @@ pub(super) async fn handle(
             if let Some(host) = host {
                 let _ = request(
                     connection,
-                    RequestBody::DocumentDiscard(wire::DocumentDiscardRequest {
+                    RequestBody::DocumentDiscard(protocol_wire::DocumentDiscardRequest {
                         document_id: host,
                         base_revision: base,
                     }),
@@ -228,7 +228,9 @@ pub(super) async fn handle(
             if let Some(host) = host {
                 let _ = request(
                     connection,
-                    RequestBody::DocumentClose(wire::DocumentCloseRequest { document_id: host }),
+                    RequestBody::DocumentClose(protocol_wire::DocumentCloseRequest {
+                        document_id: host,
+                    }),
                 )
                 .await;
             }
@@ -318,9 +320,11 @@ pub(super) async fn handle(
             let workspace = replica.borrow().workspace.clone();
             let _ = request(
                 connection,
-                RequestBody::WorkspaceViewUnsubscribe(wire::WorkspaceViewUnsubscribeRequest {
-                    workspace_id: api_workspace(&workspace),
-                }),
+                RequestBody::WorkspaceViewUnsubscribe(
+                    protocol_wire::WorkspaceViewUnsubscribeRequest {
+                        workspace_id: api_workspace(&workspace),
+                    },
+                ),
             )
             .await;
             SESSION_VIEW.with(|session| session.borrow_mut().reset());

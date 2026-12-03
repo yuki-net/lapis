@@ -50,9 +50,9 @@ fn check_native_package(image: &[u8], run_worker: bool) {
     let keys = TrustedKeys::parse(&serde_json::to_vec(&registry).unwrap()).unwrap();
     let mut contracts = HostContracts::current();
     for name in [
-        extension_runtime::LIFECYCLE_CONTRACT,
-        extension_runtime::DISPATCH_CONTRACT,
-        extension_runtime::NATIVE_ABI_CONTRACT,
+        host_extension_runtime::LIFECYCLE_CONTRACT,
+        host_extension_runtime::DISPATCH_CONTRACT,
+        host_extension_runtime::NATIVE_ABI_CONTRACT,
     ] {
         contracts.add_version(
             ContractId::try_new(name).unwrap(),
@@ -67,9 +67,9 @@ fn check_native_package(image: &[u8], run_worker: bool) {
         ("dev.example.unsigned", false),
     ] {
         let requires: Vec<_> = [
-            extension_runtime::LIFECYCLE_CONTRACT,
-            extension_runtime::DISPATCH_CONTRACT,
-            extension_runtime::NATIVE_ABI_CONTRACT,
+            host_extension_runtime::LIFECYCLE_CONTRACT,
+            host_extension_runtime::DISPATCH_CONTRACT,
+            host_extension_runtime::NATIVE_ABI_CONTRACT,
         ]
         .into_iter()
         .map(
@@ -100,7 +100,7 @@ fn check_native_package(image: &[u8], run_worker: bool) {
     assert_eq!(native[0].id, "dev.example.signed");
     assert!(failures.contains_key("dev.example.unsigned"));
     if run_worker {
-        use extension_runtime::supervisor::{
+        use host_extension_runtime::supervisor::{
             ExtensionSupervisor, HostCallHandler, SupervisorStatus,
         };
         use std::{

@@ -4,9 +4,9 @@ mod local;
 mod oidc;
 mod profile;
 mod remote_handler;
+pub use host_platform::HostIdentity;
 pub use local::run_managed_host;
 pub use oidc::{HostOidc, configured as oidc_configured, from_env as oidc_from_env};
-pub use platform::HostIdentity;
 pub use profile::{
     HostInvitation, HostProfileInfo, OidcProfile, host_profile_info, open_host_file,
     read_invitation, write_invitation, write_invitation_replacing, write_oidc_profile,
@@ -27,8 +27,8 @@ mod session_view;
 mod workbench;
 mod workspace;
 /// Hostが提供する操作だけをペアリングで許可する。
-pub fn supported_capabilities() -> wire::CapabilitySet {
-    use wire::{CapabilityId, CapabilitySet, capability::*};
+pub fn supported_capabilities() -> protocol_wire::CapabilitySet {
+    use protocol_wire::{CapabilityId, CapabilitySet, capability::*};
     CapabilitySet::try_new(
         [
             WORKSPACES,
@@ -56,10 +56,11 @@ pub fn supported_capabilities() -> wire::CapabilitySet {
     .expect("bounded capabilities")
 }
 
-use platform::LocalWorkspaceRepository;
-use runtime::{
+use host_platform::LocalWorkspaceRepository;
+use host_runtime::{
     BackendService, BackendServiceError, BackendState, EmbeddedClient, WorkspaceRegistration,
 };
+use protocol_wire::{SessionId, WorkspaceId};
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -68,7 +69,6 @@ use std::{
         atomic::{AtomicU64, Ordering},
     },
 };
-use wire::{SessionId, WorkspaceId};
 
 #[derive(Clone)]
 pub struct BackendHost {
@@ -80,7 +80,7 @@ pub(crate) struct HostInner {
     workspaces: Arc<Mutex<HashMap<PathBuf, WorkspaceId>>>,
     next_session: AtomicU64,
     state_directory: Option<PathBuf>,
-    store: Option<Mutex<platform::WorkspaceStore>>,
+    store: Option<Mutex<host_platform::WorkspaceStore>>,
     /// 導入済み拡張の目録。state directory が無い Host は持たない。
     extensions: Arc<crate::extensions::HostExtensions>,
     /// 起動時に検証した git 拡張の ID。worktree の path 解決にだけ使う。
@@ -88,7 +88,7 @@ pub(crate) struct HostInner {
     /// `workspace.git.read` を宣言した全 package。イベント redaction の対象。
     git_extension_ids: Vec<String>,
     /// 拡張の有効状態と実行中のプロセスは Host 起動時に固定する。
-    extension_host: Option<extension_runtime::supervisor::ExtensionSupervisor>,
+    extension_host: Option<host_extension_runtime::supervisor::ExtensionSupervisor>,
     #[cfg(windows)]
     extension_pty: Arc<crate::extension_pty::PtyBroker>,
     extension_contributions: Vec<crate::extensions::StartupContribution>,
@@ -96,10 +96,10 @@ pub(crate) struct HostInner {
     extension_runtime_ids: Vec<String>,
     extension_startup_errors: std::collections::BTreeMap<String, String>,
     /// Host 自身と Host が spawn したプロセスのレジストリ。
-    processes: Arc<dyn types::process::ProcessRegistry>,
+    processes: Arc<dyn protocol_types::process::ProcessRegistry>,
     /// Host が直接所有する Terminal。拡張 PTY とは別のレジストリで、Host の
     /// `TerminalService` だけが保持する。session の終了と Workspace の破棄で回収する。
-    terminals: Arc<local_terminal::TerminalService>,
+    terminals: Arc<host_local_terminal::TerminalService>,
 }
 
 impl HostInner {
@@ -123,7 +123,7 @@ fn workspace_id_for_root(root: &Path) -> WorkspaceId {
     WorkspaceId::try_new(format!("workspace-{key}")).expect("bounded workspace id")
 }
 
-impl remote::WorkspaceResolver for BackendHost {
+impl host_remote::WorkspaceResolver for BackendHost {
     fn host_id(&self) -> Option<String> {
         BackendHost::host_id(self)
     }
@@ -138,15 +138,15 @@ impl remote::WorkspaceResolver for BackendHost {
 }
 
 impl BackendHost {
-    pub fn workspaces(&self) -> Arc<dyn ::types::workspace::WorkspaceRepository> {
+    pub fn workspaces(&self) -> Arc<dyn ::protocol_types::workspace::WorkspaceRepository> {
         BackendClient::from(self.clone()).workspaces()
     }
-    pub fn documents(&self) -> Arc<dyn ::types::document::DocumentConnection> {
+    pub fn documents(&self) -> Arc<dyn ::protocol_types::document::DocumentConnection> {
         BackendClient::from(self.clone()).documents()
     }
     /// Workspace の view state を Session 間で共有する接続。
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn session_view(&self) -> Arc<dyn ::types::workbench::SessionViewConnection> {
+    pub fn session_view(&self) -> Arc<dyn ::protocol_types::workbench::SessionViewConnection> {
         BackendClient::from(self.clone()).session_view()
     }
     pub fn service(&self) -> BackendService {
@@ -154,27 +154,29 @@ impl BackendHost {
     }
 
     /// 有効状態の設定とは別に、現在の拡張ホストの実行状態を返す。
-    pub fn extension_host_status(&self) -> Option<extension_runtime::supervisor::SupervisorStatus> {
+    pub fn extension_host_status(
+        &self,
+    ) -> Option<host_extension_runtime::supervisor::SupervisorStatus> {
         self.inner.extension_host.as_ref().map(|host| host.status())
     }
 
     /// 呼び出し元の認可は transport が行う。実行中の契約宣言を必ず確認する。
     pub fn dispatch_extension(
         &self,
-        request: &wire::HostExtensionDispatchRequest,
-        session: &wire::SessionId,
-        workspace: &wire::WorkspaceId,
-    ) -> Result<wire::HostExtensionDispatchResponse, String> {
+        request: &protocol_wire::HostExtensionDispatchRequest,
+        session: &protocol_wire::SessionId,
+        workspace: &protocol_wire::WorkspaceId,
+    ) -> Result<protocol_wire::HostExtensionDispatchResponse, String> {
         self.inner.dispatch_extension(request, session, workspace)
     }
 
     fn extension_session_disconnected(
         &self,
-        session: &wire::SessionId,
-        workspace: &wire::WorkspaceId,
+        session: &protocol_wire::SessionId,
+        workspace: &protocol_wire::WorkspaceId,
     ) {
         if let Some(host) = &self.inner.extension_host {
-            host.session_disconnected(extension_runtime::InvocationContext {
+            host.session_disconnected(host_extension_runtime::InvocationContext {
                 session: session.as_str().to_owned(),
                 workspace: workspace.as_str().to_owned(),
             });
@@ -224,8 +226,9 @@ impl BackendHost {
             let path = directory
                 .join("workbench")
                 .join(format!("{}.json", workspace_id.as_str()));
-            registration = registration
-                .with_workbench_persistence(Arc::new(platform::LocalWorkbenchStore::new(path)));
+            registration = registration.with_workbench_persistence(Arc::new(
+                host_platform::LocalWorkbenchStore::new(path),
+            ));
         }
         self.inner.service.register_workspace(registration)?;
         workspaces.insert(root.clone(), workspace_id.clone());
@@ -293,15 +296,15 @@ impl BackendHost {
         EmbeddedClient::connect(self.service(), session_id, workspace_id)
     }
 
-    pub fn processes(&self) -> Arc<dyn types::process::ProcessConnection> {
+    pub fn processes(&self) -> Arc<dyn protocol_types::process::ProcessConnection> {
         BackendClient::from(self.clone()).processes()
     }
     /// Host が所有する Terminal。Desktop の in-process 接続とリモート接続で共有する。
-    pub fn terminals(&self) -> Arc<dyn types::terminal::TerminalBackend> {
+    pub fn terminals(&self) -> Arc<dyn protocol_types::terminal::TerminalBackend> {
         BackendClient::from(self.clone()).terminals()
     }
 
-    pub(crate) fn terminals_service(&self) -> Arc<local_terminal::TerminalService> {
+    pub(crate) fn terminals_service(&self) -> Arc<host_local_terminal::TerminalService> {
         Arc::clone(&self.inner.terminals)
     }
 
@@ -317,13 +320,13 @@ impl BackendHost {
     }
 
     /// 導入済み拡張の目録を宣言として返す。Host の state directory が正本。
-    pub fn extensions(&self) -> Result<wire::HostExtensionsListResponse, String> {
+    pub fn extensions(&self) -> Result<protocol_wire::HostExtensionsListResponse, String> {
         let mut response = self.inner.extensions.list()?;
         let status = self.extension_host_status();
         let active = match &status {
-            Some(extension_runtime::supervisor::SupervisorStatus::Running { active, .. }) => {
-                active.clone()
-            }
+            Some(host_extension_runtime::supervisor::SupervisorStatus::Running {
+                active, ..
+            }) => active.clone(),
             _ => Vec::new(),
         };
         for entry in &mut response.extensions {
@@ -331,7 +334,7 @@ impl BackendHost {
                 Some(true)
             } else if self.inner.extension_runtime_ids.contains(&entry.id) {
                 match &status {
-                    Some(extension_runtime::supervisor::SupervisorStatus::Starting) => None,
+                    Some(host_extension_runtime::supervisor::SupervisorStatus::Starting) => None,
                     _ => Some(active.contains(&entry.id)),
                 }
             } else {
@@ -356,7 +359,7 @@ impl BackendHost {
         &self,
         package: &Path,
         enabled: bool,
-    ) -> Result<extensions_entry::InstallOutcome, String> {
+    ) -> Result<host_extensions_entry::InstallOutcome, String> {
         self.inner.extensions.install(package, enabled)
     }
 
@@ -365,21 +368,21 @@ impl BackendHost {
         &self,
         id: &str,
         enabled: bool,
-    ) -> Result<Option<extensions_entry::Registration>, String> {
+    ) -> Result<Option<host_extensions_entry::Registration>, String> {
         self.inner.extensions.set_enabled(id, enabled)
     }
 
     pub fn extension_capabilities(
         &self,
         id: &str,
-    ) -> Result<wire::HostExtensionCapabilitiesResponse, String> {
+    ) -> Result<protocol_wire::HostExtensionCapabilitiesResponse, String> {
         self.inner.extensions.capabilities(id)
     }
 
     pub fn set_extension_capability(
         &self,
-        request: &wire::HostExtensionSetCapabilityRequest,
-    ) -> Result<wire::HostExtensionSetCapabilityResponse, String> {
+        request: &protocol_wire::HostExtensionSetCapabilityRequest,
+    ) -> Result<protocol_wire::HostExtensionSetCapabilityResponse, String> {
         match request.capability.as_str() {
             "process.pty" if request.version == "1.0.0" => {
                 #[cfg(windows)]
@@ -393,10 +396,11 @@ impl BackendHost {
                     if request.approved {
                         return Err("この Host は PTY 能力を提供していません".into());
                     }
-                    let id = extensions_entry::ExtensionPackageId::try_new(&request.id)
+                    let id = host_extensions_entry::ExtensionPackageId::try_new(&request.id)
                         .map_err(|error| error.to_string())?;
-                    let capability = extensions_entry::ContractId::try_new(&request.capability)
-                        .map_err(|error| error.to_string())?;
+                    let capability =
+                        host_extensions_entry::ContractId::try_new(&request.capability)
+                            .map_err(|error| error.to_string())?;
                     self.inner.extensions.revoke_capability(&id, &capability)?;
                 }
             }
@@ -410,7 +414,7 @@ impl BackendHost {
                 &request.manifest_digest,
             )?,
         }
-        Ok(wire::HostExtensionSetCapabilityResponse {
+        Ok(protocol_wire::HostExtensionSetCapabilityResponse {
             id: request.id.clone(),
             manifest_digest: request.manifest_digest.clone(),
             capability: request.capability.clone(),

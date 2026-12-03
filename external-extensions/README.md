@@ -4,9 +4,14 @@
 
 ## 何を置くか
 
-- `git/`: Git の切り離し可能な native 拡張（package id `lapis.git`）。`contract/` は Git 固有の値・port、`adapter/` は git CLI 実装、`native/` は native ABI v1 の実行コードと package 宣言、`ui/` / `state/` は Client 実装を持つ。
+外部拡張もクレート配置の規則（1 ディレクトリ = 1 クレート、領域の直下 1 階層）に合わせ、`external-extensions/<拡張名>-<役割>/` のフラットなディレクトリに置きます。拡張単位で `git/` のような中間フォルダを作らないため、workspace のメンバーも 1 階層の path で解決できます。
+
+- `git-contract/`（crate `ext-git-contract`）: Git 固有の値・操作・状態 DTO と port。
+- `git-adapter/`（crate `ext-git-adapter`）: git CLI 実装とリポジトリ監視。
+- `git-native/`（crate `ext-git-native`）: native ABI v1 の実行コードと package 宣言（package id `lapis.git`）。
+- `git-ui/`（crate `ext-git-ui`）・`git-state/`（crate `ext-git-state`）: Git の Client 実装。
 - `language-ja/`: 日本語翻訳の拡張宣言（リリース時に同梱 package として扱う）。
-- `examples/`: 外部拡張のサンプル（`external-extension/`、`native-extension/`、`pty-extension/`）。それぞれ独立した Cargo workspace。`native-extension/` だけは公開 native ABI の crate `protocol/extension-api/native` を参照し、他の本体 crate には依存しない。
+- `examples/`: 外部拡張のサンプル（`external-extension/`、`native-extension/`、`pty-extension/`）。それぞれ独立した Cargo workspace であり、本体の workspace メンバーではない。`native-extension/` だけは公開 native ABI の crate `protocol/extension-api` を参照し、他の本体 crate には依存しない。
 
 `host/bundled/` は Host と一緒にコンパイルされる bundled 拡張の宣言であり、この領域の切り離し可能な拡張とは区別します。
 
@@ -30,7 +35,7 @@ python -m tools.extensions.stage external-extensions host/bundled <output>
 
 ## 検証
 
-- `cargo test -p git-ui -p git-state -p git-extension-native -p local-git`
-- `cargo check -p web --target wasm32-unknown-unknown`
+- `cargo test -p ext-git-ui -p ext-git-state -p ext-git-native -p ext-git-adapter`
+- `cargo check -p app-web-wasm --target wasm32-unknown-unknown`
 - `python tools/check_architecture.py`
 - 実 git と native / PTY の統合検証は CI の extensions route が持つ。

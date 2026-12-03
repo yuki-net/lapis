@@ -31,7 +31,7 @@ fn inspector_islands_keep_toolbar_inside_details(cx: &mut TestAppContext) {
             let header = bounds("inspector-details-header");
             assert!(details.contains(&header.origin));
             assert!(details.contains(&header.bottom_right()));
-            let gap = ui_kit::tokens::spacing::GAP;
+            let gap = client_ui_kit::tokens::spacing::GAP;
             assert_eq!(tree.origin.x, gap);
             // Tree is below the tab bar, not directly below the title
             assert!(tree.origin.y >= tab_bar.bottom());
@@ -69,7 +69,13 @@ fn inspector_islands_keep_toolbar_inside_details(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn large_tree_renders_only_viewport_rows_and_reveals_selection(cx: &mut TestAppContext) {
-    cx.update(|cx| ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| {
+        client_ui_kit::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        )
+    });
     cx.update(super::super::init);
     let target = cx.add_window(|_, _| LargeTarget);
     let viewer = cx

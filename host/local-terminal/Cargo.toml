@@ -1,0 +1,18 @@
+[package]
+name = "host-local-terminal"
+version.workspace = true
+edition.workspace = true
+description.workspace = true
+license.workspace = true
+
+[dependencies]
+protocol-types = { path = "../../protocol/types" }
+futures-channel = "0.3"
+host-local-process = { path = "../local-process" }
+protocol-terminal-renderer = { path = "../../protocol/terminal-renderer" }
+portable-pty.workspace = true
+
+[dev-dependencies]
+protocol-types = { path = "../../protocol/types" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use gpui::{AnyElement, App, Entity, FontWeight, SharedString, Window, div, prelude::*, px};
-use types::extension_ui::{
+use protocol_types::extension_ui::{
     MAX_PANEL_UI_NODES, MAX_PANEL_UI_ROWS, PanelUi, ScrollAxis, UiAction, UiActionEvent, UiAxis,
     UiBinding, UiBox, UiButton, UiFill, UiForm, UiInput, UiItem, UiJustify, UiList, UiNode,
     UiNodeId, UiNodeKind, UiScroll, UiSeparator, UiSplit, UiState, UiText, UiTone, UiTree, UiValue,
@@ -418,7 +418,11 @@ mod tests {
     #[gpui::test]
     fn unresolved_and_mistyped_bindings_use_visible_fallbacks(test_cx: &mut gpui::TestAppContext) {
         test_cx.update(|cx| {
-            crate::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx);
+            crate::theme::init(
+                &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+                None,
+                cx,
+            );
             let state = UiState::new();
             let renderer = Renderer {
                 state: &state,

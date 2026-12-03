@@ -1,11 +1,11 @@
 use crate::{BackendHost, HostProfileInfo};
-use remote::{QuicConnection, QuicConnectionConfig};
-use runtime::{BackendEventReceiver, BackendServiceError, EmbeddedClient};
+use host_remote::{QuicConnection, QuicConnectionConfig};
+use host_runtime::{BackendEventReceiver, BackendServiceError, EmbeddedClient};
+use protocol_wire::{RequestBody, ResponseBody, SessionId, WorkspaceId};
 use std::{
     path::{Component, Path, PathBuf},
     sync::Arc,
 };
-use wire::{RequestBody, ResponseBody, SessionId, WorkspaceId};
 
 mod connection;
 mod extensions;
@@ -22,7 +22,7 @@ fn host_executable(current: &Path) -> std::io::Result<PathBuf> {
     {
         dir = parent;
     }
-    Ok(types::app_identity::HOST.executable_path(dir))
+    Ok(protocol_types::app_identity::HOST.executable_path(dir))
 }
 
 /// Desktop向けportの変換を共有し、資源の所有者と接続先を分離する。
@@ -80,8 +80,8 @@ impl ExtensionConnection {
     /// 呼び出しは worker で行う。
     pub fn dispatch(
         &self,
-        request: wire::HostExtensionDispatchRequest,
-    ) -> Result<wire::HostExtensionDispatchResponse, BackendServiceError> {
+        request: protocol_wire::HostExtensionDispatchRequest,
+    ) -> Result<protocol_wire::HostExtensionDispatchResponse, BackendServiceError> {
         if let Some(host) = &self.embedded {
             let session = self
                 .client
@@ -173,7 +173,7 @@ impl BackendClient {
                 std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/state"))
             })
             .ok_or(BackendServiceError::Unavailable)?;
-        Ok(base.join(types::app_identity::HOST.data_directory_name()))
+        Ok(base.join(protocol_types::app_identity::HOST.data_directory_name()))
     }
     pub(crate) fn default_root(&self) -> Result<PathBuf, BackendServiceError> {
         match &self.source {

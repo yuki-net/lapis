@@ -7,12 +7,14 @@ pub(super) use std::{
     time::Duration,
 };
 
-pub(super) use runtime::{
+pub(super) use host_runtime::{
     BackendService, BackendSession, BackendState, FileMetadata, WorkspaceEntry, WorkspaceEntryKind,
     WorkspaceFileBackend, WorkspaceRegistration,
 };
-pub(super) use types::document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
-pub(super) use wire::{
+pub(super) use protocol_types::document::{
+    DocumentError, DocumentRepository, FileData, FileFingerprint,
+};
+pub(super) use protocol_wire::{
     DocumentClaimRequest, DocumentCloseRequest, DocumentCreateRequest, DocumentEditRequest,
     DocumentEncoding, DocumentExternalChange, DocumentHistoryRequest, DocumentOpenRequest,
     DocumentSaveRequest, DocumentTextEdit, DocumentTransaction, EventBody, FileTreeRequest,
@@ -57,8 +59,11 @@ impl DocumentRepository for TestFiles {
 }
 
 impl WorkspaceFileBackend for TestFiles {
-    fn create_directory(&self, _: &std::path::Path) -> Result<(), types::document::DocumentError> {
-        Err(types::document::DocumentError::io("Unsupported"))
+    fn create_directory(
+        &self,
+        _: &std::path::Path,
+    ) -> Result<(), protocol_types::document::DocumentError> {
+        Err(protocol_types::document::DocumentError::io("Unsupported"))
     }
     fn list_children(&self, directory: &Path) -> Result<Vec<WorkspaceEntry>, DocumentError> {
         let mut entries = fs::read_dir(directory)

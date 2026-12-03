@@ -1,8 +1,13 @@
 [package]
-name = "lapis-dev-session"
+name = "tool-dev-session"
 version = "0.1.0"
 edition = "2024"
 publish = false
+autobins = false
+
+[[bin]]
+name = "lapis-dev-session"
+path = "src/main.rs"
 
 [workspace]
 

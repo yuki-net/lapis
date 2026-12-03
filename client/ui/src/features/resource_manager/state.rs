@@ -2,8 +2,8 @@ use std::time::Duration;
 
 use client_state::ProcessSession;
 use gpui::Context;
-use types::editor_core::WorkspaceId;
-use types::process::{ProcessOrigin, ProcessRootId, ProcessSnapshot};
+use protocol_types::editor_core::WorkspaceId;
+use protocol_types::process::{ProcessOrigin, ProcessRootId, ProcessSnapshot};
 
 use crate::client_adapter::ClientWorker;
 
@@ -179,12 +179,12 @@ impl ResourceManagerFeature {
 mod tests {
     use super::*;
     use gpui::AppContext;
-    use std::sync::{Arc, Mutex};
-    use std::time::Duration;
-    use types::process::{
+    use protocol_types::process::{
         ProcessConnection, ProcessError, ProcessErrorKind, ProcessKind, ProcessOwner, ProcessRoot,
         ProcessSnapshot, ProcessState,
     };
+    use std::sync::{Arc, Mutex};
+    use std::time::Duration;
 
     struct Host {
         workspaces: Arc<Mutex<Vec<Option<WorkspaceId>>>>,

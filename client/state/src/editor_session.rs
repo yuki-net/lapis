@@ -1,11 +1,11 @@
 use super::*;
-use std::{path::Path, path::PathBuf, sync::Arc};
-use types::document::{
+use protocol_types::document::{
     Document, DocumentCache, DocumentConnection, DocumentError, Encoding, ExternalChange, Position,
     Revision,
 };
-use types::editor_core::{DocumentId, WorkspaceId};
-use types::workspace::{FileEntry, WorkspaceError, WorkspaceIdentity};
+use protocol_types::editor_core::{DocumentId, WorkspaceId};
+use protocol_types::workspace::{FileEntry, WorkspaceError, WorkspaceIdentity};
+use std::{path::Path, path::PathBuf, sync::Arc};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DocumentTab {
@@ -25,7 +25,7 @@ struct OpenDocument {
     view: DocumentViewState,
     can_undo: bool,
     can_redo: bool,
-    owner: Option<types::editor_core::SessionId>,
+    owner: Option<protocol_types::editor_core::SessionId>,
     is_owner: bool,
 }
 

@@ -3,8 +3,8 @@ use super::*;
 impl QuickSearch {
     pub(crate) fn set_locale_packs(
         &mut self,
-        packs: &[types::localization::LocalePack],
-        locale: &types::localization::LocaleId,
+        packs: &[protocol_types::localization::LocalePack],
+        locale: &protocol_types::localization::LocaleId,
         cx: &mut Context<Self>,
     ) {
         let _ = self.locale.replace_external(packs);
@@ -19,7 +19,7 @@ impl QuickSearch {
             focus_handle: cx.focus_handle(),
             universal: false,
             category: SearchCategory::All,
-            locale: ui_kit::localization::Localizer::bundled(),
+            locale: client_ui_kit::localization::Localizer::bundled(),
             query: String::new(),
             path_title: None,
             input_mode: None,
@@ -55,7 +55,7 @@ impl QuickSearch {
     pub(crate) fn open_universal(
         &mut self,
         provider: CommandSearchProvider,
-        locale: &types::localization::LocaleId,
+        locale: &protocol_types::localization::LocaleId,
         cx: &mut Context<Self>,
     ) {
         self.universal = true;
@@ -67,7 +67,7 @@ impl QuickSearch {
 
     pub(super) fn t(&self, key: &str) -> String {
         self.locale
-            .resolve(&types::localization::MessageId::new(key))
+            .resolve(&protocol_types::localization::MessageId::new(key))
     }
 
     pub(super) fn select_category(&mut self, category: SearchCategory, cx: &mut Context<Self>) {

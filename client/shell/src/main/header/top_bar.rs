@@ -1,8 +1,8 @@
 use super::*;
 use crate::chrome::declaration;
 use crate::chrome::state::ChromeSlot;
-use types::extension_ui::{ChromeItemVisibility, ChromeRegion, ChromeSlotSource};
-use ui_kit::components::{Popup, PopupPlacement, PopupScope, icon_button};
+use client_ui_kit::components::{Popup, PopupPlacement, PopupScope, icon_button};
+use protocol_types::extension_ui::{ChromeItemVisibility, ChromeRegion, ChromeSlotSource};
 
 impl Shell {
     /// 上バーの利用者配置から Start / Center / End の項目を並べる。
@@ -16,7 +16,7 @@ impl Shell {
         for slot in self
             .shell
             .chrome
-            .slots(types::extension_ui::ChromeSurface::TopBar, region)
+            .slots(protocol_types::extension_ui::ChromeSurface::TopBar, region)
         {
             if slot.visibility == ChromeItemVisibility::PanelControls
                 && !self.shell.show_panel_controls
@@ -30,7 +30,7 @@ impl Shell {
         for item in self
             .shell
             .chrome_declarations
-            .extension_items(types::extension_ui::ChromeSurface::TopBar, region)
+            .extension_items(protocol_types::extension_ui::ChromeSurface::TopBar, region)
         {
             if item.visibility == ChromeItemVisibility::PanelControls
                 && !self.shell.show_panel_controls
@@ -52,7 +52,7 @@ impl Shell {
         }
         if self.customize_open {
             row = row.child(self.render_chrome_drop_zone(
-                types::extension_ui::ChromeSurface::TopBar,
+                protocol_types::extension_ui::ChromeSurface::TopBar,
                 region,
                 None,
                 cx,
@@ -76,9 +76,15 @@ impl Shell {
                 | id::COMMAND_TOGGLE_RIGHT_ZONE => {
                     let position = zone_for_command(command.as_str()).expect("zone command");
                     let zone = match position {
-                        controls::ZonePosition::Left => types::extension_ui::ZonePosition::Left,
-                        controls::ZonePosition::Bottom => types::extension_ui::ZonePosition::Bottom,
-                        controls::ZonePosition::Right => types::extension_ui::ZonePosition::Right,
+                        controls::ZonePosition::Left => {
+                            protocol_types::extension_ui::ZonePosition::Left
+                        }
+                        controls::ZonePosition::Bottom => {
+                            protocol_types::extension_ui::ZonePosition::Bottom
+                        }
+                        controls::ZonePosition::Right => {
+                            protocol_types::extension_ui::ZonePosition::Right
+                        }
                     };
                     let open = self.shell.layout.zone_open(zone);
                     let command = command.clone();
@@ -134,7 +140,7 @@ impl Shell {
                     button.bg(theme::colors(cx).button_background_selected)
                 })
                 .on_click(cx.listener(|this, _, window, cx| {
-                    ui_kit::gpui_compat::focus(window, &this.focus_handle, cx);
+                    client_ui_kit::gpui_compat::focus(window, &this.focus_handle, cx);
                     this.toggle_header_popup(super::HeaderPopup::Main, cx);
                 })),
             PopupPlacement::BelowStart,
@@ -142,7 +148,7 @@ impl Shell {
         )
         .on_dismiss(cx.listener(|this, _: &(), window, cx| {
             this.close_header_menu(cx);
-            ui_kit::gpui_compat::focus(window, &this.focus_handle, cx);
+            client_ui_kit::gpui_compat::focus(window, &this.focus_handle, cx);
         }))
         .when(self.shell.header_menu_open, |popup| {
             popup.content(self.render_header_menu(
@@ -163,7 +169,7 @@ impl Shell {
                     button.bg(theme::colors(cx).button_background_selected)
                 })
                 .on_click(cx.listener(|this, _, window, cx| {
-                    ui_kit::gpui_compat::focus(window, &this.focus_handle, cx);
+                    client_ui_kit::gpui_compat::focus(window, &this.focus_handle, cx);
                     this.toggle_header_popup(super::HeaderPopup::Settings, cx);
                 })),
             PopupPlacement::BelowStart,
@@ -171,7 +177,7 @@ impl Shell {
         )
         .on_dismiss(cx.listener(|this, _: &(), window, cx| {
             this.close_settings_menu(cx);
-            ui_kit::gpui_compat::focus(window, &this.focus_handle, cx);
+            client_ui_kit::gpui_compat::focus(window, &this.focus_handle, cx);
         }))
         .when(self.shell.settings_menu_open, |popup| {
             popup.content(self.render_settings_menu(cx))
@@ -203,6 +209,10 @@ fn panel_toggle_button(
     state: controls::PanelState,
     cx: &gpui::App,
 ) -> gpui::Stateful<gpui::Div> {
-    ui_kit::components::header_button(id, controls::PanelToggleIcon::new(position, state), cx)
-        .w(tokens::size::HEADER_BUTTON)
+    client_ui_kit::components::header_button(
+        id,
+        controls::PanelToggleIcon::new(position, state),
+        cx,
+    )
+    .w(tokens::size::HEADER_BUTTON)
 }

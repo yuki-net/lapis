@@ -30,8 +30,8 @@ class ArchitectureTests(unittest.TestCase):
             "packages": [
                 package("host", "host/app", ["client-api", "local-terminal"]),
                 package("client-api", "protocol/wire/client-api"),
-                package("git-contract", "external-extensions/git/contract"),
-                package("local-terminal", "host/adapters/local-terminal", ["git-contract"]),
+                package("git-contract", "external-extensions/git-contract"),
+                package("local-terminal", "host/local-terminal", ["git-contract"]),
             ],
         }
         self.assertEqual(check(metadata, {}), [])
@@ -42,7 +42,7 @@ class ArchitectureTests(unittest.TestCase):
             "workspace_members": ["client-api", "git-contract"],
             "packages": [
                 package("client-api", "protocol/wire/client-api", ["git-contract"]),
-                package("git-contract", "external-extensions/git/contract"),
+                package("git-contract", "external-extensions/git-contract"),
             ],
         }
         self.assertIn(
@@ -53,7 +53,7 @@ class ArchitectureTests(unittest.TestCase):
         metadata["packages"][0]["dependencies"] = []
         metadata["workspace_members"].extend(["git-state"])
         metadata["packages"].append(
-            package("git-state", "external-extensions/git/state", ["git-contract"])
+            package("git-state", "external-extensions/git-state", ["git-contract"])
         )
         self.assertEqual(check(metadata, {}), [])
 
@@ -72,7 +72,7 @@ class ArchitectureTests(unittest.TestCase):
     def test_desktop_layout_scans_apps_entry(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source = root / "apps/desktop/app/src/desktop.rs"
+            source = root / "apps/desktop/src/desktop.rs"
             source.parent.mkdir(parents=True)
             source.write_text(
                 '// TabGroupId was removed\nconst TEXT: &str = "DropZone";\n',
@@ -251,7 +251,7 @@ class ArchitectureTests(unittest.TestCase):
         self.metadata["workspace_members"].extend(["cli", "infra"])
         self.metadata["packages"].extend([
             package("cli", "clients/cli", ["infra"]),
-            package("infra", "host/adapters/local"),
+            package("infra", "host/platform"),
         ])
         self.assertIn("cli -> infra", "\n".join(check(self.metadata, {})))
 
@@ -266,8 +266,8 @@ class ArchitectureTests(unittest.TestCase):
     def test_desktop_entry_can_compose_backend(self):
         self.metadata["workspace_members"].extend(["desktop", "infra"])
         self.metadata["packages"].extend([
-            package("desktop", "apps/desktop/app", ["ui", "runtime", "infra"]),
-            package("infra", "host/adapters/local"),
+            package("desktop", "apps/desktop", ["ui", "runtime", "infra"]),
+            package("infra", "host/platform"),
         ])
         self.assertEqual(check(self.metadata, {}), [])
 
@@ -275,7 +275,7 @@ class ArchitectureTests(unittest.TestCase):
         self.metadata["workspace_members"].extend(["launcher", "infra"])
         self.metadata["packages"].extend([
             package("launcher", "apps/launcher"),
-            package("infra", "host/adapters/local"),
+            package("infra", "host/platform"),
         ])
         self.assertEqual(check(self.metadata, {}), [])
         self.metadata["packages"][-2]["dependencies"].append({"name": "infra"})
@@ -286,40 +286,40 @@ class ArchitectureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for path, name in (
-                ("apps/launcher", "snowfairy-launcher"),
-                ("protocol/types", "types"),
+                ("apps/launcher", "app-launcher"),
+                ("protocol/types", "protocol-types"),
             ):
                 manifest = root / path / "Cargo.toml"
                 manifest.parent.mkdir(parents=True)
                 manifest.write_text(f'[package]\nname = "{name}"\n', encoding="utf-8")
             source = root / "apps/launcher/src/lib.rs"
             source.parent.mkdir(parents=True)
-            source.write_text("pub use types::app_identity::LAUNCHER;\n", encoding="utf-8")
+            source.write_text("pub use protocol_types::app_identity::LAUNCHER;\n", encoding="utf-8")
             metadata = {
-                "workspace_members": ["snowfairy-launcher", "types"],
+                "workspace_members": ["app-launcher", "protocol-types"],
                 "packages": [
                     {
-                        "name": "snowfairy-launcher",
-                        "id": "snowfairy-launcher",
+                        "name": "app-launcher",
+                        "id": "app-launcher",
                         "manifest_path": str(root / "apps/launcher/Cargo.toml"),
-                        "dependencies": [{"name": "types"}],
+                        "dependencies": [{"name": "protocol-types"}],
                     },
                     {
-                        "name": "types",
-                        "id": "types",
+                        "name": "protocol-types",
+                        "id": "protocol-types",
                         "manifest_path": str(root / "protocol/types/Cargo.toml"),
                         "dependencies": [],
                     },
                 ],
             }
             exceptions = {
-                "snowfairy-launcher -> types::app_identity":
+                "app-launcher -> protocol-types::app_identity":
                     "更新対象の Desktop 実行ファイル名と保存先だけを参照する"
             }
             self.assertEqual(check(metadata, exceptions, root=root), [])
-            source.write_text("pub use types::document::DocumentId;\n", encoding="utf-8")
+            source.write_text("pub use protocol_types::document::DocumentId;\n", encoding="utf-8")
             self.assertIn(
-                "types::app_identity だけを参照できる",
+                "protocol-types::app_identity だけを参照できる",
                 "\n".join(check(metadata, exceptions, root=root)),
             )
 
@@ -329,18 +329,18 @@ class ArchitectureTests(unittest.TestCase):
             ["git-contract", "example-logic", "example-host", "example-adapter"]
         )
         self.metadata["packages"].extend([
-            package("git-contract", "external-extensions/git/contract"),
-            package("example-logic", "external-extensions/example/logic"),
-            package("example-host", "external-extensions/example/host", ["example-logic"]),
-            package("example-adapter", "external-extensions/example/adapter", ["git-contract"]),
+            package("git-contract", "external-extensions/git-contract"),
+            package("example-logic", "external-extensions/example-logic"),
+            package("example-host", "external-extensions/example-host", ["example-logic"]),
+            package("example-adapter", "external-extensions/example-adapter", ["git-contract"]),
         ])
         self.assertEqual(check(self.metadata, {}), [])
 
     def test_extension_contract_cannot_depend_on_host_state(self):
         self.metadata["workspace_members"].extend(["git-contract", "example-host"])
         self.metadata["packages"].extend([
-            package("git-contract", "external-extensions/git/contract", ["example-host"]),
-            package("example-host", "external-extensions/example/host"),
+            package("git-contract", "external-extensions/git-contract", ["example-host"]),
+            package("example-host", "external-extensions/example-host"),
         ])
         self.assertIn(
             "git-contract -> example-host",
@@ -354,7 +354,7 @@ class ArchitectureTests(unittest.TestCase):
             with self.subTest(role=role):
                 metadata = {
                     "workspace_members": ["ext"],
-                    "packages": [package("ext", f"external-extensions/example/{role}")],
+                    "packages": [package("ext", f"external-extensions/example-{role}")],
                 }
                 self.assertEqual(check(metadata, {}), [])
 
@@ -362,12 +362,12 @@ class ArchitectureTests(unittest.TestCase):
         """未登録の拡張サブディレクトリは models へ暗黙に倒さずエラーにする。"""
         metadata = {
             "workspace_members": ["mystery"],
-            "packages": [package("mystery", "external-extensions/example/mystery")],
+            "packages": [package("mystery", "external-extensions/example-mystery")],
         }
         errors = check(metadata, {})
         self.assertEqual(len(errors), 1)
-        self.assertIn("未登録の拡張サブディレクトリ", errors[0])
-        self.assertIn("external-extensions/example/mystery", errors[0])
+        self.assertIn("未登録の拡張ディレクトリ", errors[0])
+        self.assertIn("external-extensions/example-mystery", errors[0])
 
     def test_client_terminal_crates_keep_the_extension_role_layers(self):
         """client/terminal-state/ と client/terminal-ui/ の client 側 crate は元の役割ディレクトリと同じ層を持つ（#461）。"""
@@ -425,7 +425,7 @@ class ArchitectureTests(unittest.TestCase):
             root = Path(directory)
             manifest = root / "protocol/types/Cargo.toml"
             manifest.parent.mkdir(parents=True)
-            manifest.write_text('[package]\nname = "types"\n', encoding="utf-8")
+            manifest.write_text('[package]\nname = "protocol-types"\n', encoding="utf-8")
             first = root / "protocol/types/src/terminal.rs"
             second = root / "protocol/types/src/document.rs"
             first.parent.mkdir(parents=True)
@@ -439,14 +439,14 @@ class ArchitectureTests(unittest.TestCase):
 
     def test_client_ui_cannot_depend_on_infrastructure(self):
         self.metadata["workspace_members"].append("infra")
-        self.metadata["packages"].append(package("infra", "host/adapters/local"))
+        self.metadata["packages"].append(package("infra", "host/platform"))
         self.metadata["packages"][2]["dependencies"].append({"name": "infra"})
         self.assertIn("ui -> infra", "\n".join(check(self.metadata, {})))
 
     def test_only_desktop_composition_root_can_depend_on_host(self):
         self.metadata["workspace_members"].extend(["desktop", "cli", "host"])
         self.metadata["packages"].extend([
-            package("desktop", "apps/desktop/app", ["host"]),
+            package("desktop", "apps/desktop", ["host"]),
             package("cli", "clients/cli"),
             package("host", "host/app", ["runtime"]),
         ])
@@ -463,10 +463,10 @@ class ArchitectureTests(unittest.TestCase):
     def test_client_state_and_persistence_are_not_backend_or_ui(self):
         self.metadata["workspace_members"].extend(["desktop", "adapter", "store", "infra"])
         self.metadata["packages"].extend([
-            package("desktop", "apps/desktop/app", ["ui", "adapter", "store"]),
+            package("desktop", "apps/desktop", ["ui", "adapter", "store"]),
             package("adapter", "client/state", ["model"]),
-            package("store", "apps/desktop/persistence", ["adapter", "model"]),
-            package("infra", "host/adapters/local", ["runtime"]),
+            package("store", "apps/persistence", ["adapter", "model"]),
+            package("infra", "host/platform", ["runtime"]),
         ])
         self.metadata["packages"][2]["dependencies"].append({"name": "adapter"})
         self.assertEqual(check(self.metadata, {}), [])
@@ -479,7 +479,7 @@ class ArchitectureTests(unittest.TestCase):
                 self.assertIn(f"{source} -> {target}", "\n".join(check(metadata, {})))
 
     def test_client_adapter_and_store_cannot_import_gpui_or_native_dialog(self):
-        for path in ("client/state", "apps/desktop/persistence"):
+        for path in ("client/state", "apps/persistence"):
             for dependency in ("gpui", "rfd"):
                 with self.subTest(path=path, dependency=dependency):
                     metadata = copy.deepcopy(self.metadata)

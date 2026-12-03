@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 
+use protocol_types::editor_core::{DocumentId, WorkspaceId};
+use protocol_types::workbench::{SharedDocumentView, SharedWorkspaceView};
+use protocol_types::workspace::WorkspaceError;
 use serde::{Deserialize, Serialize};
-use types::editor_core::{DocumentId, WorkspaceId};
-use types::workbench::{SharedDocumentView, SharedWorkspaceView};
-use types::workspace::WorkspaceError;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct DocumentViewState {
@@ -19,7 +19,7 @@ pub struct DocumentViewState {
 }
 
 /// クライアントがローカルに保持する Workspace の画面状態。
-/// Host と同期する `wire::WorkspaceSnapshot` とは別の概念。
+/// Host と同期する `protocol_wire::WorkspaceSnapshot` とは別の概念。
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct WorkspaceViewState {
     pub root: Option<PathBuf>,
@@ -31,7 +31,9 @@ pub struct WorkspaceViewState {
 
 impl WorkspaceViewState {
     /// Session 共有用の view を作る。Client 固有の絶対 path と未保存内容は含めない。
-    pub fn to_shared_view(&self) -> Result<types::workbench::WorkspaceView, WorkspaceError> {
+    pub fn to_shared_view(
+        &self,
+    ) -> Result<protocol_types::workbench::WorkspaceView, WorkspaceError> {
         let root = self
             .root
             .as_ref()
@@ -45,7 +47,9 @@ impl WorkspaceViewState {
     /// カーソル・選択・スクロールは共有しない。共有範囲をタブ構成に限る Client
     /// （Web）はこちらを使い、位置の値を送らない。文書の識別は Workspace 内の
     /// 相対 path で行い、Client 固有の `document_id` は送らない。
-    pub fn to_shared_tabs(&self) -> Result<types::workbench::WorkspaceView, WorkspaceError> {
+    pub fn to_shared_tabs(
+        &self,
+    ) -> Result<protocol_types::workbench::WorkspaceView, WorkspaceError> {
         let root = self
             .root
             .as_ref()
@@ -53,7 +57,7 @@ impl WorkspaceViewState {
         validate_root(root)?;
         let mut view = self.shared_view(root)?;
         for document in &mut view.open_documents {
-            *document = types::workbench::WorkspaceDocumentView {
+            *document = protocol_types::workbench::WorkspaceDocumentView {
                 // Web の document_id はこの Client の複製キーで、他 Client の ID と
                 // 対応しない。path で識別し、誤った文書を選ばないようにする。
                 document_id: None,
@@ -69,20 +73,22 @@ impl WorkspaceViewState {
     fn shared_view(
         &self,
         root: &std::path::Path,
-    ) -> Result<types::workbench::WorkspaceView, WorkspaceError> {
-        let relative =
-            |path: &std::path::Path| -> Result<types::workspace::WorkspaceRelativePath, WorkspaceError> {
-                let path = path
-                    .strip_prefix(root)
-                    .map_err(|_| WorkspaceError::new("Workspace外のpathは共有できません"))?;
-                types::workspace::WorkspaceRelativePath::from_path(path)
-                    .map_err(|error| WorkspaceError::new(error.to_string()))
-            };
+    ) -> Result<protocol_types::workbench::WorkspaceView, WorkspaceError> {
+        let relative = |path: &std::path::Path| -> Result<
+            protocol_types::workspace::WorkspaceRelativePath,
+            WorkspaceError,
+        > {
+            let path = path
+                .strip_prefix(root)
+                .map_err(|_| WorkspaceError::new("Workspace外のpathは共有できません"))?;
+            protocol_types::workspace::WorkspaceRelativePath::from_path(path)
+                .map_err(|error| WorkspaceError::new(error.to_string()))
+        };
         let documents = self
             .open_documents
             .iter()
             .map(|view| {
-                Ok(types::workbench::WorkspaceDocumentView {
+                Ok(protocol_types::workbench::WorkspaceDocumentView {
                     document_id: view.document_id.clone(),
                     path: (!view.path.as_os_str().is_empty())
                         .then(|| relative(&view.path))
@@ -98,7 +104,7 @@ impl WorkspaceViewState {
                 })
             })
             .collect::<Result<Vec<_>, WorkspaceError>>()?;
-        Ok(types::workbench::WorkspaceView {
+        Ok(protocol_types::workbench::WorkspaceView {
             open_documents: documents,
             active_path: self.active_path.as_deref().map(relative).transpose()?,
             active_document_id: self.active_document_id.clone(),
@@ -115,14 +121,16 @@ impl WorkspaceViewState {
             .as_ref()
             .ok_or_else(|| WorkspaceError::new("Workspaceがありません"))?;
         validate_root(root)?;
-        let relative =
-            |path: &std::path::Path| -> Result<types::workspace::WorkspaceRelativePath, WorkspaceError> {
-                let path = path
-                    .strip_prefix(root)
-                    .map_err(|_| WorkspaceError::new("Workspace外のpathは共有できません"))?;
-                types::workspace::WorkspaceRelativePath::from_path(path)
-                    .map_err(|error| WorkspaceError::new(error.to_string()))
-            };
+        let relative = |path: &std::path::Path| -> Result<
+            protocol_types::workspace::WorkspaceRelativePath,
+            WorkspaceError,
+        > {
+            let path = path
+                .strip_prefix(root)
+                .map_err(|_| WorkspaceError::new("Workspace外のpathは共有できません"))?;
+            protocol_types::workspace::WorkspaceRelativePath::from_path(path)
+                .map_err(|error| WorkspaceError::new(error.to_string()))
+        };
         let documents = self
             .open_documents
             .iter()

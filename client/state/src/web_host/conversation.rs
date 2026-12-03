@@ -2,10 +2,10 @@
 
 use std::path::{Path, PathBuf};
 
-use types::editor_core::WorkspaceId;
-use types::workbench::ConversationViewState;
-use types::workspace::WorkspaceError;
-use wire::WorkspaceRelativePath;
+use protocol_types::editor_core::WorkspaceId;
+use protocol_types::workbench::ConversationViewState;
+use protocol_types::workspace::WorkspaceError;
+use protocol_wire::WorkspaceRelativePath;
 
 use super::ROOT;
 use super::backend::{WebBackend, ensure_mutation_allowed};
@@ -14,7 +14,7 @@ use crate::web_switch::Command;
 use crate::{ConversationRecord, Project, WorkspaceViewState};
 
 fn workspace_from_shared(
-    shared: &types::workbench::SharedWorkspaceView,
+    shared: &protocol_types::workbench::SharedWorkspaceView,
     expected: &WorkspaceId,
     root: PathBuf,
 ) -> Result<crate::WorkspaceViewState, WorkspaceError> {
@@ -53,7 +53,7 @@ fn workspace_from_shared(
 fn shared_workspace(
     snapshot: &crate::WorkspaceViewState,
     workspace_id: WorkspaceId,
-) -> Result<types::workbench::SharedWorkspaceView, WorkspaceError> {
+) -> Result<protocol_types::workbench::SharedWorkspaceView, WorkspaceError> {
     // wasmにはOSのpath意味論が無いため、絶対path検証を通さず同じ変換だけを行う。
     let root = snapshot
         .root
@@ -70,7 +70,7 @@ fn shared_workspace(
         .open_documents
         .iter()
         .map(|view| {
-            Ok(types::workbench::SharedDocumentView {
+            Ok(protocol_types::workbench::SharedDocumentView {
                 document_id: view.document_id.clone(),
                 path: (!view.path.as_os_str().is_empty())
                     .then(|| relative(&view.path))
@@ -87,7 +87,7 @@ fn shared_workspace(
             })
         })
         .collect::<Result<Vec<_>, WorkspaceError>>()?;
-    Ok(types::workbench::SharedWorkspaceView {
+    Ok(protocol_types::workbench::SharedWorkspaceView {
         workspace_id,
         open_documents: documents,
         active_path: snapshot.active_path.as_deref().map(relative).transpose()?,
@@ -96,7 +96,7 @@ fn shared_workspace(
 }
 
 /// 接続時に取得したHostのWorkbenchから、UIへ復元するレイアウト。
-pub fn restore_view() -> Option<types::workbench::ConversationViewState> {
+pub fn restore_view() -> Option<protocol_types::workbench::ConversationViewState> {
     BACKEND.with(|backend| {
         let backend = backend.borrow();
         let state = backend.as_ref()?;
@@ -106,7 +106,7 @@ pub fn restore_view() -> Option<types::workbench::ConversationViewState> {
             .confirmed()
             .and_then(|versioned| versioned.view.as_ref())?
             .clone();
-        Some(types::workbench::ConversationViewState {
+        Some(protocol_types::workbench::ConversationViewState {
             workspace: None,
             ..view
         })
@@ -144,7 +144,7 @@ impl crate::ConversationRepository for WebBackend {
             }) else {
                 return Ok((Vec::new(), Vec::new(), None));
             };
-            let id = types::editor_core::ConversationId::new("web-conversation");
+            let id = protocol_types::editor_core::ConversationId::new("web-conversation");
             let record = ConversationRecord {
                 id: id.clone(),
                 title: "Web".to_owned(),
@@ -171,7 +171,7 @@ impl crate::ConversationRepository for WebBackend {
         _: &crate::ConversationState,
         _: &[Project],
         records: &[ConversationRecord],
-        active: &types::editor_core::ConversationId,
+        active: &protocol_types::editor_core::ConversationId,
     ) -> Result<(), WorkspaceError> {
         self.with(|state| {
             ensure_mutation_allowed().map_err(|error| WorkspaceError::new(error.to_string()))?;

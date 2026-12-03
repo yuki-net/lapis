@@ -21,13 +21,13 @@ mod tests_zones;
 pub use model::{DockLayout, PanelDrop};
 pub use refs::{serialize_tab, tab_refers_to, zone_position, zone_position_name};
 
+use client_ui_kit::time::Instant;
 use std::collections::{BTreeMap, HashSet};
-use ui_kit::time::Instant;
 
 use super::panel_layout::{Axis, PanelEdge};
 use super::zone::Zone;
 use super::{PanelHost, PanelId, PanelTab};
-use types::extension_ui::ZonePosition;
+use protocol_types::extension_ui::ZonePosition;
 
 const POSITIONS: [ZonePosition; 4] = [
     ZonePosition::Left,

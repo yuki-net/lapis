@@ -204,7 +204,7 @@ fn an_incompatible_package_is_declared_but_not_installed() {
             ref reason,
             kept_previous: false,
             ..
-        } if matches!(reason, extensions_entry::Incompatibility::VersionOutOfRange { .. })
+        } if matches!(reason, host_extensions_entry::Incompatibility::VersionOutOfRange { .. })
     ));
 
     // 実体は置かず、非互換として宣言する。
@@ -251,7 +251,7 @@ fn a_package_that_requires_an_unprovided_contract_is_incompatible() {
     assert!(matches!(
         outcome,
         InstallOutcome::Incompatible {
-            reason: extensions_entry::Incompatibility::UnprovidedContract { .. },
+            reason: host_extensions_entry::Incompatibility::UnprovidedContract { .. },
             ..
         }
     ));

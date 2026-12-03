@@ -5,8 +5,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use ::types::document::{DocumentCache, DocumentConnection, DocumentError, Revision};
-use types::editor_core::DocumentId;
+use ::protocol_types::document::{DocumentCache, DocumentConnection, DocumentError, Revision};
+use protocol_types::editor_core::DocumentId;
 
 use super::HostDocuments;
 
@@ -14,10 +14,13 @@ impl DocumentConnection for HostDocuments {
     fn fork(&self) -> std::sync::Arc<dyn DocumentConnection> {
         std::sync::Arc::new(Self::new(self.host.clone()))
     }
-    fn workspace(&self, root: &Path) -> Result<types::editor_core::WorkspaceId, DocumentError> {
+    fn workspace(
+        &self,
+        root: &Path,
+    ) -> Result<protocol_types::editor_core::WorkspaceId, DocumentError> {
         self.host
             .register_workspace(root)
-            .map(|id| types::editor_core::WorkspaceId::new(id.as_str()))
+            .map(|id| protocol_types::editor_core::WorkspaceId::new(id.as_str()))
             .map_err(|error| DocumentError::io(error.to_string()))
     }
     fn create(&self, root: Option<&Path>) -> Result<DocumentCache, DocumentError> {
@@ -37,11 +40,11 @@ impl DocumentConnection for HostDocuments {
             .map_err(|error| DocumentError::io(error.to_string()))?;
         let response = Self::request(
             &client,
-            wire::RequestBody::DocumentUntitled(wire::DocumentUntitledRequest {
+            protocol_wire::RequestBody::DocumentUntitled(protocol_wire::DocumentUntitledRequest {
                 workspace_id: client.workspace_id().clone(),
             }),
         )?;
-        let wire::ResponseBody::DocumentUntitled(response) = response else {
+        let protocol_wire::ResponseBody::DocumentUntitled(response) = response else {
             return Err(DocumentError::io("Document 応答が不正です"));
         };
         let mut cache = self.cache(client, root, response.document)?;
@@ -65,12 +68,12 @@ impl DocumentConnection for HostDocuments {
         let relative = relative(&root, &path)?;
         let response = Self::request(
             &client,
-            wire::RequestBody::DocumentOpen(wire::DocumentOpenRequest {
+            protocol_wire::RequestBody::DocumentOpen(protocol_wire::DocumentOpenRequest {
                 workspace_id: client.workspace_id().clone(),
                 path: relative,
             }),
         )?;
-        let wire::ResponseBody::DocumentOpen(response) = response else {
+        let protocol_wire::ResponseBody::DocumentOpen(response) = response else {
             return Err(DocumentError::io("Document 応答が不正です"));
         };
         let mut cache = self.cache(client, root, response.document)?;
@@ -93,11 +96,13 @@ impl DocumentConnection for HostDocuments {
             let Ok(client) = self.connection(workspace_id) else {
                 continue;
             };
-            let document_id = wire::DocumentId::try_new(id.as_str())
+            let document_id = protocol_wire::DocumentId::try_new(id.as_str())
                 .map_err(|_| DocumentError::io("Document ID が不正です"))?;
-            if let Ok(wire::ResponseBody::DocumentInspect(response)) = Self::request(
+            if let Ok(protocol_wire::ResponseBody::DocumentInspect(response)) = Self::request(
                 &client,
-                wire::RequestBody::DocumentInspect(wire::DocumentInspectRequest { document_id }),
+                protocol_wire::RequestBody::DocumentInspect(
+                    protocol_wire::DocumentInspectRequest { document_id },
+                ),
             ) {
                 return self.cache(client, root, response.document);
             }
@@ -109,7 +114,9 @@ impl DocumentConnection for HostDocuments {
         let (client, _, document_id) = self.resource(id)?;
         Self::request(
             &client,
-            wire::RequestBody::DocumentClaim(wire::DocumentClaimRequest { document_id }),
+            protocol_wire::RequestBody::DocumentClaim(protocol_wire::DocumentClaimRequest {
+                document_id,
+            }),
         )?;
         self.inspect(id)
     }
@@ -118,7 +125,9 @@ impl DocumentConnection for HostDocuments {
         let (client, _, document_id) = self.resource(id)?;
         Self::request(
             &client,
-            wire::RequestBody::DocumentRelease(wire::DocumentReleaseRequest { document_id }),
+            protocol_wire::RequestBody::DocumentRelease(protocol_wire::DocumentReleaseRequest {
+                document_id,
+            }),
         )?;
         self.inspect(id)
     }
@@ -131,16 +140,19 @@ impl DocumentConnection for HostDocuments {
         replacement: &str,
     ) -> Result<DocumentCache, DocumentError> {
         let (client, _, document_id) = self.resource(id)?;
-        let edit =
-            wire::DocumentTextEdit::try_new(range.start as u64, range.end as u64, replacement)
-                .map_err(|error| DocumentError::io(error.to_string()))?;
-        let transaction = wire::DocumentTransaction::try_new(vec![edit])
+        let edit = protocol_wire::DocumentTextEdit::try_new(
+            range.start as u64,
+            range.end as u64,
+            replacement,
+        )
+        .map_err(|error| DocumentError::io(error.to_string()))?;
+        let transaction = protocol_wire::DocumentTransaction::try_new(vec![edit])
             .map_err(|error| DocumentError::io(error.to_string()))?;
         Self::request(
             &client,
-            wire::RequestBody::DocumentEdit(wire::DocumentEditRequest {
+            protocol_wire::RequestBody::DocumentEdit(protocol_wire::DocumentEditRequest {
                 document_id,
-                base_revision: wire::Revision::new(revision.number()),
+                base_revision: protocol_wire::Revision::new(revision.number()),
                 transaction,
             }),
         )?;
@@ -154,16 +166,16 @@ impl DocumentConnection for HostDocuments {
         undo: bool,
     ) -> Result<DocumentCache, DocumentError> {
         let (client, _, document_id) = self.resource(id)?;
-        let request = wire::DocumentHistoryRequest {
+        let request = protocol_wire::DocumentHistoryRequest {
             document_id,
-            base_revision: wire::Revision::new(revision.number()),
+            base_revision: protocol_wire::Revision::new(revision.number()),
         };
         Self::request(
             &client,
             if undo {
-                wire::RequestBody::DocumentUndo(request)
+                protocol_wire::RequestBody::DocumentUndo(request)
             } else {
-                wire::RequestBody::DocumentRedo(request)
+                protocol_wire::RequestBody::DocumentRedo(request)
             },
         )?;
         self.inspect(id)
@@ -176,7 +188,7 @@ impl DocumentConnection for HostDocuments {
         path: Option<PathBuf>,
     ) -> Result<DocumentCache, DocumentError> {
         let (client, root, document_id) = self.resource(id)?;
-        let base_revision = wire::Revision::new(revision.number());
+        let base_revision = protocol_wire::Revision::new(revision.number());
         let request = if let Some(path) = path {
             let path = self
                 .host
@@ -203,13 +215,13 @@ impl DocumentConnection for HostDocuments {
                         relative(&destination_root, &path)?,
                     )
                     .map_err(|error| match error {
-                        runtime::BackendServiceError::State(
-                            runtime::BackendStateError::Document(error),
+                        host_runtime::BackendServiceError::State(
+                            host_runtime::BackendStateError::Document(error),
                         ) => error,
-                        runtime::BackendServiceError::State(
-                            runtime::BackendStateError::RevisionConflict(_),
+                        host_runtime::BackendServiceError::State(
+                            host_runtime::BackendStateError::RevisionConflict(_),
                         ) => DocumentError::conflict("Document revision が競合しています"),
-                        runtime::BackendServiceError::Rejected(problem)
+                        host_runtime::BackendServiceError::Rejected(problem)
                             if problem.revision_conflict.is_some()
                                 || problem.code.as_str() == "document_conflict" =>
                         {
@@ -219,13 +231,13 @@ impl DocumentConnection for HostDocuments {
                     })?;
                 return self.attach(id);
             }
-            wire::RequestBody::DocumentSaveAs(wire::DocumentSaveAsRequest {
+            protocol_wire::RequestBody::DocumentSaveAs(protocol_wire::DocumentSaveAsRequest {
                 document_id,
                 base_revision,
                 path: relative(&root, &path)?,
             })
         } else {
-            wire::RequestBody::DocumentSave(wire::DocumentSaveRequest {
+            protocol_wire::RequestBody::DocumentSave(protocol_wire::DocumentSaveRequest {
                 document_id,
                 base_revision,
             })
@@ -238,9 +250,9 @@ impl DocumentConnection for HostDocuments {
         let (client, _, document_id) = self.resource(id)?;
         Self::request(
             &client,
-            wire::RequestBody::DocumentReload(wire::DocumentHistoryRequest {
+            protocol_wire::RequestBody::DocumentReload(protocol_wire::DocumentHistoryRequest {
                 document_id,
-                base_revision: wire::Revision::new(revision.number()),
+                base_revision: protocol_wire::Revision::new(revision.number()),
             }),
         )?;
         self.inspect(id)
@@ -250,12 +262,12 @@ impl DocumentConnection for HostDocuments {
         let (client, root, document_id) = self.resource(id)?;
         let response = Self::request(
             &client,
-            wire::RequestBody::DocumentDiscard(wire::DocumentDiscardRequest {
+            protocol_wire::RequestBody::DocumentDiscard(protocol_wire::DocumentDiscardRequest {
                 document_id,
-                base_revision: wire::Revision::new(revision.number()),
+                base_revision: protocol_wire::Revision::new(revision.number()),
             }),
         )?;
-        let wire::ResponseBody::DocumentDiscard(response) = response else {
+        let protocol_wire::ResponseBody::DocumentDiscard(response) = response else {
             return Err(DocumentError::io("Document 応答が不正です"));
         };
         self.cache(client, root, response.document)
@@ -266,7 +278,9 @@ impl DocumentConnection for HostDocuments {
         let (client, _, document_id) = self.resource(id)?;
         Self::request(
             &client,
-            wire::RequestBody::DocumentClose(wire::DocumentCloseRequest { document_id }),
+            protocol_wire::RequestBody::DocumentClose(protocol_wire::DocumentCloseRequest {
+                document_id,
+            }),
         )?;
         self.resources
             .lock()
@@ -275,15 +289,18 @@ impl DocumentConnection for HostDocuments {
         Ok(())
     }
 
-    fn subscribe(&self) -> Option<Box<dyn ::types::document::DocumentSubscription>> {
+    fn subscribe(&self) -> Option<Box<dyn ::protocol_types::document::DocumentSubscription>> {
         Some(Box::new(super::HostDocumentSubscription {
             receiver: self.changes.subscribe(),
         }))
     }
 }
 
-fn relative(root: &Path, path: &Path) -> Result<wire::WorkspaceRelativePath, DocumentError> {
-    wire::WorkspaceRelativePath::from_path(
+fn relative(
+    root: &Path,
+    path: &Path,
+) -> Result<protocol_wire::WorkspaceRelativePath, DocumentError> {
+    protocol_wire::WorkspaceRelativePath::from_path(
         path.strip_prefix(root)
             .map_err(|_| DocumentError::io("保存先は Workspace 内に指定してください"))?,
     )

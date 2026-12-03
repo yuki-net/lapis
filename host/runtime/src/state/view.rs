@@ -5,7 +5,7 @@
 
 use std::collections::HashSet;
 
-use wire::{SessionId, WorkspaceView, WorkspaceViewSnapshot};
+use protocol_wire::{SessionId, WorkspaceView, WorkspaceViewSnapshot};
 
 use crate::BackendStateError;
 
@@ -68,7 +68,7 @@ impl SessionViewState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use wire::WorkspaceRelativePath;
+    use protocol_wire::WorkspaceRelativePath;
 
     fn view(path: &str) -> WorkspaceView {
         WorkspaceView {

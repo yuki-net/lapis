@@ -1,15 +1,15 @@
 //! Host の対話 console。`pair` / `ext-*` などのコマンドを処理する。
 
-use host::BackendHost;
-use platform::{CredentialStore, HostIdentity};
-use remote::{CredentialId, RemoteAuth};
+use host_app::BackendHost;
+use host_platform::{CredentialStore, HostIdentity};
+use host_remote::{CredentialId, RemoteAuth};
 use zeroize::Zeroizing;
 
 use crate::Error;
 
 pub(super) struct Console<'a> {
     pub(super) host: &'a BackendHost,
-    pub(super) workspace: &'a wire::WorkspaceId,
+    pub(super) workspace: &'a protocol_wire::WorkspaceId,
     pub(super) workspace_root: &'a std::path::Path,
     pub(super) identity: &'a HostIdentity,
     pub(super) auth: &'a std::sync::Mutex<RemoteAuth>,
@@ -65,7 +65,7 @@ pub(super) fn handle_command(context: &Console<'_>, line: &str) -> Result<bool, 
                 .lock()
                 .map_err(|_| "authentication unavailable")?
                 .begin_pairing(context.workspace.clone())?;
-            let invitation = host::HostInvitation {
+            let invitation = host_app::HostInvitation {
                 version: 1,
                 address,
                 server_name: "lapis-host".to_owned(),
@@ -79,7 +79,7 @@ pub(super) fn handle_command(context: &Console<'_>, line: &str) -> Result<bool, 
                     .into_owned(),
                 token: token.secret_bytes().to_vec(),
             };
-            match host::write_invitation(std::path::Path::new(path), &invitation) {
+            match host_app::write_invitation(std::path::Path::new(path), &invitation) {
                 Ok(()) => println!(
                     "招待を作成しました（1時間・一回限り）。安全な経路でClientへ渡してください。"
                 ),
@@ -95,10 +95,10 @@ pub(super) fn handle_command(context: &Console<'_>, line: &str) -> Result<bool, 
         let address = parts.next().and_then(|value| value.parse().ok());
         let path = parts.next().map(str::trim).filter(|path| !path.is_empty());
         if let (Some(address), Some(path)) = (address, path) {
-            if !host::oidc_configured() {
+            if !host_app::oidc_configured() {
                 eprintln!("OIDC設定がありません（LAPIS_OIDC_* を設定してください）");
             } else {
-                let invitation = host::HostInvitation {
+                let invitation = host_app::HostInvitation {
                     version: 1,
                     address,
                     server_name: "lapis-host".to_owned(),
@@ -112,7 +112,7 @@ pub(super) fn handle_command(context: &Console<'_>, line: &str) -> Result<bool, 
                         .into_owned(),
                     token: Vec::new(),
                 };
-                match host::write_invitation(std::path::Path::new(path), &invitation) {
+                match host_app::write_invitation(std::path::Path::new(path), &invitation) {
                     Ok(()) => println!("OIDC招待を作成しました。IdPアカウントでログインできます。"),
                     Err(_) => {
                         eprintln!("招待ファイルを作成できません。新規ファイルを指定してください。")
@@ -286,16 +286,16 @@ pub(super) fn parse_ext_install(input: &str) -> Option<(String, bool)> {
 }
 
 /// `ext-install` の結果を console 向けの 1 行にする。
-pub(super) fn describe_outcome(outcome: &extensions_entry::InstallOutcome) -> String {
+pub(super) fn describe_outcome(outcome: &host_extensions_entry::InstallOutcome) -> String {
     match outcome {
-        extensions_entry::InstallOutcome::Installed {
+        host_extensions_entry::InstallOutcome::Installed {
             id,
             version,
             enabled,
         } => format!(
             "installed={id} version={version} enabled={enabled}（有効なら入口の再起動で反映）"
         ),
-        extensions_entry::InstallOutcome::Incompatible {
+        host_extensions_entry::InstallOutcome::Incompatible {
             id,
             version,
             reason,

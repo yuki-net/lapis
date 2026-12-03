@@ -1,0 +1,25 @@
+[package]
+name = "host-platform"
+version.workspace = true
+edition.workspace = true
+description.workspace = true
+license.workspace = true
+
+[dependencies]
+protocol-types = { path = "../../protocol/types" }
+getrandom.workspace = true
+notify.workspace = true
+rcgen.workspace = true
+rusqlite = { version = "0.32", features = ["bundled"] }
+rustls.workspace = true
+host-runtime = { path = "../runtime" }
+serde_json.workspace = true
+tempfile.workspace = true
+time = { version = "0.3", default-features = false, features = ["std"] }
+zeroize.workspace = true
+
+[dev-dependencies]
+protocol-types = { path = "../../protocol/types" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Security_Cryptography", "Win32_System_Threading", "Win32_Foundation"] }

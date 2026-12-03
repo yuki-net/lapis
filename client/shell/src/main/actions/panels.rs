@@ -106,7 +106,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         self.toggle_zone(position, cx);
-        ui_kit::gpui_compat::focus(window, &self.focus_handle, cx);
+        client_ui_kit::gpui_compat::focus(window, &self.focus_handle, cx);
         self.shell.command_palette_open = false;
         self.refresh_feature_activation(cx);
         cx.notify();
@@ -122,10 +122,10 @@ impl Shell {
         // その宣言なら、共有タブではなく新しい個体を1つ開く。実体を作れない
         // Shell（Window 外など）ではタブだけ増やさない。
         let tab = if self.tab_is_multiple(&view) {
-            if !self
-                .feature_registry
-                .can_create_view(&view, types::extension_ui::ToolInstancePolicy::Multiple)
-            {
+            if !self.feature_registry.can_create_view(
+                &view,
+                protocol_types::extension_ui::ToolInstancePolicy::Multiple,
+            ) {
                 return;
             }
             match self.shell.next_tool_instance(&view) {
@@ -135,10 +135,10 @@ impl Shell {
         } else {
             PanelTab::tool(view)
         };
-        let _ = self
-            .shell
-            .layout
-            .move_tab_to_zone(position, tab, ui_kit::time::Instant::now());
+        let _ =
+            self.shell
+                .layout
+                .move_tab_to_zone(position, tab, client_ui_kit::time::Instant::now());
         self.refresh_feature_activation(cx);
         cx.notify();
     }
@@ -147,7 +147,8 @@ impl Shell {
         self.feature_registry
             .declaration(view)
             .is_some_and(|declaration| {
-                declaration.instance_policy == types::extension_ui::ToolInstancePolicy::Multiple
+                declaration.instance_policy
+                    == protocol_types::extension_ui::ToolInstancePolicy::Multiple
             })
     }
 
@@ -175,7 +176,7 @@ impl Shell {
         if let Ok(panel_id) = self.shell.layout.move_tab_to_zone(
             ZonePosition::Bottom,
             tab.clone(),
-            ui_kit::time::Instant::now(),
+            client_ui_kit::time::Instant::now(),
         ) {
             self.focus_tab(&panel_id, &tab);
         }
@@ -210,7 +211,7 @@ impl Shell {
     ) {
         self.open_view_in_zone(position, view.clone(), cx);
         self.shell.focused_panel = self.shell.layout.find_tab(&PanelTab::tool(view));
-        ui_kit::gpui_compat::focus(window, &self.focus_handle, cx);
+        client_ui_kit::gpui_compat::focus(window, &self.focus_handle, cx);
     }
 
     pub fn request_zone_open_with_duration(

@@ -27,11 +27,11 @@ Host 側の `host/bundled/` へ集約）の `<name>/extension.json` の存在で
 repository check で package 作成を検証する。まだ package 化していない既存のディレクトリは対象にしない。
 
 実行コードを持つ拡張は `<name>/component/extension.json`（wasm component）または
-`<name>/native/extension.json`（native 実行コード）に定義を置き、`<name>/native-build.json`
-（`{"manifest": "native/Cargo.toml"}`）を添えると win32/amd64 で cdylib を
+`<name>/extension.json`（native 実行コード）に定義を置き、`<name>/native-build.json`
+（`{"manifest": "Cargo.toml"}`）を添えると win32/amd64 で cdylib を
 `native/windows-x86_64.dll` としてビルドし、`lapis.extension.native-abi` 契約を
-requires へ追加する。`native/` の定義だけを持つ拡張は native-only で、image をビルド
-できない platform では staging を skip する。現在は `external-extensions/git/native/` がこの形
+requires へ追加する。`native-build.json` を持つ拡張は native-only で、image をビルド
+できない platform では staging を skip する。現在は `external-extensions/git-native/` がこの形
 （#446 part 3）。
 
 リリース時は `python -m tools.extensions.bundle <staging 済み入力> <同梱先>` で発見した拡張を

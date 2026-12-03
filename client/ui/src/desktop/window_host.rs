@@ -20,7 +20,7 @@ use host::WindowHost;
 use gpui::{
     AppContext, Context, Entity, Focusable, Render, Subscription, WeakEntity, Window, prelude::*,
 };
-use types::editor_core::DocumentId;
+use protocol_types::editor_core::DocumentId;
 
 use crate::{
     client_adapter::ClientSnapshot,
@@ -33,7 +33,7 @@ use crate::{
         window_group::{GroupLayout, HostId, ROOT_HOST, TabDestination},
     },
 };
-use types::extension_ui::ZonePosition;
+use protocol_types::extension_ui::ZonePosition;
 
 /// Moves tabs already present in the shell to their recorded panels for this host.
 fn apply_panel_layout(

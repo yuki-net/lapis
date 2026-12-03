@@ -130,8 +130,8 @@ fn extension_terminal_hides_legacy_settings_pages(cx: &mut gpui::TestAppContext)
         feature.update(cx, |feature, _| {
             assert!(feature.visible_pages().contains(&"terminal.font"));
             feature.set_active_extension_views([(
-                types::settings::PAGE_FEATURE_TERMINAL.to_owned(),
-                types::settings::PAGE_VIEW_TERMINAL_GRID.to_owned(),
+                protocol_types::settings::PAGE_FEATURE_TERMINAL.to_owned(),
+                protocol_types::settings::PAGE_VIEW_TERMINAL_GRID.to_owned(),
             )]);
             assert!(!feature.visible_pages().contains(&"terminal.font"));
             assert!(!feature.visible_pages().contains(&"terminal.startup"));
@@ -159,14 +159,14 @@ fn search_filters_settings_and_restores_them_when_cleared(cx: &mut gpui::TestApp
     cx.update(|cx| {
         let feature = feature.read(cx);
         assert_eq!(feature.visible_pages(), vec!["terminal.font"]);
-        let catalog = types::settings::catalog();
+        let catalog = protocol_types::settings::catalog();
         let size = catalog
             .settings_of("terminal.font")
-            .find(|field| field.key == types::settings::TERMINAL_FONT_SIZE)
+            .find(|field| field.key == protocol_types::settings::TERMINAL_FONT_SIZE)
             .unwrap();
         let family = catalog
             .settings_of("terminal.font")
-            .find(|field| field.key == types::settings::TERMINAL_FONT_FAMILY)
+            .find(|field| field.key == protocol_types::settings::TERMINAL_FONT_FAMILY)
             .unwrap();
         assert!(feature.field_matches_search(size));
         assert!(!feature.field_matches_search(family));
@@ -198,7 +198,7 @@ fn custom_choice_opens_and_saves_a_value(cx: &mut gpui::TestAppContext) {
     let (feature, visual) = cx.add_window_view(|_, cx| SettingsFeature::new(cx));
     let expected = visual.update(|_, cx| {
         feature.update(cx, |feature, cx| {
-            let definition = types::settings::catalog()
+            let definition = protocol_types::settings::catalog()
                 .settings_of("appearance.theme")
                 .next()
                 .unwrap();
@@ -224,7 +224,10 @@ fn custom_choice_opens_and_saves_a_value(cx: &mut gpui::TestAppContext) {
     wait_for_settings(cx);
     cx.update(|cx| {
         assert_eq!(
-            feature.read(cx).values.value(types::settings::UI_THEME),
+            feature
+                .read(cx)
+                .values
+                .value(protocol_types::settings::UI_THEME),
             Some(&expected)
         )
     });

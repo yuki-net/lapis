@@ -1,5 +1,7 @@
 use crate::features::id;
-use types::extension_ui::{ActivationCondition, FeatureDescriptor, UiContribution, UiSlot, ViewId};
+use protocol_types::extension_ui::{
+    ActivationCondition, FeatureDescriptor, UiContribution, UiSlot, ViewId,
+};
 
 mod view;
 

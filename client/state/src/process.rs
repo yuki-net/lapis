@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use types::editor_core::WorkspaceId;
-use types::process::{
+use protocol_types::editor_core::WorkspaceId;
+use protocol_types::process::{
     ProcessConnection, ProcessError, ProcessErrorKind, ProcessOrigin, ProcessRegistry,
     ProcessRootId, ProcessSnapshot,
 };
@@ -155,8 +155,8 @@ fn origin_order(origin: ProcessOrigin) -> u8 {
     }
 }
 
-fn kind_order(kind: types::process::ProcessKind) -> u8 {
-    use types::process::ProcessKind::*;
+fn kind_order(kind: protocol_types::process::ProcessKind) -> u8 {
+    use protocol_types::process::ProcessKind::*;
     match kind {
         Host => 0,
         Desktop => 1,
@@ -190,7 +190,7 @@ impl ProcessConnection for UnavailableConnection {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use types::process::{
+    use protocol_types::process::{
         ProcessKind, ProcessOwner, ProcessRegistry, ProcessRoot, ProcessRootSpec, ProcessState,
     };
 

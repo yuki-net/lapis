@@ -16,13 +16,13 @@ use super::settings_coordinator::SettingsCoordinator;
 use crate::client_adapter::ClientWorker;
 use crate::components::ScrollState;
 use client_state::{ResolvedSettings, WebAccessControl};
+use client_ui_kit::localization::Localizer;
+use client_ui_kit::theme;
 use gpui::{Context, Render, Window, div, px};
+use protocol_types::settings::{SettingKey, SettingValue, SettingsScope};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
-use types::settings::{SettingKey, SettingValue, SettingsScope};
-use ui_kit::localization::Localizer;
-use ui_kit::theme;
 
 /// 左ナビ3層（分類 → 中間層 → ページ）と、定義データから組み立てる設定ページ。
 pub(crate) struct SettingsFeature {
@@ -72,7 +72,7 @@ pub(crate) struct SettingsFeature {
 
 struct ExtensionTextEdit {
     key: String,
-    kind: types::settings::ValueKind,
+    kind: protocol_types::settings::ValueKind,
     input: gpui::Entity<crate::components::SearchInput>,
     draft: String,
     _subscription: gpui::Subscription,
@@ -82,7 +82,7 @@ type ExtensionRow = (
     String,
     String,
     String,
-    types::settings::ExtensionSettingDefinition,
+    protocol_types::settings::ExtensionSettingDefinition,
 );
 
 fn extension_value_text(value: &SettingValue) -> String {
@@ -120,7 +120,7 @@ impl SettingsFeature {
         let values = coordinator.read(cx).values.clone();
         let mut locale = Localizer::bundled();
         let _ = locale.set_active(&values.locale());
-        let placeholder = locale.resolve(&types::localization::MessageId::new(
+        let placeholder = locale.resolve(&protocol_types::localization::MessageId::new(
             "settings.search.placeholder",
         ));
         let search = cx.new(|cx| crate::components::SearchInput::new(&placeholder, cx));
@@ -240,7 +240,7 @@ impl SettingsFeature {
 
     fn t(&self, key: &str) -> String {
         self.locale
-            .resolve(&types::localization::MessageId::new(key))
+            .resolve(&protocol_types::localization::MessageId::new(key))
     }
 }
 
@@ -279,7 +279,7 @@ impl SettingsFeature {
 }
 
 fn default_page() -> &'static str {
-    let catalog = types::settings::catalog();
+    let catalog = protocol_types::settings::catalog();
     catalog
         .first_page()
         .or_else(|| catalog.appended_pages().next())
@@ -305,8 +305,8 @@ fn value_text(value: &SettingValue) -> String {
 
 /// 設定ページの描画に使う定義データ。テストからも同じものを参照する。
 #[cfg(test)]
-pub(super) fn catalog_for_tests() -> &'static types::settings::DefinitionCatalog {
-    types::settings::catalog()
+pub(super) fn catalog_for_tests() -> &'static protocol_types::settings::DefinitionCatalog {
+    protocol_types::settings::catalog()
 }
 
 impl Render for SettingsFeature {

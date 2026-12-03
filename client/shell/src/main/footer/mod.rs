@@ -1,6 +1,6 @@
 use super::*;
-use types::extension_ui::{ChromeRegion, ChromeSurface, ChromeWidget};
-use ui_kit::components::{ButtonSize, button};
+use client_ui_kit::components::{ButtonSize, button};
+use protocol_types::extension_ui::{ChromeRegion, ChromeSurface, ChromeWidget};
 
 impl Shell {
     pub(super) fn render_footer(&self, height: f32, cx: &mut Context<Self>) -> impl IntoElement {

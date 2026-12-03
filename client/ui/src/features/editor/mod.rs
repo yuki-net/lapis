@@ -14,9 +14,9 @@ use crate::{
     components::{ScrollAxis, ScrollState, scroll_viewport},
     features::id,
 };
-use types::document::{Document, DocumentConnection, DocumentError};
-use types::editor_core::DocumentId;
-use ui_kit::theme;
+use client_ui_kit::theme;
+use protocol_types::document::{Document, DocumentConnection, DocumentError};
+use protocol_types::editor_core::DocumentId;
 mod actions;
 mod canvas;
 mod input;
@@ -25,17 +25,15 @@ mod syntax;
 mod widths;
 use canvas::{EditorElement, EditorLineLayout};
 
-pub(super) fn descriptor() -> types::extension_ui::FeatureDescriptor {
+pub(super) fn descriptor() -> protocol_types::extension_ui::FeatureDescriptor {
     // コマンド宣言はコアの宣言表が持つ。ここでは Editor feature の有効化だけを表す。
-    types::extension_ui::FeatureDescriptor::core(id::FEATURE_EDITOR)
+    protocol_types::extension_ui::FeatureDescriptor::core(id::FEATURE_EDITOR)
 }
 
-pub(super) fn rust_descriptor() -> types::extension_ui::FeatureDescriptor {
-    types::extension_ui::FeatureDescriptor::bundled(
+pub(super) fn rust_descriptor() -> protocol_types::extension_ui::FeatureDescriptor {
+    protocol_types::extension_ui::FeatureDescriptor::bundled(
         id::FEATURE_RUST,
-        [types::extension_ui::ActivationCondition::OnLanguage(
-            "rust".into(),
-        )],
+        [protocol_types::extension_ui::ActivationCondition::OnLanguage("rust".into())],
     )
     .requires("workspace.process")
 }
@@ -75,7 +73,7 @@ pub(crate) struct Editor {
     selection_reversed: bool,
     marked_range: Option<Range<usize>>,
     status: String,
-    owner: Option<types::editor_core::SessionId>,
+    owner: Option<protocol_types::editor_core::SessionId>,
     is_owner: bool,
     focus_handle: FocusHandle,
     is_selecting: bool,

@@ -2,8 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
-use types::settings::{SettingsDocument, SettingsError, SettingsRepository, SettingsScope};
-use types::workspace::{
+use protocol_types::settings::{SettingsDocument, SettingsError, SettingsRepository, SettingsScope};
+use protocol_types::workspace::{
     FileEntry, SearchError, SearchHit, WorkspaceError, WorkspaceIdentity, WorkspaceRepository,
     WorkspaceSearchBackend,
 };

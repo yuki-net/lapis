@@ -146,7 +146,7 @@ fn an_interrupted_install_right_after_the_catalog_write_restores_the_old_version
     drop(journal_catalog);
 
     let mut recovered = ExtensionCatalog::open(workspace.path().join("extensions")).unwrap();
-    extensions_entry::recover_pending_installs(&mut recovered).unwrap();
+    host_extensions_entry::recover_pending_installs(&mut recovered).unwrap();
     let entry = recovered.get(&id("dev.example.terminal")).unwrap();
     assert_eq!(entry.version, ExtensionVersion::parse("0.2.0").unwrap());
     assert!(entry.state.is_installed());
@@ -174,7 +174,7 @@ fn a_legacy_journal_without_a_phase_is_not_silently_ignored() {
         br#"{"schema":1,"pending":[{"id":"dev.example.x","previous":null}]}"#,
     )
     .unwrap();
-    assert!(extensions_entry::recover_pending_installs(&mut catalog).is_err());
+    assert!(host_extensions_entry::recover_pending_installs(&mut catalog).is_err());
 }
 
 #[test]
@@ -260,7 +260,7 @@ fn an_interrupted_install_is_recovered_before_the_catalog_is_published() {
 
     // 起動時の回復が、実体の無い「導入済み」を宣言として配らない。
     let mut reopened = ExtensionCatalog::open(workspace.path().join("extensions")).unwrap();
-    extensions_entry::recover_pending_installs(&mut reopened).unwrap();
+    host_extensions_entry::recover_pending_installs(&mut reopened).unwrap();
     assert!(reopened.get(&id("dev.example.partial")).is_none());
     assert!(!root.join("journal.json").exists());
 }
@@ -352,7 +352,7 @@ fn a_removal_interrupted_before_the_catalog_write_restores_the_files() {
     drop(catalog);
 
     let mut recovered = ExtensionCatalog::open(workspace.path().join("extensions")).unwrap();
-    extensions_entry::recover_pending_installs(&mut recovered).unwrap();
+    host_extensions_entry::recover_pending_installs(&mut recovered).unwrap();
     let entry = recovered.get(&id("dev.example.terminal")).unwrap();
     assert!(entry.state.is_installed(), "除去の中断は宣言を戻す");
     assert_eq!(

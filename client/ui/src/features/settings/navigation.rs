@@ -1,8 +1,8 @@
 use super::*;
 use crate::components::{ScrollAxis, scroll_items_viewport, scroll_viewport};
+use client_ui_kit::theme;
 use gpui::{Context, div, px};
-use types::settings::{OptionSource, SettingControl, SettingDefinition};
-use ui_kit::theme;
+use protocol_types::settings::{OptionSource, SettingControl, SettingDefinition};
 
 impl SettingsFeature {
     pub(super) fn select_page(&mut self, page: &'static str, cx: &mut Context<Self>) {
@@ -25,10 +25,10 @@ impl SettingsFeature {
         }
         self.page = page;
         self.web_message.clear();
-        if types::settings::catalog()
+        if protocol_types::settings::catalog()
             .page(page)
             .and_then(|page| page.on_open)
-            == Some(types::settings::PageAction::RefreshWeb)
+            == Some(protocol_types::settings::PageAction::RefreshWeb)
         {
             self.web_request(WebOperation::Refresh, cx);
         }
@@ -37,7 +37,7 @@ impl SettingsFeature {
 
     pub(super) fn visible_pages(&self) -> Vec<&'static str> {
         let mut pages = Vec::new();
-        let catalog = types::settings::catalog();
+        let catalog = protocol_types::settings::catalog();
         for category in catalog.categories() {
             for group in category.groups {
                 for id in group.pages {
@@ -58,10 +58,12 @@ impl SettingsFeature {
         pages
     }
 
-    fn page_matches_search(&self, page: &types::settings::SettingPage) -> bool {
+    fn page_matches_search(&self, page: &protocol_types::settings::SettingPage) -> bool {
         if matches!(
             page.content,
-            types::settings::SettingPageContent::Feature(types::settings::FeaturePage::WebDevices)
+            protocol_types::settings::SettingPageContent::Feature(
+                protocol_types::settings::FeaturePage::WebDevices
+            )
         ) {
             return self.matches_search(&[
                 self.t("settings.web.title"),
@@ -71,15 +73,15 @@ impl SettingsFeature {
             ]);
         }
         if self.page_heading_matches_search(page)
-            || types::settings::catalog()
+            || protocol_types::settings::catalog()
                 .settings_of(page.id)
                 .any(|field| self.field_matches_search(field))
         {
             return true;
         }
         match page.content {
-            types::settings::SettingPageContent::Feature(
-                types::settings::FeaturePage::Extensions,
+            protocol_types::settings::SettingPageContent::Feature(
+                protocol_types::settings::FeaturePage::Extensions,
             ) => self.extension_page_matches_search(),
             _ => false,
         }
@@ -114,7 +116,7 @@ impl SettingsFeature {
     }
 
     pub(super) fn field_matches_search(&self, definition: &SettingDefinition) -> bool {
-        let catalog = types::settings::catalog();
+        let catalog = protocol_types::settings::catalog();
         let page = catalog.page(definition.page);
         let category = page.and_then(|page| {
             page.category.and_then(|id| {
@@ -148,8 +150,8 @@ impl SettingsFeature {
         self.matches_search(&fields)
     }
 
-    fn page_heading_matches_search(&self, page: &types::settings::SettingPage) -> bool {
-        let catalog = types::settings::catalog();
+    fn page_heading_matches_search(&self, page: &protocol_types::settings::SettingPage) -> bool {
+        let catalog = protocol_types::settings::catalog();
         let category = page.category.and_then(|id| {
             catalog
                 .categories()
@@ -250,7 +252,7 @@ impl SettingsFeature {
 
     /// 分類と中間層は分類専用の行として並べ、ページだけを選べるようにする。
     fn render_nav(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let catalog = types::settings::catalog();
+        let catalog = protocol_types::settings::catalog();
         let visible = self.visible_pages();
         div()
             .id("main-settings-nav")
@@ -326,17 +328,17 @@ impl SettingsFeature {
     /// ページ行は宣言の ID と表示名だけから作る。分類ツリーの有無で変わらない。
     fn render_nav_page(
         &self,
-        page: &types::settings::SettingPage,
+        page: &protocol_types::settings::SettingPage,
         cx: &mut Context<Self>,
     ) -> gpui::Stateful<gpui::Div> {
         let selected = page.id == self.page;
         let id = page.id;
         let debug = match page.content {
-            types::settings::SettingPageContent::Feature(
-                types::settings::FeaturePage::WebDevices,
+            protocol_types::settings::SettingPageContent::Feature(
+                protocol_types::settings::FeaturePage::WebDevices,
             ) => Some("settings-host-web"),
-            types::settings::SettingPageContent::Feature(
-                types::settings::FeaturePage::Extensions,
+            protocol_types::settings::SettingPageContent::Feature(
+                protocol_types::settings::FeaturePage::Extensions,
             ) => Some("settings-extensions"),
             _ => None,
         };
@@ -358,17 +360,17 @@ impl SettingsFeature {
     }
 
     fn render_page(&self, page_id: &'static str, cx: &mut Context<Self>) -> gpui::Div {
-        let catalog = types::settings::catalog();
+        let catalog = protocol_types::settings::catalog();
         if let Some(page) = catalog.page(page_id) {
             match page.content {
-                types::settings::SettingPageContent::Feature(
-                    types::settings::FeaturePage::WebConnection,
+                protocol_types::settings::SettingPageContent::Feature(
+                    protocol_types::settings::FeaturePage::WebConnection,
                 ) if self.web_access().is_some() => return self.render_web_connection_page(cx),
-                types::settings::SettingPageContent::Feature(
-                    types::settings::FeaturePage::WebDevices,
+                protocol_types::settings::SettingPageContent::Feature(
+                    protocol_types::settings::FeaturePage::WebDevices,
                 ) => return self.render_web_page(cx),
-                types::settings::SettingPageContent::Feature(
-                    types::settings::FeaturePage::Extensions,
+                protocol_types::settings::SettingPageContent::Feature(
+                    protocol_types::settings::FeaturePage::Extensions,
                 ) => return self.render_extensions_page(cx),
                 _ => {}
             }

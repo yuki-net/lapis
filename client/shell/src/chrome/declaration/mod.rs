@@ -3,7 +3,7 @@
 //! ラベル・必須アイコン・推奨位置・既定ショートカットをここに集約する。
 //! 描画側と Keymap はこの表を読み、同じコマンドを別々に定義しない。
 
-use types::extension_ui::{
+use protocol_types::extension_ui::{
     ChromeItemDeclaration, ChromeSlotSource, CommandDeclaration, MenuDeclaration,
     MenuItemDeclaration, StaticChrome,
 };
@@ -18,11 +18,11 @@ pub use menus::{
     BUILTIN_MENUS, BuiltinMenu, BuiltinMenuItem, BuiltinSettingsItem, MENU_ITEMS, MenuShortcut,
     SETTINGS_MENU_ITEMS, menu, menu_items, menu_name, menu_section,
 };
+pub use protocol_types::extension_ui::CORE_OWNER;
 pub use registry::ChromeRegistry;
 pub use tab_context::{
     TAB_CONTEXT_ITEMS, TabContextAction, TabContextEnabled, TabContextItem, TabContextVisibility,
 };
-pub use types::extension_ui::CORE_OWNER;
 /// コアコマンドの静的宣言。`shortcuts` は既定 Keymap の正本になる。
 #[derive(Clone, Copy, Debug)]
 pub struct BuiltinCommand {

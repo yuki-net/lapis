@@ -1,5 +1,5 @@
 use gpui::{Pixels, ScrollHandle};
-use types::terminal::{TerminalCursor, TerminalId};
+use protocol_types::terminal::{TerminalCursor, TerminalId};
 
 use super::*;
 
@@ -124,18 +124,18 @@ pub(super) fn caret_bounds(
     cursor: TerminalCursor,
     cell_width: Pixels,
     row_height: Pixels,
-    shape: types::settings::TerminalCaretShape,
+    shape: protocol_types::settings::TerminalCaretShape,
 ) -> gpui::Bounds<Pixels> {
     let x = px(origin.x.to_f64() as f32 + f32::from(cursor.column) * cell_width.to_f64() as f32);
     let y = px(origin.y.to_f64() as f32 + f32::from(cursor.row) * row_height.to_f64() as f32);
     let (width, height, y) = match shape {
-        types::settings::TerminalCaretShape::Block => (cell_width, row_height, y),
-        types::settings::TerminalCaretShape::Bar => (
+        protocol_types::settings::TerminalCaretShape::Block => (cell_width, row_height, y),
+        protocol_types::settings::TerminalCaretShape::Bar => (
             px(f32::max(1.0, cell_width.to_f64() as f32 * 0.12)),
             row_height,
             y,
         ),
-        types::settings::TerminalCaretShape::Underline => (
+        protocol_types::settings::TerminalCaretShape::Underline => (
             cell_width,
             px(f32::max(1.0, row_height.to_f64() as f32 * 0.1)),
             px(y.to_f64() as f32 + row_height.to_f64() as f32

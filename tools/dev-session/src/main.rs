@@ -246,9 +246,9 @@ fn hot_reload(root: &Path, arguments: &[OsString]) -> Result<i32, Box<dyn std::e
                 "--profile",
                 "hot-reload",
                 "--package",
-                "host",
+                "host-app",
                 "--package",
-                "extension-runtime",
+                "host-extension-runtime",
                 "--bins",
             ])
             .status();
@@ -327,7 +327,7 @@ fn hot_reload(root: &Path, arguments: &[OsString]) -> Result<i32, Box<dyn std::e
                 "--open",
                 "false",
                 "--package",
-                "snowfairy",
+                "app-desktop",
                 "--features",
                 "hot-reload",
                 "--profile",

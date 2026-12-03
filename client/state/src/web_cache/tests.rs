@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
-use types::document::{Document, Encoding, Revision};
-use types::editor_core::{DocumentId, SessionId, WorkspaceId};
-use wire::{
+use protocol_types::document::{Document, Encoding, Revision};
+use protocol_types::editor_core::{DocumentId, SessionId, WorkspaceId};
+use protocol_wire::{
     DocumentEncoding, DocumentId as ApiDocumentId, EventSequence, Revision as ApiRevision,
     SessionId as ApiSessionId, WorkspaceId as ApiWorkspaceId, WorkspaceSummary,
 };
@@ -44,8 +44,10 @@ fn wire_document(content: &str) -> DocumentSnapshot {
         document_id: ApiDocumentId::try_new("document-1").unwrap(),
         workspace_id: ApiWorkspaceId::try_new("workspace-a").unwrap(),
         path: Some(
-            types::workspace::WorkspaceRelativePath::from_path(std::path::Path::new("README.md"))
-                .unwrap(),
+            protocol_types::workspace::WorkspaceRelativePath::from_path(std::path::Path::new(
+                "README.md",
+            ))
+            .unwrap(),
         ),
         content: content.to_owned(),
         encoding: DocumentEncoding::Utf8,

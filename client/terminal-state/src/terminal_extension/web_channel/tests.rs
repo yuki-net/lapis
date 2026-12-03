@@ -2,10 +2,10 @@
 
 use super::*;
 use futures::executor::LocalPool;
+use protocol_types::terminal::{TerminalProfile, TerminalProfiles};
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::task::{Poll, Waker};
-use types::terminal::{TerminalProfile, TerminalProfiles};
 
 type Handler = Box<dyn FnMut(&TerminalRequest) -> Result<TerminalResponse, String>>;
 
@@ -168,12 +168,12 @@ fn attached_snapshot(id: &str, revision: u64, text: &str) -> TerminalSnapshot {
 }
 
 fn delta_event(revision: u64, text: &str) -> TerminalEvent {
-    let mut row = types::terminal::TerminalRow::empty(8);
+    let mut row = protocol_types::terminal::TerminalRow::empty(8);
     row.cells[0].text = text.to_owned();
-    TerminalEvent::Delta(types::terminal::TerminalDelta {
+    TerminalEvent::Delta(protocol_types::terminal::TerminalDelta {
         revision,
         size: TerminalSize::new(8, 2),
-        changed_rows: vec![types::terminal::TerminalRowUpdate { row: 0, value: row }],
+        changed_rows: vec![protocol_types::terminal::TerminalRowUpdate { row: 0, value: row }],
         cursor: Default::default(),
         modes: Default::default(),
         scrollback: None,

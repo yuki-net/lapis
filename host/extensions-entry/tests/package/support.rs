@@ -1,5 +1,5 @@
 pub(super) use ed25519_dalek::{Signer as _, SigningKey};
-pub(super) use extensions_entry::{
+pub(super) use host_extensions_entry::{
     ContractId, EXTENSION_CONTRACT, ExtensionCatalog, ExtensionEntry, ExtensionLoader,
     ExtensionPackageId, ExtensionState, ExtensionVersion, HOST_EXTENSION_CONTRACT_VERSION,
     HostContracts, InstallOutcome, MANIFEST_NAME, PACKAGE_SCHEMA, PackageError, PackageKind,

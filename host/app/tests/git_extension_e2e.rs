@@ -7,8 +7,8 @@
 //!
 //! extensions route（Windows）でだけ実行する。fixture が無い環境（host / desktop route）では
 //! 実 git を実行せずに pass する。fixture は環境変数で渡す（リポジトリルートからの相対 path）:
-//! - `LAPIS_GIT_EXTENSION_DLL`: `cargo build -p git-extension-native` の成果物
-//! - `LAPIS_DEV_EXTENSION_HOST`: `cargo build -p extension-runtime --bin lapis-extension-host` の成果物
+//! - `LAPIS_GIT_EXTENSION_DLL`: `cargo build -p ext-git-native` の成果物
+//! - `LAPIS_DEV_EXTENSION_HOST`: `cargo build -p host-extension-runtime --bin lapis-extension-host` の成果物
 //!
 //! extensions route は `LAPIS_REQUIRE_GIT_FIXTURE=1` を渡す。この環境変数があるときに
 //! fixture が無ければ失敗するため、route の緑は e2e を実行したことを意味する。
@@ -19,10 +19,10 @@ use std::time::{Duration, Instant};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use ed25519_dalek::{Signer as _, SigningKey};
-use host::BackendHost;
+use host_app::BackendHost;
+use protocol_wire::{EventBody, HostExtensionDispatchRequest};
 use serde_json::{Value, json};
 use sha2::Digest as _;
-use wire::{EventBody, HostExtensionDispatchRequest};
 
 /// テスト用の署名鍵。リポジトリの鍵ではない。
 const TEST_KEY_ID: &str = "lapis-git-e2e-test";
@@ -138,7 +138,7 @@ fn wait_for_git_extension(host: &BackendHost) {
     let deadline = Instant::now() + Duration::from_secs(30);
     loop {
         match host.extension_host_status() {
-            Some(extension_runtime::supervisor::SupervisorStatus::Running {
+            Some(host_extension_runtime::supervisor::SupervisorStatus::Running {
                 active,
                 failed,
                 ..
@@ -150,7 +150,7 @@ fn wait_for_git_extension(host: &BackendHost) {
                 );
                 return;
             }
-            Some(extension_runtime::supervisor::SupervisorStatus::Stopped { reason }) => {
+            Some(host_extension_runtime::supervisor::SupervisorStatus::Stopped { reason }) => {
                 panic!("拡張ホストが停止しました: {reason}")
             }
             _ => {}
@@ -171,7 +171,7 @@ fn approve(host: &BackendHost, capability: &str) {
         capability_entry.supported,
         "git 能力はこの Host で提供される: {capability_entry:?}"
     );
-    host.set_extension_capability(&wire::HostExtensionSetCapabilityRequest {
+    host.set_extension_capability(&protocol_wire::HostExtensionSetCapabilityRequest {
         id: "lapis.git".to_owned(),
         manifest_digest: listed.manifest_digest.clone(),
         capability: capability.to_owned(),
@@ -250,7 +250,7 @@ fn host_runs_git_extension_and_delivers_generic_events() {
     let client = host.connect(&repo).unwrap();
     let workspace = client.workspace_id().clone();
     let events = client.subscribe().unwrap();
-    let backend: host::BackendClient = host.clone().into();
+    let backend: host_app::BackendClient = host.clone().into();
     let dispatch = |operation: &str, payload: Value| {
         backend.dispatch_extension(
             workspace.clone(),
@@ -405,7 +405,7 @@ fn discard_worktree_needs_only_write_capability() {
     approve(&host, "workspace.git.write");
     let client = host.connect(&repo).unwrap();
     let workspace = client.workspace_id().clone();
-    let backend: host::BackendClient = host.clone().into();
+    let backend: host_app::BackendClient = host.clone().into();
     let dispatch = |operation: &str, payload: Value| {
         backend.dispatch_extension(
             workspace.clone(),

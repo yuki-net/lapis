@@ -1,7 +1,7 @@
 use std::fs;
 
-use runtime::{PathSecurityError, WorkspacePathResolver};
-use wire::WorkspaceRelativePath;
+use host_runtime::{PathSecurityError, WorkspacePathResolver};
+use protocol_wire::WorkspaceRelativePath;
 
 #[test]
 fn existing_and_new_paths_remain_inside_workspace() {

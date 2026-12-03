@@ -7,12 +7,12 @@ use super::*;
 use crate::client_adapter::ClientWorker;
 use crate::features::resource_manager::{ProcessWorker, ResourceManagerFeature};
 use client_state::ProcessSession;
-use types::editor_core::WorkspaceId;
-use types::extension_ui::{
+use protocol_types::editor_core::WorkspaceId;
+use protocol_types::extension_ui::{
     CORE_OWNER, UiAction, UiActionEvent, UiBinding, UiItem, UiItemKey, UiNode, UiNodeId,
     UiNodeKind, UiState, UiValue,
 };
-use types::process::{
+use protocol_types::process::{
     ProcessConnection, ProcessError, ProcessKind, ProcessNode, ProcessOrigin, ProcessOwner,
     ProcessRoot, ProcessRootId, ProcessSample, ProcessSnapshot, ProcessState,
 };
@@ -348,7 +348,13 @@ fn panel_actions_route_terminate_requests(cx: &mut gpui::TestAppContext) {
 
 #[gpui::test]
 fn over_limit_snapshot_renders_without_dropping_the_desktop_root(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| {
+        client_ui_kit::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        )
+    });
     let (_, visual) = cx.add_window_view(|_, _| {
         test_feature(|feature| feature.state.snapshot = over_limit_snapshot())
     });
@@ -399,7 +405,13 @@ fn test_feature(configure: impl FnOnce(&mut ResourceManagerFeature)) -> Resource
 
 #[gpui::test]
 fn mounted_panel_covers_empty_pending_and_row_gaps(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| {
+        client_ui_kit::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        )
+    });
 
     let (_, empty) = cx.add_window_view(|_, _| test_feature(|_| {}));
     draw(empty);

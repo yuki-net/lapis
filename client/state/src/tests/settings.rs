@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn setting_theme_rolls_back_when_persistence_fails() {
     let repository = Arc::new(FailingSettingsRepository(Mutex::new(
-        types::settings::SettingsDocument::empty(SettingsScope::User),
+        protocol_types::settings::SettingsDocument::empty(SettingsScope::User),
     )));
     let settings = SettingsSession::load(repository).unwrap();
 
@@ -11,12 +11,12 @@ fn setting_theme_rolls_back_when_persistence_fails() {
     assert_eq!(settings.settings().theme(), "lapis.dark");
     assert!(
         settings
-            .set_syntax_theme(Some(types::settings::SyntaxTheme::Zed))
+            .set_syntax_theme(Some(protocol_types::settings::SyntaxTheme::Zed))
             .is_err()
     );
     assert_eq!(
         settings.settings().syntax_theme(),
-        Some(types::settings::SyntaxTheme::Lapis)
+        Some(protocol_types::settings::SyntaxTheme::Lapis)
     );
 }
 
@@ -24,21 +24,21 @@ fn setting_theme_rolls_back_when_persistence_fails() {
 fn terminal_appearance_is_saved_in_one_update() {
     #[derive(Default)]
     struct CountingSettingsRepository {
-        document: Mutex<Option<types::settings::SettingsDocument>>,
+        document: Mutex<Option<protocol_types::settings::SettingsDocument>>,
         saves: std::sync::atomic::AtomicUsize,
     }
 
     impl SettingsRepository for CountingSettingsRepository {
-        fn load(&self) -> Result<types::settings::SettingsDocument, SettingsError> {
-            Ok(self
-                .document
-                .lock()
-                .unwrap()
-                .clone()
-                .unwrap_or_else(|| types::settings::SettingsDocument::empty(SettingsScope::User)))
+        fn load(&self) -> Result<protocol_types::settings::SettingsDocument, SettingsError> {
+            Ok(self.document.lock().unwrap().clone().unwrap_or_else(|| {
+                protocol_types::settings::SettingsDocument::empty(SettingsScope::User)
+            }))
         }
 
-        fn save(&self, document: &types::settings::SettingsDocument) -> Result<(), SettingsError> {
+        fn save(
+            &self,
+            document: &protocol_types::settings::SettingsDocument,
+        ) -> Result<(), SettingsError> {
             self.saves.fetch_add(1, Ordering::SeqCst);
             *self.document.lock().unwrap() = Some(document.clone());
             Ok(())
@@ -52,7 +52,7 @@ fn terminal_appearance_is_saved_in_one_update() {
             Some("Menlo".into()),
             Some(15),
             Some(140),
-            Some(types::settings::TerminalCaretShape::Bar),
+            Some(protocol_types::settings::TerminalCaretShape::Bar),
         )
         .unwrap();
     assert_eq!(repository.saves.load(Ordering::SeqCst), 1);
@@ -62,6 +62,6 @@ fn terminal_appearance_is_saved_in_one_update() {
     assert_eq!(values.terminal_line_height_percent(), Some(140));
     assert_eq!(
         values.terminal_caret_shape(),
-        Some(types::settings::TerminalCaretShape::Bar)
+        Some(protocol_types::settings::TerminalCaretShape::Bar)
     );
 }

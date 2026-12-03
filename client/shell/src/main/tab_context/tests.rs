@@ -16,7 +16,11 @@ fn draw(cx: &mut VisualTestContext) {
 
 fn setup(cx: &mut TestAppContext) -> (gpui::Entity<Shell>, &mut VisualTestContext) {
     cx.add_window_view(|_, cx| {
-        theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx);
+        theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        );
         let editor = cx.new(|_| Empty);
         Shell::new(
             editor.into(),
@@ -37,7 +41,7 @@ fn show_context(
     shell.update(visual, |shell, _| {
         // 開いた直後のZoneはアニメーション中で幅が0に近いため、検証では遷移を完了させる。
         shell.shell.layout.finish_due_closes(
-            ui_kit::time::Instant::now() + crate::panel_transition::PANEL_ANIMATION_DURATION,
+            client_ui_kit::time::Instant::now() + crate::panel_transition::PANEL_ANIMATION_DURATION,
         );
         shell.tab_context = Some((panel, tab, point(px(400.0), px(200.0))));
     });
@@ -221,7 +225,7 @@ fn split_menu_stays_inactive_at_the_three_panel_limit(cx: &mut TestAppContext) {
             .layout
             .first_panel_in_zone(ZonePosition::Left)
             .unwrap();
-        let now = ui_kit::time::Instant::now();
+        let now = client_ui_kit::time::Instant::now();
         for index in 0..3 {
             shell
                 .shell
@@ -276,7 +280,11 @@ fn split_menu_stays_inactive_at_the_three_panel_limit(cx: &mut TestAppContext) {
 #[gpui::test]
 fn right_click_pin_protects_tab_from_close_all(cx: &mut TestAppContext) {
     let (shell, visual) = cx.add_window_view(|_, cx| {
-        theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx);
+        theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        );
         let editor = cx.new(|_| Empty);
         Shell::new(
             editor.into(),

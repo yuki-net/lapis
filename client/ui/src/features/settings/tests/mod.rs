@@ -1,14 +1,14 @@
 use super::*;
 use crate::features::settings_coordinator::SettingsCoordinator;
 use client_state::{HostDevice, WebAccessControl};
+use client_ui_kit::theme;
 use gpui::px;
-use std::path::PathBuf;
-use std::sync::Arc;
-use types::extension_ui::ThemeId;
-use types::settings::{
+use protocol_types::extension_ui::ThemeId;
+use protocol_types::settings::{
     SettingValue, SettingsDocument, SettingsError, SettingsRepository, SettingsScope, SyntaxTheme,
 };
-use ui_kit::theme;
+use std::path::PathBuf;
+use std::sync::Arc;
 
 struct MemorySettings;
 

@@ -28,7 +28,7 @@ impl Shell {
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(|this, _, _, cx| {
-                    let surface = types::extension_ui::ChromeSurface::TopBar;
+                    let surface = protocol_types::extension_ui::ChromeSurface::TopBar;
                     this.open_chrome_customizer(surface, cx);
                 }),
             )
@@ -47,7 +47,7 @@ impl Shell {
             .when(self.detached, |header| {
                 header.child(format!(
                     "{} — {}",
-                    types::app_identity::DESKTOP.display_name,
+                    protocol_types::app_identity::DESKTOP.display_name,
                     self.session.display_name()
                 ))
             })

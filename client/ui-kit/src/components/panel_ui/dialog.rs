@@ -10,7 +10,7 @@ use gpui::{
     Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton, Render,
     Window, div, prelude::*, px,
 };
-use types::extension_ui::{
+use protocol_types::extension_ui::{
     DIALOG_ACTION_CANCEL, DIALOG_ACTION_CONFIRM, DialogOutcome, DialogRequest, DialogResult,
     DialogValues, PanelUi, UiActionEvent, UiNodeId, UiState,
 };
@@ -217,7 +217,7 @@ mod tests {
         AppContext, Entity, Focusable, Modifiers, Render, Subscription, TestAppContext,
         VisualTestContext, div, prelude::*,
     };
-    use types::extension_ui::DialogField;
+    use protocol_types::extension_ui::DialogField;
 
     use super::*;
 
@@ -248,7 +248,11 @@ mod tests {
         request: DialogRequest,
     ) -> (Entity<Fixture>, &mut VisualTestContext) {
         cx.update(|cx| {
-            crate::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx)
+            crate::theme::init(
+                &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+                None,
+                cx,
+            )
         });
         cx.add_window_view(|_, cx| {
             let dialog = cx.new(|cx| PanelDialog::new(request, cx));

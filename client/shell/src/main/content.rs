@@ -46,7 +46,7 @@ impl Shell {
 
     pub(super) fn render_document_content(
         &self,
-        document: &types::editor_core::DocumentId,
+        document: &protocol_types::editor_core::DocumentId,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
         if self.session.active_document_id() == Some(document) {
@@ -58,7 +58,7 @@ impl Shell {
     pub(super) fn render_tool_content(
         &self,
         view: &ViewId,
-        instance: &types::extension_ui::ViewInstanceId,
+        instance: &protocol_types::extension_ui::ViewInstanceId,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
         // 個体の実体は View の種類に依存せずレジストリが解決する。
@@ -72,7 +72,7 @@ impl Shell {
         if self.detached {
             return div().size_full().child(panel_empty_state(
                 "",
-                types::app_identity::DESKTOP.display_name,
+                protocol_types::app_identity::DESKTOP.display_name,
                 "タブはありません",
                 cx,
             ));

@@ -64,7 +64,7 @@ impl AppIdentity {
 pub const DESKTOP: AppIdentity = AppIdentity {
     display_name: "Snowfairy",
     binary_name: "snowfairy",
-    package_name: "snowfairy",
+    package_name: "app-desktop",
     data_directory: Some("Snowfairy"),
     client_name: Some("Desktop"),
 };
@@ -76,7 +76,7 @@ pub const DESKTOP: AppIdentity = AppIdentity {
 pub const HOST: AppIdentity = AppIdentity {
     display_name: "Snowfairy Host",
     binary_name: "snowfairy-host",
-    package_name: "host",
+    package_name: "host-app",
     data_directory: Some("Snowfairy"),
     client_name: None,
 };
@@ -85,7 +85,7 @@ pub const HOST: AppIdentity = AppIdentity {
 pub const LAUNCHER: AppIdentity = AppIdentity {
     display_name: "Snowfairy Launcher",
     binary_name: "snowfairy-launcher",
-    package_name: "snowfairy-launcher",
+    package_name: "app-launcher",
     data_directory: Some(".snowfairy"),
     client_name: None,
 };
@@ -94,7 +94,7 @@ pub const LAUNCHER: AppIdentity = AppIdentity {
 pub const WEB: AppIdentity = AppIdentity {
     display_name: "Snowfairy Web",
     binary_name: "snowfairy-web",
-    package_name: "snowfairy-web",
+    package_name: "host-web",
     data_directory: None,
     client_name: Some("snowfairy-web"),
 };
@@ -104,41 +104,35 @@ mod tests {
     use super::*;
 
     const APP_MANIFESTS: &[(AppIdentity, &str)] = &[
-        (
-            DESKTOP,
-            include_str!("../../../apps/desktop/app/Cargo.toml"),
-        ),
+        (DESKTOP, include_str!("../../../apps/desktop/Cargo.toml")),
         (HOST, include_str!("../../../host/app/Cargo.toml")),
         (LAUNCHER, include_str!("../../../apps/launcher/Cargo.toml")),
-        (
-            WEB,
-            include_str!("../../../host/transport/snowfairy-web/Cargo.toml"),
-        ),
+        (WEB, include_str!("../../../host/web/Cargo.toml")),
     ];
 
     #[test]
     fn app_names_are_stable_until_an_explicit_rename() {
         assert_eq!(DESKTOP.display_name, "Snowfairy");
         assert_eq!(DESKTOP.binary_name, "snowfairy");
-        assert_eq!(DESKTOP.package_name, "snowfairy");
+        assert_eq!(DESKTOP.package_name, "app-desktop");
         assert_eq!(DESKTOP.data_directory, Some("Snowfairy"));
         assert_eq!(DESKTOP.client_name, Some("Desktop"));
 
         assert_eq!(HOST.display_name, "Snowfairy Host");
         assert_eq!(HOST.binary_name, "snowfairy-host");
-        assert_eq!(HOST.package_name, "host");
+        assert_eq!(HOST.package_name, "host-app");
         assert_eq!(HOST.data_directory, Some("Snowfairy"));
         assert_eq!(HOST.client_name, None);
 
         assert_eq!(LAUNCHER.display_name, "Snowfairy Launcher");
         assert_eq!(LAUNCHER.binary_name, "snowfairy-launcher");
-        assert_eq!(LAUNCHER.package_name, "snowfairy-launcher");
+        assert_eq!(LAUNCHER.package_name, "app-launcher");
         assert_eq!(LAUNCHER.data_directory, Some(".snowfairy"));
         assert_eq!(LAUNCHER.client_name, None);
 
         assert_eq!(WEB.display_name, "Snowfairy Web");
         assert_eq!(WEB.binary_name, "snowfairy-web");
-        assert_eq!(WEB.package_name, "snowfairy-web");
+        assert_eq!(WEB.package_name, "host-web");
         assert_eq!(WEB.data_directory, None);
         assert_eq!(WEB.client_name, Some("snowfairy-web"));
     }
@@ -220,7 +214,7 @@ name = "example-cli"
     fn dioxus_manifest_uses_the_desktop_display_name() {
         // dx（Hot Reload）は Dioxus.toml から独自に表示名を埋め込むため、値の一致を
         // ここで保証する。cargo ビルドは build.rs が app-identity を読む。
-        let dioxus = include_str!("../../../apps/desktop/app/Dioxus.toml");
+        let dioxus = include_str!("../../../apps/desktop/Dioxus.toml");
         assert!(
             dioxus
                 .lines()
@@ -277,18 +271,19 @@ name = "example-cli"
     fn web_prototype_uses_the_web_display_name() {
         // ルートと README はデモ画面に表示される。直書きが戻ると、Web だけを
         // 改名したときにデモ画面だけが旧名で残る。
-        let source = include_str!("../../../apps/web/wasm/src/prototype.rs");
+        let source = include_str!("../../../apps/web-wasm/src/prototype.rs");
         assert!(
-            source.contains("Path::new(\"/\").join(types::app_identity::WEB.display_name)"),
-            "apps/web/wasm/src/prototype.rs のルートが Web の表示名から作られていない"
+            source
+                .contains("Path::new(\"/\").join(protocol_types::app_identity::WEB.display_name)"),
+            "apps/web-wasm/src/prototype.rs のルートが Web の表示名から作られていない"
         );
         assert!(
             source.contains("\"# {}\\n\\n"),
-            "apps/web/wasm/src/prototype.rs の README が Web の表示名から作られていない"
+            "apps/web-wasm/src/prototype.rs の README が Web の表示名から作られていない"
         );
         assert!(
             !source.contains(WEB.display_name),
-            "apps/web/wasm/src/prototype.rs に Web 表示名の直書きが残っている"
+            "apps/web-wasm/src/prototype.rs に Web 表示名の直書きが残っている"
         );
     }
 

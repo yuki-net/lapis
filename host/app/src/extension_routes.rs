@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use runtime::BackendService;
+use host_runtime::BackendService;
 
 use crate::BackendHost;
 
@@ -80,15 +80,15 @@ impl crate::HostInner {
     /// path 解決は Host 内部の処理なので、dispatch の read 承認には依存させない。
     pub(crate) fn resolve_worktree(
         &self,
-        session: &wire::SessionId,
-        workspace: &wire::WorkspaceId,
+        session: &protocol_wire::SessionId,
+        workspace: &protocol_wire::WorkspaceId,
         worktree_id: &str,
     ) -> Result<PathBuf, String> {
         let id = self
             .git_extension
             .clone()
             .ok_or("Git 拡張が有効になっていません")?;
-        let request = wire::HostExtensionDispatchRequest {
+        let request = protocol_wire::HostExtensionDispatchRequest {
             id,
             operation: crate::extension_capabilities::WORKTREE_OPERATION.to_owned(),
             payload: serde_json::json!({ "worktree_id": worktree_id }).to_string(),
@@ -109,25 +109,25 @@ impl crate::HostInner {
     /// 呼び出し元の認可は transport が行う。実行中の契約宣言を必ず確認する。
     pub(crate) fn dispatch_extension(
         &self,
-        request: &wire::HostExtensionDispatchRequest,
-        session: &wire::SessionId,
-        workspace: &wire::WorkspaceId,
-    ) -> Result<wire::HostExtensionDispatchResponse, String> {
+        request: &protocol_wire::HostExtensionDispatchRequest,
+        session: &protocol_wire::SessionId,
+        workspace: &protocol_wire::WorkspaceId,
+    ) -> Result<protocol_wire::HostExtensionDispatchResponse, String> {
         self.dispatch_extension_with_approval(request, session, workspace, true)
     }
 
     /// `enforce_approval` を false にできるのは Host 内部の worktree path 解決だけ。
     pub(crate) fn dispatch_extension_with_approval(
         &self,
-        request: &wire::HostExtensionDispatchRequest,
-        session: &wire::SessionId,
-        workspace: &wire::WorkspaceId,
+        request: &protocol_wire::HostExtensionDispatchRequest,
+        session: &protocol_wire::SessionId,
+        workspace: &protocol_wire::WorkspaceId,
         enforce_approval: bool,
-    ) -> Result<wire::HostExtensionDispatchResponse, String> {
+    ) -> Result<protocol_wire::HostExtensionDispatchResponse, String> {
         let request = self.workspace_dispatch_request(request, workspace)?;
         if request
             .operation
-            .starts_with(extension_runtime::SYSTEM_OPERATION_PREFIX)
+            .starts_with(host_extension_runtime::SYSTEM_OPERATION_PREFIX)
         {
             return Err("reserved extension operation".into());
         }
@@ -155,7 +155,7 @@ impl crate::HostInner {
             .extension_host
             .as_ref()
             .ok_or("拡張ホストが停止しています")?;
-        let context = extension_runtime::InvocationContext {
+        let context = host_extension_runtime::InvocationContext {
             session: session.as_str().to_owned(),
             workspace: workspace.as_str().to_owned(),
         };
@@ -167,7 +167,7 @@ impl crate::HostInner {
         )?;
         // Client の open_worktree を含む全経路で、拡張が返した path を Host が検証する。
         let result = self.validate_worktree_dispatch(&request, workspace, result)?;
-        Ok(wire::HostExtensionDispatchResponse {
+        Ok(protocol_wire::HostExtensionDispatchResponse {
             id: request.id.clone(),
             operation: request.operation.clone(),
             result,
@@ -178,9 +178,9 @@ impl crate::HostInner {
     /// Workspace を解決できない、または payload が object でない場合は拡張へ渡さない。
     fn workspace_dispatch_request(
         &self,
-        request: &wire::HostExtensionDispatchRequest,
-        workspace: &wire::WorkspaceId,
-    ) -> Result<wire::HostExtensionDispatchRequest, String> {
+        request: &protocol_wire::HostExtensionDispatchRequest,
+        workspace: &protocol_wire::WorkspaceId,
+    ) -> Result<protocol_wire::HostExtensionDispatchRequest, String> {
         let root = self
             .workspace_root(workspace)
             .ok_or_else(|| "workspace not registered".to_owned())?;
@@ -191,14 +191,14 @@ impl crate::HostInner {
             .ok_or_else(|| "invalid extension payload".to_owned())?;
         fields.insert("workspace_id".into(), workspace.as_str().into());
         fields.insert("root".into(), root.to_string_lossy().into_owned().into());
-        Ok(wire::HostExtensionDispatchRequest {
+        Ok(protocol_wire::HostExtensionDispatchRequest {
             id: request.id.clone(),
             operation: request.operation.clone(),
             payload: payload.to_string(),
         })
     }
 
-    fn workspace_root(&self, workspace: &wire::WorkspaceId) -> Option<PathBuf> {
+    fn workspace_root(&self, workspace: &protocol_wire::WorkspaceId) -> Option<PathBuf> {
         self.workspaces
             .lock()
             .ok()?
@@ -210,8 +210,8 @@ impl crate::HostInner {
     /// `git.v1.worktree` の応答を、呼び出し元を問わず Host で検証する。
     fn validate_worktree_dispatch(
         &self,
-        request: &wire::HostExtensionDispatchRequest,
-        workspace: &wire::WorkspaceId,
+        request: &protocol_wire::HostExtensionDispatchRequest,
+        workspace: &protocol_wire::WorkspaceId,
         result: String,
     ) -> Result<String, String> {
         if request.operation != crate::extension_capabilities::WORKTREE_OPERATION {
@@ -246,9 +246,9 @@ impl crate::HostInner {
     /// path の解決は Host 内部で行い、拡張の read 承認には依存させない。
     fn reserve_worktree_discard(
         &self,
-        request: &wire::HostExtensionDispatchRequest,
-        session: &wire::SessionId,
-        workspace: &wire::WorkspaceId,
+        request: &protocol_wire::HostExtensionDispatchRequest,
+        session: &protocol_wire::SessionId,
+        workspace: &protocol_wire::WorkspaceId,
     ) -> Result<Option<WorktreeRemovalGuard>, String> {
         if request.operation != crate::extension_capabilities::DISCARD_WORKTREE_OPERATION {
             return Ok(None);
@@ -275,9 +275,9 @@ impl BackendHost {
     /// Host が task ID・repository root・破棄状態を検証した値。
     pub fn worktree_path(
         &self,
-        session: &wire::SessionId,
-        workspace: &wire::WorkspaceId,
-        worktree: &types::editor_core::TaskId,
+        session: &protocol_wire::SessionId,
+        workspace: &protocol_wire::WorkspaceId,
+        worktree: &protocol_types::editor_core::TaskId,
     ) -> Result<PathBuf, String> {
         self.inner
             .resolve_worktree(session, workspace, worktree.as_str())

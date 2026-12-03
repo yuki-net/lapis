@@ -235,8 +235,8 @@ impl DesktopRoot {
         );
         let theme_source = NEXT_THEME_SOURCE.fetch_add(1, Ordering::Relaxed);
         subscriptions.push(cx.on_release(move |_, cx| {
-            let selected = ui_kit::theme::active_id(cx);
-            let _ = ui_kit::theme::replace_source(theme_source, Vec::new(), &selected, cx);
+            let selected = client_ui_kit::theme::active_id(cx);
+            let _ = client_ui_kit::theme::replace_source(theme_source, Vec::new(), &selected, cx);
         }));
 
         let weak = cx.entity().downgrade();

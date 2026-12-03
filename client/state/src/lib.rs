@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
-pub use types::document::Encoding;
-pub use wire::{
+pub use protocol_types::document::Encoding;
+pub use protocol_wire::{
     HostExtension, HostExtensionCapabilitiesResponse, HostExtensionCapability,
     HostExtensionSetCapabilityRequest,
 };
@@ -33,6 +33,7 @@ pub use declaration_cache::{
 pub use extension_contributions::{ExtensionContributionSession, ExtensionContributionSnapshot};
 pub use notifications::{SessionViewHandle, SyncEvent, SyncNotifications};
 pub use process::ProcessSession;
+pub use protocol_wire::WEB_PAGE_PORT;
 pub use session_view::{SessionViewCursor, SessionViewReplica, SessionViewWatch};
 #[cfg(not(target_arch = "wasm32"))]
 pub use session_view::{SessionViewSession, SessionViewSync};
@@ -45,7 +46,6 @@ pub use web_access::{
     split_host_port, split_url,
 };
 pub use web_control::{HostDevice, WebAccessControl};
-pub use wire::WEB_PAGE_PORT;
 pub use workbench_sync::{WorkbenchSync, WorkbenchSyncResult, WorkbenchWatch};
 
 #[cfg(any(target_arch = "wasm32", test))]
@@ -94,17 +94,17 @@ pub trait WorkspaceDialog: Send + Sync {
 pub trait WorktreeEnvironments: Send + Sync {
     fn open_worktree(
         &self,
-        workspace: &types::editor_core::WorkspaceId,
-        worktree: &types::editor_core::TaskId,
+        workspace: &protocol_types::editor_core::WorkspaceId,
+        worktree: &protocol_types::editor_core::TaskId,
     ) -> Result<PathBuf, String>;
     fn discard_worktree(
         &self,
-        workspace: &types::editor_core::WorkspaceId,
-        worktree: &types::editor_core::TaskId,
+        workspace: &protocol_types::editor_core::WorkspaceId,
+        worktree: &protocol_types::editor_core::TaskId,
     ) -> Result<(), String>;
 }
 
-pub use types::workspace::WorkspaceRepository;
+pub use protocol_types::workspace::WorkspaceRepository;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DocumentAction {
@@ -118,7 +118,7 @@ pub enum DocumentCloseDisposition {
     DiscardChanges,
 }
 
-pub use types::workbench::{
+pub use protocol_types::workbench::{
     ConversationViewState, PanelLayoutViewState, SharedDocumentView, SharedWorkspaceView, TabRef,
     ViewBindingState, ViewScopeState, WorkbenchViewState, WorkspaceView, ZONE_LAYOUT_VERSION,
     ZoneLayoutViewState, ZonePanelViewState, ZoneViewState,
@@ -128,4 +128,4 @@ mod conversation;
 pub use conversation::{
     ConversationRecord, ConversationRepository, ConversationSession, ConversationState,
 };
-pub use types::project::{Project, SourceRole};
+pub use protocol_types::project::{Project, SourceRole};

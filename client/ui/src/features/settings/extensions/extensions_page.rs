@@ -20,7 +20,9 @@ impl SettingsFeature {
                     .and_then(|value| value.value())
                     .cloned();
                 let mut options = definition.allowed_values.clone();
-                if options.is_none() && definition.value_kind == types::settings::ValueKind::Flag {
+                if options.is_none()
+                    && definition.value_kind == protocol_types::settings::ValueKind::Flag
+                {
                     options = Some(vec![SettingValue::flag(false), SettingValue::flag(true)]);
                 }
                 let control = if let Some(options) = options {

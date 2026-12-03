@@ -1,8 +1,9 @@
 use crate::HostProfileInfo;
-use remote::{
+use host_remote::{
     AuthPersistence, AuthPersistenceError, CredentialHandle, CredentialId, QuicAuth,
     QuicConnectionConfig, StoredCredential, StoredDevice,
 };
+use protocol_wire::*;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
@@ -11,7 +12,6 @@ use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
-use wire::*;
 use zeroize::{Zeroize, Zeroizing};
 
 mod managed;
@@ -99,7 +99,9 @@ fn hello(client: &str) -> Result<HelloRequest, Error> {
     Ok(HelloRequest {
         protocol: ProtocolRange::exact(CURRENT_PROTOCOL),
         client_id: ClientId::try_new(client)?,
-        client_name: types::app_identity::DESKTOP.hello_client_name().to_owned(),
+        client_name: protocol_types::app_identity::DESKTOP
+            .hello_client_name()
+            .to_owned(),
         client_kind: ClientKind::Desktop,
         requested_capabilities: crate::supported_capabilities(),
     })
@@ -108,7 +110,7 @@ const LOCAL_KEY: &str = "local-v1";
 
 /// managed Host の bootstrap credential は起動ごとに作り直すため保存しない。
 struct ManagedAuthPersistence {
-    store: Mutex<platform::CredentialStore>,
+    store: Mutex<host_platform::CredentialStore>,
     bootstrap_client: String,
 }
 
@@ -277,7 +279,7 @@ impl LocalHosts {
             }
             record.config()?;
             let plaintext = Zeroizing::new(serde_json::to_vec(&record)?);
-            let encrypted = platform::protect(&plaintext, key.as_bytes(), false)?;
+            let encrypted = host_platform::protect(&plaintext, key.as_bytes(), false)?;
             let mut temp = tempfile::NamedTempFile::new_in(&self.directory)?;
             #[cfg(unix)]
             {

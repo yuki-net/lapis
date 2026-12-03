@@ -1,10 +1,10 @@
 use super::TerminalFeature;
 use super::canvas::{TerminalColors, TerminalElement};
-use gpui::{Context, Render, Window, canvas, div, point, prelude::*, px};
-use ui_kit::{
+use client_ui_kit::{
     components::{ScrollAxis, action_button, scroll_viewport},
     theme,
 };
+use gpui::{Context, Render, Window, canvas, div, point, prelude::*, px};
 
 /// セル幅を決めるサンプル文字。
 const CELL_SAMPLE: char = 'M';
@@ -22,7 +22,7 @@ impl Render for TerminalFeature {
         // ダイアログを閉じたら Terminal へ focus を戻す。
         if self.dialog.is_none() && self.dialog_terminal.is_some() {
             self.dialog_terminal = None;
-            ui_kit::gpui_compat::focus(window, &self.focus, cx);
+            client_ui_kit::gpui_compat::focus(window, &self.focus, cx);
         }
         let active = self.active_id();
         let metrics = self.metrics(window);
@@ -214,7 +214,7 @@ impl Render for TerminalFeature {
                         .on_mouse_down(
                             gpui::MouseButton::Left,
                             cx.listener(|this, _, window, cx| {
-                                ui_kit::gpui_compat::focus(window, &this.focus, cx)
+                                client_ui_kit::gpui_compat::focus(window, &this.focus, cx)
                             }),
                         )
                         .on_mouse_down(

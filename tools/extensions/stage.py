@@ -47,11 +47,15 @@ def stage(sources: Path | list[Path], output: Path, target: Path, *, release: bo
             files = definition.get("files")
             if not isinstance(files, list) or not files:
                 raise ValueError("拡張の files が不正です")
-            component_cargo = None if manifest == direct else manifest.parent / "Cargo.toml"
-            native_only = manifest == native_manifest
+            native_config = directory / "native-build.json"
+            if manifest == direct:
+                component_cargo = directory / "Cargo.toml" if native_config.exists() else None
+                native_only = native_config.exists()
+            else:
+                component_cargo = manifest.parent / "Cargo.toml"
+                native_only = manifest == native_manifest
             wasm = None
             native = None
-            native_config = directory / "native-build.json"
             if native_config.is_symlink():
                 raise ValueError("native build 定義に symlink は使えません")
             use_native = (component_cargo is not None and native_config.exists()

@@ -1210,7 +1210,7 @@ class WorkflowTests(unittest.TestCase):
 
     def test_launcher_is_packaged_with_the_desktop_and_host(self):
         # launcher は package 内の `snowfairy.exe` を起動するため、同じ package に含める。
-        self.assertIn("-p snowfairy-launcher", self.workflow)
+        self.assertIn("-p app-launcher", self.workflow)
         self.assertIn("Copy-Item target/release/snowfairy-launcher.exe $input", self.workflow)
 
     def test_both_checkouts_use_the_input_tag_revision(self):

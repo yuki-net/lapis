@@ -1,6 +1,6 @@
 use crate::ids as id;
-use types::extension_ui::ViewId;
-use ui_kit::time::Instant;
+use client_ui_kit::time::Instant;
+use protocol_types::extension_ui::ViewId;
 
 use super::*;
 
@@ -43,7 +43,7 @@ fn picker_adds_to_clicked_panel_and_preserves_shared_identity() {
 #[test]
 fn unavailable_view_is_hidden_without_removing_layout_or_task_visibility() {
     let mut shell = ShellState::default();
-    let view = types::extension_ui::ViewId::new("example.view");
+    let view = protocol_types::extension_ui::ViewId::new("example.view");
     let tab = PanelTab::tool(view.clone());
     shell
         .layout
@@ -120,11 +120,11 @@ fn presentation_refresh_activates_a_new_active_document() {
 
 fn test_document(id: &str, active: bool) -> DocumentTab {
     DocumentTab {
-        id: types::editor_core::DocumentId::new(id),
+        id: protocol_types::editor_core::DocumentId::new(id),
         display_name: id.to_owned(),
         path: None,
         dirty: false,
-        external_change: types::document::ExternalChange::Unchanged,
+        external_change: protocol_types::document::ExternalChange::Unchanged,
         encoding: Default::default(),
         active,
     }

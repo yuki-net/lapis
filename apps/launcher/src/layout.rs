@@ -286,7 +286,7 @@ pub(crate) fn stage_with_keys(
 
 /// 実行する app の file 名。package は Desktop と同梱 Host を含む。
 pub(crate) fn app_executable(root: &Path, version: &str) -> Result<PathBuf> {
-    Ok(types::app_identity::DESKTOP.executable_path(&version_dir(root, version)?))
+    Ok(protocol_types::app_identity::DESKTOP.executable_path(&version_dir(root, version)?))
 }
 
 /// `versions/<version>/` の manifest が pointer の version と一致するか。

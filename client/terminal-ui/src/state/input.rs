@@ -26,7 +26,7 @@ impl TerminalFeature {
 
     pub(super) fn queue_mut(
         &mut self,
-        id: &types::terminal::TerminalId,
+        id: &protocol_types::terminal::TerminalId,
     ) -> &mut crate::input::TerminalInputQueue {
         let index = match self.inputs.iter().position(|(terminal, _)| terminal == id) {
             Some(index) => index,
@@ -45,7 +45,7 @@ impl TerminalFeature {
         }
         self.input_flush_scheduled = true;
         cx.spawn(async move |this, cx| {
-            ui_kit::timer::Timer::after(crate::input::INPUT_BATCH_DELAY).await;
+            client_ui_kit::timer::Timer::after(crate::input::INPUT_BATCH_DELAY).await;
             this.update(cx, |feature, cx| {
                 feature.input_flush_scheduled = false;
                 feature.flush_pending_inputs(cx);
@@ -69,7 +69,7 @@ impl TerminalFeature {
 
     pub(super) fn flush_terminal_input(
         &mut self,
-        id: types::terminal::TerminalId,
+        id: protocol_types::terminal::TerminalId,
         cx: &mut gpui::Context<Self>,
     ) {
         let sequence = self.input_sequence;
@@ -108,7 +108,7 @@ impl TerminalFeature {
 
     pub(super) fn finish_input_batch(
         &mut self,
-        id: &types::terminal::TerminalId,
+        id: &protocol_types::terminal::TerminalId,
         sequence: u64,
         applied: usize,
         error: Option<String>,

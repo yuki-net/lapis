@@ -9,12 +9,12 @@
 
 use std::sync::Mutex;
 
-use extension_runtime::supervisor::ComponentImage;
-use extensions_entry::{
+use host_extension_runtime::supervisor::ComponentImage;
+use host_extensions_entry::{
     ContractId, ExtensionCatalog, ExtensionDeclarations, ExtensionLoader, ExtensionPackageId,
     HostContracts, InstallOutcome, Registration, TrustedKeys,
 };
-use wire::{HostExtension, HostExtensionsListResponse};
+use protocol_wire::{HostExtension, HostExtensionsListResponse};
 
 /// Host が起動時に読み込んだ拡張の目録。
 pub(crate) struct HostExtensions {
@@ -26,7 +26,8 @@ pub(crate) struct HostExtensions {
     /// ここが `Some` の間は目録を宣言として配らない。実体の無い「導入済み」や、
     /// 実体が旧版なのに宣言が新版、という状態を Client に見せないため。
     inconsistent: Mutex<Option<String>>,
-    runtime_packages: Mutex<std::collections::BTreeMap<String, extensions_entry::VerifiedPackage>>,
+    runtime_packages:
+        Mutex<std::collections::BTreeMap<String, host_extensions_entry::VerifiedPackage>>,
     permissions_directory: Option<std::path::PathBuf>,
     #[cfg(windows)]
     supports_pty: bool,
@@ -47,7 +48,7 @@ enum Loader {
 }
 
 pub(crate) struct StartupContribution {
-    pub(crate) payload: wire::HostExtensionContributions,
+    pub(crate) payload: protocol_wire::HostExtensionContributions,
     pub(crate) requires_runtime: bool,
 }
 
@@ -61,7 +62,7 @@ type StartupExtensions = (
 );
 
 #[cfg(windows)]
-fn declares_pty_contract(package: &extensions_entry::VerifiedPackage) -> bool {
+fn declares_pty_contract(package: &host_extensions_entry::VerifiedPackage) -> bool {
     let version = semver::Version::new(1, 0, 0);
     package.manifest.requires.iter().any(|requirement| {
         requirement.contract.as_str() == "lapis.process.pty"

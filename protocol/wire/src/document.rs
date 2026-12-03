@@ -14,18 +14,18 @@ pub enum DocumentEncoding {
     Utf16Be,
 }
 
-impl From<::types::document::Encoding> for DocumentEncoding {
-    fn from(encoding: ::types::document::Encoding) -> Self {
+impl From<::protocol_types::document::Encoding> for DocumentEncoding {
+    fn from(encoding: ::protocol_types::document::Encoding) -> Self {
         match encoding {
-            ::types::document::Encoding::Utf8 => Self::Utf8,
-            ::types::document::Encoding::Utf8Bom => Self::Utf8Bom,
-            ::types::document::Encoding::Utf16Le => Self::Utf16Le,
-            ::types::document::Encoding::Utf16Be => Self::Utf16Be,
+            ::protocol_types::document::Encoding::Utf8 => Self::Utf8,
+            ::protocol_types::document::Encoding::Utf8Bom => Self::Utf8Bom,
+            ::protocol_types::document::Encoding::Utf16Le => Self::Utf16Le,
+            ::protocol_types::document::Encoding::Utf16Be => Self::Utf16Be,
         }
     }
 }
 
-impl From<DocumentEncoding> for ::types::document::Encoding {
+impl From<DocumentEncoding> for ::protocol_types::document::Encoding {
     fn from(encoding: DocumentEncoding) -> Self {
         match encoding {
             DocumentEncoding::Utf8 => Self::Utf8,
@@ -374,7 +374,7 @@ mod tests {
             DocumentEncoding::Utf16Le,
             DocumentEncoding::Utf16Be,
         ] {
-            let domain: ::types::document::Encoding = encoding.into();
+            let domain: ::protocol_types::document::Encoding = encoding.into();
             assert_eq!(DocumentEncoding::from(domain), encoding);
         }
     }

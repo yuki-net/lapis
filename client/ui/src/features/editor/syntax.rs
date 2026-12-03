@@ -7,11 +7,11 @@ use std::{
     },
 };
 
+use protocol_types::document::Document;
 use syntect::{
     easy::ScopeRangeIterator,
     parsing::{ParseState, Scope, ScopeStack, SyntaxReference, SyntaxSet},
 };
-use types::document::Document;
 
 // 純Rustの正規表現実装。文法の展開・初期化は解析worker上で一度だけ行う。
 static SYNTAXES: LazyLock<SyntaxSet> = LazyLock::new(SyntaxSet::load_defaults_newlines);
@@ -43,7 +43,7 @@ pub(super) fn rebase(
     let last =
         (before.char_to_position(edited.end).ok()?.line as usize + 1).min(before.len_lines() - 1);
     let start_char = before
-        .position_to_char(types::document::Position::new(first as u32, 0))
+        .position_to_char(protocol_types::document::Position::new(first as u32, 0))
         .ok()?;
     let base = before.char_to_byte(start_char).ok()?;
     let cut = before.char_to_byte(edited.start).ok()? - base

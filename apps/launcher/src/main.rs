@@ -12,5 +12,5 @@
 
 fn main() -> std::process::ExitCode {
     let arguments: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
-    snowfairy_launcher::exit_code(snowfairy_launcher::run(arguments))
+    app_launcher::exit_code(app_launcher::run(arguments))
 }

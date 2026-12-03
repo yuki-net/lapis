@@ -1,5 +1,5 @@
 use super::*;
-use types::extension_ui::ChromeRegion;
+use protocol_types::extension_ui::ChromeRegion;
 
 impl Shell {
     pub(super) fn render_header_right(

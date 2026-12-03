@@ -18,20 +18,23 @@ fn update_settings_render_from_the_catalog_and_save_the_location(cx: &mut gpui::
         assert_eq!(
             keys,
             vec![
-                types::settings::UPDATE_MODE,
-                types::settings::UPDATE_SOURCE,
-                types::settings::UPDATE_SOURCE_LOCATION
+                protocol_types::settings::UPDATE_MODE,
+                protocol_types::settings::UPDATE_SOURCE,
+                protocol_types::settings::UPDATE_SOURCE_LOCATION
             ]
         );
         // 候補を持つ項目は定義の候補から、持たない項目は入力を出す。
-        let location = types::settings::catalog()
-            .definition(types::settings::UPDATE_SOURCE_LOCATION)
+        let location = protocol_types::settings::catalog()
+            .definition(protocol_types::settings::UPDATE_SOURCE_LOCATION)
             .expect("定義がある");
         assert!(feature.options(location, cx).is_empty());
-        assert_eq!(location.value_kind, types::settings::ValueKind::Text);
+        assert_eq!(
+            location.value_kind,
+            protocol_types::settings::ValueKind::Text
+        );
         assert_eq!(
             feature.values.update_mode(),
-            types::settings::UpdateMode::Auto,
+            protocol_types::settings::UpdateMode::Auto,
             "既定は自動"
         );
     });
@@ -51,7 +54,7 @@ fn changing_the_update_source_clears_the_previous_location(cx: &mut gpui::TestAp
     // まず Local と場所を保存し、保存が反映されるまで待つ。
     feature.update(cx, |feature, cx| {
         feature.choose(
-            types::settings::UPDATE_SOURCE,
+            protocol_types::settings::UPDATE_SOURCE,
             SettingValue::text("local"),
             cx,
         );
@@ -59,7 +62,7 @@ fn changing_the_update_source_clears_the_previous_location(cx: &mut gpui::TestAp
     wait_for_settings(cx);
     feature.update(cx, |feature, cx| {
         feature.choose(
-            types::settings::UPDATE_SOURCE_LOCATION,
+            protocol_types::settings::UPDATE_SOURCE_LOCATION,
             SettingValue::text("C:/releases"),
             cx,
         );
@@ -67,7 +70,10 @@ fn changing_the_update_source_clears_the_previous_location(cx: &mut gpui::TestAp
     wait_for_settings(cx);
     cx.update(|cx| {
         let values = &feature.read(cx).values;
-        assert_eq!(values.update_source(), types::settings::UpdateSource::Local);
+        assert_eq!(
+            values.update_source(),
+            protocol_types::settings::UpdateSource::Local
+        );
         assert_eq!(
             values.update_source_location().as_deref(),
             Some("C:/releases")
@@ -77,7 +83,7 @@ fn changing_the_update_source_clears_the_previous_location(cx: &mut gpui::TestAp
     // 同じ Local を選び直しても場所は消さない。
     feature.update(cx, |feature, cx| {
         feature.choose(
-            types::settings::UPDATE_SOURCE,
+            protocol_types::settings::UPDATE_SOURCE,
             SettingValue::text("local"),
             cx,
         );
@@ -94,7 +100,7 @@ fn changing_the_update_source_clears_the_previous_location(cx: &mut gpui::TestAp
     // Server へ変えたら場所を消し、再入力を促す。
     feature.update(cx, |feature, cx| {
         feature.choose(
-            types::settings::UPDATE_SOURCE,
+            protocol_types::settings::UPDATE_SOURCE,
             SettingValue::text("server"),
             cx,
         );
@@ -104,7 +110,7 @@ fn changing_the_update_source_clears_the_previous_location(cx: &mut gpui::TestAp
         let values = &feature.read(cx).values;
         assert_eq!(
             values.update_source(),
-            types::settings::UpdateSource::Server
+            protocol_types::settings::UpdateSource::Server
         );
         assert_eq!(values.update_source_location(), None);
     });
@@ -116,7 +122,7 @@ fn connection_page_shows_the_default_page_url(cx: &mut gpui::TestAppContext) {
     let feature = web_feature(cx, Some("workspace-1".to_owned()));
     cx.update(|cx| {
         feature.update(cx, |feature, cx| {
-            feature.select_page(types::settings::catalog::CONNECTION_WEB_PAGE, cx);
+            feature.select_page(protocol_types::settings::catalog::CONNECTION_WEB_PAGE, cx);
         });
         assert!(feature.read(cx).web_access().is_some());
         assert_eq!(feature.read(cx).web_page_url(), "http://localhost:4747/");
@@ -129,7 +135,7 @@ fn connection_page_uses_the_saved_page_url(cx: &mut gpui::TestAppContext) {
     let feature = web_feature(cx, None);
     feature.update(cx, |feature, cx| {
         feature.choose(
-            types::settings::WEB_PAGE_URL,
+            protocol_types::settings::WEB_PAGE_URL,
             SettingValue::text("http://100.64.1.23:4747/"),
             cx,
         );
@@ -137,7 +143,7 @@ fn connection_page_uses_the_saved_page_url(cx: &mut gpui::TestAppContext) {
     wait_for_settings(cx);
     cx.update(|cx| {
         feature.update(cx, |feature, cx| {
-            feature.select_page(types::settings::catalog::CONNECTION_WEB_PAGE, cx);
+            feature.select_page(protocol_types::settings::catalog::CONNECTION_WEB_PAGE, cx);
         });
         assert_eq!(feature.read(cx).web_page_url(), "http://100.64.1.23:4747/");
     });
@@ -150,7 +156,7 @@ fn connection_page_shows_the_connected_workspace_id(cx: &mut gpui::TestAppContex
     cx.update(|cx| {
         feature.update(cx, |feature, cx| {
             feature.set_workspace(None, Some("workspace-9".to_owned()), cx);
-            feature.select_page(types::settings::catalog::CONNECTION_WEB_PAGE, cx);
+            feature.select_page(protocol_types::settings::catalog::CONNECTION_WEB_PAGE, cx);
         });
         assert_eq!(
             feature
@@ -172,8 +178,8 @@ fn connection_page_is_hidden_without_a_web_source(cx: &mut gpui::TestAppContext)
         SettingsCoordinator::init(settings, cx);
         cx.new(SettingsFeature::new)
     });
-    let page = types::settings::catalog()
-        .page(types::settings::catalog::CONNECTION_WEB_PAGE)
+    let page = protocol_types::settings::catalog()
+        .page(protocol_types::settings::catalog::CONNECTION_WEB_PAGE)
         .expect("接続ページの定義がある");
     cx.update(|cx| {
         assert!(!feature.read(cx).page_available(page));
@@ -194,8 +200,8 @@ fn connection_page_is_hidden_when_the_source_returns_none(cx: &mut gpui::TestApp
         let source: crate::app::WebAccessSource = Arc::new(|| None);
         cx.new(|cx| SettingsFeature::with_web_access(cx, Some(source), None))
     });
-    let page = types::settings::catalog()
-        .page(types::settings::catalog::CONNECTION_WEB_PAGE)
+    let page = protocol_types::settings::catalog()
+        .page(protocol_types::settings::catalog::CONNECTION_WEB_PAGE)
         .expect("接続ページの定義がある");
     cx.update(|cx| {
         assert!(feature.read(cx).web_access().is_none());
@@ -218,7 +224,7 @@ fn connection_page_buttons_copy_and_open_the_page_url(cx: &mut gpui::TestAppCont
         SettingsFeature::with_web_access(cx, Some(source), None)
     });
     feature.update(visual, |feature, cx| {
-        feature.select_page(types::settings::catalog::CONNECTION_WEB_PAGE, cx)
+        feature.select_page(protocol_types::settings::catalog::CONNECTION_WEB_PAGE, cx)
     });
     visual.update(|window, cx| {
         window.refresh();

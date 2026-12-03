@@ -6,9 +6,9 @@ description.workspace = true
 license.workspace = true
 
 [dependencies]
-wire = { path = "../../protocol/wire" }
-types = { path = "../../protocol/types" }
-terminal-state = { path = "../terminal-state" }
+protocol-wire = { path = "../../protocol/wire" }
+protocol-types = { path = "../../protocol/types" }
+client-terminal-state = { path = "../terminal-state" }
 serde.workspace = true
 serde_json.workspace = true
 getrandom.workspace = true
@@ -26,5 +26,5 @@ web-sys = { version = "=0.3.106", features = ["Navigator", "Window", "console"] 
 
 [dev-dependencies]
 futures-channel = "0.3"
-terminal-state = { path = "../terminal-state", features = ["testing"] }
+client-terminal-state = { path = "../terminal-state", features = ["testing"] }
 tempfile.workspace = true

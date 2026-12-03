@@ -1,4 +1,4 @@
-use host::{BackendClient, BackendHost};
+use host_app::{BackendClient, BackendHost};
 
 use super::support::write_package;
 

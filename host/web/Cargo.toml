@@ -1,0 +1,30 @@
+[package]
+name = "host-web"
+version.workspace = true
+edition.workspace = true
+description.workspace = true
+license.workspace = true
+autobins = false
+
+[[bin]]
+name = "snowfairy-web"
+path = "src/main.rs"
+
+[dependencies]
+client-core = { path = "../../client/core" }
+protocol-types = { path = "../../protocol/types" }
+axum.workspace = true
+futures-util.workspace = true
+getrandom.workspace = true
+notify.workspace = true
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+sysinfo.workspace = true
+tokio = { workspace = true, features = ["fs", "macros", "net", "process", "sync"] }
+serde.workspace = true
+serde_json.workspace = true
+url = "2"
+tower-http.workspace = true
+
+[build-dependencies]
+protocol-types = { path = "../../protocol/types" }
+winresource.workspace = true

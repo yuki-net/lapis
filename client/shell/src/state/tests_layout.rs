@@ -1,6 +1,6 @@
 use crate::ids as id;
+use client_ui_kit::time::Instant;
 use std::time::Duration;
-use ui_kit::time::Instant;
 
 use super::*;
 

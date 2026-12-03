@@ -5,10 +5,10 @@
 //! だけを運び、Host の絶対 path を wire に載せない。応答の snapshot も Host 側で
 //! Workspace 相対 path へ直してから送る。
 
-use serde::{Deserialize, Serialize};
-use types::terminal::{
+use protocol_types::terminal::{
     TerminalEvent, TerminalId, TerminalInput, TerminalProfileId, TerminalProfiles, TerminalSnapshot,
 };
+use serde::{Deserialize, Serialize};
 
 use crate::{WorkspaceId, WorkspaceRelativePath};
 
@@ -148,8 +148,8 @@ pub enum TerminalResponse {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use protocol_types::terminal::{TerminalDelta, TerminalScreen, TerminalSize, TerminalStatus};
     use std::path::Path;
-    use types::terminal::{TerminalDelta, TerminalScreen, TerminalSize, TerminalStatus};
 
     fn workspace() -> WorkspaceId {
         WorkspaceId::try_new("workspace-1").unwrap()

@@ -4,14 +4,14 @@ use crate::panel_layout::Axis;
 impl Shell {
     /// 全Zoneを同じPanel配置Rendererで描画する。
     pub fn render_main(&self, window: &mut Window, cx: &mut Context<Self>) -> gpui::Div {
-        let now = ui_kit::time::Instant::now();
+        let now = client_ui_kit::time::Instant::now();
         if self.shell.layout.has_closing_panels() || self.shell.bottom_span_is_animating(now) {
             window.request_animation_frame();
         }
         let viewport = window.viewport_size();
         self.shell
             .layout_profile
-            .set(ui_kit::layout_profile::LayoutProfile::resolve(
+            .set(client_ui_kit::layout_profile::LayoutProfile::resolve(
                 Some(self.shell.layout_profile.get()),
                 f32::from(viewport.width),
             ));
@@ -103,7 +103,7 @@ impl Shell {
         &self,
         position: ZonePosition,
         geometry: &crate::dock_geometry::DockGeometry,
-        now: ui_kit::time::Instant,
+        now: client_ui_kit::time::Instant,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
         let zone = self.shell.layout.zone(position);

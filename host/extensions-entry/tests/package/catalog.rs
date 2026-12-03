@@ -106,7 +106,7 @@ fn declarations_are_aggregated_from_the_catalog() {
         ))
         .unwrap();
 
-    let declarations = extensions_entry::ExtensionDeclarations::from_catalog(&catalog);
+    let declarations = host_extensions_entry::ExtensionDeclarations::from_catalog(&catalog);
     assert_eq!(
         declarations
             .extensions

@@ -1,6 +1,6 @@
 //! バー項目の配置解決と並び順。
 
-use types::extension_ui::{
+use protocol_types::extension_ui::{
     ChromeItemVisibility, ChromeRegion, ChromeSlotPlacement, ChromeSlotSource, ChromeSurface,
     CustomShortcut, SidebarColumns, TabDisplay,
 };
@@ -313,10 +313,10 @@ impl ChromeState {
     /// 登録済みコマンドへ結び付けたショートカットを作り、指定面の末尾へ置く。
     pub fn add_custom_shortcut(
         &mut self,
-        label: types::extension_ui::MessageId,
+        label: protocol_types::extension_ui::MessageId,
         resolved_label: Option<String>,
-        command: types::extension_ui::CommandId,
-        icon: types::extension_ui::IconId,
+        command: protocol_types::extension_ui::CommandId,
+        icon: protocol_types::extension_ui::IconId,
         surface: ChromeSurface,
     ) -> Option<String> {
         self.ensure_materialized();
@@ -382,11 +382,8 @@ mod tests {
         assert!(top.iter().any(|slot| slot.id == "chrome.header-menu"));
         let bottom = chrome.slots(ChromeSurface::BottomBar, ChromeRegion::Start);
         assert!(bottom.iter().any(|slot| slot.id == "chrome.breadcrumb"));
-        assert!(
-            top.iter().all(
-                |slot| slot.source.kind() == types::extension_ui::ChromeSlotSourceKind::Command
-            )
-        );
+        assert!(top.iter().all(|slot| slot.source.kind()
+            == protocol_types::extension_ui::ChromeSlotSourceKind::Command));
         assert!(chrome.hidden_slots().is_empty());
     }
 
@@ -458,7 +455,7 @@ mod tests {
 
     #[test]
     fn legacy_top_items_order_is_migrated_on_restore() {
-        let layout = types::extension_ui::ChromeLayout {
+        let layout = protocol_types::extension_ui::ChromeLayout {
             legacy_top_items: vec![
                 "lapis.command.open-notifications".into(),
                 "lapis.command.open-quick-search".into(),

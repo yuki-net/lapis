@@ -41,9 +41,10 @@ impl Shell {
         let execute = std::rc::Rc::new(move |command, window: &mut Window, cx: &mut App| {
             let _ = shell.update(cx, |shell, cx| shell.execute_command(command, window, cx));
         });
-        let center = cx.new(|cx| ui_kit::notification::Center::new(execute, cx));
+        let center = cx.new(|cx| client_ui_kit::notification::Center::new(execute, cx));
         feature_registry.register_shared_view(id::VIEW_NOTIFICATIONS.into(), center.clone().into());
-        let notifications = cx.observe_global::<ui_kit::notification::Store>(|_, cx| cx.notify());
+        let notifications =
+            cx.observe_global::<client_ui_kit::notification::Store>(|_, cx| cx.notify());
         for (view, entity) in views {
             feature_registry.register_shared_view(view, entity);
         }
@@ -58,7 +59,7 @@ impl Shell {
             tab_context: None,
             tab_mutations_blocked: false,
             customize_open: false,
-            customize_surface: types::extension_ui::ChromeSurface::TopBar,
+            customize_surface: protocol_types::extension_ui::ChromeSurface::TopBar,
             custom_shortcut_picker: None,
             tab_bounds: Default::default(),
             _drag_keys: drag_keys,
@@ -75,7 +76,7 @@ impl Shell {
             extension_view_titles: HashMap::new(),
             notification_center: center,
             locale: Localizer::bundled(),
-            languages: types::language::LanguageRegistry::bundled(),
+            languages: protocol_types::language::LanguageRegistry::bundled(),
             scroll_states: ShellScrollStates::default(),
             status: String::new(),
             warning: String::new(),
@@ -100,7 +101,7 @@ impl Shell {
     }
     pub fn t(&self, key: &str) -> String {
         self.locale
-            .resolve(&types::localization::MessageId::new(key))
+            .resolve(&protocol_types::localization::MessageId::new(key))
     }
 
     /// 個体を所有する機能へ、View 単位の操作を行う。
@@ -127,7 +128,7 @@ impl Shell {
         &self,
         view: &ViewId,
         cx: &gpui::App,
-    ) -> Vec<types::extension_ui::PersistedResource> {
+    ) -> Vec<protocol_types::extension_ui::PersistedResource> {
         self.with_lifecycle(view, |lifecycle| lifecycle.persisted_resources(cx))
             .unwrap_or_default()
     }
@@ -137,7 +138,7 @@ impl Shell {
         &self,
         view: &ViewId,
         cx: &gpui::App,
-    ) -> Option<types::editor_core::ConversationId> {
+    ) -> Option<protocol_types::editor_core::ConversationId> {
         self.with_lifecycle(view, |lifecycle| lifecycle.resource_owner(cx))
             .flatten()
     }
@@ -185,7 +186,7 @@ impl Shell {
                     .declaration(&view)
                     .is_some_and(|declaration| {
                         declaration.instance_policy
-                            == types::extension_ui::ToolInstancePolicy::Multiple
+                            == protocol_types::extension_ui::ToolInstancePolicy::Multiple
                     })
                 {
                     continue;
@@ -252,7 +253,11 @@ impl Shell {
         self.warning = warning;
         cx.notify();
     }
-    pub fn set_locale(&mut self, locale: types::localization::LocaleId, cx: &mut Context<Self>) {
+    pub fn set_locale(
+        &mut self,
+        locale: protocol_types::localization::LocaleId,
+        cx: &mut Context<Self>,
+    ) {
         let _ = self.locale.set_active(&locale);
         self.notification_center
             .update(cx, |center, cx| center.set_locale(&locale, cx));
@@ -323,7 +328,7 @@ impl Shell {
         view: ViewId,
         snapshot: client_state::ExtensionContributionSnapshot,
         owner: String,
-        title: types::localization::MessageId,
+        title: protocol_types::localization::MessageId,
         cx: &mut Context<Self>,
     ) {
         self.extension_view_titles
@@ -334,7 +339,7 @@ impl Shell {
     pub fn set_extension_view_command(
         &mut self,
         view: ViewId,
-        command: Option<types::extension_ui::CommandId>,
+        command: Option<protocol_types::extension_ui::CommandId>,
         default_zone: ZonePosition,
         multiple_instances: bool,
         cx: &mut Context<Self>,
@@ -344,9 +349,9 @@ impl Shell {
         self.feature_registry.set_view_instance_policy(
             &view,
             if multiple_instances {
-                types::extension_ui::ToolInstancePolicy::Multiple
+                protocol_types::extension_ui::ToolInstancePolicy::Multiple
             } else {
-                types::extension_ui::ToolInstancePolicy::Shared
+                protocol_types::extension_ui::ToolInstancePolicy::Shared
             },
         );
         if !self.feature_registry.set_view_open_command(view, command) {
@@ -357,7 +362,7 @@ impl Shell {
 
     pub(super) fn contribution_title(
         &self,
-        contribution: &types::extension_ui::UiContribution,
+        contribution: &protocol_types::extension_ui::UiContribution,
     ) -> String {
         contribution
             .view
@@ -371,7 +376,7 @@ impl Shell {
 
     pub fn command_search_provider(
         &self,
-        shortcut: impl Fn(&types::extension_ui::CommandId) -> String,
+        shortcut: impl Fn(&protocol_types::extension_ui::CommandId) -> String,
     ) -> crate::command_search::CommandSearchProvider {
         crate::command_search::CommandSearchProvider::from_registry(
             &self.feature_registry,
@@ -382,8 +387,8 @@ impl Shell {
     }
     pub fn set_locale_packs(
         &mut self,
-        packs: &[types::localization::LocalePack],
-        locale: &types::localization::LocaleId,
+        packs: &[protocol_types::localization::LocalePack],
+        locale: &protocol_types::localization::LocaleId,
         cx: &mut Context<Self>,
     ) {
         let _ = self.locale.replace_external(packs);
@@ -394,7 +399,7 @@ impl Shell {
     }
     pub fn request_document_close(
         &mut self,
-        id: types::editor_core::DocumentId,
+        id: protocol_types::editor_core::DocumentId,
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {

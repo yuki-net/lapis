@@ -16,7 +16,7 @@ pub enum RequestBody {
     #[serde(rename = "workbench.put")]
     WorkbenchPut(crate::WorkbenchPutRequest),
     #[serde(rename = "host.worktree_path")]
-    HostWorktree(types::editor_core::TaskId),
+    HostWorktree(protocol_types::editor_core::TaskId),
     #[serde(rename = "host.register_workspace")]
     HostRegister(crate::HostRegisterRequest),
     #[serde(rename = "host.invite")]
