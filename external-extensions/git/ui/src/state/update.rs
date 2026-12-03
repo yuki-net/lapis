@@ -63,6 +63,8 @@ impl GitFeature {
                         Ok(update) => update,
                         Err(_) => break,
                     };
+                    // Web の購読はブラウザーを止めないため、未着なら待ちを挟む。
+                    let received = update.is_some();
                     let alive = this
                         .update(cx, |git, cx| {
                             if git.workspace.as_ref() != Some(&workspace)
@@ -94,6 +96,9 @@ impl GitFeature {
                             break;
                         }
                         return;
+                    }
+                    if !received {
+                        Timer::after(Duration::from_millis(100)).await;
                     }
                 }
                 Timer::after(Duration::from_secs(2)).await;

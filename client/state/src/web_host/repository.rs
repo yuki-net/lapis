@@ -1,8 +1,7 @@
-//! Workspace・設定・Git・検索のうち Web が提供しない操作の実装。
+//! Workspace・設定・検索のうち Web が提供しない操作の実装。
 
 use std::path::{Path, PathBuf};
 
-use types::editor_core::WorkspaceId;
 use types::settings::{SettingsDocument, SettingsError, SettingsRepository, SettingsScope};
 use types::workspace::{
     FileEntry, SearchError, SearchHit, WorkspaceError, WorkspaceIdentity, WorkspaceRepository,

@@ -3173,6 +3173,7 @@ dependencies = [
  "serde",
  "serde_json",
  "types",
+ "web-time",
  "wire",
 ]
 
@@ -8186,6 +8187,7 @@ dependencies = [
  "extension-runtime",
  "futures-channel",
  "getrandom 0.3.4",
+ "git-contract",
  "git-state",
  "gpui",
  "host",
@@ -10365,6 +10367,7 @@ dependencies = [
  "console_error_panic_hook",
  "futures-channel",
  "futures-util",
+ "git-contract",
  "git-state",
  "gloo-timers",
  "gpui-pre",

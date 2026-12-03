@@ -56,7 +56,11 @@ pub(crate) async fn event_pump(
     session_view_changes: Rc<RefCell<Vec<mpsc::UnboundedSender<()>>>>,
     workbench_changes: Rc<RefCell<Vec<mpsc::UnboundedSender<()>>>>,
 ) {
+    let generation = super::super::session::connection_generation();
     while let Some(event) = events.next().await {
+        // 拡張の client 実装は Desktop と同じ Host 連番を見る。本体の処理より先に
+        // 分配し、どの event を取りこぼした場合も同じ位置で検出できるようにする。
+        super::super::extension_events::forward(&event, generation);
         match event.body {
             EventBody::DocumentOwner { document_id, owner } => {
                 if let Some(state) = replica
@@ -193,6 +197,7 @@ pub(crate) async fn event_pump(
         }
     }
     // 接続が切れて event が来なくなった。共有中のタブ構成は最新ではない可能性がある。
+    super::super::extension_events::disconnect(generation);
     disconnect_extensions(&connection);
     SESSION_VIEW.with(|session| session.borrow().watch().mark_stale());
     notify_session_view(&session_view_changes);

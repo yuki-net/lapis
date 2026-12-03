@@ -4,8 +4,8 @@
 //! その package が宣言した `workspace.git.read` / `workspace.git.write` の承認に
 //! 対応付ける。承認されていない操作は dispatch しない（承認済みコマンド実行）。
 
-pub(crate) const READ_CAPABILITY: &str = "workspace.git.read";
-pub(crate) const WRITE_CAPABILITY: &str = "workspace.git.write";
+pub(crate) const READ_CAPABILITY: &str = wire::capability::WORKSPACE_GIT_READ;
+pub(crate) const WRITE_CAPABILITY: &str = wire::capability::WORKSPACE_GIT_WRITE;
 
 /// Git 拡張の package identity。Host と Client が同じ拡張を指すために固定する。
 pub(crate) const GIT_EXTENSION_ID: &str = "lapis.git";
