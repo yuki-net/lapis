@@ -5,8 +5,13 @@
 
 mod common;
 
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering},
+};
 use std::time::Duration;
 
+use client_core::AsyncHostConnection;
 use common::{connect_workspace, hello, live_setup, pair, recv, request};
 use remote::*;
 use wire::*;
@@ -227,4 +232,118 @@ fn quic_connection_recovers_dirty_documents_on_reconnect() {
         assert!(document.dirty);
         server.shutdown().await;
     });
+}
+
+/// 再接続の restore を遅らせ、取消し済み要求が送信されないことを確かめる handler。
+struct DelayedRestoreHandler {
+    workspace: WorkspaceId,
+    close_requests: Arc<AtomicUsize>,
+}
+
+impl RemoteRequestHandler for DelayedRestoreHandler {
+    fn handle(&self, _: SessionGrant, request: RequestEnvelope) -> RemoteResponseFuture<'_> {
+        let workspace = self.workspace.clone();
+        let close_requests = self.close_requests.clone();
+        Box::pin(async move {
+            let request_id = request.request_id;
+            let summary = WorkspaceSummary {
+                workspace_id: workspace.clone(),
+                name: "delayed".to_owned(),
+            };
+            let body = match request.body {
+                RequestBody::WorkspaceConnect(_) => {
+                    tokio::time::sleep(Duration::from_millis(300)).await;
+                    ResponseBody::WorkspaceConnect(WorkspaceConnectResponse {
+                        workspace: summary.clone(),
+                        identity: WorkspaceIdentitySnapshot {
+                            workspace_id: workspace.clone(),
+                            name: summary.name.clone(),
+                            root_name: summary.name.clone(),
+                        },
+                    })
+                }
+                RequestBody::SnapshotResync(_) => {
+                    tokio::time::sleep(Duration::from_millis(300)).await;
+                    ResponseBody::SnapshotResync(SnapshotResponse {
+                        snapshot: WorkspaceSnapshot {
+                            event_watermark: EventSequence::new(0),
+                            workspace: summary,
+                            documents: Vec::new(),
+                        },
+                    })
+                }
+                RequestBody::WorkspaceClose(_) => {
+                    close_requests.fetch_add(1, Ordering::AcqRel);
+                    ResponseBody::WorkspaceClose(WorkspaceCloseResponse {
+                        workspace_id: workspace,
+                    })
+                }
+                _ => ResponseBody::WorkspaceList(WorkspaceListResponse {
+                    workspaces: vec![summary],
+                }),
+            };
+            ResponseEnvelope { request_id, body }
+        })
+    }
+}
+
+/// restore 中に取消された要求は送信せず、接続は維持される。
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn cancelled_request_is_not_sent_after_restore() {
+    let live = live_setup();
+    let close_requests = Arc::new(AtomicUsize::new(0));
+    let server = QuicServer::bind(
+        "127.0.0.1:0".parse().unwrap(),
+        live.tls.clone(),
+        live.auth.clone(),
+        Arc::new(DelayedRestoreHandler {
+            workspace: live.workspace.clone(),
+            close_requests: close_requests.clone(),
+        }),
+        RemoteLimits::default(),
+    )
+    .await
+    .unwrap();
+    let address = server.listening_address().unwrap();
+    let token = live
+        .auth
+        .lock()
+        .unwrap()
+        .begin_pairing(live.workspace.clone())
+        .unwrap();
+    let config = QuicConnectionConfig::pair(
+        address,
+        "localhost".to_owned(),
+        live.cert.clone(),
+        hello("cancelled-restore"),
+        Some(live.workspace.clone()),
+        token.secret_bytes(),
+    )
+    .await
+    .unwrap();
+    let connection = QuicConnection::connect(config).unwrap();
+    connection.disconnect().unwrap();
+
+    // restore の WorkspaceConnect / SnapshotResync が終わる前に要求を破棄する。
+    let request = AsyncHostConnection::request(
+        &connection,
+        RequestBody::WorkspaceClose(WorkspaceCloseRequest {
+            workspace_id: live.workspace.clone(),
+        }),
+    );
+    assert!(
+        tokio::time::timeout(Duration::from_millis(100), request)
+            .await
+            .is_err()
+    );
+
+    // 復帰後の別要求が通れば、取消しで接続を閉じていない。
+    assert!(matches!(
+        connection
+            .request(RequestBody::WorkspaceList(WorkspaceListRequest::default()))
+            .unwrap(),
+        ResponseBody::WorkspaceList(_)
+    ));
+    assert_eq!(close_requests.load(Ordering::Acquire), 0);
+    server.shutdown().await;
 }

@@ -44,8 +44,9 @@ struct ClientIdleConfig {
 /// keep-alive は idle の 1/3 を 100ms〜20 秒に収め、最後に idle/2 で頭打ちにする。
 /// idle が短い場合でも正の keep-alive が idle を追い越さない。
 fn client_idle_config(limits: ClientLimits) -> Result<ClientIdleConfig, Error> {
-    if limits.idle_timeout.is_zero() {
-        return Err("idle timeout must be greater than zero".into());
+    // quinn の IdleTimeout はミリ秒未満を切り捨てるため、1ms 未満は明示的に拒否する。
+    if limits.idle_timeout < Duration::from_millis(1) {
+        return Err("idle timeout must be at least 1ms".into());
     }
     let keepalive = (limits.idle_timeout / 3)
         .clamp(Duration::from_millis(100), Duration::from_secs(20))
@@ -246,6 +247,20 @@ mod tests {
             })
             .is_err()
         );
+        assert!(
+            client_idle_config(ClientLimits {
+                idle_timeout: Duration::from_micros(999),
+                ..ClientLimits::default()
+            })
+            .is_err()
+        );
+        let one_ms = client_idle_config(ClientLimits {
+            idle_timeout: Duration::from_millis(1),
+            ..ClientLimits::default()
+        })
+        .expect("1ms is the minimum accepted idle timeout");
+        assert!(!one_ms.keepalive.is_zero());
+        assert!(one_ms.keepalive < Duration::from_millis(1));
     }
 
     #[test]
