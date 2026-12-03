@@ -115,7 +115,7 @@ enum Command {
     },
     PrepareWorkspaceSearch {
         session: BackendSession,
-        request: wire::WorkspaceSearchRequest,
+        request: protocol_wire::WorkspaceSearchRequest,
         respond: mpsc::SyncSender<Result<crate::state::PreparedWorkspaceSearch, BackendStateError>>,
     },
     Dispatch {

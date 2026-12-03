@@ -102,7 +102,10 @@ impl WorkspaceRegistration {
         self
     }
 
-    pub fn with_processes(mut self, processes: Arc<dyn protocol_types::process::ProcessRegistry>) -> Self {
+    pub fn with_processes(
+        mut self,
+        processes: Arc<dyn protocol_types::process::ProcessRegistry>,
+    ) -> Self {
         self.processes = Some(processes);
         self
     }
@@ -149,7 +152,9 @@ pub(crate) struct PreparedWorkspaceOperation {
 }
 
 impl PreparedWorkspaceOperation {
-    pub(crate) fn execute(self) -> Result<protocol_wire::WorkspaceOperationResponse, BackendStateError> {
+    pub(crate) fn execute(
+        self,
+    ) -> Result<protocol_wire::WorkspaceOperationResponse, BackendStateError> {
         self.operations
             .lock()
             .map_err(|_| BackendStateError::Operation("Workspace operation unavailable".into()))?

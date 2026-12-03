@@ -127,7 +127,7 @@ impl BackendState {
     pub(crate) fn prepare_workspace_search(
         &self,
         session: &BackendSession,
-        request: wire::WorkspaceSearchRequest,
+        request: protocol_wire::WorkspaceSearchRequest,
     ) -> Result<PreparedWorkspaceSearch, BackendStateError> {
         self.require_workspace(session, &request.workspace_id)?;
         self.require_connected(session)?;
@@ -150,7 +150,7 @@ impl BackendState {
 
 /// Worker の外で 1 回の Workspace 検索を実行するための、確定済みの入力。
 pub(crate) struct PreparedWorkspaceSearch {
-    workspace_id: wire::WorkspaceId,
+    workspace_id: protocol_wire::WorkspaceId,
     root: std::path::PathBuf,
     query: String,
     search: Arc<dyn WorkspaceSearchBackend>,
@@ -160,7 +160,7 @@ impl PreparedWorkspaceSearch {
     pub(crate) fn execute(
         &self,
         cancelled: &AtomicBool,
-    ) -> Result<wire::WorkspaceSearchResponse, BackendStateError> {
+    ) -> Result<protocol_wire::WorkspaceSearchResponse, BackendStateError> {
         let hits = self
             .search
             .search(&self.root, &self.query, cancelled)
@@ -170,7 +170,7 @@ impl PreparedWorkspaceSearch {
             .into_iter()
             .filter_map(|hit| {
                 let path = WorkspaceRelativePath::from_path(&hit.path).ok()?;
-                Some(wire::WorkspaceSearchHit {
+                Some(protocol_wire::WorkspaceSearchHit {
                     path,
                     line: hit.line as u64,
                     utf8_column: hit.utf8_column as u64,
@@ -178,7 +178,7 @@ impl PreparedWorkspaceSearch {
                 })
             })
             .collect();
-        Ok(wire::WorkspaceSearchResponse {
+        Ok(protocol_wire::WorkspaceSearchResponse {
             workspace_id: self.workspace_id.clone(),
             hits,
         })

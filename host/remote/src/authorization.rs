@@ -148,7 +148,8 @@ mod tests {
         let register = RequestBody::HostRegister(protocol_wire::HostRegisterRequest {
             root: "absolute".into(),
         });
-        let worktree = RequestBody::HostWorktree(protocol_types::editor_core::TaskId::new("task-1"));
+        let worktree =
+            RequestBody::HostWorktree(protocol_types::editor_core::TaskId::new("task-1"));
         let user = make_grant(&[capability::WORKSPACES_REGISTER]);
         assert!(user.require_request(&register).is_ok());
         assert!(user.require_request(&worktree).is_err());
@@ -214,12 +215,14 @@ mod tests {
                 operation: "test.v1.run".into(),
                 payload: "{}".into(),
             });
-        let extension_event = RequestBody::HostExtensionEvent(protocol_wire::HostExtensionEventRequest {
-            workspace_id: WorkspaceId::try_new("workspace-1").unwrap(),
-            extension_id: "test.extension".into(),
-            topic: "status.changed".into(),
-            payload: protocol_wire::ExtensionEventPayload::try_new(serde_json::json!({})).unwrap(),
-        });
+        let extension_event =
+            RequestBody::HostExtensionEvent(protocol_wire::HostExtensionEventRequest {
+                workspace_id: WorkspaceId::try_new("workspace-1").unwrap(),
+                extension_id: "test.extension".into(),
+                topic: "status.changed".into(),
+                payload: protocol_wire::ExtensionEventPayload::try_new(serde_json::json!({}))
+                    .unwrap(),
+            });
         assert_eq!(grant.require_request(&file_tree), Ok(()));
         let search = RequestBody::WorkspaceSearch(protocol_wire::WorkspaceSearchRequest {
             workspace_id: WorkspaceId::try_new("workspace-1").unwrap(),
@@ -237,10 +240,11 @@ mod tests {
                 capability::FILES_READ.into()
             ))
         );
-        let create_directory = RequestBody::CreateDirectory(protocol_wire::CreateDirectoryRequest {
-            workspace_id: WorkspaceId::try_new("workspace-1").unwrap(),
-            path: protocol_wire::WorkspaceRelativePath::parse("new-folder").unwrap(),
-        });
+        let create_directory =
+            RequestBody::CreateDirectory(protocol_wire::CreateDirectoryRequest {
+                workspace_id: WorkspaceId::try_new("workspace-1").unwrap(),
+                path: protocol_wire::WorkspaceRelativePath::parse("new-folder").unwrap(),
+            });
         assert!(matches!(
             grant.require_request(&create_directory),
             Err(AuthorizationError::CapabilityDenied(_))
@@ -248,8 +252,10 @@ mod tests {
         let write_grant = SessionGrant::from_authenticated(
             SessionId::try_new("writer").unwrap(),
             WorkspaceId::try_new("workspace-1").unwrap(),
-            CapabilitySet::try_new([CapabilityId::try_new(protocol_wire::capability::FILES_WRITE).unwrap()])
-                .unwrap(),
+            CapabilitySet::try_new([
+                CapabilityId::try_new(protocol_wire::capability::FILES_WRITE).unwrap(),
+            ])
+            .unwrap(),
         );
         assert_eq!(write_grant.require_request(&create_directory), Ok(()));
         assert!(matches!(
