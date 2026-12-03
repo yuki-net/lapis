@@ -92,6 +92,27 @@ fn revoking_a_token_device_invalidates_active_sessions_and_reconnect() {
 }
 
 #[test]
+fn pairing_for_another_workspace_is_rejected_without_keeping_a_credential() {
+    let mut auth = setup();
+    let (_, workspace) = ids();
+    let other = WorkspaceId::try_new("workspace-2").unwrap();
+    auth.enable();
+    let request = hello("mismatched-web");
+    let token = auth.begin_pairing(workspace).unwrap();
+    let before = auth.export_credentials().len();
+    assert!(matches!(
+        auth.complete_pairing_and_authenticate(
+            &token,
+            &request,
+            Some(&other),
+            &CapabilitySet::default()
+        ),
+        Err(AuthError::WorkspaceMismatch)
+    ));
+    assert_eq!(auth.export_credentials().len(), before);
+}
+
+#[test]
 fn rejected_pairing_does_not_leave_a_credential_for_a_revoked_device() {
     let mut auth = setup();
     let (_, workspace) = ids();
@@ -102,7 +123,7 @@ fn rejected_pairing_does_not_leave_a_credential_for_a_revoked_device() {
     auth.enable();
     let request = hello("revoked-web");
     let token = auth.begin_user_session_pairing(workspace.clone()).unwrap();
-    auth.complete_pairing_and_authenticate(&token, &request, &CapabilitySet::default())
+    auth.complete_pairing_and_authenticate(&token, &request, None, &CapabilitySet::default())
         .unwrap();
     let device = auth
         .devices()
@@ -113,7 +134,7 @@ fn rejected_pairing_does_not_leave_a_credential_for_a_revoked_device() {
     let before = auth.export_credentials().len();
     let token = auth.begin_user_session_pairing(workspace).unwrap();
     assert!(matches!(
-        auth.complete_pairing_and_authenticate(&token, &request, &CapabilitySet::default()),
+        auth.complete_pairing_and_authenticate(&token, &request, None, &CapabilitySet::default()),
         Err(AuthError::DeviceRevoked)
     ));
     assert_eq!(auth.export_credentials().len(), before);
@@ -153,7 +174,7 @@ fn pairing_persists_before_returning_credential_and_failure_disables_auth() {
     let token = auth.begin_user_session_pairing(workspace.clone()).unwrap();
     let request = hello("persisted-web");
     let (credential, _) = auth
-        .complete_pairing_and_authenticate(&token, &request, &CapabilitySet::default())
+        .complete_pairing_and_authenticate(&token, &request, None, &CapabilitySet::default())
         .unwrap();
     let (credentials, devices) = store.saved.lock().unwrap().clone().unwrap();
     assert!(
@@ -209,6 +230,7 @@ fn pairing_persists_before_returning_credential_and_failure_disables_auth() {
         restored.complete_pairing_and_authenticate(
             &second,
             &hello("other-web"),
+            None,
             &CapabilitySet::default()
         ),
         Err(AuthError::PersistenceUnavailable)

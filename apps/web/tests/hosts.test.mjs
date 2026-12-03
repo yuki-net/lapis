@@ -1,6 +1,8 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import {
+  addAlias,
+  adoptHostId,
   emptyRegistry,
   findHostById,
   migrateRegistry,
@@ -134,7 +136,10 @@ test("壊れた保存値は項目単位で捨てる", () => {
         { host_id: "", host_name: "empty id" },
         { host_id: "host-2" },
       ],
-      aliases: [{ kind: "host", host_id: "host-1", label: "old" }, { kind: "other" }],
+      aliases: [
+        { kind: "host", host_id: "host-1", label: "old", created_at: Date.now() },
+        { kind: "other" },
+      ],
       selections: [{ path: "/a", host_id: "host-1", workspace_id: "w" }],
     }),
   );
@@ -146,6 +151,59 @@ test("壊れた保存値は項目単位で捨てる", () => {
   assert.equal(parsed.aliases.length, 1);
   assert.equal(parsed.selections.length, 1);
   assert.deepEqual(parseRegistry("not json"), emptyRegistry());
+});
+
+test("期限を過ぎた alias は読み込み時に捨てる", () => {
+  const now = Date.now();
+  const parsed = parseRegistry(
+    JSON.stringify({
+      hosts: [],
+      aliases: [
+        { kind: "host", host_id: "host-1", label: "fresh", created_at: now - 60_000 },
+        {
+          kind: "host",
+          host_id: "host-1",
+          label: "stale",
+          created_at: now - 8 * 24 * 60 * 60 * 1000,
+        },
+      ],
+      selections: [],
+    }),
+  );
+
+  assert.deepEqual(
+    parsed.aliases.map((alias) => alias.label),
+    ["fresh"],
+  );
+});
+
+test("仮の識別子で保存した Host を実際の host_id へ統合する", () => {
+  const registry = emptyRegistry();
+  upsertHost(
+    registry,
+    {
+      host_id: "http://127.0.0.1:4747/",
+      host_name: "workstation",
+      address: "http://127.0.0.1:4747/",
+      endpoint: endpoint("127.0.0.1:4787"),
+      credential: "legacy-token",
+      client_id: "client-1",
+      workspaces: [{ id: "workspace-1", name: "project" }],
+    },
+    1_000,
+  );
+  rememberSelection(registry, "/workstation/project", "http://127.0.0.1:4747/", "workspace-1");
+  addAlias(registry, "host", "http://127.0.0.1:4747/", undefined, "old-name", 1_000);
+
+  adoptHostId(registry, "http://127.0.0.1:4747/", "host-1");
+
+  assert.deepEqual(
+    registry.hosts.map((host) => host.host_id),
+    ["host-1"],
+  );
+  assert.equal(registry.selections[0].host_id, "host-1");
+  assert.equal(registry.aliases[0].host_id, "host-1");
+  assert.equal(registry.hosts[0].credential, "legacy-token");
 });
 
 test("旧 registry を host_id 単位へ移し、選択と alias を引き継ぐ", () => {

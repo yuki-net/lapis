@@ -1,5 +1,6 @@
 import init, { connectionInfo, is_ready, start } from "./generated/wasm/snowfairy_ui.js";
 import {
+  adoptHostId,
   allCandidates,
   displayHostName,
   findHostById,
@@ -106,11 +107,13 @@ function readLocal(key: string): string | null {
   }
 }
 
-function writeLocal(key: string, value: string) {
+function writeLocal(key: string, value: string): boolean {
   try {
     localStorage.setItem(key, value);
+    return true;
   } catch {
     // 保存領域へアクセスできない場合は、その場の接続だけを続ける。
+    return false;
   }
 }
 
@@ -206,16 +209,23 @@ function loadRegistry(): Registry {
     }
     return { endpoint, credential: readLocal(url), client_id: legacyClientId };
   });
-  saveRegistry(registry);
+  // 保存に失敗した場合、旧形式は残して次回もう一度移行する。
+  if (!saveRegistry(registry)) {
+    return registry;
+  }
   removeLocalItem(STORAGE.legacyClientId);
   removeLocalItem(STORAGE.legacyRegistry);
   removeLocalItem(STORAGE.legacyUrl);
   removeLocalItem(STORAGE.legacyWorkspace);
+  for (const host of legacy.hosts) {
+    removeLocalItem(host.url);
+    removeLocalItem(`${STORAGE.legacyEndpoint}${host.url}`);
+  }
   return registry;
 }
 
-function saveRegistry(registry: Registry) {
-  writeLocal(STORAGE.registry, serializeRegistry(registry));
+function saveRegistry(registry: Registry): boolean {
+  return writeLocal(STORAGE.registry, serializeRegistry(registry));
 }
 
 function decodePathSegment(part: string): string {
@@ -406,6 +416,13 @@ async function launch(
   }
   if (token !== null) clearOidcToken(target.address);
 
+  // 端末トークンは pairing の応答でしか得られないため、描画の完了を待たずに保存する。
+  connectedUrl = target.address;
+  const info = readConnectionInfo();
+  if (info !== null) {
+    applyConnectedInfo(target, info, fresh ?? null, clientId);
+  }
+
   const deadline = performance.now() + 20_000;
   while (!is_ready()) {
     if (document.body.dataset.snowfairy === "error") {
@@ -418,13 +435,6 @@ async function launch(
   }
   root!.hidden = true;
   document.body.dataset.snowfairy = "ready";
-  connectedUrl = target.address;
-  const info = readConnectionInfo();
-  if (info === null) {
-    return;
-  }
-  // 新しく発行された端末トークンだけを保存し、無ければ保存済みを使い続ける。
-  applyConnectedInfo(target, info, fresh ?? null, clientId);
 }
 
 /**
@@ -440,6 +450,7 @@ function applyConnectedInfo(
 ) {
   const registry = loadRegistry();
   const hostId = info.host_id ?? target.hostId ?? target.address;
+  adoptHostId(registry, target.hostId, hostId);
   upsertHost(
     registry,
     {
@@ -600,7 +611,7 @@ function noticeHtml(notice: string | null): string {
 }
 
 function showLogin(
-  _defaultUrl: string,
+  defaultUrl: string,
   defaultWorkspace: string,
   notice: string | null,
   error?: unknown,
@@ -664,7 +675,8 @@ function showLogin(
 
   form.querySelector<HTMLButtonElement>("#oidc-login")?.addEventListener("click", () => {
     const registry = loadRegistry();
-    const url = defaultLoginUrl(registry);
+    // 再ログインは表示中の接続先に対して行う。未指定の場合だけ最近の Host を使う。
+    const url = defaultUrl === "" ? defaultLoginUrl(registry) : defaultUrl;
     // boot() が保存済みパスから渡した Workspace を再ログインでも維持する。
     const workspace = defaultWorkspace;
     const token = "";
@@ -937,7 +949,10 @@ function handleHostSwitcherAction(action: HostSwitcherAction) {
       if (host.host_id === connectedHostId) {
         return;
       }
+      // 表示名が同じ Host があっても、遷移先の解決が別 Host を選ばないよう先に記録する。
       const path = pathFromSegments([displayHostName(host), workspace.name]);
+      rememberSelection(registry, path, host.host_id, workspace.id);
+      saveRegistry(registry);
       location.assign(`${path}${location.search}`);
       return;
     }
@@ -972,7 +987,15 @@ function handleHostSwitcherAction(action: HostSwitcherAction) {
       return;
     }
     case "forget": {
-      const registry = removeHost(loadRegistry(), action.hostId);
+      const current = loadRegistry();
+      const removed = findHostById(current, action.hostId);
+      if (removed !== undefined) {
+        const oidcKey = oidcStorageKey(removed.address);
+        if (oidcKey !== null) {
+          removeSession(oidcKey);
+        }
+      }
+      const registry = removeHost(current, action.hostId);
       saveRegistry(registry);
       if (action.hostId === connectedHostId) {
         connectedHostId = null;

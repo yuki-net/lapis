@@ -110,6 +110,13 @@ function isSelection(value: unknown): value is PathSelection {
 
 /** 保存値を読む。形が崩れている項目だけを捨て、接続全体は失わない。 */
 export function parseRegistry(raw: string | null): Registry {
+  const registry = parseStoredRegistry(raw);
+  // 期限を過ぎた alias は読み込み時点で捨て、旧名から別の Host へ繋がない。
+  pruneAliases(registry, Date.now());
+  return registry;
+}
+
+function parseStoredRegistry(raw: string | null): Registry {
   if (raw === null) {
     return emptyRegistry();
   }
@@ -236,6 +243,33 @@ export function upsertHost(registry: Registry, update: HostUpdate, now: number):
   registry.hosts = registry.hosts.filter((host) => host.host_id !== update.host_id);
   registry.hosts.push(entry);
   return registry;
+}
+
+/**
+ * 仮の識別子で保存した 1 件を、実際の `host_id` へ付け替える。
+ *
+ * `host_id` を持たない旧形式は URL を仮の識別子にするため、実際の `host_id` が
+ * 分かった時点で alias と選択もまとめて移し、同じ Host を二重に残さない。
+ */
+export function adoptHostId(registry: Registry, provisional: string | null, hostId: string): void {
+  if (provisional === null || provisional === hostId) {
+    return;
+  }
+  const entry = registry.hosts.find((host) => host.host_id === provisional);
+  if (entry === undefined) {
+    return;
+  }
+  entry.host_id = hostId;
+  for (const alias of registry.aliases) {
+    if (alias.host_id === provisional) {
+      alias.host_id = hostId;
+    }
+  }
+  for (const selection of registry.selections) {
+    if (selection.host_id === provisional) {
+      selection.host_id = hostId;
+    }
+  }
 }
 
 /** 1 件を消す。同じ `host_id` を指す選択と alias も一緒に消す。 */

@@ -15,19 +15,20 @@ pub(super) fn print(address: SocketAddr) {
 
 /// 接続に使える候補 URL を、表示用ラベルと一緒に組み立てる。
 ///
-/// loopback で待ち受けているときは、その URL だけを出す。`0.0.0.0` 指定時だけ
-/// OS のホスト名と到達可能な NIC のアドレスを足し、bind アドレスは出さない。
-/// 認証や到達制限は上位レイヤーの責務。
+/// loopback で待ち受けているときは、実際に待ち受けているアドレスの URL だけを出す。
+/// `0.0.0.0` 指定時だけ OS のホスト名と到達可能な NIC のアドレスを足し、bind
+/// アドレス自体は出さない。認証や到達制限は上位レイヤーの責務。
 fn candidates(
     address: SocketAddr,
     host_name: Option<&str>,
     interfaces: &[(&'static str, IpAddr)],
 ) -> Vec<(&'static str, String)> {
+    // IPv6 の loopback は `[::1]` のまま案内し、実際の待受へ繋げる。
+    if address.ip().is_loopback() {
+        return vec![("open", format!("http://{address}/"))];
+    }
     let port = address.port();
     let mut candidates = vec![("open", format!("http://127.0.0.1:{port}/"))];
-    if address.ip().is_loopback() {
-        return candidates;
-    }
     if let Some(name) = host_name.filter(|name| !name.trim().is_empty()) {
         candidates.push(("hostname", format!("http://{name}:{port}/")));
     }
@@ -85,6 +86,12 @@ mod tests {
             candidates,
             vec![("open", "http://127.0.0.1:4747/".to_owned())]
         );
+    }
+
+    #[test]
+    fn ipv6_loopback_listen_announces_the_listen_address() {
+        let candidates = candidates("[::1]:4747".parse().unwrap(), Some("workstation"), &[]);
+        assert_eq!(candidates, vec![("open", "http://[::1]:4747/".to_owned())]);
     }
 
     #[test]

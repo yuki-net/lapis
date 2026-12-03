@@ -139,7 +139,8 @@ impl ConnectionSession {
                     Ok(token) => token,
                     Err(_) => return authentication_rejected(),
                 };
-                self.complete_pairing(protocol, hello, token, auth).await
+                self.complete_pairing(protocol, hello, workspace_id, token, auth)
+                    .await
             }
             AuthProof::DeviceToken(mut proof) => {
                 let credential_id = match proof.credential_id() {
@@ -165,6 +166,7 @@ impl ConnectionSession {
         &mut self,
         protocol: protocol_wire::ProtocolVersion,
         hello: HelloRequest,
+        workspace_id: Option<WorkspaceId>,
         mut token_bytes: [u8; SECRET_BYTES],
         auth: &SharedRemoteAuth,
     ) -> SessionReply {
@@ -176,14 +178,19 @@ impl ConnectionSession {
                 .lock()
                 .map_err(|_| AuthError::CredentialUnavailable)
                 .and_then(|mut auth| {
-                    auth.complete_pairing_and_authenticate(&token, &hello, &requested_capabilities)
+                    auth.complete_pairing_and_authenticate(
+                        &token,
+                        &hello,
+                        workspace_id.as_ref(),
+                        &requested_capabilities,
+                    )
                 })
         })
         .await
         .unwrap_or(Err(AuthError::CredentialUnavailable));
         let (credential, grant) = match result {
             Ok(result) => result,
-            Err(_) => return authentication_rejected(),
+            Err(error) => return authentication_failure(error),
         };
         let response = AcceptedResponse::new(server_hello(protocol, &grant, auth)).with_credential(
             IssuedCredential::new(credential.id(), credential.secret_bytes()),
