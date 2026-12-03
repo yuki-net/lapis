@@ -1,5 +1,6 @@
 mod actions;
 mod appearance;
+mod dialog;
 mod input;
 mod operations;
 mod presentation;
@@ -102,6 +103,11 @@ pub struct TerminalFeature {
     /// 右クリック／セッション一覧ボタンで開くメニューのアンカー。None のときは閉じている。
     pub(super) context_menu: Option<()>,
     pub(super) context_anchor: Option<gpui::Point<gpui::Pixels>>,
+    /// 表示中の共通ダイアログと、その結果の購読。
+    pub(super) dialog: Option<gpui::Entity<ui_kit::components::PanelDialog>>,
+    pub(super) dialog_subscription: Option<gpui::Subscription>,
+    /// ダイアログの対象 Terminal。結果の照合に使う。
+    pub(super) dialog_terminal: Option<types::terminal::TerminalId>,
     /// 描画に使うフォント設定。設定 UI から変更できるようにする。
     pub(super) font_family: gpui::SharedString,
     pub(super) font_size: f32,
@@ -333,6 +339,9 @@ impl TerminalFeature {
             input_error: None,
             context_menu: None,
             context_anchor: None,
+            dialog: None,
+            dialog_subscription: None,
+            dialog_terminal: None,
             font_family,
             font_size,
             line_height_percent,

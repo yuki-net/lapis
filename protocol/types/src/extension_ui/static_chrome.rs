@@ -162,6 +162,11 @@ mod tests {
                 order: 0,
                 separator_before: false,
                 shortcut_hint: None,
+                icon: None,
+                indent: 0,
+                selected: false,
+                visibility: Default::default(),
+                enabled: Default::default(),
             }],
         }
     }

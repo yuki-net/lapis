@@ -4,9 +4,10 @@
 //! リストの繰り返し、イベントの組み立てはここで行う。
 
 use std::cell::Cell;
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, FontWeight, SharedString, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Entity, FontWeight, SharedString, Window, div, prelude::*, px};
 use types::extension_ui::{
     MAX_PANEL_UI_NODES, MAX_PANEL_UI_ROWS, PanelUi, ScrollAxis, UiAction, UiActionEvent, UiAxis,
     UiBinding, UiBox, UiButton, UiFill, UiForm, UiInput, UiItem, UiJustify, UiList, UiNode,
@@ -14,10 +15,12 @@ use types::extension_ui::{
     UiWeight,
 };
 
-use crate::components::{action_button_with_id, separator};
+use crate::components::{SearchInput, action_button_with_id, separator};
 use crate::theme;
 
 type Handler = Rc<dyn Fn(UiActionEvent, &mut Window, &mut App)>;
+/// 宣言ツリーの入力ノードを実際に編集する Entity。
+pub type PanelUiInputs = BTreeMap<UiNodeId, Entity<SearchInput>>;
 
 /// 宣言ツリーを描画する。`on_action` はクリック・入力などの操作を受ける。
 pub fn panel_ui(
@@ -26,8 +29,21 @@ pub fn panel_ui(
     on_action: impl Fn(UiActionEvent, &mut Window, &mut App) + 'static,
     cx: &App,
 ) -> AnyElement {
+    panel_ui_with_inputs(ui, state, &PanelUiInputs::new(), on_action, cx)
+}
+
+/// 入力ノードだけを `SearchInput` の Entity で描画する。ダイアログのように
+/// 入力値の所有者が機能側にある画面で使う。
+pub fn panel_ui_with_inputs(
+    ui: &PanelUi,
+    state: &UiState,
+    inputs: &PanelUiInputs,
+    on_action: impl Fn(UiActionEvent, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> AnyElement {
     let renderer = Renderer {
         state,
+        inputs,
         handler: Rc::new(on_action),
         cx,
         rendered: Cell::new(0),
@@ -39,6 +55,7 @@ pub fn panel_ui(
 
 struct Renderer<'a> {
     state: &'a UiState,
+    inputs: &'a PanelUiInputs,
     handler: Handler,
     cx: &'a App,
     rendered: Cell<usize>,
@@ -165,17 +182,30 @@ impl Renderer<'_> {
         let label = self.text_value(&button.label, item);
         let event = self.event(node, &button.action, item, None);
         let handler = self.handler.clone();
+        let element_id = self.element_id(node, item);
+        let debug_id = element_id.to_string();
         action_button_with_id(
-            self.element_id(node, item),
+            element_id,
             SharedString::new(label),
             button.primary,
             self.cx,
         )
+        .debug_selector(move || debug_id)
         .on_click(move |_, window, cx| handler(event.clone(), window, cx))
         .into_any_element()
     }
 
     fn input(&self, node: &UiNode, input: &UiInput, item: Option<&UiItem>) -> AnyElement {
+        if let Some(entity) = self.inputs.get(&node.id) {
+            let element_id = self.element_id(node, item);
+            let debug_id = element_id.to_string();
+            return div()
+                .debug_selector(move || debug_id)
+                .flex_1()
+                .min_w(px(0.0))
+                .child(entity.clone())
+                .into_any_element();
+        }
         let value = self.text_value(&input.value, item);
         let placeholder = input
             .placeholder
@@ -392,6 +422,7 @@ mod tests {
             let state = UiState::new();
             let renderer = Renderer {
                 state: &state,
+                inputs: &PanelUiInputs::new(),
                 handler: Rc::new(|_, _, _| {}),
                 cx,
                 rendered: Cell::new(0),
@@ -406,6 +437,7 @@ mod tests {
             mistyped.boolean("label", true);
             let renderer = Renderer {
                 state: &mistyped,
+                inputs: &PanelUiInputs::new(),
                 handler: Rc::new(|_, _, _| {}),
                 cx,
                 rendered: Cell::new(0),

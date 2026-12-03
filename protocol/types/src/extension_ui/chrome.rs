@@ -356,6 +356,10 @@ pub struct MenuDeclaration {
 }
 
 /// メニュー項目。コマンド参照が無い項目は無効項目として表示する。
+///
+/// パネル外のドロップダウンと、パネル内の右クリックメニュー
+/// （[`super::PanelMenu`]）が同じ型を使う。`visibility` / `enabled` は
+/// [`super::MenuContext`] の現在値で評価する。
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MenuItemDeclaration {
     pub id: String,
@@ -369,6 +373,19 @@ pub struct MenuItemDeclaration {
     /// Keymap に Binding が無い場合の表示専用ショートカット。
     #[serde(default)]
     pub shortcut_hint: Option<String>,
+    /// 項目のアイコン。パネル内メニューの動的項目などで使う。
+    #[serde(default)]
+    pub icon: Option<IconId>,
+    /// 行の字下げ段数。動的な階層項目の表示に使う。
+    #[serde(default)]
+    pub indent: u32,
+    /// 選択中として強調するか。
+    #[serde(default)]
+    pub selected: bool,
+    #[serde(default)]
+    pub visibility: super::MenuCondition,
+    #[serde(default)]
+    pub enabled: super::MenuCondition,
 }
 
 /// 利用者が所有する配置データ。宣言とは別に保存する。

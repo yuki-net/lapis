@@ -61,6 +61,30 @@
 
 外部拡張は `PanelUi` を JSON で宣言できる。組み込みと同じ `validate(owner)` を通し、外部拡張のノード ID とアクション名は `owner.` 配下に限定する。`UiContribution` には将来の参照用に `panel_ui: Option<PanelUiId>` があり、`with_panel_ui(...)` で設定できる。Stage 3 では Host からのパネルツリー配信・解決はまだ行わず、スキーマ・検証・描画器が拡張の宣言でも動くことをテストで固定する。
 
+## パネル内の右クリックメニュー
+
+パネル内メニューもパネル外と同じ `MenuItemDeclaration` を使い、`PanelMenu` が 1 面分の項目をまとめる。正本は `protocol/types/src/extension_ui/panel/menu.rs`。
+
+- 項目は `command: CommandId`・`label: MessageId`・`separator_before` だけでなく、`visibility` / `enabled` の `MenuCondition`、`icon` / `indent` / `selected` を持つ。動的な接続先や profile は機能側が同じ型を組み立てて `PanelMenu.items` へ足す。
+- `MenuCondition` はキー名の集合で表す。`all` は全キーが真、`any` は 1 つ以上が真、`none` は全キーが偽で成立する。空の条件は常に成立する。`MenuContext` の未設定キーは偽とし、機能側が描画前に値を揃える。
+- 組み込み機能のキーは `terminal.session` のように機能名で始める。外部拡張が使う場合は提供元 ID を前置し、他機能のキーを読まない。
+- 描画は `client/ui-kit/src/components/panel_ui/menu.rs` の `panel_menu_entries` に一本化する。項目の `Menu` 行への変換、アイコン解決、クリック時のコマンド通知を行い、機能側はコマンド ID の実行だけを持つ。
+- コマンド ID はパネル内で完結する。組み込みは `lapis.core.*`、外部拡張は提供元の名前空間に限定し、`PanelMenu::validate(owner)` で ID・menu・コマンドの形と重複を検査する。パネル外の Keymap・Command Palette へは登録しない。
+
+現在は Terminal の右クリックメニューを移行済み。新しいタブ、profile 指定、貼り付け、操作権、画面コピー、接続先、終了確認を宣言から出す。Terminal の profile と接続先は描画時に宣言へ追加する。
+
+## ダイアログ
+
+確認・入力は `DialogRequest` を渡して共通の `PanelDialog`（`client/ui-kit/src/components/panel_ui/dialog.rs`）を開く。正本は `protocol/types/src/extension_ui/panel/dialog.rs`。
+
+- ツリーは `PanelUi` の text / input / button / row / column だけで組み立てる。`DialogRequest::panel_ui()` がタイトル・本文・入力欄・確認/キャンセルボタンを宣言し、`validate_ui()` が `lapis.core` 名前空間で構造を検査する。
+- ボタンのアクションは `lapis.core.dialog.confirm` と `lapis.core.dialog.cancel` に固定する。入力欄のノード ID は `field_node_id(key)` で取得でき、入力値は `SearchInput` が所有する。
+- 呼び出し元は要求 ID を付け、結果を後から受ける。`DialogResult { request_id, outcome }` の `outcome` は `Confirmed(DialogValues)` または `Cancelled`。呼び出し元は `request_id` を照合し、古い結果や別ダイアログの結果を捨てる。
+- 確認は確定ボタン・Enter、キャンセルはキャンセルボタン・Escape・背景クリックで行う。結果は 1 回だけ返し、閉じた後は再送しない。
+- 組み込みは同じ API を直接使う。外部拡張は同じ `DialogRequest` / `DialogResult` を宣言できるが、Stage 3b では Host からのダイアログ配信・結果返却をまだ接続していない。拡張側の表示は未対応で、契約だけを先行して固定する。
+
+現在は Terminal の終了確認を移行済み。Resource Manager の行内確認は、対象行の文脈を保ったまま同じパネル内で完結する操作として専用の PanelUi 表示を残す（モーダルではないため共通ダイアログの対象外）。
+
 ## 状態の所有
 
 ツリーは機能が所有し、状態は描画のたびに機能が組み立てる。描画器は状態を保持しない。リスト項目の選択や入力途中の値など、操作の途中状態は機能側が所有し、次の描画で `UiState` に反映する。これにより、古い非同期結果による状態の上書きを描画器側で起きにくくする。

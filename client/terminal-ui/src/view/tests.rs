@@ -181,3 +181,210 @@ fn scroll_follow_retries_after_terminal_switch_and_new_snapshot_revision() {
         assert_eq!(state, Some(next));
     }
 }
+
+#[cfg(test)]
+mod declaration_tests {
+    use std::path::Path;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use gpui::{Modifiers, TestAppContext};
+    use terminal_state::TerminalSession;
+    use types::editor_core::ConversationId;
+    use types::extension_ui::CORE_OWNER;
+    use types::terminal::{
+        TerminalBackend, TerminalError, TerminalEvent, TerminalId, TerminalInput, TerminalSize,
+        TerminalSnapshot, TerminalStatus,
+    };
+
+    use super::*;
+    use crate::TerminalFeature;
+    use crate::TerminalFeatureEvent;
+
+    #[derive(Default)]
+    struct StubBackend {
+        terminated: AtomicUsize,
+    }
+
+    impl TerminalBackend for StubBackend {
+        fn start(&self, _: &Path, _: u16, _: u16) -> Result<TerminalId, TerminalError> {
+            Ok(TerminalId::new("terminal-0"))
+        }
+        fn input(&self, _: &TerminalId, _: &TerminalInput) -> Result<(), TerminalError> {
+            Ok(())
+        }
+        fn resize(&self, _: &TerminalId, _: u16, _: u16) -> Result<(), TerminalError> {
+            Ok(())
+        }
+        fn poll(&self, _: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
+            Ok(Vec::new())
+        }
+        fn terminate(&self, _: &TerminalId) -> Result<(), TerminalError> {
+            self.terminated.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        }
+    }
+
+    fn snapshot(id: &str) -> TerminalSnapshot {
+        TerminalSnapshot::empty(
+            TerminalId::new(id),
+            "workspace".into(),
+            TerminalStatus::Running,
+            TerminalSize::new(80, 24),
+        )
+    }
+
+    fn open_feature<'a>(
+        cx: &'a mut TestAppContext,
+        backend: &Arc<StubBackend>,
+    ) -> (
+        gpui::Entity<TerminalFeature>,
+        &'a mut gpui::VisualTestContext,
+    ) {
+        cx.update(|cx| {
+            ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx)
+        });
+        cx.add_window_view(|_, cx| {
+            TerminalFeature::test_new(
+                TerminalSession::new(backend.clone()),
+                Some("workspace".into()),
+                ConversationId::new("task-a"),
+                cx,
+            )
+        })
+    }
+
+    fn draw(visual: &mut gpui::VisualTestContext) {
+        visual.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear();
+        });
+    }
+
+    #[gpui::test]
+    fn declared_context_menu_applies_session_conditions(cx: &mut TestAppContext) {
+        let (feature, _visual) = open_feature(cx, &Arc::new(StubBackend::default()));
+        let _ = _visual;
+        feature.update(cx, |feature, _| {
+            let menu = super::super::menu::resolved(feature);
+            assert!(menu.validate(CORE_OWNER).is_ok());
+            assert_eq!(menu.visible_items(&feature.menu_context()).len(), 7);
+            let new = menu
+                .items
+                .iter()
+                .find(|item| item.id == "lapis.core.terminal.menu.new")
+                .expect("new tab item must be declared");
+            assert!(!new.enabled.matches(&feature.menu_context()));
+            feature.terminals.push(snapshot("terminal-0"));
+            feature.selected = Some(TerminalId::new("terminal-0"));
+            let context = feature.menu_context();
+            assert!(new.enabled.matches(&context) && new.visibility.matches(&context));
+        });
+    }
+
+    #[gpui::test]
+    fn context_menu_command_emits_the_declared_action(cx: &mut TestAppContext) {
+        let backend = Arc::new(StubBackend::default());
+        let (feature, visual) = open_feature(cx, &backend);
+        let requested = std::rc::Rc::new(std::cell::Cell::new(0));
+        let counted = requested.clone();
+        let observed = feature.clone();
+        let observer = visual.update(|_, cx| {
+            cx.new(|cx| {
+                let subscription = cx.subscribe(&observed, move |_: &mut Observer, _, event, _| {
+                    if matches!(event, TerminalFeatureEvent::NewTabRequested) {
+                        counted.set(counted.get() + 1);
+                    }
+                });
+                Observer {
+                    _subscription: subscription,
+                }
+            })
+        });
+        feature.update(visual, |feature, cx| {
+            feature.terminals.push(snapshot("terminal-0"));
+            feature.selected = Some(TerminalId::new("terminal-0"));
+            feature.context_menu = Some(());
+            feature.context_anchor = Some(gpui::point(gpui::px(8.0), gpui::px(8.0)));
+            cx.notify();
+        });
+        draw(visual);
+        let item = visual
+            .debug_bounds("lapis.core.terminal.menu.new")
+            .expect("declared menu item must be drawn");
+        visual.simulate_click(item.center(), Modifiers::none());
+        visual.run_until_parked();
+        assert_eq!(requested.get(), 1);
+        feature.read_with(visual, |feature, _| assert!(feature.context_menu.is_none()));
+        drop(observer);
+    }
+
+    struct Observer {
+        _subscription: gpui::Subscription,
+    }
+
+    impl gpui::Render for Observer {
+        fn render(
+            &mut self,
+            _: &mut gpui::Window,
+            _: &mut gpui::Context<Self>,
+        ) -> impl gpui::IntoElement {
+            div()
+        }
+    }
+
+    #[gpui::test]
+    fn terminate_dialog_confirms_with_enter(cx: &mut TestAppContext) {
+        let backend = Arc::new(StubBackend::default());
+        let (feature, visual) = open_feature(cx, &backend);
+        feature.update(visual, |feature, cx| {
+            feature.terminals.push(snapshot("terminal-0"));
+            feature.selected = Some(TerminalId::new("terminal-0"));
+            feature.confirm_terminate(cx);
+            cx.notify();
+        });
+        draw(visual);
+        visual.simulate_keystrokes("enter");
+        visual.run_until_parked();
+        assert_eq!(backend.terminated.load(Ordering::Relaxed), 1);
+        feature.read_with(visual, |feature, _| assert!(feature.dialog.is_none()));
+    }
+
+    #[gpui::test]
+    fn terminate_dialog_cancels_with_escape(cx: &mut TestAppContext) {
+        let backend = Arc::new(StubBackend::default());
+        let (feature, visual) = open_feature(cx, &backend);
+        feature.update(visual, |feature, cx| {
+            feature.terminals.push(snapshot("terminal-0"));
+            feature.selected = Some(TerminalId::new("terminal-0"));
+            feature.confirm_terminate(cx);
+            cx.notify();
+        });
+        draw(visual);
+        visual.simulate_keystrokes("escape");
+        visual.run_until_parked();
+        assert_eq!(backend.terminated.load(Ordering::Relaxed), 0);
+        feature.read_with(visual, |feature, _| assert!(feature.dialog.is_none()));
+    }
+    #[gpui::test]
+    fn resolved_menu_appends_profile_and_attach_items(cx: &mut TestAppContext) {
+        let (feature, _) = open_feature(cx, &Arc::new(StubBackend::default()));
+        feature.update(cx, |feature, _| {
+            feature.profiles = types::terminal::TerminalProfiles::new(
+                vec![types::terminal::TerminalProfile {
+                    id: types::terminal::TerminalProfileId::new("pwsh"),
+                    name: "PowerShell".into(),
+                    program: "pwsh".into(),
+                    args: Vec::new(),
+                    env: Default::default(),
+                }],
+                Some(types::terminal::TerminalProfileId::new("pwsh")),
+            );
+            feature.default_profile = Some(types::terminal::TerminalProfileId::new("pwsh"));
+            let menu = super::super::menu::resolved(feature);
+            let found = menu.items.last().unwrap();
+            assert_eq!((found.indent, found.selected), (1, true));
+            assert!(found.command.is_some());
+        });
+    }
+}

@@ -2,7 +2,7 @@ use super::TerminalFeature;
 use super::canvas::{TerminalColors, TerminalElement};
 use gpui::{Context, Render, Window, canvas, div, point, prelude::*, px};
 use ui_kit::{
-    components::{Menu, MenuEntry, MenuItemSpec, ScrollAxis, action_button, scroll_viewport},
+    components::{ScrollAxis, action_button, scroll_viewport},
     theme,
 };
 
@@ -19,6 +19,11 @@ impl Render for TerminalFeature {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // この frame の描画で出力の変更を消費したことにする。
         self.pending_output_render = false;
+        // ダイアログを閉じたら Terminal へ focus を戻す。
+        if self.dialog.is_none() && self.dialog_terminal.is_some() {
+            self.dialog_terminal = None;
+            ui_kit::gpui_compat::focus(window, &self.focus, cx);
+        }
         let active = self.active_id();
         let metrics = self.metrics(window);
         // visible_outputの更新に必要な値だけを先に取得
@@ -136,6 +141,7 @@ impl Render for TerminalFeature {
         let context_anchor = self.context_anchor;
         let fonts = metrics.font_family.clone();
         div()
+            .relative()
             .flex()
             .flex_col()
             .size_full()
@@ -269,6 +275,7 @@ impl Render for TerminalFeature {
                     view.child(self.render_context_menu(anchor, discovered, window, cx))
                 },
             )
+            .when_some(self.dialog.clone(), |view, dialog| view.child(dialog))
     }
 }
 

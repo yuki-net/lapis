@@ -67,4 +67,25 @@ impl TerminalFeature {
         self.pending_output_render = true;
         cx.notify();
     }
+
+    /// アクティブな Terminal があるか。
+    /// パネル内メニューの有効条件に使う。
+    pub(super) fn has_active_terminal(&self) -> bool {
+        self.active_id().is_some()
+    }
+
+    /// パネル内メニューの表示・有効条件に渡す現在値。
+    pub(crate) fn menu_context(&self) -> types::extension_ui::MenuContext {
+        let mut context = types::extension_ui::MenuContext::new();
+        context.set("terminal.has-session", !self.terminals.is_empty());
+        context.set("terminal.session", self.has_active_terminal());
+        context.set("terminal.screen", self.active_screen().is_some());
+        context.set("terminal.root", self.root.is_some());
+        context
+    }
+
+    /// 終了確認ダイアログの要求 ID。結果の照合に使う。
+    pub(super) fn terminate_dialog_id(&self, id: &types::terminal::TerminalId) -> String {
+        format!("terminal.terminate.{}", id.as_str())
+    }
 }
