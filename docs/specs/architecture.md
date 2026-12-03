@@ -59,7 +59,7 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 
 - クレートは `apps/` / `client/` / `host/` / `protocol/` / `external-extensions/` / `tools/` の領域直下 1 階層に置き、1 ディレクトリ = 1 クレートとする。クレートの入れ子と、クレートを包む中間フォルダを作らない。
 - package 名は `<領域プレフィックス>-<フォルダ名>` に統一する。接頭辞はアプリ本体 `app-`、Client `client-`、Host `host-`、共通型・通信 `protocol-`、外部拡張 `ext-`、ツール `tool-`。アプリ本体の crate 名にブランド名を含めず、実行ファイル名だけブランド名を保つ。
-- `apps/web/`・`apps/mobile/`・`host/bundled/`・`external-extensions/examples/`・`external-extensions/language-ja/` は Cargo package ではないため、workspace の `members` は glob にせずクレートを明示列挙する。
+- `apps/web/`・`apps/mobile/`・`host/bundled/`・`external-extensions/examples/`・`external-extensions/language-ja/` は Cargo package ではないため、これらを含む領域は glob にせずクレートを明示列挙する（`client/*` と `protocol/*` は全ディレクトリがクレートなので glob のまま）。
 - 外部拡張は拡張単位の中間フォルダを作らず、`external-extensions/<拡張名>-<役割>/` にフラット化する（Git は `git-contract` / `git-adapter` / `git-native` / `git-ui` / `git-state`）。native package は `git-native/extension.json` と `git-native/native-build.json` を同じディレクトリに置く。workspace 解決を 1 階層に保ち、Dependabot の glob 制約にも依存しないため。
 - クレートの入れ子・命名規則の再発防止 lint は #523 で追加する。この変更では `tools/check_architecture.py` のパス分類だけを新配置へ追随させる。
 
