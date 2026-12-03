@@ -42,12 +42,15 @@ impl RemoteServers {
             let listening = quic.listening_address()?;
             match WebSocketServer::bind(listening, auth.clone(), handler.clone(), limits).await {
                 Ok(websocket) => return Ok(Self { quic, websocket }),
-                Err(error) if address.port() == 0 && attempt < PORT_ATTEMPTS => {
-                    eprintln!("WebSocketのport {listening} を選び直します: {error}");
+                Err(error) => {
+                    // 失敗した QUIC を残さず、呼び出し側や次の試行のために番号を空ける。
                     quic.shutdown().await;
+                    if !retry_port(address, attempt) {
+                        return Err(error);
+                    }
+                    eprintln!("WebSocketのport {listening} を選び直します: {error}");
                     attempt += 1;
                 }
-                Err(error) => return Err(error),
             }
         }
     }
@@ -63,5 +66,31 @@ impl RemoteServers {
     pub async fn shutdown(self) {
         self.websocket.shutdown().await;
         self.quic.shutdown().await;
+    }
+}
+
+/// TCP を待ち受けられなかったときに選び直すか。
+///
+/// port 0 の自動割当だけが対象。固定 port は利用者の指定なので、失敗をそのまま返す。
+fn retry_port(address: SocketAddr, attempt: usize) -> bool {
+    address.port() == 0 && attempt < PORT_ATTEMPTS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_auto_assigned_port_is_retried_until_the_limit() {
+        let address: SocketAddr = "127.0.0.1:0".parse().unwrap();
+        assert!(retry_port(address, 1));
+        assert!(retry_port(address, PORT_ATTEMPTS - 1));
+        assert!(!retry_port(address, PORT_ATTEMPTS));
+    }
+
+    #[test]
+    fn an_explicit_port_is_not_retried() {
+        let address: SocketAddr = "127.0.0.1:4787".parse().unwrap();
+        assert!(!retry_port(address, 1));
     }
 }

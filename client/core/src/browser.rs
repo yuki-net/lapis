@@ -10,7 +10,7 @@ use futures_util::future::{Either, select};
 use gloo_timers::future::TimeoutFuture;
 use protocol_wire::{
     CURRENT_PROTOCOL, ClientMessage, EventEnvelope, HelloRequest, RequestBody, ResponseBody,
-    ServerMessage, WEB_SOCKET_KIND_CONTINUATION, WEB_SOCKET_KIND_WHOLE,
+    ServerMessage, WebSocketFrames,
 };
 use wasm_bindgen::{JsCast, prelude::*};
 use web_sys::{BinaryType, CloseEvent, MessageEvent, WebSocket};
@@ -36,20 +36,6 @@ fn encode_frame(bytes: &[u8]) -> Frame {
     frame.extend_from_slice(&(bytes.len() as u32).to_be_bytes());
     frame.extend_from_slice(bytes);
     frame
-}
-
-/// 受信バッファから完成したフレームを取り出す。不足なら `None`。
-fn take_frame(buffer: &mut Vec<u8>) -> Option<Vec<u8>> {
-    if buffer.len() < 4 {
-        return None;
-    }
-    let length = u32::from_be_bytes([buffer[0], buffer[1], buffer[2], buffer[3]]) as usize;
-    if buffer.len() < 4 + length {
-        return None;
-    }
-    let frame = buffer[4..4 + length].to_vec();
-    buffer.drain(..4 + length);
-    Some(frame)
 }
 
 struct Shared {
@@ -335,40 +321,17 @@ fn install_handlers(
 
 /// 受信ループ。フレーム単位で `ServerMessage` を取り出し、共通 Client へ渡す。
 ///
-/// Host は先頭 1 byte に kind を付け、`WEB_SOCKET_KIND_CONTINUATION` の間は frame を
-/// 分割して送る。分割中は長さ前置の長さに達するまで連結し、完成ごとに渡す。制御応答は
-/// `WEB_SOCKET_KIND_WHOLE` で分割の途中に挟まるが、そのまま 1 frame として扱える。
+/// Host はメッセージへ kind を前置し、大きな frame を分割して送る。組み立ては
+/// `WebSocketFrames` が担うため、分割の途中へ制御応答が挟まっても取り違えない。
 async fn receive_loop(mut chunks: mpsc::Receiver<Vec<u8>>, shared: Weak<RefCell<Shared>>) {
-    // 分割中の frame の組み立てバッファ。Host は同時に 1 frame しか分割しない。
-    let mut partial = Vec::new();
-    while let Some(mut chunk) = chunks.next().await {
-        let Some(kind) = chunk.first().copied() else {
+    let mut frames = WebSocketFrames::default();
+    while let Some(chunk) = chunks.next().await {
+        let Ok(complete) = frames.push(&chunk) else {
             fail(&shared, "Host応答の形式が不正です");
             return;
         };
-        chunk.remove(0);
-        match kind {
-            WEB_SOCKET_KIND_WHOLE => {
-                // 1 メッセージに収まった frame。長さの後に余りがあれば wire が壊れている。
-                let mut message = chunk;
-                let Some(frame) = take_frame(&mut message).filter(|_| message.is_empty()) else {
-                    fail(&shared, "Host応答の形式が不正です");
-                    return;
-                };
-                if !deliver(&shared, &frame) {
-                    return;
-                }
-            }
-            WEB_SOCKET_KIND_CONTINUATION => {
-                partial.extend_from_slice(&chunk);
-                while let Some(frame) = take_frame(&mut partial) {
-                    if !deliver(&shared, &frame) {
-                        return;
-                    }
-                }
-            }
-            _ => {
-                fail(&shared, "Host応答の形式が不正です");
+        for frame in complete {
+            if !deliver(&shared, &frame) {
                 return;
             }
         }

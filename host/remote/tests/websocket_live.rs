@@ -23,7 +23,9 @@ struct WebSocketClient {
     socket: tokio_tungstenite::WebSocketStream<
         tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
     >,
-    buffer: Vec<u8>,
+    frames: WebSocketFrames,
+    /// 組み立て済みで、まだ `recv` が返していない frame。
+    complete: std::collections::VecDeque<Vec<u8>>,
 }
 
 impl WebSocketClient {
@@ -36,7 +38,8 @@ impl WebSocketClient {
             .unwrap();
         Self {
             socket,
-            buffer: Vec::new(),
+            frames: WebSocketFrames::default(),
+            complete: std::collections::VecDeque::new(),
         }
     }
 
@@ -56,10 +59,10 @@ impl WebSocketClient {
         }
     }
 
-    /// 受信メッセージの kind を見て frame を組み立てる。ブラウザー側と同じ手順。
+    /// 受信メッセージから frame を組み立てる。ブラウザーと同じ `WebSocketFrames` を使う。
     async fn recv(&mut self) -> ServerMessage {
         loop {
-            if let Some(frame) = take_frame(&mut self.buffer) {
+            if let Some(frame) = self.complete.pop_front() {
                 return serde_json::from_slice(&frame).unwrap();
             }
             let message = tokio::time::timeout(TIMEOUT, self.socket.next())
@@ -73,31 +76,10 @@ impl WebSocketClient {
             let Message::Binary(bytes) = message else {
                 continue;
             };
-            let (kind, payload) = bytes.split_first().expect("kind byte");
-            match *kind {
-                WEB_SOCKET_KIND_WHOLE => {
-                    // 分割中の frame に割り込んだら、通り過ぎて組み立てを壊さない。
-                    assert!(self.buffer.is_empty(), "whole frame while splitting");
-                    self.buffer.extend_from_slice(payload);
-                }
-                WEB_SOCKET_KIND_CONTINUATION => self.buffer.extend_from_slice(payload),
-                kind => panic!("unexpected kind {kind}"),
-            }
+            self.complete
+                .extend(self.frames.push(&bytes).expect("valid websocket frame"));
         }
     }
-}
-
-fn take_frame(buffer: &mut Vec<u8>) -> Option<Vec<u8>> {
-    if buffer.len() < 4 {
-        return None;
-    }
-    let length = u32::from_be_bytes([buffer[0], buffer[1], buffer[2], buffer[3]]) as usize;
-    if buffer.len() < 4 + length {
-        return None;
-    }
-    let frame = buffer[4..4 + length].to_vec();
-    buffer.drain(..4 + length);
-    Some(frame)
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

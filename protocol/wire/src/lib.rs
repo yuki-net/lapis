@@ -117,5 +117,5 @@ pub use workspace::{
 
 pub use transport::{
     REMOTE_QUIC_PROTOCOL, WEB_PAGE_PORT, WEB_SOCKET_KIND_CONTINUATION, WEB_SOCKET_KIND_WHOLE,
-    WebEndpoint,
+    WebEndpoint, WebSocketFrameError, WebSocketFrames,
 };
