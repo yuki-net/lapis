@@ -28,7 +28,7 @@
 
 - ALPNは `snowfairy.v0`。Desktop は1接続につき bidi stream を2本開き、1本目を制御、2本目をイベント用とする。各方向で4 byte big-endianのpayload長に続けてUTF-8 JSONの `ClientMessage` / `ServerMessage` を送ります。要求・応答・認証・close は制御 stream、購読イベントはイベント stream へ送ります。イベント stream の中では順序が保たれますが、制御 stream の応答とイベント stream の event の間には順序がありません。そのため Client は event の `workspace_id` を接続中の Workspace と照合し、一致しない event は連番の基準を動かさず捨てます。サーバーはイベント stream の送信を専用 task と上限付き queue に分離し、遅い Client が制御通信を詰まらせないようにします。queue が詰まった接続は閉じ、snapshot 復帰へ委ねます。`EventBody::is_high_frequency()` は Terminal 出力など高頻度のイベントを識別する契約です。受信 frame の上限は Host の `max_message_size` と揃えます（1 frame あたり 1 MiB ではない）。
 - stream 本数は wire の互換性要件です。2 本目を開かない peer（多重 stream 以前の Desktop）とは接続を確立できません。Host は setup の timeout で接続を閉じますが、認証材料を受け取っていないため認証失敗としては数えません。この版の Host と Desktop は同時に更新する前提です。
-- WebSocket（ブラウザー）は単一の TCP 接続へ両方を流します。サーバーは制御（要求応答）とイベントを別の queue に分け、制御を先に書きます。大きな frame は 16 KiB の WebSocket メッセージへ分割し、区切りごとに制御 queue を先に掃くため、イベントが多くても応答が待たされません。イベントの queue 上限を超えた接続は閉じ、snapshot 復帰へ委ねます。
+- WebSocket（ブラウザー）は単一の TCP 接続へ両方を流します。サーバーは制御（要求応答）とイベントを別の queue に分け、制御を先に書きます。大きな frame は 16 KiB の WebSocket メッセージへ分割し、区切りごとに制御 queue を先に掃くため、イベントが多くても応答が待たされません。分割した断片と制御 frame を取り違えないよう、Host から送るメッセージは先頭 1 byte の kind（`0` = 完全な frame、`1` = 分割中の frame の続き）で区別します。イベントの queue 上限を超えた接続は閉じ、snapshot 復帰へ委ねます。送信 task は Session の終了で abort し、close の書き込みだけは完了を待ってから打ち切ります。
 - 長さを検証してからpayloadを読み、受信の途中でイベント配信へ切り替わってもcodecに部分frameを保持します。message上限・認証timeout・idle timeout・送信timeoutと、endpointあたり128接続の上限を設けます。
 - Clientは利用者が信頼して渡した公開証明書とServer名を検証し、不一致を拒否します。証明書検証の省略や0-RTTでの認証・更新は行いません。
 - 切断時は認証sessionとattachmentのみを解除します。RuntimeのDocument・PTYはHostが所有し、再認証とWorkspace接続後にsnapshotから復元します。送信失敗後のstreamは再利用しません。
@@ -44,9 +44,9 @@ Desktopは招待ファイルから証明書と一回限りのtokenを取り込�
 
 Web のブラウザーは Host の WebSocket（`ws://<host>:<port>/snowfairy`）へ直接接続します。中継プロセスはありません。認証・request/response・event 連番の契約は QUIC と共通で、`host/remote/src/connection.rs` の同じ Session 処理へ合流します。
 
-- 1 WebSocket 接続 = 1 認証済み Session（Desktop の 1 QUIC 接続と同じ扱い）。各フレームは QUIC と同じ「4 byte big-endian 長 + UTF-8 JSON」ですが、1 つの WebSocket メッセージがフレームの一部でもかまいません。サーバーは大きなフレームを 16 KiB のメッセージへ分割し、Client はフレーム長で組み立てます。空フレーム・サイズ超過・不正 JSON は 1 つの `PROTOCOL_ERROR` → 接続 close です。
-- ポートは QUIC と同じ番号を TCP で待ち受けます（UDP が QUIC、TCP が WebSocket）。招待の `host:port` は 1 つで足ります。
-- Host は `wss://` の TLS 終端を持ちません。暗号化が必要な場合は前段の reverse proxy で終端します。ブラウザーは証明書を pin しないため、`serverCertificateHashes` の制約（ECDSA P-256・有効期間 14 日以内・secure context）は適用されません。`http://100.x…` のページからも `ws://` へ接続できます。
+- 1 WebSocket 接続 = 1 認証済み Session（Desktop の 1 QUIC 接続と同じ扱い）。各フレームの payload は QUIC と同じ「4 byte big-endian 長 + UTF-8 JSON」です。Host から Client へは、メッセージの先頭 1 byte の kind（`0` = 完全な frame、`1` = 分割中の frame の続き、`protocol_wire::WEB_SOCKET_KIND_*`）の後に payload を置きます。16 KiB を超える frame は kind `1` のメッセージへ分割し、制御応答は分割の途中でも kind `0` の独立したメッセージとして挟まります。Client は kind `1` を長さの分だけ連結し、完成ごとに 1 frame として扱います（`client/core/src/browser.rs`）。Client から Host へは分割せず、kind を付けません。空フレーム・サイズ超過・不正 JSON は 1 つの `PROTOCOL_ERROR` → 接続 close です。受信メッセージの kind が不明、または分割中に kind `0` が来た場合は wire の破損として同じ扱いにします。
+- ポートは QUIC と同じ番号を TCP で待ち受けます（UDP が QUIC、TCP が WebSocket）。招待の `host:port` は 1 つで足ります。port 0 を指定した場合、QUIC が選んだ UDP の番号をそのまま使うと TCP 側が埋まっていることがあるため、TCP を待ち受けられなければ QUIC ごと捨てて選び直します（`host/remote/src/servers.rs`）。
+- Host は `wss://` の TLS 終端を持ちません。招待の fragment から組み立てる接続先も `ws://` だけで、`wss://` は前段の reverse proxy で終端する想定です。現行の Web クライアントは scheme を選ばないため、使うにはクライアント側の対応が別途必要です。ブラウザーは証明書を pin しないため、`serverCertificateHashes` の制約（ECDSA P-256・有効期間 14 日以内・secure context）は適用されません。`http://100.x…` のページからも `ws://` へ接続できます。
 - Host の証明書は Desktop の QUIC 用にだけ存在し、有効期間は実質無期限（10 年）です。期限に合わせた作り直しはせず、保存済みの同一性を読めない場合だけ作り直します。
 - NAT 越えは行いません。同一端末は loopback で直結し、遠隔は Tailscale 経由で直結します。P2P UDP ホールパンチングとリレーフォールバックはスコープ外です。
 - ページ配信（`snowfairy-web`）は接続先を配信せず、invite v2 の fragment（上の招待 URL）が WebSocket の接続先と token を持ちます。OIDC の `/auth/oidc/*` はページサーバー（`snowfairy-web`）が提供します。

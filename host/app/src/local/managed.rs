@@ -8,8 +8,8 @@ use std::{
 
 use crate::BackendHost;
 use host_remote::{
-    AuthConfig, AuthPolicy, CredentialLifetime, PairingLifetime, QuicServer, RemoteAuth,
-    RemoteLimits, WebSocketServer, tls13_server_config,
+    AuthConfig, AuthPolicy, CredentialLifetime, PairingLifetime, RemoteAuth, RemoteLimits,
+    RemoteServers, tls13_server_config,
 };
 use protocol_wire::{CapabilityId, CapabilitySet, ClientId, capability};
 
@@ -90,18 +90,10 @@ pub fn run_managed_host(root: &Path, directory: &Path) -> Result<(), Error> {
             let limits = RemoteLimits::default();
             let handler =
                 Arc::new(crate::HostRemoteHandler::new(host.clone()).with_auth(auth.clone()));
-            let server = QuicServer::bind(
-                "127.0.0.1:0".parse()?,
-                tls,
-                auth.clone(),
-                handler.clone(),
-                limits,
-            )
-            .await?;
             // Web も loopback の同じ port を TCP で待ち受ける。loopback 以外へ公開する
             // 場合は Host を独立起動し、`--listen` で待受アドレスを指定する。
-            let web =
-                WebSocketServer::bind(server.listening_address()?, auth.clone(), handler, limits)
+            let servers =
+                RemoteServers::bind("127.0.0.1:0".parse()?, tls, auth.clone(), handler, limits)
                     .await?;
             let record = Record {
                 version: 1,
@@ -109,7 +101,7 @@ pub fn run_managed_host(root: &Path, directory: &Path) -> Result<(), Error> {
                 pid: std::process::id(),
                 started_at: process_started_at(std::process::id()).ok().flatten(),
                 managed_lease: true,
-                address: server.listening_address()?,
+                address: servers.listening_address()?,
                 server_name: "snowfairy-host".to_owned(),
                 label: root
                     .file_name()
@@ -129,8 +121,7 @@ pub fn run_managed_host(root: &Path, directory: &Path) -> Result<(), Error> {
             io::stdout().flush()?;
             drop(record);
             tokio::signal::ctrl_c().await?;
-            web.shutdown().await;
-            server.shutdown().await;
+            servers.shutdown().await;
             Ok::<_, Error>(())
         })
 }

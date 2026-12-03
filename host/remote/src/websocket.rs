@@ -2,7 +2,7 @@
 //!
 //! QUIC と同じ Session 処理へ合流させるため、ここでは TCP + WebSocket の読み書きだけを
 //! `RemoteSocket::WebSocket` に包む。単一の TCP でイベントが要求応答を詰まらせないよう、
-//! 送信は制御とイベントの 2 本の queue に分け、大きな frame は区切りごとに制御を優先する。
+//! 送信は制御とイベントの 2 本の queue に分け、分割した frame の区切りごとに制御を優先する。
 //!
 //! Host は `wss://` の TLS 終端を持たない。暗号化が必要な場合は前段の reverse proxy で
 //! 終端する。
@@ -10,10 +10,8 @@
 use std::{io, net::SocketAddr, sync::Arc, time::Duration};
 
 use bytes::Bytes;
-use futures_util::{
-    SinkExt, StreamExt,
-    stream::{SplitSink, SplitStream},
-};
+use futures_util::{Sink, SinkExt, StreamExt, stream::SplitStream};
+use protocol_wire::{WEB_SOCKET_KIND_CONTINUATION, WEB_SOCKET_KIND_WHOLE};
 use tokio::{
     net::{TcpListener, TcpStream},
     sync::mpsc,
@@ -21,7 +19,7 @@ use tokio::{
 };
 use tokio_tungstenite::{
     WebSocketStream,
-    tungstenite::{Message, protocol::WebSocketConfig},
+    tungstenite::{self, Message, protocol::WebSocketConfig},
 };
 
 use crate::{
@@ -42,8 +40,6 @@ const WRITE_CHUNK_BYTES: usize = 16 * 1024;
 
 /// WebSocket のハンドシェイクを待つ上限。
 const SETUP_TIMEOUT: Duration = Duration::from_secs(10);
-
-type Sink = SplitSink<WebSocketStream<TcpStream>, Message>;
 
 /// TCP で待ち受け、WebSocket の upgrade を Session へ引き渡す。
 pub struct WebSocketServer {
@@ -159,8 +155,9 @@ async fn accept_connection(stream: TcpStream, state: EndpointState, peer: Socket
 
 /// WebSocket のメッセージを、frame の組み立て前のバイト列として流す。
 ///
-/// wire は binary メッセージだけを使う。Ping / Pong は transport の制御なので
-/// 読み飛ばし、text と close は frame の並びを保てないため復号の失敗として扱う。
+/// Client から Host へは frame を分割しないため、kind の byte は付かない。wire は
+/// binary メッセージだけを使う。Ping / Pong は transport の制御なので読み飛ばし、
+/// text と close は frame の並びを保てないため復号の失敗として扱う。
 fn wire_stream(stream: SplitStream<WebSocketStream<TcpStream>>) -> WireStream {
     Box::pin(stream.filter_map(|message| async move {
         match message {
@@ -173,10 +170,13 @@ fn wire_stream(stream: SplitStream<WebSocketStream<TcpStream>>) -> WireStream {
 }
 
 /// 制御を優先する送信 task を起動する。
-fn spawn_writer(mut sink: Sink) -> WebSocketWriter {
+fn spawn_writer<S>(mut sink: S) -> WebSocketWriter
+where
+    S: Sink<Message, Error = tungstenite::Error> + Unpin + Send + 'static,
+{
     let (control, mut pending_control) = mpsc::channel::<ControlFrame>(CONTROL_QUEUE_CAPACITY);
     let (bulk, mut pending_bulk) = mpsc::channel::<Bytes>(BULK_QUEUE_CAPACITY);
-    tokio::spawn(async move {
+    let task = tokio::spawn(async move {
         // 分割送信中の frame。残りを chunk 単位で書き進める。
         let mut frame: Option<ChunkedFrame> = None;
         let mut bulk_open = true;
@@ -201,31 +201,37 @@ fn spawn_writer(mut sink: Sink) -> WebSocketWriter {
                 },
             };
             match step {
-                Step::Control(ControlFrame::Frame(message)) => {
-                    if sink.send(Message::Binary(message)).await.is_err() {
+                // 制御フレームは分割しない。応答より優先度の高いものは無い。
+                Step::Control(ControlFrame::Frame(frame)) => {
+                    if sink.send(whole_message(&frame)).await.is_err() {
                         return;
                     }
                 }
-                Step::Control(ControlFrame::Close) => {
+                Step::Control(ControlFrame::Close(acknowledge)) => {
                     let _ = sink.send(Message::Close(None)).await;
                     let _ = sink.close().await;
+                    let _ = acknowledge.send(());
                     return;
                 }
                 // 接続 loop が終了した。書き残しより Session の終了を優先する。
                 Step::ControlClosed => return,
                 Step::Chunk => {
-                    let Some(chunk) = frame.as_mut().and_then(ChunkedFrame::next) else {
+                    let Some((kind, chunk)) = frame.as_mut().and_then(ChunkedFrame::next) else {
                         frame = None;
                         continue;
                     };
-                    if sink.send(Message::Binary(chunk)).await.is_err() {
+                    if sink
+                        .send(Message::Binary(message(kind, &chunk)))
+                        .await
+                        .is_err()
+                    {
                         return;
                     }
                 }
             }
         }
     });
-    WebSocketWriter::new(control, bulk)
+    WebSocketWriter::new(control, bulk, task)
 }
 
 enum Step {
@@ -234,43 +240,154 @@ enum Step {
     ControlClosed,
 }
 
+fn whole_message(frame: &[u8]) -> Message {
+    Message::Binary(message(WEB_SOCKET_KIND_WHOLE, frame))
+}
+
+/// kind を前置した WebSocket メッセージを組み立てる。
+fn message(kind: u8, payload: &[u8]) -> Bytes {
+    let mut buffer = bytes::BytesMut::with_capacity(1 + payload.len());
+    buffer.extend_from_slice(&[kind]);
+    buffer.extend_from_slice(payload);
+    buffer.freeze()
+}
+
 /// 分割して書く 1 frame。断片は元の frame を共有する。
 struct ChunkedFrame {
     frame: Bytes,
     offset: usize,
+    /// 分割するか。1 メッセージに収まる frame は分割しない。
+    split: bool,
 }
 
 impl ChunkedFrame {
     fn new(frame: Bytes) -> Self {
-        Self { frame, offset: 0 }
+        Self {
+            split: frame.len() > WRITE_CHUNK_BYTES,
+            frame,
+            offset: 0,
+        }
     }
 
-    fn next(&mut self) -> Option<Bytes> {
+    fn next(&mut self) -> Option<(u8, Bytes)> {
         if self.offset >= self.frame.len() {
             return None;
         }
         let end = (self.offset + WRITE_CHUNK_BYTES).min(self.frame.len());
         let chunk = self.frame.slice(self.offset..end);
         self.offset = end;
-        Some(chunk)
+        let kind = if self.split {
+            WEB_SOCKET_KIND_CONTINUATION
+        } else {
+            WEB_SOCKET_KIND_WHOLE
+        };
+        Some((kind, chunk))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::{sync::Arc, sync::Mutex};
+
+    /// 書かれたメッセージを記録する sink と、その記録先。
+    type RecordingSink = std::pin::Pin<Box<dyn Sink<Message, Error = tungstenite::Error> + Send>>;
+
+    /// 書かれたメッセージを順に記録する sink。
+    ///
+    /// 実際の TCP と同じく書き込みのたびに他 task へ譲る。譲らずに書けると、
+    /// 送信 task が 1 回の poll で frame を書き切ってしまい、優先度の検証にならない。
+    fn recording_sink() -> (RecordingSink, Arc<Mutex<Vec<Message>>>) {
+        let written = Arc::new(Mutex::new(Vec::new()));
+        let sink = futures_util::sink::unfold(written.clone(), |written, message| async move {
+            tokio::task::yield_now().await;
+            written.lock().unwrap().push(message);
+            Ok::<_, tungstenite::Error>(written)
+        });
+        let sink: RecordingSink = Box::pin(sink);
+        (sink, written)
+    }
+
+    fn kinds(written: &[Message]) -> Vec<u8> {
+        written
+            .iter()
+            .filter_map(|message| match message {
+                Message::Binary(bytes) => bytes.first().copied(),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn control_preempts_a_split_frame_before_its_last_chunk() {
+        const CHUNKS: usize = 64;
+        let (sink, written) = recording_sink();
+        let writer = spawn_writer(sink);
+        let frame = Bytes::from(vec![7_u8; WRITE_CHUNK_BYTES * CHUNKS]);
+        writer.try_send_bulk(frame.clone()).unwrap();
+        // 最初の断片が書かれてから制御を積む。
+        while written.lock().unwrap().is_empty() {
+            tokio::task::yield_now().await;
+        }
+        writer
+            .send(ControlFrame::Frame(Bytes::from_static(b"reply")))
+            .await
+            .unwrap();
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+        while written.lock().unwrap().len() < CHUNKS + 1 && tokio::time::Instant::now() < deadline {
+            tokio::task::yield_now().await;
+        }
+        let written = written.lock().unwrap();
+        let kinds = kinds(&written);
+        assert_eq!(kinds.len(), CHUNKS + 1);
+        // 制御応答は frame の最後の断片より前に書かれる。
+        let reply = kinds
+            .iter()
+            .position(|kind| *kind == WEB_SOCKET_KIND_WHOLE)
+            .expect("reply must be written");
+        assert!(reply > 0 && reply < kinds.len() - 1);
+        // 制御応答は分割中の断片に混ざらず、独立したメッセージとして書かれる。
+        let Message::Binary(bytes) = &written[reply] else {
+            panic!("reply must be binary")
+        };
+        assert_eq!(&bytes[1..], b"reply");
+        // 断片を繋ぐと元の frame に戻る。
+        let mut assembled = Vec::new();
+        for message in written.iter() {
+            let Message::Binary(bytes) = message else {
+                panic!("frames must be binary")
+            };
+            if bytes[0] == WEB_SOCKET_KIND_CONTINUATION {
+                assembled.extend_from_slice(&bytes[1..]);
+            }
+        }
+        assert_eq!(assembled, frame);
+    }
+
+    #[tokio::test]
+    async fn a_frame_that_fits_one_message_is_not_split() {
+        let (sink, written) = recording_sink();
+        let writer = spawn_writer(sink);
+        writer.try_send_bulk(Bytes::from_static(b"small")).unwrap();
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+        while written.lock().unwrap().is_empty() && tokio::time::Instant::now() < deadline {
+            tokio::task::yield_now().await;
+        }
+        let written = written.lock().unwrap();
+        assert_eq!(kinds(&written), vec![WEB_SOCKET_KIND_WHOLE]);
+    }
 
     #[test]
     fn a_frame_is_split_at_the_write_chunk_boundary() {
         let frame = Bytes::from(vec![7_u8; WRITE_CHUNK_BYTES * 2 + 10]);
         let mut chunked = ChunkedFrame::new(frame.clone());
         let mut seen = Vec::new();
-        while let Some(chunk) = chunked.next() {
+        while let Some((kind, chunk)) = chunked.next() {
+            assert_eq!(kind, WEB_SOCKET_KIND_CONTINUATION);
             assert!(!chunk.is_empty());
             assert!(chunk.len() <= WRITE_CHUNK_BYTES);
             seen.extend_from_slice(&chunk);
         }
-        // 断片の並びを戻すと元の frame になる。
         assert_eq!(seen, frame);
         assert!(chunked.next().is_none());
     }
@@ -279,7 +396,7 @@ mod tests {
     fn a_small_frame_is_written_whole() {
         let frame = Bytes::from_static(b"small");
         let mut chunked = ChunkedFrame::new(frame.clone());
-        assert_eq!(chunked.next(), Some(frame));
+        assert_eq!(chunked.next(), Some((WEB_SOCKET_KIND_WHOLE, frame)));
         assert!(chunked.next().is_none());
     }
 }

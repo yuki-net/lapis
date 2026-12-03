@@ -94,7 +94,7 @@ Desktop からは設定 → 接続 → Web 接続でページ URL を確認・�
 ブラウザーは Host の WebSocket エンドポイントへ直接接続します。中継プロセスはありません。
 
 - ページ配信は `snowfairy-web`（TCP `4747`）が行います。接続先はページへ配信せず、Desktop が発行する invite v2 の fragment が持ちます。
-- 接続は同じ Host の TCP ポートへ直接張ります。QUIC（UDP）と同じポート番号です。Host は TLS 終端を持たないため `ws://` を使い、暗号化が必要な場合は前段の reverse proxy で `wss://` を終端します。
+- 接続は同じ Host の TCP ポートへ直接張ります。QUIC（UDP）と同じポート番号です。Host は TLS 終端を持たず、招待の fragment から組み立てる接続先も `ws://` だけです。`wss://` は前段の reverse proxy で終端する想定ですが、現行の Web クライアントは scheme を選ばないため、使うにはクライアント側の対応が別途必要です。
 - 遠隔接続は Tailscale の tailnet 内に限定します。`http://100.x` のページからそのまま `ws://` へ接続できます。証明書の pin は行わないため、secure context も `https` 配信も要りません。
 
 ### ポートの決め方

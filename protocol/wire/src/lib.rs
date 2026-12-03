@@ -115,4 +115,7 @@ pub use workspace::{
     WorkspaceListResponse, WorkspaceSummary,
 };
 
-pub use transport::{REMOTE_QUIC_PROTOCOL, WEB_PAGE_PORT, WebEndpoint};
+pub use transport::{
+    REMOTE_QUIC_PROTOCOL, WEB_PAGE_PORT, WEB_SOCKET_KIND_CONTINUATION, WEB_SOCKET_KIND_WHOLE,
+    WebEndpoint,
+};

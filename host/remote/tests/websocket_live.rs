@@ -1,8 +1,9 @@
 //! WebSocket 経路の実接続検証。
 //!
 //! Host の WebSocket listener へ実際に TCP で接続し、認証・要求応答・イベント購読が
-//! QUIC と同じ Session 処理で成立することを確認する。frame は 4 byte big-endian 長 +
-//! UTF-8 JSON で、1 つの WebSocket メッセージが frame の一部でもよい。
+//! QUIC と同じ Session 処理で成立することを確認する。Host から来る frame は先頭 1 byte の
+//! kind の後に 4 byte big-endian 長 + UTF-8 JSON で、kind が CONTINUATION の間は 1 つの
+//! WebSocket メッセージが frame の一部になる。Client から Host へは分割しない。
 
 #[path = "common/mod.rs"]
 mod common;
@@ -55,6 +56,7 @@ impl WebSocketClient {
         }
     }
 
+    /// 受信メッセージの kind を見て frame を組み立てる。ブラウザー側と同じ手順。
     async fn recv(&mut self) -> ServerMessage {
         loop {
             if let Some(frame) = take_frame(&mut self.buffer) {
@@ -65,10 +67,21 @@ impl WebSocketClient {
                 .expect("websocket message")
                 .expect("websocket open")
                 .expect("websocket frame");
-            match message {
-                Message::Binary(bytes) => self.buffer.extend_from_slice(&bytes),
-                Message::Close(_) => panic!("websocket closed before a complete frame"),
-                _ => {}
+            if let Message::Close(_) = message {
+                panic!("websocket closed before a complete frame")
+            }
+            let Message::Binary(bytes) = message else {
+                continue;
+            };
+            let (kind, payload) = bytes.split_first().expect("kind byte");
+            match *kind {
+                WEB_SOCKET_KIND_WHOLE => {
+                    // 分割中の frame に割り込んだら、通り過ぎて組み立てを壊さない。
+                    assert!(self.buffer.is_empty(), "whole frame while splitting");
+                    self.buffer.extend_from_slice(payload);
+                }
+                WEB_SOCKET_KIND_CONTINUATION => self.buffer.extend_from_slice(payload),
+                kind => panic!("unexpected kind {kind}"),
             }
         }
     }

@@ -17,6 +17,7 @@ mod quic;
 mod random;
 mod rate_limit;
 mod secret;
+mod servers;
 mod session;
 mod socket;
 mod tls;
@@ -54,6 +55,7 @@ pub use protocol_wire::{
 pub use quic::{QUIC_PROTOCOL, QuicServer};
 pub use random::{OsRandom, RandomError, RandomSource};
 pub use rate_limit::{AuthenticationRateLimit, AuthenticationRateLimitError};
+pub use servers::RemoteServers;
 pub use session::SharedRemoteAuth;
 pub use tls::{Tls13ServerConfig, tls13_server_config};
 pub use websocket::WebSocketServer;

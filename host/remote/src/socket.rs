@@ -20,31 +20,46 @@ pub(crate) enum Outgoing {
 /// WebSocket の制御路（要求への応答・close）へ積むフレーム。
 pub(crate) enum ControlFrame {
     Frame(bytes::Bytes),
-    Close,
+    /// close の書き込み完了を受け取る。書き残したまま task を止めないために使う。
+    Close(tokio::sync::oneshot::Sender<()>),
 }
 
 /// WebSocket の送信路。制御とイベントを別 queue に分け、制御を先に書く。
 pub(crate) struct WebSocketWriter {
     control: mpsc::Sender<ControlFrame>,
     bulk: mpsc::Sender<bytes::Bytes>,
+    /// 送信 task。Session の終了と一緒に止める。
+    task: tokio::task::JoinHandle<()>,
 }
 
 impl WebSocketWriter {
     pub(crate) fn new(
         control: mpsc::Sender<ControlFrame>,
         bulk: mpsc::Sender<bytes::Bytes>,
+        task: tokio::task::JoinHandle<()>,
     ) -> Self {
-        Self { control, bulk }
+        Self {
+            control,
+            bulk,
+            task,
+        }
     }
 
     /// 制御フレームを積む。queue が full でも待つ。イベントの後ろに並ばない。
-    async fn send(&self, frame: ControlFrame) -> Result<(), ()> {
+    pub(crate) async fn send(&self, frame: ControlFrame) -> Result<(), ()> {
         self.control.send(frame).await.map_err(|_| ())
     }
 
     /// イベントを積む。待たず、詰まったら `Err` で呼び出し側に切断を促す。
-    fn try_send_bulk(&self, frame: bytes::Bytes) -> Result<(), ()> {
+    pub(crate) fn try_send_bulk(&self, frame: bytes::Bytes) -> Result<(), ()> {
         self.bulk.try_send(frame).map_err(|_| ())
+    }
+}
+
+impl Drop for WebSocketWriter {
+    fn drop(&mut self) {
+        // peer が受信を止めると書き込みは完了しない。Session の終了で socket ごと解放する。
+        self.task.abort();
     }
 }
 
@@ -96,8 +111,12 @@ impl RemoteSocket {
                         .send(ControlFrame::Frame(frame(text.as_bytes())))
                         .await
                 }
-                // 送信済みの応答が失われないよう、後続の書き込みを待ってから閉じる。
-                Outgoing::Close => writer.send(ControlFrame::Close).await,
+                Outgoing::Close => {
+                    // 送信済みの応答が失われないよう、close を書き終えてから task を止める。
+                    let (acknowledge, written) = tokio::sync::oneshot::channel();
+                    writer.send(ControlFrame::Close(acknowledge)).await?;
+                    written.await.map_err(|_| ())
+                }
             },
         }
     }

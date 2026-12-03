@@ -8,6 +8,19 @@ pub const REMOTE_QUIC_PROTOCOL: &[u8] = b"snowfairy.v0";
 pub const WEB_SOCKET_SCHEME: &str = "ws";
 pub const WEB_SOCKET_PATH: &str = "/snowfairy";
 
+/// Host から Client への WebSocket メッセージの先頭 1 byte。
+///
+/// 単一の TCP でイベントが要求応答を詰まらせないよう、大きな frame は分割して送り、
+/// 区切りの間へ制御フレームを差し込む。差し込まれた frame を分割中の frame と
+/// 取り違えないように、メッセージごとにどちらかを示す。
+///
+/// - `WEB_SOCKET_KIND_WHOLE`: payload 全体が完全な 1 frame（4 byte 長 + UTF-8 JSON）。
+/// - `WEB_SOCKET_KIND_CONTINUATION`: 分割中の frame の続き。長さの分だけ溜まるまで連結する。
+///
+/// Client から Host へは分割しないため、この byte は付けない。
+pub const WEB_SOCKET_KIND_WHOLE: u8 = 0;
+pub const WEB_SOCKET_KIND_CONTINUATION: u8 = 1;
+
 /// ブラウザーが WebSocket の接続先を組み立てるための非機密情報。
 ///
 /// 接続先は invite v2 の fragment が持ち、ページはそれをここへ渡す。token や

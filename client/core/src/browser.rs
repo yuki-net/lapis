@@ -10,7 +10,7 @@ use futures_util::future::{Either, select};
 use gloo_timers::future::TimeoutFuture;
 use protocol_wire::{
     CURRENT_PROTOCOL, ClientMessage, EventEnvelope, HelloRequest, RequestBody, ResponseBody,
-    ServerMessage,
+    ServerMessage, WEB_SOCKET_KIND_CONTINUATION, WEB_SOCKET_KIND_WHOLE,
 };
 use wasm_bindgen::{JsCast, prelude::*};
 use web_sys::{BinaryType, CloseEvent, MessageEvent, WebSocket};
@@ -54,6 +54,8 @@ fn take_frame(buffer: &mut Vec<u8>) -> Option<Vec<u8>> {
 
 struct Shared {
     core: ClientCore,
+    /// 失敗時に閉じる。待機中の応答とイベントだけを閉じても接続は残るため。
+    socket: WebSocket,
     opened: Option<Reply<()>>,
     auth_required: Option<Reply<()>>,
     authentication: Option<Reply<ServerMessage>>,
@@ -68,6 +70,7 @@ impl Shared {
     fn fail(&mut self, message: &str) {
         self.core.disconnect();
         self.authenticated = false;
+        let _ = self.socket.close();
         if let Some(reply) = self.opened.take() {
             let _ = reply.send(Err(message.into()));
         }
@@ -92,7 +95,8 @@ struct Handlers {
 /// WebSocket と共通 Client の寿命を一緒に管理する。
 ///
 /// Desktop と同じ長さ付きフレームで `ClientMessage` / `ServerMessage` を運ぶ。Host は
-/// 大きなフレームを WebSocket メッセージへ分割して送るため、受信はフレーム長で組み立てる。
+/// 受信メッセージの先頭に `protocol_wire::WEB_SOCKET_KIND_*` を付け、大きなフレームを
+/// 分割して送る。受信は kind を見て、分割中ならフレーム長の分だけ組み立てる。
 pub struct BrowserConnection {
     socket: WebSocket,
     /// ハンドラーは socket が参照する。drop 時に外してから解放する。
@@ -165,6 +169,7 @@ impl BrowserConnection {
         let (events_tx, events) = mpsc::channel(256);
         let shared = Rc::new(RefCell::new(Shared {
             core: ClientCore::default(),
+            socket: socket.clone(),
             opened: Some(opened),
             auth_required: hello.is_some().then_some(auth_required),
             authentication: Some(authentication),
@@ -329,29 +334,70 @@ fn install_handlers(
 }
 
 /// 受信ループ。フレーム単位で `ServerMessage` を取り出し、共通 Client へ渡す。
+///
+/// Host は先頭 1 byte に kind を付け、`WEB_SOCKET_KIND_CONTINUATION` の間は frame を
+/// 分割して送る。分割中は長さ前置の長さに達するまで連結し、完成ごとに渡す。制御応答は
+/// `WEB_SOCKET_KIND_WHOLE` で分割の途中に挟まるが、そのまま 1 frame として扱える。
 async fn receive_loop(mut chunks: mpsc::Receiver<Vec<u8>>, shared: Weak<RefCell<Shared>>) {
-    let mut buffer = Vec::new();
-    while let Some(chunk) = chunks.next().await {
-        buffer.extend_from_slice(&chunk);
-        while let Some(frame) = take_frame(&mut buffer) {
-            let Some(shared) = shared.upgrade() else {
-                return;
-            };
-            let message = match serde_json::from_slice::<ServerMessage>(&frame) {
-                Ok(message) => message,
-                Err(_) => {
-                    shared.borrow_mut().fail("Host応答の形式が不正です");
+    // 分割中の frame の組み立てバッファ。Host は同時に 1 frame しか分割しない。
+    let mut partial = Vec::new();
+    while let Some(mut chunk) = chunks.next().await {
+        let Some(kind) = chunk.first().copied() else {
+            fail(&shared, "Host応答の形式が不正です");
+            return;
+        };
+        chunk.remove(0);
+        match kind {
+            WEB_SOCKET_KIND_WHOLE => {
+                // 1 メッセージに収まった frame。長さの後に余りがあれば wire が壊れている。
+                let mut message = chunk;
+                let Some(frame) = take_frame(&mut message).filter(|_| message.is_empty()) else {
+                    fail(&shared, "Host応答の形式が不正です");
+                    return;
+                };
+                if !deliver(&shared, &frame) {
                     return;
                 }
-            };
-            if let Err(error) = handle_message(&mut shared.borrow_mut(), message) {
-                shared.borrow_mut().fail(&error);
+            }
+            WEB_SOCKET_KIND_CONTINUATION => {
+                partial.extend_from_slice(&chunk);
+                while let Some(frame) = take_frame(&mut partial) {
+                    if !deliver(&shared, &frame) {
+                        return;
+                    }
+                }
+            }
+            _ => {
+                fail(&shared, "Host応答の形式が不正です");
                 return;
             }
         }
     }
     if let Some(shared) = shared.upgrade() {
         shared.borrow_mut().fail("WebSocketが切断されました");
+    }
+}
+
+/// 完成した frame を共通 Client へ渡す。`false` は接続を終えるべき失敗。
+fn deliver(shared: &Weak<RefCell<Shared>>, frame: &[u8]) -> bool {
+    let Some(shared) = shared.upgrade() else {
+        return false;
+    };
+    let Ok(message) = serde_json::from_slice::<ServerMessage>(frame) else {
+        shared.borrow_mut().fail("Host応答の形式が不正です");
+        return false;
+    };
+    let result = handle_message(&mut shared.borrow_mut(), message);
+    if let Err(error) = &result {
+        shared.borrow_mut().fail(error);
+    }
+    result.is_ok()
+}
+
+/// 接続を終える失敗を記録する。
+fn fail(shared: &Weak<RefCell<Shared>>, message: &str) {
+    if let Some(shared) = shared.upgrade() {
+        shared.borrow_mut().fail(message);
     }
 }
 
