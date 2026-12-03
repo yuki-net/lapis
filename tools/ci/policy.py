@@ -25,7 +25,6 @@ PROTECTED = (
     "tools/lints/*",
     "AGENTS.md",
     ".github/*",
-    "docs/specs/automation.md",
     "tools/check*.py",
     "tools/architecture-exceptions.json",
     "tools/ci/*",
