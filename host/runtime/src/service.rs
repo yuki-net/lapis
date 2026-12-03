@@ -2,7 +2,11 @@ use std::{
     collections::HashMap,
     error::Error,
     fmt,
-    sync::{Arc, Mutex, mpsc},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, AtomicU64},
+        mpsc,
+    },
     thread,
     time::Duration,
 };
@@ -27,6 +31,14 @@ struct ServiceInner {
     sender: Mutex<Option<mpsc::SyncSender<Command>>>,
     thread: Mutex<Option<thread::JoinHandle<()>>>,
     workbenches: Mutex<HashMap<WorkspaceId, Arc<PersistedWorkbench>>>,
+    /// Worker の外で実行中の検索。Session の切断でキャンセルする。
+    searches: Mutex<HashMap<u64, ActiveSearch>>,
+    next_search: AtomicU64,
+}
+
+struct ActiveSearch {
+    session_id: SessionId,
+    cancelled: Arc<AtomicBool>,
 }
 
 struct PersistedWorkbench {
@@ -100,6 +112,11 @@ enum Command {
     RegisterWorkspace {
         registration: WorkspaceRegistration,
         respond: mpsc::SyncSender<Result<(), BackendStateError>>,
+    },
+    PrepareWorkspaceSearch {
+        session: BackendSession,
+        request: wire::WorkspaceSearchRequest,
+        respond: mpsc::SyncSender<Result<crate::state::PreparedWorkspaceSearch, BackendStateError>>,
     },
     Dispatch {
         session: BackendSession,

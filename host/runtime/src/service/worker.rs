@@ -89,6 +89,13 @@ pub(super) fn run_worker(mut state: BackendState, receiver: mpsc::Receiver<Comma
                 let result = state.register_workspace(registration);
                 let _ = respond.send(result);
             }
+            Ok(Command::PrepareWorkspaceSearch {
+                session,
+                request,
+                respond,
+            }) => {
+                let _ = respond.send(state.prepare_workspace_search(&session, request));
+            }
             Ok(Command::Dispatch {
                 session,
                 request,

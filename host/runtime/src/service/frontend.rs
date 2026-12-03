@@ -1,6 +1,10 @@
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex, mpsc},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, AtomicU64, Ordering},
+        mpsc,
+    },
     thread,
 };
 
@@ -12,7 +16,7 @@ use crate::{
 };
 
 use super::worker::run_worker;
-use super::{BackendService, Command, PersistedWorkbench, ServiceInner};
+use super::{ActiveSearch, BackendService, Command, PersistedWorkbench, ServiceInner};
 
 impl BackendService {
     /// Worktree 削除の予約。Host は削除前に未保存 Document と接続 Session を確認する。
@@ -81,6 +85,8 @@ impl BackendService {
                 sender: Mutex::new(Some(sender)),
                 thread: Mutex::new(Some(thread)),
                 workbenches: Mutex::new(HashMap::new()),
+                searches: Mutex::new(HashMap::new()),
+                next_search: AtomicU64::new(1),
             }),
         })
     }
@@ -144,6 +150,9 @@ impl BackendService {
         }
         if let wire::RequestBody::WorkspaceExecute(operation) = request.body {
             return self.execute_workspace_operation(session, request.request_id, operation);
+        }
+        if let wire::RequestBody::WorkspaceSearch(search) = request.body {
+            return self.execute_workspace_search(session, request.request_id, search);
         }
         let (respond, receive) = mpsc::sync_channel(1);
         self.inner
@@ -240,6 +249,55 @@ impl BackendService {
             request_id: request.request_id,
             body: ResponseBody::WorkbenchPut(WorkbenchPutResponse::Updated(snapshot)),
         })
+    }
+
+    /// 検索は準備（Session と Workspace の検証）だけを worker に任せ、走査は
+    /// 呼び出し元 thread で行う。runtime worker は他の要求を処理し続けられる。
+    fn execute_workspace_search(
+        &self,
+        session: BackendSession,
+        request_id: wire::RequestId,
+        request: wire::WorkspaceSearchRequest,
+    ) -> Result<ResponseEnvelope, BackendServiceError> {
+        let search_id = self.inner.next_search.fetch_add(1, Ordering::Relaxed);
+        let cancelled = Arc::new(AtomicBool::new(false));
+        {
+            let mut searches = self
+                .inner
+                .searches
+                .lock()
+                .map_err(|_| BackendServiceError::Unavailable)?;
+            searches.insert(
+                search_id,
+                ActiveSearch {
+                    session_id: session.session_id.clone(),
+                    cancelled: cancelled.clone(),
+                },
+            );
+        }
+        let (respond, receive) = mpsc::sync_channel(1);
+        self.inner
+            .sender()?
+            .send(Command::PrepareWorkspaceSearch {
+                session,
+                request,
+                respond,
+            })
+            .map_err(|_| BackendServiceError::Unavailable)?;
+        let prepared = receive
+            .recv()
+            .map_err(|_| BackendServiceError::Unavailable)?;
+        let body = match prepared {
+            Ok(prepared) => match prepared.execute(&cancelled) {
+                Ok(response) => ResponseBody::WorkspaceSearch(response),
+                Err(error) => ResponseBody::Error(crate::state::protocol_error(error)),
+            },
+            Err(error) => ResponseBody::Error(crate::state::protocol_error(error)),
+        };
+        if let Ok(mut searches) = self.inner.searches.lock() {
+            searches.remove(&search_id);
+        }
+        Ok(ResponseEnvelope { request_id, body })
     }
 
     fn execute_workspace_operation(
@@ -373,7 +431,9 @@ impl BackendService {
     ) -> Result<ResponseEnvelope, BackendServiceError> {
         if matches!(
             request.body,
-            wire::RequestBody::WorkspaceExecute(_) | wire::RequestBody::WorkbenchPut(_)
+            wire::RequestBody::WorkspaceExecute(_)
+                | wire::RequestBody::WorkspaceSearch(_)
+                | wire::RequestBody::WorkbenchPut(_)
         ) {
             return self.dispatch(session, request);
         }
@@ -391,6 +451,13 @@ impl BackendService {
     }
 
     pub fn disconnect(&self, session_id: SessionId) -> Result<(), BackendServiceError> {
+        if let Ok(searches) = self.inner.searches.lock() {
+            for search in searches.values() {
+                if search.session_id == session_id {
+                    search.cancelled.store(true, Ordering::Relaxed);
+                }
+            }
+        }
         self.inner
             .sender()?
             .send(Command::Disconnect(session_id))

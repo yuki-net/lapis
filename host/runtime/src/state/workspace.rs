@@ -122,11 +122,13 @@ impl BackendState {
         ))
     }
 
-    pub(super) fn workspace_search(
+    /// 検索対象を確定する。実際の走査は `PreparedWorkspaceSearch::execute` で
+    /// `BackendService` の呼び出し元 thread が行い、単一の runtime worker を塞がない。
+    pub(crate) fn prepare_workspace_search(
         &self,
         session: &BackendSession,
         request: wire::WorkspaceSearchRequest,
-    ) -> Result<(ResponseBody, Vec<PublishedEvent>), BackendStateError> {
+    ) -> Result<PreparedWorkspaceSearch, BackendStateError> {
         self.require_workspace(session, &request.workspace_id)?;
         self.require_connected(session)?;
         if request.query.len() > MAX_SEARCH_QUERY_BYTES {
@@ -135,14 +137,33 @@ impl BackendState {
         let workspace = self.workspace(session)?;
         let search = workspace
             .search
-            .as_ref()
+            .clone()
             .ok_or(BackendStateError::Unsupported)?;
-        let hits = search
-            .search(
-                workspace.resolver.root(),
-                &request.query,
-                &AtomicBool::new(false),
-            )
+        Ok(PreparedWorkspaceSearch {
+            workspace_id: request.workspace_id,
+            root: workspace.resolver.root().to_owned(),
+            query: request.query,
+            search,
+        })
+    }
+}
+
+/// Worker の外で 1 回の Workspace 検索を実行するための、確定済みの入力。
+pub(crate) struct PreparedWorkspaceSearch {
+    workspace_id: wire::WorkspaceId,
+    root: std::path::PathBuf,
+    query: String,
+    search: Arc<dyn WorkspaceSearchBackend>,
+}
+
+impl PreparedWorkspaceSearch {
+    pub(crate) fn execute(
+        &self,
+        cancelled: &AtomicBool,
+    ) -> Result<wire::WorkspaceSearchResponse, BackendStateError> {
+        let hits = self
+            .search
+            .search(&self.root, &self.query, cancelled)
             .map_err(|_| BackendStateError::Search)?;
         // backend が root 外や不正な path を返しても wire へは出さない。
         let hits = hits
@@ -157,12 +178,9 @@ impl BackendState {
                 })
             })
             .collect();
-        Ok((
-            ResponseBody::WorkspaceSearch(wire::WorkspaceSearchResponse {
-                workspace_id: request.workspace_id,
-                hits,
-            }),
-            Vec::new(),
-        ))
+        Ok(wire::WorkspaceSearchResponse {
+            workspace_id: self.workspace_id.clone(),
+            hits,
+        })
     }
 }

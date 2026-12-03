@@ -50,8 +50,18 @@ fn search_directory(
             continue;
         }
         let path = entry.path();
-        if path.is_dir() {
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        // symlink は Workspace 外を指し得るため、directory も file も辿らない。
+        if file_type.is_symlink() {
+            continue;
+        }
+        if file_type.is_dir() {
             search_directory(root, &path, query, cancelled, hits)?;
+            continue;
+        }
+        if !file_type.is_file() {
             continue;
         }
         let Ok(metadata) = entry.metadata() else {
@@ -109,6 +119,41 @@ mod tests {
     }
 
     #[test]
+    fn symlink_to_outside_the_workspace_is_not_searched() {
+        let directory = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        fs::write(directory.path().join("safe.txt"), "leaked-needle\n").unwrap();
+        let target = outside.path().join("secret.txt");
+        fs::write(&target, "leaked-needle\n").unwrap();
+        if !symlink_file(&target, &directory.path().join("linked.txt")) {
+            return;
+        }
+
+        let hits = LocalWorkspaceSearchBackend
+            .search(directory.path(), "leaked-needle", &AtomicBool::new(false))
+            .unwrap();
+
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].path, Path::new("safe.txt"));
+    }
+
+    #[test]
+    fn cyclic_directory_symlink_is_not_followed() {
+        let directory = tempfile::tempdir().unwrap();
+        fs::write(directory.path().join("safe.txt"), "needle\n").unwrap();
+        if !symlink_directory(directory.path(), &directory.path().join("loop")) {
+            return;
+        }
+
+        let hits = LocalWorkspaceSearchBackend
+            .search(directory.path(), "needle", &AtomicBool::new(false))
+            .unwrap();
+
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].path, Path::new("safe.txt"));
+    }
+
+    #[test]
     fn empty_query_and_cancelled_search_return_no_hits() {
         let directory = tempfile::tempdir().unwrap();
         fs::write(directory.path().join("a.txt"), "needle\n").unwrap();
@@ -125,5 +170,23 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    fn symlink_file(target: &Path, link: &Path) -> bool {
+        #[cfg(unix)]
+        return std::os::unix::fs::symlink(target, link).is_ok();
+        #[cfg(windows)]
+        return std::os::windows::fs::symlink_file(target, link).is_ok();
+        #[cfg(not(any(unix, windows)))]
+        false
+    }
+
+    fn symlink_directory(target: &Path, link: &Path) -> bool {
+        #[cfg(unix)]
+        return std::os::unix::fs::symlink(target, link).is_ok();
+        #[cfg(windows)]
+        return std::os::windows::fs::symlink_dir(target, link).is_ok();
+        #[cfg(not(any(unix, windows)))]
+        false
     }
 }

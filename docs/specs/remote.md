@@ -261,8 +261,12 @@ Host は git を実行せず、Git の型・状態・UI を知らない。Git �
 - Web は同期で WebTransport の応答を待てないため、`WorkspaceSearchBackend::start_search` が
   検索を開始して結果の receiver を返し、UI の既存 `WorkspaceSearchSession` が既存の
   worker 待機で結果を受け取る。検索ごとに新しい thread やビジーループは作らない。
-- キャンセルは Client 側で検索語ごとの `AtomicBool` を立て、送信前と受信後に結果を破棄する。
-  1 回の検索は Host の 1 要求として完結するため、走査中の Host 処理を中断はしない。
+- Host は検索の準備（Session・Workspace・backend の確定）だけを runtime worker で行い、
+  実際の走査は要求元の blocking thread（Remote では `spawn_blocking`）で実行する。
+  走査中も runtime worker は他の Session の要求や workbench 保存を処理する。
+- キャンセルは Session の切断時に Host が検索語ごとの `AtomicBool` を立てて走査を止める。
+  Web の検索語変更によるキャンセルは Client 側で送信前・受信後に結果を破棄する。
+  1 回の検索は Host の 1 要求として完結し、途中で別の取消要求は送らない。
 - Web の `WebBackend::search`（同期 API）は非同期実装の入口ではないため `unsupported` を返し、
   UI 経路は `start_search` を使う。オフライン・未接続・権限不足・キャンセル・未対応は
   `SearchErrorKind` で区別し、汎用の「未接続」文字列へ潰さない。

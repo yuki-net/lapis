@@ -331,7 +331,8 @@ impl BackendState {
                 self.require_connected(session)?;
                 self.file_tree(session, request.path)
             }
-            RequestBody::WorkspaceSearch(request) => self.workspace_search(session, request),
+            // 検索は BackendService が worker の外で準備・実行する。
+            RequestBody::WorkspaceSearch(_) => Err(BackendStateError::Unsupported),
             RequestBody::DocumentOpen(request) => {
                 self.require_workspace(session, &request.workspace_id)?;
                 self.require_connected(session)?;

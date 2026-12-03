@@ -30,6 +30,7 @@ mod view;
 mod workspace;
 
 pub(crate) use event::{EventJournal, require_revision};
+pub(crate) use workspace::PreparedWorkspaceSearch;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BackendSession {

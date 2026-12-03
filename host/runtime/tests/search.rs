@@ -1,6 +1,12 @@
 use std::{
     path::{Path, PathBuf},
-    sync::{Arc, atomic::AtomicBool},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    },
+    thread,
+    time::Duration,
 };
 
 use runtime::{
@@ -9,8 +15,8 @@ use runtime::{
 use types::document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
 use types::workspace::{SearchError, SearchHit, WorkspaceSearchBackend};
 use wire::{
-    RequestBody, RequestEnvelope, RequestId, ResponseBody, SessionId, WorkspaceConnectRequest,
-    WorkspaceSearchRequest,
+    RequestBody, RequestEnvelope, RequestId, ResponseBody, SessionId, WorkbenchGetRequest,
+    WorkspaceConnectRequest, WorkspaceSearchRequest,
 };
 
 struct EmptyFiles;
@@ -61,6 +67,14 @@ impl WorkspaceSearchBackend for FixedSearch {
 }
 
 fn service(with_search: bool) -> (BackendService, BackendSession) {
+    let search: Option<Arc<dyn WorkspaceSearchBackend>> =
+        with_search.then(|| Arc::new(FixedSearch) as Arc<dyn WorkspaceSearchBackend>);
+    service_with_search(search)
+}
+
+fn service_with_search(
+    search: Option<Arc<dyn WorkspaceSearchBackend>>,
+) -> (BackendService, BackendSession) {
     let root = tempfile::tempdir().unwrap();
     let workspace_id = wire::WorkspaceId::try_new("workspace-1").unwrap();
     let mut registration = WorkspaceRegistration::new(
@@ -69,13 +83,40 @@ fn service(with_search: bool) -> (BackendService, BackendSession) {
         root.path().to_owned(),
         Arc::new(EmptyFiles),
     );
-    if with_search {
-        registration = registration.with_search(Arc::new(FixedSearch));
+    if let Some(search) = search {
+        registration = registration.with_search(search);
     }
     let state = BackendState::new([registration]).unwrap();
     let service = BackendService::start(state).unwrap();
     let session = BackendSession::new(SessionId::try_new("session-1").unwrap(), workspace_id);
     (service, session)
+}
+
+struct BlockingSearch {
+    started: mpsc::Sender<()>,
+    release: Mutex<mpsc::Receiver<()>>,
+}
+
+impl WorkspaceSearchBackend for BlockingSearch {
+    fn search(
+        &self,
+        _: &Path,
+        _: &str,
+        cancelled: &AtomicBool,
+    ) -> Result<Vec<SearchHit>, SearchError> {
+        let _ = self.started.send(());
+        let release = self.release.lock().unwrap();
+        loop {
+            if cancelled.load(Ordering::Relaxed) {
+                break;
+            }
+            match release.recv_timeout(Duration::from_millis(10)) {
+                Ok(()) | Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+            }
+        }
+        Ok(Vec::new())
+    }
 }
 
 fn dispatch(
@@ -218,4 +259,119 @@ fn oversized_query_is_rejected_before_searching() {
         body,
         ResponseBody::Error(ref error) if error.code.as_str() == wire::INVALID_REQUEST
     ));
+}
+
+#[test]
+fn other_requests_complete_while_a_search_runs() {
+    let (started, started_rx) = mpsc::channel();
+    let (release, release_rx) = mpsc::channel();
+    let (service, session) = service_with_search(Some(Arc::new(BlockingSearch {
+        started,
+        release: Mutex::new(release_rx),
+    })));
+    let workspace_id = session.workspace_id.clone();
+    dispatch(
+        &service,
+        &session,
+        1,
+        RequestBody::WorkspaceConnect(WorkspaceConnectRequest {
+            workspace_id: workspace_id.clone(),
+        }),
+    );
+
+    let search_service = service.clone();
+    let search_session = session.clone();
+    let search_workspace = workspace_id.clone();
+    let search = thread::spawn(move || {
+        dispatch(
+            &search_service,
+            &search_session,
+            2,
+            RequestBody::WorkspaceSearch(WorkspaceSearchRequest {
+                workspace_id: search_workspace,
+                query: "needle".to_owned(),
+            }),
+        )
+    });
+    started_rx
+        .recv_timeout(Duration::from_secs(2))
+        .expect("search must start");
+
+    let (other_done, other_rx) = mpsc::channel();
+    let other_service = service.clone();
+    let other_session = session.clone();
+    let other_workspace = workspace_id.clone();
+    let other = thread::spawn(move || {
+        let body = dispatch(
+            &other_service,
+            &other_session,
+            3,
+            RequestBody::WorkbenchGet(WorkbenchGetRequest {
+                workspace_id: other_workspace,
+            }),
+        );
+        let _ = other_done.send(body);
+    });
+    let other_result = other_rx.recv_timeout(Duration::from_secs(2));
+
+    release.send(()).unwrap();
+    let search_result = search.join().unwrap();
+    other.join().unwrap();
+
+    assert!(
+        matches!(other_result, Ok(ResponseBody::WorkbenchGet(_))),
+        "another request must complete while the search is in flight"
+    );
+    assert!(matches!(search_result, ResponseBody::WorkspaceSearch(_)));
+}
+
+#[test]
+fn disconnect_cancels_an_in_flight_search() {
+    let (started, started_rx) = mpsc::channel();
+    let (release, release_rx) = mpsc::channel();
+    let (service, session) = service_with_search(Some(Arc::new(BlockingSearch {
+        started,
+        release: Mutex::new(release_rx),
+    })));
+    let workspace_id = session.workspace_id.clone();
+    dispatch(
+        &service,
+        &session,
+        1,
+        RequestBody::WorkspaceConnect(WorkspaceConnectRequest {
+            workspace_id: workspace_id.clone(),
+        }),
+    );
+
+    let search_service = service.clone();
+    let search_session = session.clone();
+    let search = thread::spawn(move || {
+        dispatch(
+            &search_service,
+            &search_session,
+            2,
+            RequestBody::WorkspaceSearch(WorkspaceSearchRequest {
+                workspace_id,
+                query: "needle".to_owned(),
+            }),
+        )
+    });
+    started_rx
+        .recv_timeout(Duration::from_secs(2))
+        .expect("search must start");
+
+    service.disconnect(session.session_id.clone()).unwrap();
+    let (done, done_rx) = mpsc::channel();
+    let waiter = thread::spawn(move || {
+        let _ = done.send(search.join().unwrap());
+    });
+    let result = done_rx.recv_timeout(Duration::from_secs(2));
+    let _ = release.send(());
+    waiter.join().unwrap();
+
+    assert!(
+        result.is_ok(),
+        "disconnect must cancel the in-flight search without waiting for release"
+    );
+    assert!(matches!(result.unwrap(), ResponseBody::WorkspaceSearch(_)));
 }
