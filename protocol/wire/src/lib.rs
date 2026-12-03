@@ -29,6 +29,7 @@ mod remote_wire;
 mod request;
 mod response;
 mod revision;
+mod search;
 mod snapshot;
 mod terminal_wire;
 mod transport;
@@ -92,6 +93,7 @@ pub use remote_wire::{
 pub use request::RequestBody;
 pub use response::ResponseBody;
 pub use revision::{EventSequence, Revision};
+pub use search::{WorkspaceSearchHit, WorkspaceSearchRequest, WorkspaceSearchResponse};
 pub use snapshot::{SnapshotReason, SnapshotRequest, SnapshotResponse, WorkspaceSnapshot};
 pub use terminal_wire::{TerminalRequest, TerminalResponse};
 pub use types::terminal::{

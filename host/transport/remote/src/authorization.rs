@@ -221,6 +221,22 @@ mod tests {
             payload: wire::ExtensionEventPayload::try_new(serde_json::json!({})).unwrap(),
         });
         assert_eq!(grant.require_request(&file_tree), Ok(()));
+        let search = RequestBody::WorkspaceSearch(wire::WorkspaceSearchRequest {
+            workspace_id: WorkspaceId::try_new("workspace-1").unwrap(),
+            query: "needle".to_owned(),
+        });
+        assert_eq!(grant.require_request(&search), Ok(()));
+        let no_files = SessionGrant::from_authenticated(
+            SessionId::try_new("no-files").unwrap(),
+            WorkspaceId::try_new("workspace-1").unwrap(),
+            CapabilitySet::default(),
+        );
+        assert_eq!(
+            no_files.require_request(&search),
+            Err(AuthorizationError::CapabilityDenied(
+                capability::FILES_READ.into()
+            ))
+        );
         let create_directory = RequestBody::CreateDirectory(wire::CreateDirectoryRequest {
             workspace_id: WorkspaceId::try_new("workspace-1").unwrap(),
             path: wire::WorkspaceRelativePath::parse("new-folder").unwrap(),

@@ -1,6 +1,11 @@
 //! Workspace の request 処理。
 
+use std::sync::atomic::AtomicBool;
+
 use super::*;
+
+/// 検索語の上限。wire の message 上限より小さくし、path 走査へ渡す前に弾く。
+const MAX_SEARCH_QUERY_BYTES: usize = 4_096;
 
 impl BackendState {
     pub(super) fn workspace_list(
@@ -112,6 +117,50 @@ impl BackendState {
                 workspace_id: session.workspace_id.clone(),
                 path,
                 entries,
+            }),
+            Vec::new(),
+        ))
+    }
+
+    pub(super) fn workspace_search(
+        &self,
+        session: &BackendSession,
+        request: wire::WorkspaceSearchRequest,
+    ) -> Result<(ResponseBody, Vec<PublishedEvent>), BackendStateError> {
+        self.require_workspace(session, &request.workspace_id)?;
+        self.require_connected(session)?;
+        if request.query.len() > MAX_SEARCH_QUERY_BYTES {
+            return Err(BackendStateError::InvalidSearchQuery);
+        }
+        let workspace = self.workspace(session)?;
+        let search = workspace
+            .search
+            .as_ref()
+            .ok_or(BackendStateError::Unsupported)?;
+        let hits = search
+            .search(
+                workspace.resolver.root(),
+                &request.query,
+                &AtomicBool::new(false),
+            )
+            .map_err(|_| BackendStateError::Search)?;
+        // backend が root 外や不正な path を返しても wire へは出さない。
+        let hits = hits
+            .into_iter()
+            .filter_map(|hit| {
+                let path = WorkspaceRelativePath::from_path(&hit.path).ok()?;
+                Some(wire::WorkspaceSearchHit {
+                    path,
+                    line: hit.line as u64,
+                    utf8_column: hit.utf8_column as u64,
+                    preview: hit.preview,
+                })
+            })
+            .collect();
+        Ok((
+            ResponseBody::WorkspaceSearch(wire::WorkspaceSearchResponse {
+                workspace_id: request.workspace_id,
+                hits,
             }),
             Vec::new(),
         ))

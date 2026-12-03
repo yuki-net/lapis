@@ -331,6 +331,7 @@ impl BackendState {
                 self.require_connected(session)?;
                 self.file_tree(session, request.path)
             }
+            RequestBody::WorkspaceSearch(request) => self.workspace_search(session, request),
             RequestBody::DocumentOpen(request) => {
                 self.require_workspace(session, &request.workspace_id)?;
                 self.require_connected(session)?;

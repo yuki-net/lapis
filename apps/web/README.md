@@ -58,7 +58,7 @@ Workbench（タブ構成・パネルの開閉と配置）は Host を正本と�
 - Terminal は Host へ接続して開始・入力・リサイズ・終了・出力の受信まで行います。ページ再読み込み後は Host の snapshot から既存 Terminal を再発見できます。
 - Git は Desktop と同じ Git 拡張（`lapis.git`）へ `host.extensions.dispatch` で接続します。ステータス・差分・ブランチ・履歴・Stash の表示は、拡張の `extension.event` で先読みした cache から返します。
 - Git の変更操作（Stage、Commit、Branch 切替、Worktree 作成など）は同期 port に結果を載せられないため、Web ではまだ提供しません。UI には `GitErrorKind::Unavailable` の明示的なエラーを返します。
-- Search は未接続です。
+- Search は Host の `workspace.search` へ接続します。検索結果は Workspace 相対 path で返り、既存の検索パネルへ表示します。検索は 1 要求として実行されるため、走査中の Host 処理は中断できません（Client 側で結果を破棄します）。
 - Host のイベント購読は Terminal・Document・Workspace view state・Git 拡張です。他の Client の文書変更は、イベントと操作時の再取得で反映されます。
 - Git を表示するには、pairing 済み credential が `workspace.git.read` を持ち、Host 側で Git 拡張の `workspace.git.read` が承認されている必要があります。以前の credential は capability が足りないため、招待を発行し直してください。
 
