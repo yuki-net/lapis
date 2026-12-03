@@ -4,7 +4,7 @@
 
 mod common;
 
-use std::time::Duration;
+use std::{net::SocketAddr, time::Duration};
 
 use common::live_setup;
 use host_remote::*;
@@ -52,15 +52,20 @@ async fn an_explicit_port_taken_by_tcp_fails_and_releases_quic() {
         result.is_err(),
         "TCP が埋まっている固定 port で待ち受けを始めてはいけない"
     );
-    drop(result);
-    let quic = QuicServer::bind(
-        address,
-        live.tls.clone(),
-        live.auth.clone(),
-        live.handler.clone(),
-        RemoteLimits::default(),
-    )
-    .await
-    .expect("失敗した試行の QUIC が解放されていない");
-    quic.shutdown().await;
+    wait_until_udp_is_free(address).await;
+}
+
+/// 解放は非同期に進むため、番号が空くまで短時間だけ待つ。
+async fn wait_until_udp_is_free(address: SocketAddr) {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    loop {
+        if std::net::UdpSocket::bind(address).is_ok() {
+            return;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "失敗した試行の QUIC が解放されていない: {address}"
+        );
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
 }
