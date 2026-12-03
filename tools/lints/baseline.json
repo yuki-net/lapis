@@ -1,27 +1,5 @@
 {
   "rule": "file-length",
   "limit": 500,
-  "files": {
-    "apps/desktop/app/src/connection.rs": 525,
-    "host/app/tests/ownership.rs": 517,
-    "host/transport/remote/src/oidc.rs": 529,
-    "host/transport/remote/src/quic.rs": 512,
-    "protocol/types/src/settings/catalog.rs": 526,
-    "client/core/src/browser.rs": 602,
-    "client/core/src/lib.rs": 574,
-    "client/shell/src/main/layout.rs": 571,
-    "client/shell/src/zone.rs": 522,
-    "client/state/src/web_cache.rs": 578,
-    "client/terminal-state/src/terminal_extension.rs": 569,
-    "client/terminal-ui/src/canvas.rs": 698,
-    "client/terminal-ui/src/state/mod.rs": 1333,
-    "client/terminal-ui/src/state/tests.rs": 2348,
-    "client/terminal-ui/src/view.rs": 821,
-    "client/ui-kit/src/notification.rs": 545,
-    "client/runtime/src/settings_coordinator.rs": 503,
-    "client/ui/src/desktop/window_host/close.rs": 514,
-    "client/ui/src/features/editor/syntax.rs": 544,
-    "client/ui/src/keymap/mod.rs": 508,
-    "client/ui/src/root/command.rs": 527
-  }
+  "files": {}
 }

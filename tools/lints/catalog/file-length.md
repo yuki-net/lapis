@@ -37,9 +37,8 @@ extensions/terminal/ui/src/state/tests.rs: 2100 行 -> 2119 行に増えた（�
 
 ## 例外
 
-なし。`tools/lints/baseline.json` に記録された 109 ファイル（2026-11-29 時点）だけが現状の負債で、
-これは「増やさない」ためのラチェットであり、恒久的な免除ではない。
-対象ファイルの分割そのものは別 Issue で行う（Issue #437 のフォローアップ）。
+なし。2026-12-03 時点で `tools/lints/baseline.json` の記録は 0 件。baseline は
+「増やさない」ためのラチェットであり、恒久的な免除ではない。
 
 ## 導入背景
 
