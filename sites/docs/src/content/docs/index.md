@@ -9,7 +9,7 @@ hero:
       link: /guide/getting-started/
       icon: right-arrow
     - text: GitHub リポジトリ
-      link: https://github.com/yuki-net/lapis
+      link: https://github.com/yuki-net/snowfairy
       icon: external
       variant: minimal
 ---
@@ -19,8 +19,8 @@ Snowfairy は現在開発中のプロトタイプです。このサイトでは�
 ## ここから読む
 
 - [はじめに](/guide/getting-started/) — 現在の状況、試し方、情報の探し方
-- [GitHub リポジトリ](https://github.com/yuki-net/lapis) — ソースコード、Issue、変更履歴
-- [Issues](https://github.com/yuki-net/lapis/issues) — 既知の問題と開発中の作業
+- [GitHub リポジトリ](https://github.com/yuki-net/snowfairy) — ソースコード、Issue、変更履歴
+- [Issues](https://github.com/yuki-net/snowfairy/issues) — 既知の問題と開発中の作業
 
 ## このサイトの方針
 

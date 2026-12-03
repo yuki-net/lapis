@@ -156,7 +156,7 @@ impl AppUpdater {
         let current_policy = self.current_policy.clone();
         let last_policy = self.last_policy.clone();
         let spawned = std::thread::Builder::new()
-            .name("lapis-update-check".to_owned())
+            .name("snowfairy-update-check".to_owned())
             .spawn(move || {
                 loop {
                     // 方針は毎回読み直す。SettingsSession は共有モデルの handle なので、
@@ -212,7 +212,7 @@ impl AppUpdater {
         let root = self.install_root.clone();
         let verifier = self.verifier.clone_verifier();
         let spawned = std::thread::Builder::new()
-            .name("lapis-update-consent".to_owned())
+            .name("snowfairy-update-consent".to_owned())
             .spawn(move || {
                 let status = consent_once(&root, &policy, &verifier, &version);
                 watch.publish(status);

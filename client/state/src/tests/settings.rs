@@ -7,8 +7,8 @@ fn setting_theme_rolls_back_when_persistence_fails() {
     )));
     let settings = SettingsSession::load(repository).unwrap();
 
-    assert!(settings.set_theme("lapis.white".to_owned()).is_err());
-    assert_eq!(settings.settings().theme(), "lapis.dark");
+    assert!(settings.set_theme("snowfairy.white".to_owned()).is_err());
+    assert_eq!(settings.settings().theme(), "snowfairy.dark");
     assert!(
         settings
             .set_syntax_theme(Some(protocol_types::settings::SyntaxTheme::Zed))
@@ -16,7 +16,7 @@ fn setting_theme_rolls_back_when_persistence_fails() {
     );
     assert_eq!(
         settings.settings().syntax_theme(),
-        Some(protocol_types::settings::SyntaxTheme::Lapis)
+        Some(protocol_types::settings::SyntaxTheme::Snowfairy)
     );
 }
 

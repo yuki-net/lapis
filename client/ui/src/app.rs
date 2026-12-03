@@ -430,7 +430,7 @@ pub fn open_desktop_window(
         move |window, cx| cx.new(|cx| DesktopRoot::new(editor, services, initial, window, cx)),
     );
     if let Err(error) = result {
-        tracing::error!(target: "lapis::app", "Windowを開けませんでした: {error}");
+        tracing::error!(target: "snowfairy::app", "Windowを開けませんでした: {error}");
         let mut locale = client_ui_kit::localization::Localizer::bundled();
         locale.set_active(&locale_id);
         let title = locale.resolve(&protocol_types::localization::MessageId::new(

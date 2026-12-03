@@ -81,7 +81,7 @@ fn panel_content_is_a_valid_declaration_tree() {
     tree.validate(CORE_OWNER).unwrap();
     let json = serde_json::to_value(tree).unwrap();
     let encoded = json.to_string();
-    assert!(encoded.contains("lapis.core.resources.refresh"));
+    assert!(encoded.contains("snowfairy.core.resources.refresh"));
     assert!(encoded.contains("processes.items"));
     assert!(encoded.contains("\"kind\":\"list\""));
 }
@@ -318,7 +318,7 @@ fn over_limit_snapshot_is_clamped_and_surfaces_the_omitted_count() {
 
 fn action_event(action: &str, item: Option<&str>) -> UiActionEvent {
     UiActionEvent {
-        node: UiNodeId::new("lapis.core.resources.test"),
+        node: UiNodeId::new("snowfairy.core.resources.test"),
         action: UiAction::new(action),
         item: item.map(UiItemKey::new),
         value: None,
@@ -350,7 +350,7 @@ fn panel_actions_route_terminate_requests(cx: &mut gpui::TestAppContext) {
 fn over_limit_snapshot_renders_without_dropping_the_desktop_root(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         )
@@ -361,13 +361,13 @@ fn over_limit_snapshot_renders_without_dropping_the_desktop_root(cx: &mut gpui::
     draw(visual);
     assert!(
         visual
-            .debug_bounds("lapis.core.resources.truncated")
+            .debug_bounds("snowfairy.core.resources.truncated")
             .is_some(),
         "the omitted-count node must be rendered"
     );
     assert!(
         visual
-            .debug_bounds("process-20/lapis.core.resources.root-card")
+            .debug_bounds("process-20/snowfairy.core.resources.root-card")
             .is_some(),
         "the Desktop root must survive clamping"
     );
@@ -407,7 +407,7 @@ fn test_feature(configure: impl FnOnce(&mut ResourceManagerFeature)) -> Resource
 fn mounted_panel_covers_empty_pending_and_row_gaps(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         )
@@ -416,22 +416,28 @@ fn mounted_panel_covers_empty_pending_and_row_gaps(cx: &mut gpui::TestAppContext
     let (_, empty) = cx.add_window_view(|_, _| test_feature(|_| {}));
     draw(empty);
     assert!(
-        empty.debug_bounds("lapis.core.resources.empty").is_some(),
+        empty
+            .debug_bounds("snowfairy.core.resources.empty")
+            .is_some(),
         "empty state must be visible when there are no roots"
     );
 
     let (feature, visual) =
         cx.add_window_view(|_, _| test_feature(|feature| feature.state.snapshot = snapshot()));
     draw(visual);
-    assert!(visual.debug_bounds("lapis.core.resources.empty").is_none());
+    assert!(
+        visual
+            .debug_bounds("snowfairy.core.resources.empty")
+            .is_none()
+    );
     let card = visual
-        .debug_bounds("process-10/lapis.core.resources.root-card")
+        .debug_bounds("process-10/snowfairy.core.resources.root-card")
         .expect("root card must be drawn");
     let origin = visual
-        .debug_bounds("process-10/lapis.core.resources.root-origin")
+        .debug_bounds("process-10/snowfairy.core.resources.root-origin")
         .expect("origin heading must be drawn");
     let child = visual
-        .debug_bounds("11/0/lapis.core.resources.child-text")
+        .debug_bounds("11/0/snowfairy.core.resources.child-text")
         .expect("child row must be drawn");
     assert!(
         card.origin.y - (origin.origin.y + origin.size.height) >= gpui::px(3.0),
@@ -443,7 +449,7 @@ fn mounted_panel_covers_empty_pending_and_row_gaps(cx: &mut gpui::TestAppContext
     );
     assert!(
         visual
-            .debug_bounds("process-10/lapis.core.resources.root-pending")
+            .debug_bounds("process-10/snowfairy.core.resources.root-pending")
             .is_none(),
         "pending actions must stay hidden until termination is requested"
     );
@@ -457,7 +463,7 @@ fn mounted_panel_covers_empty_pending_and_row_gaps(cx: &mut gpui::TestAppContext
     draw(visual);
     assert!(
         visual
-            .debug_bounds("process-10/lapis.core.resources.root-pending")
+            .debug_bounds("process-10/snowfairy.core.resources.root-pending")
             .is_some(),
         "pending confirmation UI must appear after a terminate request"
     );

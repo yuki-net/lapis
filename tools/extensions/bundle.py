@@ -19,7 +19,7 @@ def bundle(source: Path, output: Path, *, key_id: str, seed: bytes) -> None:
     directories = [path for path in sorted(source.iterdir())
                    if path.is_dir() and (path / "extension.json").is_file()]
     for index, directory in enumerate(directories):
-        package(directory, output / f"{index:04}.lapis", seed=seed, key_id=key_id)
+        package(directory, output / f"{index:04}.snowfairy", seed=seed, key_id=key_id)
 
 
 def main() -> None:

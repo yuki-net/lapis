@@ -83,7 +83,10 @@ fn desktop_terminal_runs_internal_pty() {
     });
 
     terminals
-        .input(&id, &TerminalInput::Text("echo lapis-internal".to_owned()))
+        .input(
+            &id,
+            &TerminalInput::Text("echo snowfairy-internal".to_owned()),
+        )
         .unwrap();
     terminals
         .input(
@@ -95,7 +98,7 @@ fn desktop_terminal_runs_internal_pty() {
         )
         .unwrap();
     read_until(terminals.as_ref(), &id, &mut screen, |screen| {
-        screen.plain_text().contains("lapis-internal")
+        screen.plain_text().contains("snowfairy-internal")
     });
 
     terminals.resize(&id, 100, 30).unwrap();

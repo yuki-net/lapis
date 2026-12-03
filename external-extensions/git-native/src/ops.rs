@@ -29,10 +29,10 @@ pub(crate) const OP_IMPORT_FILE: &str = "git.v1.import_file";
 pub(crate) const OP_DISCARD_WORKTREE: &str = "git.v1.discard_worktree";
 
 /// Host 専用の監視通知（extension-runtime の WORKSPACE_EVENT_OPERATION）。
-pub(crate) const WORKSPACE_EVENT_OPERATION: &str = "lapis.system.workspace_event";
+pub(crate) const WORKSPACE_EVENT_OPERATION: &str = "snowfairy.system.workspace_event";
 /// Host 専用のライフサイクル通知。現状は受け取るだけで何もしない。
-pub(crate) const SESSION_DETACHED_OPERATION: &str = "lapis.system.session-detached";
-pub(crate) const RELEASE_CLAIMS_OPERATION: &str = "lapis.system.release-claims";
+pub(crate) const SESSION_DETACHED_OPERATION: &str = "snowfairy.system.session-detached";
+pub(crate) const RELEASE_CLAIMS_OPERATION: &str = "snowfairy.system.release-claims";
 
 static NEXT_WORKTREE: AtomicU64 = AtomicU64::new(1);
 

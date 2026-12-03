@@ -48,7 +48,7 @@ fn host_api(calls: &mut Vec<String>) -> HostApiV1 {
 #[test]
 fn abi_rejects_incompatible_host_and_unknown_operations() {
     let mut calls = Vec::new();
-    let api = unsafe { &*lapis_extension_v1() };
+    let api = unsafe { &*snowfairy_extension_v1() };
     let mut instance = std::ptr::null_mut();
     let mut out = OwnedBytes::EMPTY;
 
@@ -102,7 +102,7 @@ fn status_operation_reports_invalid_payload_and_absolute_root_requirement() {
         assert!(status.success(), "git {args:?}");
     };
     git(&["init", "-q", "-b", "main"]);
-    git(&["config", "user.email", "lapis@example.invalid"]);
+    git(&["config", "user.email", "snowfairy@example.invalid"]);
     git(&["config", "user.name", "Snowfairy Test"]);
     std::fs::write(repo.join("note.txt"), "base\n").unwrap();
     git(&["add", "note.txt"]);
@@ -110,7 +110,7 @@ fn status_operation_reports_invalid_payload_and_absolute_root_requirement() {
 
     let mut calls = Vec::new();
     let host = host_api(&mut calls);
-    let api = unsafe { &*lapis_extension_v1() };
+    let api = unsafe { &*snowfairy_extension_v1() };
     let mut instance = std::ptr::null_mut();
     let mut out = OwnedBytes::EMPTY;
     assert_eq!(
@@ -195,7 +195,7 @@ fn status_operation_reports_invalid_payload_and_absolute_root_requirement() {
 
     // workspace_event 通知で再計算される。
     let (status, body) = dispatch(
-        "lapis.system.workspace_event",
+        "snowfairy.system.workspace_event",
         &json!({"workspace_id": "workspace-1", "event": {"type": "files.changed", "payload": {}}})
             .to_string(),
     );
@@ -226,7 +226,7 @@ fn relative_paths_are_confined_to_the_workspace_root() {
         assert!(status.success(), "git {args:?}");
     };
     git(&["init", "-q", "-b", "main"]);
-    git(&["config", "user.email", "lapis@example.invalid"]);
+    git(&["config", "user.email", "snowfairy@example.invalid"]);
     git(&["config", "user.name", "Snowfairy Test"]);
     std::fs::write(repo.join("note.txt"), "base\n").unwrap();
     git(&["add", "note.txt"]);
@@ -234,7 +234,7 @@ fn relative_paths_are_confined_to_the_workspace_root() {
 
     let mut calls = Vec::new();
     let host = host_api(&mut calls);
-    let api = unsafe { &*lapis_extension_v1() };
+    let api = unsafe { &*snowfairy_extension_v1() };
     let mut instance = std::ptr::null_mut();
     let mut out = OwnedBytes::EMPTY;
     assert_eq!(
@@ -316,7 +316,7 @@ fn worktree_operations_return_client_snapshots() {
         assert!(status.success(), "git {args:?}");
     };
     git(&["init", "-q", "-b", "main"]);
-    git(&["config", "user.email", "lapis@example.invalid"]);
+    git(&["config", "user.email", "snowfairy@example.invalid"]);
     git(&["config", "user.name", "Snowfairy Test"]);
     std::fs::write(repo.join("note.txt"), "base\n").unwrap();
     git(&["add", "note.txt"]);
@@ -324,7 +324,7 @@ fn worktree_operations_return_client_snapshots() {
 
     let mut calls = Vec::new();
     let host = host_api(&mut calls);
-    let api = unsafe { &*lapis_extension_v1() };
+    let api = unsafe { &*snowfairy_extension_v1() };
     let mut instance = std::ptr::null_mut();
     let mut out = OwnedBytes::EMPTY;
     assert_eq!(

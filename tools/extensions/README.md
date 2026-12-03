@@ -1,20 +1,20 @@
 # 拡張 package の作成
 
-拡張の開発者が `.lapis` を作成するためのコマンド。ソースは Snowfairy の workspace の外に置ける。
+拡張の開発者が `.snowfairy` を作成するためのコマンド。ソースは Snowfairy の workspace の外に置ける。
 `extension.json` は入力用であり、署名済み package の `manifest.json` とは別である。
 
 ```json
 {
   "id": "dev.example.hello",
   "version": "0.1.0",
-  "requires": [{"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
+  "requires": [{"contract": "snowfairy.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
   "files": ["extension.wasm"]
 }
 ```
 
 ```sh
-python -m tools.extensions.package <source-directory> <output.lapis> --development
-python -m tools.extensions.package <source-directory> <output.lapis> --seed-file <private-seed-file> --key-id <publisher-id>
+python -m tools.extensions.package <source-directory> <output.snowfairy> --development
+python -m tools.extensions.package <source-directory> <output.snowfairy> --seed-file <private-seed-file> --key-id <publisher-id>
 ```
 
 開発 package は未署名で、明示的な開発モードの Host にのみ導入できる。署名には 32 byte の
@@ -29,7 +29,7 @@ repository check で package 作成を検証する。まだ package 化してい
 実行コードを持つ拡張は `<name>/component/extension.json`（wasm component）または
 `<name>/extension.json`（native 実行コード）に定義を置き、`<name>/native-build.json`
 （`{"manifest": "Cargo.toml"}`）を添えると win32/amd64 で cdylib を
-`native/windows-x86_64.dll` としてビルドし、`lapis.extension.native-abi` 契約を
+`native/windows-x86_64.dll` としてビルドし、`snowfairy.extension.native-abi` 契約を
 requires へ追加する。`native-build.json` を持つ拡張は native-only で、image をビルド
 できない platform では staging を skip する。現在は `external-extensions/git-native/` がこの形
 （#446 part 3）。

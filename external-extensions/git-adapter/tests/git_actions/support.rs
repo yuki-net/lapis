@@ -24,7 +24,7 @@ pub(super) fn setup() -> (tempfile::TempDir, LocalGitBackend) {
     git(directory.path(), &["config", "core.autocrlf", "false"]);
     git(
         directory.path(),
-        &["config", "user.email", "lapis@example.invalid"],
+        &["config", "user.email", "snowfairy@example.invalid"],
     );
     git(
         directory.path(),

@@ -9,10 +9,10 @@ fn a_bundled_policy_install_marks_the_list_entry_bundled_but_an_explicit_install
         let data = b"{}";
         let manifest = serde_json::json!({
             "schema": 1, "kind": "extension", "id": id, "version": "1.0.0", "bundled": true,
-            "requires": [{"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
+            "requires": [{"contract": "snowfairy.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
             "files": [{"path": "data.json", "sha256": format!("{:x}", sha2::Sha256::digest(data))}]
         });
-        let file = std::fs::File::create(directory.join(format!("{id}.lapis"))).unwrap();
+        let file = std::fs::File::create(directory.join(format!("{id}.snowfairy"))).unwrap();
         let mut archive = zip::ZipWriter::new(file);
         let options = zip::write::SimpleFileOptions::default();
         archive.start_file("manifest.json", options).unwrap();
@@ -22,7 +22,7 @@ fn a_bundled_policy_install_marks_the_list_entry_bundled_but_an_explicit_install
         archive.start_file("data.json", options).unwrap();
         archive.write_all(data).unwrap();
         archive.finish().unwrap();
-        directory.join(format!("{id}.lapis"))
+        directory.join(format!("{id}.snowfairy"))
     };
 
     // 同梱経路で導入した package は bundled として宣言される。
@@ -62,10 +62,10 @@ fn bundled_language_is_loaded_once_and_respects_user_disable() {
     std::fs::write(
         source.join("extension.json"),
         serde_json::to_vec(&serde_json::json!({
-            "id": "lapis.language.ja", "version": "1.0.0",
+            "id": "snowfairy.language.ja", "version": "1.0.0",
             "requires": [
-                {"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"},
-                {"contract": "lapis.extension.contributions", "minimum": "1.0.0", "maximum": "1.0.0"}
+                {"contract": "snowfairy.extension", "minimum": "1.0.0", "maximum": "1.0.0"},
+                {"contract": "snowfairy.extension.contributions", "minimum": "1.0.0", "maximum": "1.0.0"}
             ],
             "files": ["contributions.json"]
         }))
@@ -77,7 +77,7 @@ fn bundled_language_is_loaded_once_and_respects_user_disable() {
         serde_json::to_vec(&serde_json::json!({
             "schema": 1,
             "translations": [{
-                "target": "lapis.core",
+                "target": "snowfairy.core",
                 "locale": "ja-JP",
                 "messages": {"title": "タイトル"}
             }]
@@ -101,7 +101,7 @@ fn bundled_language_is_loaded_once_and_respects_user_disable() {
         .current_dir(&root)
         .args(["-m", "tools.extensions.package"])
         .arg(&source)
-        .arg(bundled.path().join("language.lapis"))
+        .arg(bundled.path().join("language.snowfairy"))
         .arg("--seed-file")
         .arg(seed_file)
         .args(["--key-id", "test-publisher"]);
@@ -116,17 +116,17 @@ fn bundled_language_is_loaded_once_and_respects_user_disable() {
     let (_, contributions, _, _, failures, _) = host.startup_components();
     assert!(failures.is_empty(), "{failures:?}");
     assert!(contributions.iter().any(|item| {
-        item.payload.extension_id == "lapis.language.ja"
+        item.payload.extension_id == "snowfairy.language.ja"
             && item
                 .payload
                 .declaration
                 .translations
                 .iter()
                 .any(|translation| {
-                    translation.target == "lapis.core" && translation.locale == "ja-JP"
+                    translation.target == "snowfairy.core" && translation.locale == "ja-JP"
                 })
     }));
-    host.set_enabled("lapis.language.ja", false).unwrap();
+    host.set_enabled("snowfairy.language.ja", false).unwrap();
     host.install_bundled(bundled.path()).unwrap();
     assert!(!host.list().unwrap().extensions[0].enabled);
     assert!(host.startup_components().1.is_empty());

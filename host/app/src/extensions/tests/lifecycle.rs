@@ -81,14 +81,14 @@ fn invalid_bundled_package_does_not_hide_a_later_valid_package() {
 
     let state = tempfile::tempdir().unwrap();
     let bundled = tempfile::tempdir().unwrap();
-    std::fs::write(bundled.path().join("00-bad.lapis"), b"invalid").unwrap();
+    std::fs::write(bundled.path().join("00-bad.snowfairy"), b"invalid").unwrap();
     let data = b"{}";
     let manifest = serde_json::json!({
         "schema": 1, "kind": "extension", "id": "dev.example.good", "version": "1.0.0",
-        "requires": [{"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
+        "requires": [{"contract": "snowfairy.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
         "files": [{"path": "data.json", "sha256": format!("{:x}", sha2::Sha256::digest(data))}]
     });
-    let file = std::fs::File::create(bundled.path().join("01-good.lapis")).unwrap();
+    let file = std::fs::File::create(bundled.path().join("01-good.snowfairy")).unwrap();
     let mut archive = zip::ZipWriter::new(file);
     let options = zip::write::SimpleFileOptions::default();
     archive.start_file("manifest.json", options).unwrap();

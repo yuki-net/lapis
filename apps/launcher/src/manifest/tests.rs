@@ -109,7 +109,7 @@ fn source_must_be_a_file_next_to_the_manifest() {
     ] {
         assert!(validate_source(source).is_err(), "{source}");
     }
-    assert!(validate_source("lapis-0.1.0-windows-x86_64.zip").is_ok());
+    assert!(validate_source("snowfairy-0.1.0-windows-x86_64.zip").is_ok());
 }
 
 #[test]

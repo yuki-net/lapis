@@ -13,14 +13,14 @@ use protocol_types::extension_ui::{
 
 use super::{ProcessPanelState, kind_label};
 
-pub(super) const PANEL_ID: &str = "lapis.core.resources.panel";
-pub(super) const REFRESH: &str = "lapis.core.resources.refresh";
-pub(super) const TERMINATE_REQUEST: &str = "lapis.core.resources.terminate.request";
-pub(super) const TERMINATE_CONFIRM: &str = "lapis.core.resources.terminate.confirm";
-pub(super) const TERMINATE_CANCEL: &str = "lapis.core.resources.terminate.cancel";
+pub(super) const PANEL_ID: &str = "snowfairy.core.resources.panel";
+pub(super) const REFRESH: &str = "snowfairy.core.resources.refresh";
+pub(super) const TERMINATE_REQUEST: &str = "snowfairy.core.resources.terminate.request";
+pub(super) const TERMINATE_CONFIRM: &str = "snowfairy.core.resources.terminate.confirm";
+pub(super) const TERMINATE_CANCEL: &str = "snowfairy.core.resources.terminate.cancel";
 
 fn id(suffix: &str) -> String {
-    format!("lapis.core.resources.{suffix}")
+    format!("snowfairy.core.resources.{suffix}")
 }
 
 fn text(

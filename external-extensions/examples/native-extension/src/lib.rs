@@ -198,7 +198,7 @@ static API: ExtensionApiV1 = ExtensionApiV1 {
 };
 
 #[unsafe(no_mangle)]
-pub extern "C" fn lapis_extension_v1() -> *const ExtensionApiV1 {
+pub extern "C" fn snowfairy_extension_v1() -> *const ExtensionApiV1 {
     &API
 }
 
@@ -239,7 +239,7 @@ mod tests {
             call: Some(host_call),
             release: Some(host_release),
         };
-        let api = unsafe { &*lapis_extension_v1() };
+        let api = unsafe { &*snowfairy_extension_v1() };
         let mut instance = std::ptr::null_mut();
         let mut out = OwnedBytes::EMPTY;
         host.abi_version = 2;

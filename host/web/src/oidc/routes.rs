@@ -84,7 +84,7 @@ pub(super) fn completion_page(origin: &str, id_token: &str) -> Response {
 <p>ログインが完了しました。このウィンドウは自動的に閉じます。</p>
 <script>
 (() => {{
-  const payload = {{ type: "lapis.oidc", idToken: {id_token} }};
+  const payload = {{ type: "snowfairy.oidc", idToken: {id_token} }};
   if (window.opener) {{
     window.opener.postMessage(payload, {origin});
     window.close();

@@ -16,17 +16,17 @@ Snowfairy は開発中です。安定版のインストール手順や、提供�
 開発中の動作を手元で確認する場合は、リポジトリを取得します。ビルドと起動に必要な環境は、リポジトリ内の開発手順に従ってください。
 
 ```sh
-git clone https://github.com/yuki-net/lapis.git
-cd lapis
+git clone https://github.com/yuki-net/snowfairy.git
+cd snowfairy
 ```
 
-起動方法や必要なツールは、リポジトリの [README](https://github.com/yuki-net/lapis/blob/develop/README.md) と開発ドキュメントを参照してください。配布物ではないため、環境によってはビルドできない場合があります。
+起動方法や必要なツールは、リポジトリの [README](https://github.com/yuki-net/snowfairy/blob/develop/README.md) と開発ドキュメントを参照してください。配布物ではないため、環境によってはビルドできない場合があります。
 
 ## 情報の探し方
 
 - **使い方・設定** — このサイトのガイド。確認できた操作から順に追加します。
-- **不具合・要望** — GitHub の [Issues](https://github.com/yuki-net/lapis/issues)。既存の報告を検索してから起票してください。
-- **変更の履歴** — GitHub の [Pull requests](https://github.com/yuki-net/lapis/pulls)。何がいつ変わったかを追えます。
+- **不具合・要望** — GitHub の [Issues](https://github.com/yuki-net/snowfairy/issues)。既存の報告を検索してから起票してください。
+- **変更の履歴** — GitHub の [Pull requests](https://github.com/yuki-net/snowfairy/pulls)。何がいつ変わったかを追えます。
 
 ## このサイトの読み方
 

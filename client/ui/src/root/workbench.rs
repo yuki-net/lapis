@@ -272,7 +272,7 @@ impl DesktopRoot {
             cx.background_executor()
                 .spawn(async move {
                     if let Err(error) = cache.store_chrome_layout(&chrome_layout) {
-                        tracing::warn!(target: "lapis::chrome", "バー配置を保存できません: {error}");
+                        tracing::warn!(target: "snowfairy::chrome", "バー配置を保存できません: {error}");
                     }
                 })
                 .detach();

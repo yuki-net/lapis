@@ -87,7 +87,7 @@ static PRESETS: [Preset; 10] = [
 
 #[cfg(test)]
 pub const FAMILIES: [(SyntaxTheme, &str); 5] = [
-    (SyntaxTheme::Lapis, "Snowfairy"),
+    (SyntaxTheme::Snowfairy, "Snowfairy"),
     (SyntaxTheme::VsCode, "VS Code"),
     (SyntaxTheme::Zed, "Zed"),
     (SyntaxTheme::Intellij, "IntelliJ (New)"),
@@ -128,7 +128,7 @@ pub fn active_family(cx: &gpui::App) -> SyntaxTheme {
 
 pub fn resolve(family: Option<SyntaxTheme>, appearance: ThemeAppearance) -> &'static Preset {
     let pair = match family.unwrap_or_default() {
-        SyntaxTheme::Lapis => 0,
+        SyntaxTheme::Snowfairy => 0,
         SyntaxTheme::VsCode => 2,
         SyntaxTheme::Zed => 4,
         SyntaxTheme::Intellij => 6,
@@ -208,7 +208,7 @@ mod tests {
     ) {
         test_cx.update(|cx| {
             crate::theme::init(
-                &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+                &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
                 None,
                 cx,
             );
@@ -222,7 +222,7 @@ mod tests {
                     super::super::colors(cx).background_primary,
                     previous_background
                 );
-                for ui in ["lapis.dark", "lapis.white", "lapis.dark"] {
+                for ui in ["snowfairy.dark", "snowfairy.white", "snowfairy.dark"] {
                     assert!(super::super::set_active(&ThemeId::new(ui), cx));
                     let background = super::super::colors(cx).background_primary;
                     let appearance = super::super::active_appearance(cx);
@@ -244,7 +244,7 @@ mod tests {
     fn custom_light_theme_uses_light_syntax_palette(test_cx: &mut gpui::TestAppContext) {
         test_cx.update(|cx| {
             crate::theme::init(
-                &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+                &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
                 None,
                 cx,
             );
@@ -258,10 +258,10 @@ mod tests {
             )
             .unwrap();
             assert!(super::super::set_active(&custom_id, cx));
-            set_active(Some(SyntaxTheme::Lapis), cx);
+            set_active(Some(SyntaxTheme::Snowfairy), cx);
             assert_eq!(
                 active(cx).foreground(),
-                resolve(Some(SyntaxTheme::Lapis), ThemeAppearance::Light).foreground()
+                resolve(Some(SyntaxTheme::Snowfairy), ThemeAppearance::Light).foreground()
             );
             set_active(None, cx);
             assert!(super::super::set_active(&original, cx));

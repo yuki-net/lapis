@@ -41,7 +41,7 @@ fn git_worktree_diff_import_conflict_and_discard() {
         assert!(status.success(), "git {args:?}");
     };
     git(&["init", "-q"]);
-    git(&["config", "user.email", "lapis@example.invalid"]);
+    git(&["config", "user.email", "snowfairy@example.invalid"]);
     git(&["config", "user.name", "Snowfairy Test"]);
     fs::write(repository.join("note.txt"), "base\n").unwrap();
     git(&["add", "note.txt"]);
@@ -129,7 +129,7 @@ fn git_status_keeps_rename_source_and_untracked_diff() {
         assert!(status.success(), "git {args:?}");
     };
     git(&["init", "-q"]);
-    git(&["config", "user.email", "lapis@example.invalid"]);
+    git(&["config", "user.email", "snowfairy@example.invalid"]);
     git(&["config", "user.name", "Snowfairy Test"]);
     fs::write(repository.join("old.txt"), "base\n").unwrap();
     git(&["add", "old.txt"]);

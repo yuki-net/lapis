@@ -123,7 +123,7 @@ fn core_translation_reaches_localizer_and_falls_back_after_disconnect() {
     let generation = session.begin_reload();
     let response = serde_json::from_value(json!({"extensions":[], "contributions":[{
             "extension_id":"dev.example.french",
-            "declaration":{"schema":1,"translations":[{"target":"lapis.core","locale":"fr-FR","messages":{"command.save-document":"Enregistrer"}}]}
+            "declaration":{"schema":1,"translations":[{"target":"snowfairy.core","locale":"fr-FR","messages":{"command.save-document":"Enregistrer"}}]}
         }]})).unwrap();
     assert!(session.apply(generation, response).unwrap());
     // 本体の同梱データは client-ui-kit が持つ。ここでは接続が渡した
@@ -251,7 +251,7 @@ fn invalid_or_conflicting_declarations_never_replace_the_snapshot() {
             "schema": 1,
             "views": [{
                 "id": "another.extension.view",
-                "content_type": "lapis.content.terminal-grid.v1",
+                "content_type": "snowfairy.content.terminal-grid.v1",
                 "title": "terminal.size",
                 "default_zone": "bottom",
                 "multiple_instances": true,

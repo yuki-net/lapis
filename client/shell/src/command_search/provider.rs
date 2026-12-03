@@ -143,10 +143,10 @@ mod tests {
     fn command_provider_matches_title_and_stable_id_by_all_terms() {
         let provider = CommandSearchProvider::new(vec![
             item(
-                "lapis.command.dev.toggle-devtool",
+                "snowfairy.command.dev.toggle-devtool",
                 "dev: Toggle Snowfairy DevTool",
             ),
-            item("lapis.command.open-workspace", "Open Workspace…"),
+            item("snowfairy.command.open-workspace", "Open Workspace…"),
         ]);
 
         assert_eq!(provider.search("toggle devtool").len(), 1);
@@ -156,7 +156,7 @@ mod tests {
         );
         assert_eq!(
             provider.search("open-workspace")[0].command.as_str(),
-            "lapis.command.open-workspace"
+            "snowfairy.command.open-workspace"
         );
         assert!(provider.search("inspector workspace").is_empty());
     }

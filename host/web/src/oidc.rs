@@ -53,11 +53,11 @@ impl WebOidcConfig {
     fn from_lookup(
         lookup: impl Fn(&str) -> Result<Option<String>, WebOidcError>,
     ) -> Result<Option<Self>, WebOidcError> {
-        let authorization_endpoint = lookup("LAPIS_WEB_OIDC_AUTHORIZATION_ENDPOINT")?;
-        let token_endpoint = lookup("LAPIS_WEB_OIDC_TOKEN_ENDPOINT")?;
-        let client_id = lookup("LAPIS_WEB_OIDC_CLIENT_ID")?;
-        let client_secret = lookup("LAPIS_WEB_OIDC_CLIENT_SECRET")?;
-        let redirect_uri = lookup("LAPIS_WEB_OIDC_REDIRECT_URI")?;
+        let authorization_endpoint = lookup("SNOWFAIRY_WEB_OIDC_AUTHORIZATION_ENDPOINT")?;
+        let token_endpoint = lookup("SNOWFAIRY_WEB_OIDC_TOKEN_ENDPOINT")?;
+        let client_id = lookup("SNOWFAIRY_WEB_OIDC_CLIENT_ID")?;
+        let client_secret = lookup("SNOWFAIRY_WEB_OIDC_CLIENT_SECRET")?;
+        let redirect_uri = lookup("SNOWFAIRY_WEB_OIDC_REDIRECT_URI")?;
         if authorization_endpoint.is_none()
             && token_endpoint.is_none()
             && client_id.is_none()
@@ -80,7 +80,7 @@ impl WebOidcConfig {
         validate_https_url("authorization endpoint", &authorization_endpoint)?;
         validate_https_url("token endpoint", &token_endpoint)?;
         validate_https_url("redirect uri", &redirect_uri)?;
-        let scopes = lookup("LAPIS_WEB_OIDC_SCOPES")?
+        let scopes = lookup("SNOWFAIRY_WEB_OIDC_SCOPES")?
             .unwrap_or_else(|| DEFAULT_SCOPES.to_owned())
             .split_whitespace()
             .map(str::to_owned)

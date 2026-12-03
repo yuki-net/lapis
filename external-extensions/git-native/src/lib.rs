@@ -162,7 +162,7 @@ static API: ExtensionApiV1 = ExtensionApiV1 {
 };
 
 #[unsafe(no_mangle)]
-pub extern "C" fn lapis_extension_v1() -> *const ExtensionApiV1 {
+pub extern "C" fn snowfairy_extension_v1() -> *const ExtensionApiV1 {
     &API
 }
 

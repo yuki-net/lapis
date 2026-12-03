@@ -181,7 +181,7 @@ fn split_host_port(value: &str) -> Option<(&str, u16)> {
     Some((host, port.parse().ok()?))
 }
 
-/// DNS 名として妥当か。`lapis-host` のような server name も含む。
+/// DNS 名として妥当か。`snowfairy-host` のような server name も含む。
 pub(crate) fn valid_server_name(value: &str) -> bool {
     if value.is_empty() || value.len() > 253 {
         return false;
@@ -244,7 +244,7 @@ mod tests {
     fn sample() -> InviteFragment {
         InviteFragment::new(
             "100.64.1.2:4787",
-            "lapis-host",
+            "snowfairy-host",
             [7; CERTIFICATE_SHA256_LEN],
             "ab".repeat(32),
         )
@@ -258,7 +258,7 @@ mod tests {
         assert_eq!(
             encoded,
             format!(
-                "#/connect?host=100.64.1.2:4787&name=lapis-host&sha256={}&token={}",
+                "#/connect?host=100.64.1.2:4787&name=snowfairy-host&sha256={}&token={}",
                 "07".repeat(32),
                 "ab".repeat(32)
             )
@@ -276,14 +276,14 @@ mod tests {
         let sha = "07".repeat(32);
         assert!(
             InviteFragment::parse(&format!(
-                "#/connect?host=127.0.0.1:4787&name=lapis-host&sha256={sha}&token={token}"
+                "#/connect?host=127.0.0.1:4787&name=snowfairy-host&sha256={sha}&token={token}"
             ))
             .is_ok()
         );
         // query は fragment ではない。
         assert!(
             InviteFragment::parse(&format!(
-                "/connect?host=127.0.0.1:4787&name=lapis-host&sha256={sha}&token={token}"
+                "/connect?host=127.0.0.1:4787&name=snowfairy-host&sha256={sha}&token={token}"
             ))
             .is_err()
         );
@@ -291,12 +291,12 @@ mod tests {
         assert!(InviteFragment::parse(&format!("#/invite?token={token}")).is_err());
         assert!(
             InviteFragment::parse(&format!(
-                "#/connect?name=lapis-host&sha256={sha}&token={token}"
+                "#/connect?name=snowfairy-host&sha256={sha}&token={token}"
             ))
             .is_err()
         );
-        assert!(InviteFragment::parse(&format!("#/connect?host=127.0.0.1:4787&host=127.0.0.1:4788&name=lapis-host&sha256={sha}&token={token}")).is_err());
-        assert!(InviteFragment::parse(&format!("#/connect?host=127.0.0.1:4787&name=lapis-host&sha256={sha}&token={token}&workspace=old")).is_err());
+        assert!(InviteFragment::parse(&format!("#/connect?host=127.0.0.1:4787&host=127.0.0.1:4788&name=snowfairy-host&sha256={sha}&token={token}")).is_err());
+        assert!(InviteFragment::parse(&format!("#/connect?host=127.0.0.1:4787&name=snowfairy-host&sha256={sha}&token={token}&workspace=old")).is_err());
     }
 
     #[test]
@@ -310,11 +310,11 @@ mod tests {
             "bad name:4787",
         ] {
             assert!(
-                InviteFragment::new(host, "lapis-host", [0; 32], "ab".repeat(32)).is_err(),
+                InviteFragment::new(host, "snowfairy-host", [0; 32], "ab".repeat(32)).is_err(),
                 "{host}"
             );
         }
-        assert!(InviteFragment::new("127.0.0.1:4787", "lapis-host", [0; 32], "short").is_err());
+        assert!(InviteFragment::new("127.0.0.1:4787", "snowfairy-host", [0; 32], "short").is_err());
         assert!(!format!("{:?}", sample()).contains(&"ab".repeat(32)));
     }
 }

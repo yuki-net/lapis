@@ -8,7 +8,7 @@ fn oidc_profile_is_protected_and_reloads_with_the_id_token() {
         &profiles,
         OidcProfile {
             address: "127.0.0.1:1".parse().unwrap(),
-            server_name: "lapis-host".to_owned(),
+            server_name: "snowfairy-host".to_owned(),
             certificate: vec![1, 2, 3],
             workspace_id: "workspace-1".to_owned(),
             name: "Remote".to_owned(),
@@ -52,7 +52,7 @@ fn oidc_profile_does_not_replace_a_credential_profile() {
     let key = profile_key(
         "remote",
         address,
-        "lapis-host",
+        "snowfairy-host",
         "workspace-1",
         &certificate,
         None,
@@ -65,7 +65,7 @@ fn oidc_profile_does_not_replace_a_credential_profile() {
         started_at: None,
         managed_lease: false,
         address,
-        server_name: "lapis-host".to_owned(),
+        server_name: "snowfairy-host".to_owned(),
         label: "Remote".to_owned(),
         host_id: None,
         certificate: certificate.clone(),
@@ -80,7 +80,7 @@ fn oidc_profile_does_not_replace_a_credential_profile() {
         &profiles,
         OidcProfile {
             address,
-            server_name: "lapis-host".to_owned(),
+            server_name: "snowfairy-host".to_owned(),
             certificate,
             workspace_id: "workspace-1".to_owned(),
             name: "Remote".to_owned(),
@@ -105,7 +105,7 @@ fn oidc_profiles_are_separated_by_account() {
             &profiles,
             OidcProfile {
                 address: "127.0.0.1:1".parse().unwrap(),
-                server_name: "lapis-host".to_owned(),
+                server_name: "snowfairy-host".to_owned(),
                 certificate: vec![1, 2, 3],
                 workspace_id: "workspace-1".to_owned(),
                 name: "Remote".to_owned(),
@@ -135,7 +135,7 @@ fn empty_oidc_account_is_rejected() {
         state.path(),
         OidcProfile {
             address: "127.0.0.1:1".parse().unwrap(),
-            server_name: "lapis-host".to_owned(),
+            server_name: "snowfairy-host".to_owned(),
             certificate: Vec::new(),
             workspace_id: "workspace-1".to_owned(),
             name: "Remote".to_owned(),
@@ -158,7 +158,7 @@ fn oversized_oidc_profile_is_rejected() {
         state.path(),
         OidcProfile {
             address: "127.0.0.1:1".parse().unwrap(),
-            server_name: "lapis-host".to_owned(),
+            server_name: "snowfairy-host".to_owned(),
             certificate: Vec::new(),
             workspace_id: "workspace-1".to_owned(),
             name: "Remote".to_owned(),
@@ -181,7 +181,7 @@ fn oidc_invitation_without_token_is_readable_but_not_pairing_input() {
     let invitation = HostInvitation {
         version: 1,
         address: "127.0.0.1:1".parse().unwrap(),
-        server_name: "lapis-host".to_owned(),
+        server_name: "snowfairy-host".to_owned(),
         certificate: vec![1, 2, 3],
         workspace_id: "workspace-1".to_owned(),
         name: "Remote".to_owned(),
@@ -205,7 +205,7 @@ fn empty_oidc_token_is_rejected() {
         state.path(),
         OidcProfile {
             address: "127.0.0.1:1".parse().unwrap(),
-            server_name: "lapis-host".to_owned(),
+            server_name: "snowfairy-host".to_owned(),
             certificate: Vec::new(),
             workspace_id: "workspace-1".to_owned(),
             name: "Remote".to_owned(),

@@ -81,7 +81,7 @@ fn run() -> Result<i32, Box<dyn std::error::Error>> {
             session.file_name().unwrap().to_string_lossy()
         );
         let mut command = Command::new(desktop);
-        command.env("LAPIS_DEV_BUNDLED_REFRESH", "1");
+        command.env("SNOWFAIRY_DEV_BUNDLED_REFRESH", "1");
         command
             .current_dir(root)
             .arg("--state-directory")
@@ -114,10 +114,10 @@ fn mode(arguments: &[OsString]) -> Result<Mode, Box<dyn std::error::Error>> {
     }
 }
 
-/// `--host` または LAPIS_HOST_FILE で Host に接続するかを返す。
+/// `--host` または SNOWFAIRY_HOST_FILE で Host に接続するかを返す。
 fn uses_host_file(arguments: &[OsString]) -> bool {
     has_flag(arguments, "--host")
-        || env::var_os("LAPIS_HOST_FILE").is_some_and(|value| !value.is_empty())
+        || env::var_os("SNOWFAIRY_HOST_FILE").is_some_and(|value| !value.is_empty())
 }
 
 /// 指定したフラグが引数に含まれるかを返す。
@@ -312,7 +312,7 @@ fn hot_reload(root: &Path, arguments: &[OsString]) -> Result<i32, Box<dyn std::e
             session.file_name().unwrap().to_string_lossy()
         );
         let mut command = Command::new(&dx);
-        command.env("LAPIS_DEV_BUNDLED_REFRESH", "1");
+        command.env("SNOWFAIRY_DEV_BUNDLED_REFRESH", "1");
         let status = command
             .current_dir(root)
             .args([
@@ -369,7 +369,7 @@ fn relative(root: &Path, path: &Path) -> Result<String, Box<dyn std::error::Erro
     Ok(path.to_string_lossy().into_owned())
 }
 
-/// `--host` か LAPIS_HOST_FILE が指す招待・profile の出現を待つ。
+/// `--host` か SNOWFAIRY_HOST_FILE が指す招待・profile の出現を待つ。
 /// Host を先に起動しなくても繋げるよう、待機は launcher 側に閉じる。
 fn wait_for_host_file(
     root: &Path,
@@ -382,7 +382,7 @@ fn wait_for_host_file(
             path = values.next().map(PathBuf::from);
         }
     }
-    let path = match path.or_else(|| env::var_os("LAPIS_HOST_FILE").map(PathBuf::from)) {
+    let path = match path.or_else(|| env::var_os("SNOWFAIRY_HOST_FILE").map(PathBuf::from)) {
         Some(path) if !path.as_os_str().is_empty() => path,
         _ => return Ok(()),
     };

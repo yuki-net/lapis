@@ -71,7 +71,7 @@ fn inspector_islands_keep_toolbar_inside_details(cx: &mut TestAppContext) {
 fn large_tree_renders_only_viewport_rows_and_reveals_selection(cx: &mut TestAppContext) {
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         )

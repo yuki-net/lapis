@@ -17,7 +17,7 @@ fn draw(cx: &mut VisualTestContext) {
 fn setup(cx: &mut TestAppContext) -> (gpui::Entity<Shell>, &mut VisualTestContext) {
     cx.add_window_view(|_, cx| {
         theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         );
@@ -281,7 +281,7 @@ fn split_menu_stays_inactive_at_the_three_panel_limit(cx: &mut TestAppContext) {
 fn right_click_pin_protects_tab_from_close_all(cx: &mut TestAppContext) {
     let (shell, visual) = cx.add_window_view(|_, cx| {
         theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         );

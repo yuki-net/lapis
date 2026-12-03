@@ -11,7 +11,7 @@ import subprocess
 
 def main() -> None:
     root = Path(__file__).resolve().parents[2]
-    component = root / "target/external-extension/wasm32-wasip2/debug/example_lapis_extension.wasm"
+    component = root / "target/external-extension/wasm32-wasip2/debug/example_snowfairy_extension.wasm"
     worker = root / "target/debug" / ("lapis-extension-host.exe" if os.name == "nt" else "lapis-extension-host")
     requests = [
         {"command": "handshake"},

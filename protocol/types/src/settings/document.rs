@@ -167,7 +167,7 @@ pub struct LegacyGlobalSettings {
 }
 
 fn default_theme() -> String {
-    "lapis.dark".to_owned()
+    "snowfairy.dark".to_owned()
 }
 
 impl Default for LegacyGlobalSettings {
@@ -206,7 +206,7 @@ mod tests {
     #[test]
     fn legacy_settings_migrate_into_user_document() {
         let legacy: LegacyGlobalSettings = serde_json::from_str(
-            r#"{"version":1,"locale":"ja-JP","theme":"lapis.white","syntax_theme":"intellij.darcula",
+            r#"{"version":1,"locale":"ja-JP","theme":"snowfairy.white","syntax_theme":"intellij.darcula",
                 "terminal_font_family":"Menlo","terminal_font_size":15,
                 "terminal_line_height_percent":140,"terminal_caret_shape":"bar"}"#,
         )
@@ -217,7 +217,7 @@ mod tests {
         assert_eq!(document.get(UI_LOCALE), Some(&SettingValue::text("ja-JP")));
         assert_eq!(
             document.get(UI_THEME),
-            Some(&SettingValue::text("lapis.white"))
+            Some(&SettingValue::text("snowfairy.white"))
         );
         assert_eq!(
             document.get(UI_SYNTAX_THEME),
@@ -242,7 +242,7 @@ mod tests {
     fn legacy_defaults_keep_previous_behaviour() {
         let legacy: LegacyGlobalSettings =
             serde_json::from_str(r#"{"version":1,"locale":"en-US"}"#).unwrap();
-        assert_eq!(legacy.theme, "lapis.dark");
+        assert_eq!(legacy.theme, "snowfairy.dark");
         assert_eq!(legacy.syntax_theme, None);
         assert_eq!(legacy.terminal_font_size, None);
         let document = SettingsDocument::from_legacy(legacy);
@@ -253,7 +253,7 @@ mod tests {
     #[test]
     fn document_round_trips_through_json() {
         let document = document(&[
-            (UI_THEME.as_str(), SettingValue::text("lapis.white")),
+            (UI_THEME.as_str(), SettingValue::text("snowfairy.white")),
             (TERMINAL_FONT_SIZE.as_str(), SettingValue::integer(14)),
         ]);
         let json = serde_json::to_string(&document).unwrap();
@@ -274,7 +274,7 @@ mod tests {
         assert!(wrong_type.validate(catalog()).is_err());
 
         let wrong_scopes = SettingsDocument::empty(SettingsScope::ProjectLocal {
-            id: crate::settings::scope::ProjectId::new("lapis"),
+            id: crate::settings::scope::ProjectId::new("snowfairy"),
         });
         let mut wrong_scopes = SettingsDocument {
             values: document(&[(UI_LOCALE.as_str(), SettingValue::text("ja-JP"))]).values,
@@ -288,7 +288,7 @@ mod tests {
     #[test]
     fn old_version_is_rejected_by_the_new_reader() {
         let document: SettingsDocument = serde_json::from_str(
-            r#"{"version":1,"scope":{"kind":"user"},"values":{"ui.theme":"lapis.white"}}"#,
+            r#"{"version":1,"scope":{"kind":"user"},"values":{"ui.theme":"snowfairy.white"}}"#,
         )
         .unwrap();
         assert!(document.validate(catalog()).is_err());

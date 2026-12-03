@@ -6,7 +6,7 @@
 use std::ffi::c_void;
 
 pub const ABI_VERSION: u32 = 1;
-pub const ENTRY_SYMBOL: &[u8] = b"lapis_extension_v1\0";
+pub const ENTRY_SYMBOL: &[u8] = b"snowfairy_extension_v1\0";
 pub const STATUS_OK: i32 = 0;
 pub const STATUS_ERROR: i32 = 1;
 pub const MAX_MESSAGE_BYTES: usize = 64 * 1024;
@@ -60,7 +60,7 @@ pub struct HostApiV1 {
     pub release: Option<unsafe extern "C" fn(*mut c_void, OwnedBytes)>,
 }
 
-/// 拡張が `lapis_extension_v1` から返す関数表。
+/// 拡張が `snowfairy_extension_v1` から返す関数表。
 /// 呼び出しはインスタンス単位で直列化し、返却値は拡張側の release で解放する。
 /// STATUS_ERROR の出力は利用者向けではない UTF-8 エラー文字列とする。
 /// activate の失敗時はインスタンスを返さない。deactivate を呼んだ後は、
@@ -94,7 +94,7 @@ mod tests {
     #[test]
     fn v1_entry_and_buffer_conventions_are_stable() {
         assert_eq!(ABI_VERSION, 1);
-        assert_eq!(ENTRY_SYMBOL, b"lapis_extension_v1\0");
+        assert_eq!(ENTRY_SYMBOL, b"snowfairy_extension_v1\0");
         assert_eq!(OwnedBytes::EMPTY.len, 0);
         assert!(OwnedBytes::EMPTY.ptr.is_null());
         let bytes = b"test";

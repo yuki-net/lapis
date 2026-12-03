@@ -45,15 +45,15 @@ fn view_visibility_waits_for_a_definitive_host_state() {
     let session = settings.extension_contributions();
     let response = |active: Option<bool>| {
         serde_json::from_value(serde_json::json!({
-            "extensions":[{"id":"lapis.terminal","version":"1.0.0","installed":true,"enabled":false,"active":active}],
-            "contributions":[{"extension_id":"lapis.terminal",
-                "declaration":{"schema":1,"translations":[{"target":"lapis.terminal","locale":"en-US","messages":{"terminal.title":"Terminal"}}]},
-                "views":{"schema":1,"views":[{"id":"lapis.terminal.view","content_type":"example.grid.v1","title":"terminal.title","default_zone":"bottom"}]}}]
+            "extensions":[{"id":"snowfairy.terminal","version":"1.0.0","installed":true,"enabled":false,"active":active}],
+            "contributions":[{"extension_id":"snowfairy.terminal",
+                "declaration":{"schema":1,"translations":[{"target":"snowfairy.terminal","locale":"en-US","messages":{"terminal.title":"Terminal"}}]},
+                "views":{"schema":1,"views":[{"id":"snowfairy.terminal.view","content_type":"example.grid.v1","title":"terminal.title","default_zone":"bottom"}]}}]
         })).unwrap()
     };
     let generation = session.begin_reload();
     let hidden = |snapshot: Option<&client_state::ExtensionContributionSnapshot>| {
-        extension_view_hidden(snapshot, "lapis.terminal", "example.grid.v1")
+        extension_view_hidden(snapshot, "snowfairy.terminal", "example.grid.v1")
     };
     assert_eq!(hidden(None), None);
     session.apply(generation, response(None)).unwrap();
@@ -75,7 +75,7 @@ fn view_visibility_waits_for_a_definitive_host_state() {
     assert_eq!(hidden(snapshot.as_ref()), Some(true));
     assert!(!extension_view_available(
         snapshot.as_ref(),
-        "lapis.terminal",
+        "snowfairy.terminal",
         "example.grid.v1"
     ));
 }

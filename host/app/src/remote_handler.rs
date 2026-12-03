@@ -32,7 +32,7 @@ impl HostRemoteHandler {
 impl RemoteRequestHandler for HostRemoteHandler {
     fn handle(&self, grant: SessionGrant, request: RequestEnvelope) -> RemoteResponseFuture<'_> {
         // 拡張イベントの発行は extension_id を呼び出し元が自由に選べる。extensions.execute
-        // だけを条件にすると、Web のように git 能力を持たない Session が `lapis.git` を
+        // だけを条件にすると、Web のように git 能力を持たない Session が `snowfairy.git` を
         // 名乗って Git UI を騙せるため、wire からの発行は host.manage に限る。
         // 拡張自身は broker（extension.event.v1.publish）から発行するので影響しない (#491)。
         if matches!(request.body, RequestBody::HostExtensionEvent(_)) {
@@ -50,7 +50,7 @@ impl RemoteRequestHandler for HostRemoteHandler {
                 });
             }
             // Git 拡張のイベントは拡張ホストの broker だけが発行する。wire の
-            // 発行口は host.manage に限っているため、Client が lapis.git を名乗って
+            // 発行口は host.manage に限っているため、Client が snowfairy.git を名乗って
             // Git UI に任意の status を流すことはできない。
             return self.inner.handle(grant, request);
         }

@@ -11,12 +11,12 @@ if (root === null) {
 root.innerHTML = `<section class="loading" role="status"><strong>${APP_NAME}</strong><span>Desktop UI を読み込んでいます…</span></section>`;
 
 const STORAGE = {
-  url: "lapis.url",
-  workspace: "lapis.workspace",
-  clientId: "lapis.clientId",
-  registry: "lapis.registry.v1",
+  url: "snowfairy.url",
+  workspace: "snowfairy.workspace",
+  clientId: "snowfairy.clientId",
+  registry: "snowfairy.registry.v1",
   // Host URL ごとの QUIC 接続先。ページの再読み込みでも invite の値を使い続ける。
-  endpoint: "lapis.endpoint.",
+  endpoint: "snowfairy.endpoint.",
 };
 const LEGACY_WARNING =
   "旧形式の URL に含まれる接続先・token は使用しません。接続先を選ぶか、保存済みの接続から開き直してください。";
@@ -519,7 +519,7 @@ function fail(error: unknown) {
   root!.hidden = false;
   root!.classList.add("error");
   root!.textContent = `起動できません: ${String(error)}。WebGPU/WebGL2 が有効なブラウザーで開いてください。`;
-  document.body.dataset.lapis = "error";
+  document.body.dataset.snowfairy = "error";
 }
 
 function showLoginError(error: unknown) {
@@ -606,7 +606,7 @@ async function launch(
 
   const deadline = performance.now() + 20_000;
   while (!is_ready()) {
-    if (document.body.dataset.lapis === "error") {
+    if (document.body.dataset.snowfairy === "error") {
       return;
     }
     if (performance.now() > deadline) {
@@ -615,7 +615,7 @@ async function launch(
     await new Promise(requestAnimationFrame);
   }
   root!.hidden = true;
-  document.body.dataset.lapis = "ready";
+  document.body.dataset.snowfairy = "ready";
   if (url === null) {
     document.title = APP_NAME;
     return;
@@ -693,7 +693,7 @@ function bridgeOrigin(hostUrl: string): string | null {
 
 function oidcStorageKey(hostUrl: string): string | null {
   const origin = bridgeOrigin(hostUrl);
-  return origin === null ? null : `lapis.oidc.${origin}`;
+  return origin === null ? null : `snowfairy.oidc.${origin}`;
 }
 
 function readOidcToken(hostUrl: string): string | null {
@@ -816,7 +816,7 @@ function showLogin(
     }
     const popup = window.open(
       `${origin}/auth/oidc/start`,
-      "lapis-oidc",
+      "snowfairy-oidc",
       "popup,width=520,height=680",
     );
     if (popup === null) {
@@ -839,7 +839,7 @@ function showLogin(
       if (
         data === null ||
         typeof data !== "object" ||
-        data.type !== "lapis.oidc" ||
+        data.type !== "snowfairy.oidc" ||
         typeof data.idToken !== "string" ||
         data.idToken === ""
       ) {
@@ -1096,7 +1096,7 @@ async function boot() {
   }
 }
 
-window.addEventListener("lapis:workspace-switched", (event) => {
+window.addEventListener("snowfairy:workspace-switched", (event) => {
   const detail = (event as CustomEvent<unknown>).detail;
   if (typeof detail !== "string") {
     return;

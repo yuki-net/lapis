@@ -128,7 +128,7 @@ mod tests {
     fn scopes_are_ordered_from_user_to_local_project() {
         let context = SettingsContext::new()
             .with_host(HostId::new("host-a"))
-            .with_project(ProjectId::new("lapis"));
+            .with_project(ProjectId::new("snowfairy"));
         assert_eq!(
             context.scopes(),
             vec![
@@ -137,15 +137,15 @@ mod tests {
                     id: HostId::new("host-a")
                 },
                 SettingsScope::ProjectShared {
-                    id: ProjectId::new("lapis")
+                    id: ProjectId::new("snowfairy")
                 },
                 SettingsScope::ProjectLocal {
-                    id: ProjectId::new("lapis")
+                    id: ProjectId::new("snowfairy")
                 },
             ]
         );
         assert!(context.contains(&SettingsScope::ProjectLocal {
-            id: ProjectId::new("lapis")
+            id: ProjectId::new("snowfairy")
         }));
         assert!(!context.contains(&SettingsScope::ProjectLocal {
             id: ProjectId::new("other")
@@ -160,10 +160,10 @@ mod tests {
                 id: HostId::new("host-a"),
             },
             SettingsScope::ProjectShared {
-                id: ProjectId::new("lapis"),
+                id: ProjectId::new("snowfairy"),
             },
             SettingsScope::ProjectLocal {
-                id: ProjectId::new("lapis"),
+                id: ProjectId::new("snowfairy"),
             },
         ] {
             let json = serde_json::to_string(&scope).unwrap();

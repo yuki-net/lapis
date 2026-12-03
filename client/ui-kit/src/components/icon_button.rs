@@ -103,7 +103,7 @@ mod tests {
     fn action_buttons_do_not_install_hover_styles_twice(test_cx: &mut gpui::TestAppContext) {
         test_cx.update(|cx| {
             crate::theme::init(
-                &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+                &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
                 None,
                 cx,
             );

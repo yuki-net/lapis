@@ -8,7 +8,7 @@ fn oidc_device_requires_approval_and_revocation_blocks_reconnect() {
         std::sync::Arc::new(crate::oidc::test_verifier()),
         OidcClientConfig {
             issuer: "https://idp.example".to_owned(),
-            client_id: "lapis".to_owned(),
+            client_id: "snowfairy".to_owned(),
             scopes: vec!["openid".to_owned()],
         },
     );
@@ -224,7 +224,7 @@ fn devices_survive_restart_and_pending_remains_pending() {
         std::sync::Arc::new(crate::oidc::test_verifier()),
         OidcClientConfig {
             issuer: "https://idp.example".to_owned(),
-            client_id: "lapis".to_owned(),
+            client_id: "snowfairy".to_owned(),
             scopes: vec!["openid".to_owned()],
         },
     );

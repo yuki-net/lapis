@@ -8,7 +8,7 @@ fn relative_local_host_is_resolved_from_the_launch_directory() {
     let host = temp.path().join("host.exe");
     std::fs::write(&host, "fixture").unwrap();
     let args = [
-        OsString::from("lapis"),
+        OsString::from("snowfairy"),
         OsString::from("--local-host-executable"),
         host.strip_prefix(&cwd).unwrap().as_os_str().to_owned(),
     ];
@@ -24,7 +24,7 @@ fn explicit_local_host_is_resolved_without_sibling_binary_or_cwd_changes() {
     let host = temp.path().join("Host with spaces.exe");
     std::fs::write(&host, "fixture").unwrap();
     let args = [
-        OsString::from("lapis"),
+        OsString::from("snowfairy"),
         OsString::from("--local-host-executable"),
         host.into_os_string(),
     ];
@@ -37,7 +37,11 @@ fn explicit_local_host_is_resolved_without_sibling_binary_or_cwd_changes() {
                 .unwrap()
         )
     );
-    assert!(local_host_executable(&["lapis".into()]).unwrap().is_none());
+    assert!(
+        local_host_executable(&["snowfairy".into()])
+            .unwrap()
+            .is_none()
+    );
     assert!(local_host_executable(&args[..2]).is_err());
     std::fs::remove_file(&args[2]).unwrap();
     assert!(
@@ -56,19 +60,19 @@ fn local_host_directory_can_be_separated_from_desktop_state() {
     let state = temp.path().join("state");
     let session = temp.path().join("session-hosts");
     let args = [
-        OsString::from("lapis"),
+        OsString::from("snowfairy"),
         OsString::from("--local-host-directory"),
         session.as_os_str().to_owned(),
     ];
     assert_eq!(local_hosts_directory(&args, &state).unwrap(), session);
     assert_eq!(
-        local_hosts_directory(&[OsString::from("lapis")], &state).unwrap(),
+        local_hosts_directory(&[OsString::from("snowfairy")], &state).unwrap(),
         state.join("hosts")
     );
     assert!(
         local_hosts_directory(
             &[
-                OsString::from("lapis"),
+                OsString::from("snowfairy"),
                 OsString::from("--local-host-directory")
             ],
             &state
@@ -83,7 +87,7 @@ fn explicit_worktree_state_keeps_settings_and_hosts_separate() {
     let second = temp.path().join("second worktree/target/dev-state");
     for directory in [&first, &second] {
         let arguments = [
-            OsString::from("lapis"),
+            OsString::from("snowfairy"),
             OsString::from("--state-directory"),
             directory.as_os_str().to_owned(),
         ];
@@ -94,9 +98,9 @@ fn explicit_worktree_state_keeps_settings_and_hosts_separate() {
             app_persistence::LocalUserSettingsRepository::in_directory(&startup.directory);
         let settings = client_state::SettingsSession::load(std::sync::Arc::new(settings)).unwrap();
         if directory == &first {
-            settings.set_theme("lapis.white".into()).unwrap();
+            settings.set_theme("snowfairy.white".into()).unwrap();
         } else {
-            assert_eq!(settings.settings().theme(), "lapis.dark");
+            assert_eq!(settings.settings().theme(), "snowfairy.dark");
         }
     }
     assert!(first.join("settings.json").is_file());
@@ -144,7 +148,7 @@ fn legacy_drafts_conversations_and_settings_keep_their_original_directory() {
 }
 #[test]
 fn missing_connection_paths_are_rejected() {
-    let arguments = ["lapis", "--host", "--workspace", "repo"].map(OsString::from);
+    let arguments = ["snowfairy", "--host", "--workspace", "repo"].map(OsString::from);
     assert!(option(&arguments, "--host").is_err());
     assert_eq!(option(&arguments, "--workspace").unwrap().unwrap(), "repo");
     assert!(option(&arguments, "--state-directory").unwrap().is_none());
@@ -153,7 +157,7 @@ fn missing_connection_paths_are_rejected() {
 #[test]
 fn repeated_options_use_the_last_value() {
     let arguments = [
-        "lapis",
+        "snowfairy",
         "--state-directory",
         "default-state",
         "--state-directory",

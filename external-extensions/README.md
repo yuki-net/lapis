@@ -8,7 +8,7 @@
 
 - `git-contract/`（crate `ext-git-contract`）: Git 固有の値・操作・状態 DTO と port。
 - `git-adapter/`（crate `ext-git-adapter`）: git CLI 実装とリポジトリ監視。
-- `git-native/`（crate `ext-git-native`）: native ABI v1 の実行コードと package 宣言（package id `lapis.git`）。
+- `git-native/`（crate `ext-git-native`）: native ABI v1 の実行コードと package 宣言（package id `snowfairy.git`）。
 - `git-ui/`（crate `ext-git-ui`）・`git-state/`（crate `ext-git-state`）: Git の Client 実装。
 - `language-ja/`: 日本語翻訳の拡張宣言（リリース時に同梱 package として扱う）。
 - `examples/`: 外部拡張のサンプル（`external-extension/`、`native-extension/`、`pty-extension/`）。それぞれ独立した Cargo workspace であり、本体の workspace メンバーではない。`native-extension/` だけは公開 native ABI の crate `protocol/extension-api` を参照し、他の本体 crate には依存しない。

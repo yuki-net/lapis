@@ -34,7 +34,7 @@ class DevSessionProcessTests(unittest.TestCase):
             valid = root / "valid.exe"
             subprocess.run(["rustc", str(source), "-o", str(valid)], check=True, capture_output=True)
             subprocess.run(["cargo", "build", "--locked", "--manifest-path", str(launcher / "Cargo.toml"), "--target-dir", str(root / "launcher-target"), "--quiet"], cwd=root, check=True, capture_output=True)
-            executable = root / "launcher-target" / "debug" / "lapis-dev-session.exe"
+            executable = root / "launcher-target" / "debug" / "snowfairy-dev-session.exe"
             sessions = root / "target" / "dev-sessions"
             for scenario in ("session", "missing_host", "copy", "spawn"):
                 with self.subTest(scenario=scenario):
@@ -125,7 +125,7 @@ fn main() {
                 self.assertTrue(handle)
                 image = ctypes.create_unicode_buffer(32768)
                 size = ctypes.c_uint32(len(image))
-                if not kernel.QueryFullProcessImageNameW(handle, 0, image, ctypes.byref(size)) or Path(image.value).resolve() != (root / "launcher-target" / "debug" / "lapis-dev-session.exe").resolve():
+                if not kernel.QueryFullProcessImageNameW(handle, 0, image, ctypes.byref(size)) or Path(image.value).resolve() != (root / "launcher-target" / "debug" / "snowfairy-dev-session.exe").resolve():
                     kernel.CloseHandle(handle)
                     self.fail("unexpected launcher process identity")
                 launcher_handles[session] = handle
@@ -264,7 +264,7 @@ fn main() {
                     if handle:
                         image = ctypes.create_unicode_buffer(32768)
                         size = ctypes.c_uint32(len(image))
-                        if kernel.QueryFullProcessImageNameW(handle, 0, image, ctypes.byref(size)) and Path(image.value).resolve() == (root / "launcher-target" / "debug" / "lapis-dev-session.exe").resolve():
+                        if kernel.QueryFullProcessImageNameW(handle, 0, image, ctypes.byref(size)) and Path(image.value).resolve() == (root / "launcher-target" / "debug" / "snowfairy-dev-session.exe").resolve():
                             launcher_handles[session] = handle
                         else:
                             kernel.CloseHandle(handle)
@@ -295,7 +295,7 @@ class HotReloadTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.directory = tempfile.TemporaryDirectory(prefix="lapis hot reload ")
+        cls.directory = tempfile.TemporaryDirectory(prefix="snowfairy hot reload ")
         cls.addClassCleanup(cls.directory.cleanup)
         cls.root = Path(cls.directory.name)
         launcher = cls.root / "tools" / "dev-session"
@@ -307,7 +307,7 @@ class HotReloadTests(unittest.TestCase):
             "cargo", "build", "--locked", "--manifest-path", str(launcher / "Cargo.toml"),
             "--target-dir", str(cls.root / "launcher-target"),
         ], check=True, capture_output=True)
-        cls.launcher = cls.root / "launcher-target/debug/lapis-dev-session.exe"
+        cls.launcher = cls.root / "launcher-target/debug/snowfairy-dev-session.exe"
         source = cls.root / "fixture.rs"
         source.write_text(r'''
 use std::{env, fs, path::Path, process, thread, time::Duration};
@@ -318,7 +318,7 @@ fn main() {
         assert_eq!(args, ["build", "--locked", "--target-dir", "target", "--target",
             "x86_64-pc-windows-msvc", "--profile", "hot-reload", "--package", "host-app",
             "--package", "host-extension-runtime", "--bins"]);
-        if env::var("LAPIS_TEST_SCENARIO").unwrap() == "build-failure" { process::exit(23); }
+        if env::var("SNOWFAIRY_TEST_SCENARIO").unwrap() == "build-failure" { process::exit(23); }
         let host = Path::new("target/x86_64-pc-windows-msvc/hot-reload/snowfairy-host.exe");
         fs::create_dir_all(host.parent().unwrap()).unwrap();
         fs::write(host, "fresh-host").unwrap();
@@ -339,7 +339,7 @@ fn main() {
     assert_eq!(fs::read_to_string(Path::new(app_args[index + 1]).with_file_name("lapis-extension-host.exe")).unwrap(), "fresh-extension-host");
     fs::write("dx-app-args", app_args.join("\n")).unwrap();
     fs::write("dx-called", "yes").unwrap();
-    if env::var("LAPIS_TEST_SCENARIO").unwrap() == "hold" {
+    if env::var("SNOWFAIRY_TEST_SCENARIO").unwrap() == "hold" {
         while !Path::new("release-dx").exists() { thread::sleep(Duration::from_millis(10)); }
     }
     process::exit(17);
@@ -354,7 +354,7 @@ fn main() {
         shutil.copyfile(self.cargo, self.dx)
         for name in ("cargo-called", "dx-called", "dx-app-args", "release-dx"):
             (self.root / name).unlink(missing_ok=True)
-        self.env = dict(os.environ, CARGO=str(self.cargo), LAPIS_TEST_SCENARIO="success")
+        self.env = dict(os.environ, CARGO=str(self.cargo), SNOWFAIRY_TEST_SCENARIO="success")
 
     def run_launcher(self):
         # 起動元cwdが異なってもlauncherがworktreeルートを使う。
@@ -374,7 +374,7 @@ fn main() {
             host.write_text("old-host")
 
     def test_host_build_failure_does_not_launch_dx_or_use_stale_host(self):
-        self.env["LAPIS_TEST_SCENARIO"] = "build-failure"
+        self.env["SNOWFAIRY_TEST_SCENARIO"] = "build-failure"
         result = self.run_launcher()
         self.assertEqual(result.returncode, 23, result.stderr.decode(errors="replace"))
         self.assertFalse((self.root / "dx-called").exists())
@@ -450,7 +450,7 @@ fn main() {
         self.assertFalse((self.root / "dx-called").exists())
 
     def test_second_launcher_cannot_rebuild_host_while_first_is_running(self):
-        self.env["LAPIS_TEST_SCENARIO"] = "hold"
+        self.env["SNOWFAIRY_TEST_SCENARIO"] = "hold"
         first = subprocess.Popen(
             [str(self.launcher), "--hot-reload"], cwd=self.root, env=self.env,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -477,7 +477,7 @@ class HostFileWaitTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.directory = tempfile.TemporaryDirectory(prefix="lapis host file wait ")
+        cls.directory = tempfile.TemporaryDirectory(prefix="snowfairy host file wait ")
         cls.addClassCleanup(cls.directory.cleanup)
         cls.root = Path(cls.directory.name)
         launcher = cls.root / "tools" / "dev-session"
@@ -504,7 +504,7 @@ fn main() {
             "cargo", "build", "--locked", "--manifest-path", str(launcher / "Cargo.toml"),
             "--target-dir", str(cls.root / "launcher-target"), "--quiet",
         ], cwd=cls.root, check=True, capture_output=True)
-        cls.launcher = cls.root / "launcher-target" / "debug" / "lapis-dev-session.exe"
+        cls.launcher = cls.root / "launcher-target" / "debug" / "snowfairy-dev-session.exe"
 
     def setUp(self):
         self.hosts = self.root / "dev"
@@ -513,7 +513,7 @@ fn main() {
             path.unlink()
         (self.root / "desktop-started").unlink(missing_ok=True)
         self.env = dict(os.environ)
-        self.env.pop("LAPIS_HOST_FILE", None)
+        self.env.pop("SNOWFAIRY_HOST_FILE", None)
 
     def test_desktop_starts_after_host_file_appears(self):
         threading.Timer(1.0, (self.hosts / "desktop.json").write_text, args=("{}",)).start()
@@ -547,7 +547,7 @@ class HostOnlyBuildTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.directory = tempfile.TemporaryDirectory(prefix="lapis host only ")
+        cls.directory = tempfile.TemporaryDirectory(prefix="snowfairy host only ")
         cls.addClassCleanup(cls.directory.cleanup)
         cls.root = Path(cls.directory.name)
         launcher = cls.root / "tools" / "dev-session"
@@ -571,7 +571,7 @@ class HostOnlyBuildTests(unittest.TestCase):
             "cargo", "build", "--locked", "--manifest-path", str(launcher / "Cargo.toml"),
             "--target-dir", str(cls.root / "launcher-target"), "--quiet",
         ], cwd=cls.root, check=True, capture_output=True)
-        cls.launcher = cls.root / "launcher-target" / "debug" / "lapis-dev-session.exe"
+        cls.launcher = cls.root / "launcher-target" / "debug" / "snowfairy-dev-session.exe"
 
     def test_host_only_builds_without_desktop(self):
         result = subprocess.run(

@@ -26,7 +26,7 @@
 
 ## QUICのwireと接続寿命
 
-- ALPNは `lapis.v0`。Desktop は1接続につき bidi stream を2本開き、1本目を制御、2本目をイベント用とする。各方向で4 byte big-endianのpayload長に続けてUTF-8 JSONの `ClientMessage` / `ServerMessage` を送ります。要求・応答・認証・close は制御 stream、購読イベントはイベント stream へ送ります。イベント stream の中では順序が保たれますが、制御 stream の応答とイベント stream の event の間には順序がありません。そのため Client は event の `workspace_id` を接続中の Workspace と照合し、一致しない event は連番の基準を動かさず捨てます。サーバーはイベント stream の送信を専用 task と上限付き queue に分離し、遅い Client が制御通信を詰まらせないようにします。queue が詰まった接続は閉じ、snapshot 復帰へ委ねます。`EventBody::is_high_frequency()` は Terminal 出力など高頻度のイベントを識別する契約です。受信 frame の上限は Host の `max_message_size` と揃えます（1 frame あたり 1 MiB ではない）。
+- ALPNは `snowfairy.v0`。Desktop は1接続につき bidi stream を2本開き、1本目を制御、2本目をイベント用とする。各方向で4 byte big-endianのpayload長に続けてUTF-8 JSONの `ClientMessage` / `ServerMessage` を送ります。要求・応答・認証・close は制御 stream、購読イベントはイベント stream へ送ります。イベント stream の中では順序が保たれますが、制御 stream の応答とイベント stream の event の間には順序がありません。そのため Client は event の `workspace_id` を接続中の Workspace と照合し、一致しない event は連番の基準を動かさず捨てます。サーバーはイベント stream の送信を専用 task と上限付き queue に分離し、遅い Client が制御通信を詰まらせないようにします。queue が詰まった接続は閉じ、snapshot 復帰へ委ねます。`EventBody::is_high_frequency()` は Terminal 出力など高頻度のイベントを識別する契約です。受信 frame の上限は Host の `max_message_size` と揃えます（1 frame あたり 1 MiB ではない）。
 - stream 本数は wire の互換性要件です。2 本目を開かない peer（多重 stream 以前の Desktop）とは接続を確立できません。Host は setup の timeout で接続を閉じますが、認証材料を受け取っていないため認証失敗としては数えません。この版の Host と Desktop は同時に更新する前提です。
 - WebTransport はブラウザーが開く単一の bidi stream へ両方を流し、単一 stream の制約をトランスポート境界内で吸収します。Desktop の多重 stream を Web 側へ要求しません。
 - 長さを検証してからpayloadを読み、受信の途中でイベント配信へ切り替わってもcodecに部分frameを保持します。message上限・認証timeout・idle timeout・送信timeoutと、endpointあたり128接続の上限を設けます。
@@ -186,18 +186,18 @@ Terminal とワークスペース検索は対象外で、Host 内部の実装の
 - 拡張は broker 呼び出し `workspace.watch.v1.subscribe`（`{"workspace_id": ...}`）で購読し、`workspace.watch.v1.unsubscribe` で解除する。実接続の dispatch 経由の呼び出しでは購読先を呼び出し元 Session の Workspace に限る。購読できるのは実行中の拡張だけで、未登録なら拒否される。
 - 購読すると runtime は直ちに初期 burst として `workspace.changed` と `files.changed` を 1 回ずつその拡張の stream へ送る。この burst は journal の event ではなく購読した拡張にだけ届くため、Client 側の event 連番は消費しない。拡張プロセスが異常終了して再起動し、再購読すると同じ burst で再同期する。
 - 以後は既存の `files.changed` / `workspace.changed` / `document.saved` をそのままの種類で、購読した Workspace のものだけ転送する。新しい file watcher は作らず、外部変更の debounce（coalescing）は従来どおり Host の `poll_external_changes` に置く。
-- 拡張へは supervisor から `lapis.system.workspace_event` の dispatch 通知として届ける（payload は `{"workspace_id": ..., "event": {"type": ..., "payload": ...}}`）。`lapis.system.` 名は Host 専用で Client からは送れない。通知の queue は上限付きで、超過分は古いものから捨てる。
+- 拡張へは supervisor から `snowfairy.system.workspace_event` の dispatch 通知として届ける（payload は `{"workspace_id": ..., "event": {"type": ..., "payload": ...}}`）。`snowfairy.system.` 名は Host 専用で Client からは送れない。通知の queue は上限付きで、超過分は古いものから捨てる。
 
 ## Git の拡張境界 (#491)
 
 Host は git を実行せず、Git の型・状態・UI を知らない。Git は切り離し可能な native 拡張
-（id `lapis.git`）が所有し、本体との境界は汎用の `host.extensions.dispatch` と
+（id `snowfairy.git`）が所有し、本体との境界は汎用の `host.extensions.dispatch` と
 `extension.event` だけとする。`protocol/wire` に `git.*` の操作・DTO・event は無い。
 
 ### 要求（Client → Git 拡張）
 
 - Git UI の client 実装（`external-extensions/git-state`）は `host.extensions.dispatch` に
-  `id: "lapis.git"` と `git.v1.*` 操作を送る。呼び出しには `extensions.execute` を要する。
+  `id: "snowfairy.git"` と `git.v1.*` 操作を送る。呼び出しには `extensions.execute` を要する。
 - Host は dispatch payload の JSON object に、Session の Workspace から解決した `root` と
   `workspace_id` を補う。Client は相対 path と worktree ID だけを送り、Host の絶対 path は
   Client wire に出さない。絶対 path は署名済みの拡張プロセスへの host 内部チャネルにだけ載せる。
@@ -230,7 +230,7 @@ Host は git を実行せず、Git の型・状態・UI を知らない。Git �
 - Git 拡張は `extension.event.v1.publish` で topic `git.status_changed`
   （payload は `GitRepositoryStatus`）、`git.repositories_changed`、`git.worktrees_changed` を
   発行する。Host は内容を解釈せず、`extension.event` として購読 Session へ配信する。
-- Git UI の client 実装は `extension.event` のうち `lapis.git` の既知 topic だけを状態へ反映する。
+- Git UI の client 実装は `extension.event` のうち `snowfairy.git` の既知 topic だけを状態へ反映する。
   本体の Workspace snapshot に Git の cache は無く、`snapshot.resync` も Git を返さない。
 - 監視（ファイル変化の検知）は Git 拡張が `workspace.watch.v1.subscribe` で受け取り、
   変化時に自分で status を再計算して上記 topic を発行する。
@@ -244,7 +244,7 @@ Host は git を実行せず、Git の型・状態・UI を知らない。Git �
 
 ### Web Client の接続
 
-- Web は Desktop と同じ `lapis.git` の `host.extensions.dispatch` と `extension.event` を使う。Web の capability には `workspace.git.read` を含め、`workspace.git.write` は要求しない。
+- Web は Desktop と同じ `snowfairy.git` の `host.extensions.dispatch` と `extension.event` を使う。Web の capability には `workspace.git.read` を含め、`workspace.git.write` は要求しない。
 - ブラウザーには同期で WebTransport を待つ手段が無いため、Web の Composition Root（`apps/web/wasm/src/git_host.rs`）が同じ event stream から読み取り結果を先に cache へ取り込み、同期 `GitConnection` は cache から返す。拡張の event 連番は保ったまま購読し、初期 cache の完了だけを Host 連番と独立した resync として UI へ伝える。
 - 先読みするのは repository・status・worktree・差分・Branch・履歴・Stash の読み取りだけとする。Stage・Commit・Branch 切替・Worktree 作成などの変更操作は同期 port に結果を載せられないため、`GitErrorKind::Unavailable` を返す。`GitErrorKind` は `Unavailable` を持ち、汎用の「未接続」文字列へ潰さない。
 - 既存の credential は `workspace.git.read` を持たないため、Web で Git を表示するには招待を発行し直す。Host 側の Git package の `workspace.git.read` 承認も従来どおり必要とする。
@@ -276,7 +276,7 @@ Host は git を実行せず、Git の型・状態・UI を知らない。Git �
 
 ### capability の対応
 
-- Git 拡張の package（`external-extensions/git-native/extension.json`、id `lapis.git`）は能力
+- Git 拡張の package（`external-extensions/git-native/extension.json`、id `snowfairy.git`）は能力
   `workspace.git.read` / `workspace.git.write` を宣言し、承認は `host/extensions-entry` の
   `CapabilityApprovals` に保存される（既定は未承認。package が変われば再承認が必要）。
 - Host の `dispatch_extension` は Client payload の `root` / `workspace_id` を Session の
@@ -291,11 +291,11 @@ Host は git を実行せず、Git の型・状態・UI を知らない。Git �
   解決する処理は Host 内部で完結するため、read 承認を追加では要求しない。
 - Git 拡張が返したエラーは Host が kind だけを固定文言へ写し、絶対 path や git の出力を
   Client wire に出さない。詳細は Host のログだけに残す。
-- Git 拡張の identity は package id `lapis.git` に固定する。Host は起動時にこの package を
+- Git 拡張の identity は package id `snowfairy.git` に固定する。Host は起動時にこの package を
   worktree 解決の宛先として確定する。`workspace.git.read` を宣言する package が複数ある場合は
-  警告して `lapis.git` を選び、起動は止めない。イベント redaction は宣言した全 package を
+  警告して `snowfairy.git` を選び、起動は止めない。イベント redaction は宣言した全 package を
   対象にし、`workspace.git.read` を持たない Session にはどの package の `git.*` イベントも
-  内容を渡さない。`lapis.git` が無ければ worktree 解決を無効にする。
+  内容を渡さない。`snowfairy.git` が無ければ worktree 解決を無効にする。
   Client 側も同じ id を固定で使う。
 - 承認の変更は `host.extensions.set_capability` で行い、宣言していない能力は承認できない。
   承認は package が宣言した version に結び付き、dispatch の照合も実行中 manifest の宣言

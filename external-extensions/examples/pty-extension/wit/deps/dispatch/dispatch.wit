@@ -1,4 +1,4 @@
-package lapis:dispatch@1.0.0;
+package snowfairy:dispatch@1.0.0;
 
 /// 呼び出しの意味と payload の形式は各拡張が定義する。
 world extension-dispatch {

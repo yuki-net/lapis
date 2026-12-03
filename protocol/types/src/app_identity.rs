@@ -29,7 +29,7 @@ pub struct AppIdentity {
     pub data_directory: Option<&'static str>,
     /// Host の Hello で名乗るクライアント名。保存先や OIDC のクライアント ID ではない。
     /// Hello を送らないアプリは `None`。Web の OIDC クライアント ID は起動時に
-    /// `LAPIS_WEB_OIDC_CLIENT_ID` で渡す。
+    /// `SNOWFAIRY_WEB_OIDC_CLIENT_ID` で渡す。
     pub client_name: Option<&'static str>,
 }
 

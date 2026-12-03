@@ -9,7 +9,7 @@ fn an_extension_package_is_verified_extracted_and_declared() {
         &[(EXTENSION_CONTRACT, &host_version(), &host_version())],
     );
     let files: &[(&str, &[u8])] = &[("extension.wasm", b"\0asm")];
-    let package = write_package(workspace.path(), "terminal.lapis", &manifest, files);
+    let package = write_package(workspace.path(), "terminal.snowfairy", &manifest, files);
 
     let outcome = loader()
         .install(&mut catalog, &package, true)
@@ -67,7 +67,7 @@ fn installed_package_is_rechecked_before_use() {
     );
     let package = write_package(
         workspace.path(),
-        "terminal.lapis",
+        "terminal.snowfairy",
         &manifest,
         &[("extension.wasm", b"\0asm")],
     );
@@ -113,7 +113,7 @@ fn installed_package_must_match_catalog_and_current_contracts() {
     );
     let package = write_package(
         workspace.path(),
-        "terminal.lapis",
+        "terminal.snowfairy",
         &manifest,
         &[("extension.wasm", b"\0asm")],
     );
@@ -147,7 +147,7 @@ fn reinstall_restores_manifest_for_legacy_packages() {
     );
     let package = write_package(
         workspace.path(),
-        "terminal.lapis",
+        "terminal.snowfairy",
         &manifest,
         &[("extension.wasm", b"\0asm")],
     );
@@ -170,7 +170,7 @@ fn reinstalling_the_same_package_does_not_rewrite_the_catalog() {
         &[(EXTENSION_CONTRACT, &host_version(), &host_version())],
     );
     let files: &[(&str, &[u8])] = &[("extension.wasm", b"\0asm")];
-    let package = write_package(workspace.path(), "terminal.lapis", &manifest, files);
+    let package = write_package(workspace.path(), "terminal.snowfairy", &manifest, files);
 
     let loader = loader();
     loader.install(&mut catalog, &package, true).unwrap();
@@ -192,7 +192,7 @@ fn an_incompatible_package_is_declared_but_not_installed() {
         &[(EXTENSION_CONTRACT, "99.0.0", "99.9.0")],
     );
     let files: &[(&str, &[u8])] = &[("extension.wasm", b"\0asm")];
-    let package = write_package(workspace.path(), "future.lapis", &manifest, files);
+    let package = write_package(workspace.path(), "future.snowfairy", &manifest, files);
 
     let outcome = loader()
         .install(&mut catalog, &package, true)
@@ -242,10 +242,10 @@ fn a_package_that_requires_an_unprovided_contract_is_incompatible() {
     let mut catalog = ExtensionCatalog::open(workspace.path().join("extensions")).unwrap();
     let manifest = extension_manifest(
         "dev.example.wasm",
-        &[("lapis.extension.wasm", "1.0.0", "1.0.0")],
+        &[("snowfairy.extension.wasm", "1.0.0", "1.0.0")],
     );
     let files: &[(&str, &[u8])] = &[("extension.wasm", b"\0asm")];
-    let package = write_package(workspace.path(), "wasm.lapis", &manifest, files);
+    let package = write_package(workspace.path(), "wasm.snowfairy", &manifest, files);
 
     let outcome = loader().install(&mut catalog, &package, true).unwrap();
     assert!(matches!(
@@ -274,7 +274,7 @@ fn an_incompatible_upgrade_keeps_the_installed_version() {
         "dev.example.terminal",
         &[(EXTENSION_CONTRACT, &host_version(), &host_version())],
     );
-    let package = write_package(workspace.path(), "supported.lapis", &supported, files);
+    let package = write_package(workspace.path(), "supported.snowfairy", &supported, files);
     loader.install(&mut catalog, &package, true).unwrap();
 
     // 動いている版の上へ、非互換の版を入れようとする。
@@ -285,7 +285,7 @@ fn an_incompatible_upgrade_keeps_the_installed_version() {
         files,
         |manifest| manifest["version"] = json!("9.0.0"),
     );
-    let package = write_package(workspace.path(), "future.lapis", &future, files);
+    let package = write_package(workspace.path(), "future.snowfairy", &future, files);
     let outcome = loader.install(&mut catalog, &package, true).unwrap();
     assert!(matches!(
         outcome,
@@ -324,7 +324,7 @@ fn a_package_with_an_invalid_signature_is_not_installed_and_not_declared() {
         &[(EXTENSION_CONTRACT, &host_version(), &host_version())],
     );
     manifest["version"] = json!("9.9.9");
-    let package = write_package(workspace.path(), "tampered.lapis", &manifest, files);
+    let package = write_package(workspace.path(), "tampered.snowfairy", &manifest, files);
 
     let error = loader()
         .install(&mut catalog, &package, true)
@@ -355,7 +355,7 @@ fn a_package_signed_with_an_untrusted_key_is_rejected() {
         files,
         |manifest| manifest["key_id"] = json!("not-a-trusted-key"),
     );
-    let package = write_package(workspace.path(), "untrusted.lapis", &manifest, files);
+    let package = write_package(workspace.path(), "untrusted.snowfairy", &manifest, files);
 
     let error = loader().install(&mut catalog, &package, true).unwrap_err();
     assert!(matches!(error, PackageError::Signature(_)), "{error:?}");
@@ -373,7 +373,12 @@ fn a_tampered_file_is_rejected_by_the_sha256_check() {
     );
     // manifest は元の bytes を宣言したまま、zip には別の内容を入れる。
     let actual: &[(&str, &[u8])] = &[("extension.wasm", b"not wasm")];
-    let package = write_package(workspace.path(), "tampered-file.lapis", &manifest, actual);
+    let package = write_package(
+        workspace.path(),
+        "tampered-file.snowfairy",
+        &manifest,
+        actual,
+    );
     assert_ne!(declared[0].1, actual[0].1);
 
     let error = loader().install(&mut catalog, &package, true).unwrap_err();

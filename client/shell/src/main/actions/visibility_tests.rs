@@ -10,7 +10,7 @@ impl Render for Empty {
 fn notification_open_reuses_and_activates_the_right_zone_tab(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         )
@@ -83,7 +83,7 @@ fn notification_open_reuses_and_activates_the_right_zone_tab(cx: &mut gpui::Test
 fn header_notification_button_opens_and_reuses_tab(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         )
@@ -133,7 +133,7 @@ fn header_notification_button_opens_and_reuses_tab(cx: &mut gpui::TestAppContext
 fn empty_side_zones_reopen_by_command_without_opening_picker(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         )

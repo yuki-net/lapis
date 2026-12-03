@@ -52,7 +52,7 @@ fn the_policy_keeps_the_source_location_for_folder_and_server() {
     let server = policy(
         UpdateMode::Notify,
         UpdateSource::Server,
-        Some("https://example.invalid/lapis"),
+        Some("https://example.invalid/snowfairy"),
     );
     assert_eq!(server.mode, UpdateMode::Notify);
     assert!(server.source.uses_location());

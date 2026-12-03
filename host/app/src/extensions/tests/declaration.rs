@@ -6,7 +6,7 @@ fn a_host_without_a_state_directory_declares_no_extensions() {
     assert!(extensions.list().unwrap().extensions.is_empty());
     assert!(
         extensions
-            .install(std::path::Path::new("missing.lapis"), true)
+            .install(std::path::Path::new("missing.snowfairy"), true)
             .is_err(),
         "state directory が無ければ package を読み込まない"
     );

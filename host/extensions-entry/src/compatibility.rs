@@ -10,7 +10,7 @@ use semver::Version;
 use serde::Deserialize;
 
 /// Host が拡張へ提供する package 形式の契約。manifest・ファイル照合・配置の意味。
-pub const EXTENSION_CONTRACT: &str = "lapis.extension";
+pub const EXTENSION_CONTRACT: &str = "snowfairy.extension";
 
 /// Host が提供する [`EXTENSION_CONTRACT`] の版。
 ///
@@ -271,27 +271,28 @@ mod tests {
     #[test]
     fn multiple_versions_of_a_contract_can_coexist() {
         for versions in [["1.0.0", "2.0.0"], ["2.0.0", "1.0.0"]] {
-            let host = HostContracts::new(versions.map(|v| (contract("lapis.pty"), version(v))));
+            let host =
+                HostContracts::new(versions.map(|v| (contract("snowfairy.pty"), version(v))));
             assert!(
-                host.check(&[requirement("lapis.pty", "1.0.0", "1.9.0")])
+                host.check(&[requirement("snowfairy.pty", "1.0.0", "1.9.0")])
                     .is_ok()
             );
             assert!(
-                host.check(&[requirement("lapis.pty", "2.0.0", "2.9.0")])
+                host.check(&[requirement("snowfairy.pty", "2.0.0", "2.9.0")])
                     .is_ok()
             );
             assert!(matches!(
-                host.check(&[requirement("lapis.pty", "3.0.0", "3.9.0")]),
+                host.check(&[requirement("snowfairy.pty", "3.0.0", "3.9.0")]),
                 Err(Incompatibility::VersionOutOfRange { provided, .. }) if provided.len() == 2
             ));
         }
         let host = HostContracts::new([
-            (contract("lapis.pty"), version("1.0.0")),
-            (contract("lapis.pty"), version("1.2.0")),
-            (contract("lapis.pty"), version("2.0.0")),
+            (contract("snowfairy.pty"), version("1.0.0")),
+            (contract("snowfairy.pty"), version("1.2.0")),
+            (contract("snowfairy.pty"), version("2.0.0")),
         ]);
         assert_eq!(
-            host.resolve(&requirement("lapis.pty", "1.0.0", "1.9.0")),
+            host.resolve(&requirement("snowfairy.pty", "1.0.0", "1.9.0")),
             Ok(&version("1.2.0"))
         );
     }
@@ -309,14 +310,14 @@ mod tests {
                 .is_ok()
         );
         assert!(matches!(
-            host.check(&[requirement("lapis.extension.wasm", "1.0.0", "1.0.0")]),
+            host.check(&[requirement("snowfairy.extension.wasm", "1.0.0", "1.0.0")]),
             Err(Incompatibility::UnprovidedContract { .. })
         ));
         // 1 つでも満たさなければ非互換。
         assert!(
             host.check(&[
                 requirement(EXTENSION_CONTRACT, "1.0.0", "1.0.0"),
-                requirement("lapis.unknown", "1.0.0", "1.0.0"),
+                requirement("snowfairy.unknown", "1.0.0", "1.0.0"),
             ])
             .is_err()
         );
@@ -324,7 +325,7 @@ mod tests {
 
     #[test]
     fn contract_ids_are_lowercase_path_safe() {
-        for value in ["lapis.extension", "a.b-c_d", "x"] {
+        for value in ["snowfairy.extension", "a.b-c_d", "x"] {
             assert!(ContractId::try_new(value).is_ok(), "{value}");
         }
         for value in [

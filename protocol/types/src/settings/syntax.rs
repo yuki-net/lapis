@@ -15,15 +15,15 @@ pub enum SyntaxTheme {
     #[serde(alias = "intellij.darcula")]
     IntellijClassic,
     #[default]
-    #[serde(alias = "lapis.dark", alias = "lapis.light", other)]
-    Lapis,
+    #[serde(alias = "snowfairy.dark", alias = "snowfairy.light", other)]
+    Snowfairy,
 }
 
 impl SyntaxTheme {
     /// 保存・定義データで使う正規ID。
     pub const fn as_id(self) -> &'static str {
         match self {
-            Self::Lapis => "lapis",
+            Self::Snowfairy => "snowfairy",
             Self::VsCode => "vscode",
             Self::Zed => "zed",
             Self::Intellij => "intellij",
@@ -33,7 +33,7 @@ impl SyntaxTheme {
 
     pub fn from_id(id: &str) -> Option<Self> {
         [
-            Self::Lapis,
+            Self::Snowfairy,
             Self::VsCode,
             Self::Zed,
             Self::Intellij,
@@ -77,8 +77,8 @@ mod tests {
     #[test]
     fn legacy_palette_ids_migrate_to_families() {
         for (old, family, canonical) in [
-            ("lapis.dark", SyntaxTheme::Lapis, "lapis"),
-            ("lapis.light", SyntaxTheme::Lapis, "lapis"),
+            ("snowfairy.dark", SyntaxTheme::Snowfairy, "snowfairy"),
+            ("snowfairy.light", SyntaxTheme::Snowfairy, "snowfairy"),
             ("vscode.dark-plus", SyntaxTheme::VsCode, "vscode"),
             ("zed.one-dark", SyntaxTheme::Zed, "zed"),
             ("intellij.dark", SyntaxTheme::Intellij, "intellij"),
@@ -94,13 +94,13 @@ mod tests {
             assert_eq!(serde_json::to_value(theme).unwrap(), canonical);
         }
         let unknown: SyntaxTheme = serde_json::from_str(r#""missing""#).unwrap();
-        assert_eq!(unknown, SyntaxTheme::Lapis);
+        assert_eq!(unknown, SyntaxTheme::Snowfairy);
     }
 
     #[test]
     fn ids_round_trip() {
         for theme in [
-            SyntaxTheme::Lapis,
+            SyntaxTheme::Snowfairy,
             SyntaxTheme::VsCode,
             SyntaxTheme::Zed,
             SyntaxTheme::Intellij,

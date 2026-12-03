@@ -1,4 +1,4 @@
-package lapis:process-info@1.0.0;
+package snowfairy:process-info@1.0.0;
 
 /// Host のプロセス環境。ユーザー設定の shell profile は拡張が所有する。
 interface host {

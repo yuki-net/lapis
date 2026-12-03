@@ -11,7 +11,7 @@ fn a_package_with_a_duplicate_member_name_is_rejected() {
     );
     // `zip` の writer は同名 member を書けないため、central directory を直接組んで
     // 同名 member を持つ zip を作る。
-    let path = workspace.path().join("duplicate.lapis");
+    let path = workspace.path().join("duplicate.snowfairy");
     write_duplicate_member_package(&path, &manifest, files);
 
     let error = loader().install(&mut catalog, &path, true).unwrap_err();
@@ -109,7 +109,7 @@ fn an_interrupted_install_right_after_the_catalog_write_restores_the_old_version
         old,
         |_| {},
     );
-    let package = write_package(workspace.path(), "old.lapis", &old_manifest, old);
+    let package = write_package(workspace.path(), "old.snowfairy", &old_manifest, old);
     loader.install(&mut catalog, &package, true).unwrap();
 
     // 新版を目録へ書き、退避の前に落ちた状態を再現する。
@@ -190,7 +190,7 @@ fn a_failed_catalog_write_keeps_the_previous_install_intact() {
         old,
         |_| {},
     );
-    let package = write_package(workspace.path(), "old.lapis", &manifest, old);
+    let package = write_package(workspace.path(), "old.snowfairy", &manifest, old);
     loader.install(&mut catalog, &package, true).unwrap();
 
     // 目録の書き込みを失敗させる。データの置き場所を file で塞ぐと、登録は配置を
@@ -207,7 +207,7 @@ fn a_failed_catalog_write_keeps_the_previous_install_intact() {
         new,
         |manifest| manifest["version"] = json!("0.3.0"),
     );
-    let package = write_package(workspace.path(), "new.lapis", &upgraded, new);
+    let package = write_package(workspace.path(), "new.snowfairy", &upgraded, new);
     assert!(loader.install(&mut catalog, &package, true).is_err());
 
     // 動いている版の宣言と実体はそのまま。書きかけの実体も残さない。
@@ -274,7 +274,7 @@ fn removing_a_package_keeps_the_files_when_the_catalog_write_fails() {
         &[(EXTENSION_CONTRACT, &host_version(), &host_version())],
     );
     let files: &[(&str, &[u8])] = &[("extension.wasm", b"\0asm")];
-    let package = write_package(workspace.path(), "terminal.lapis", &manifest, files);
+    let package = write_package(workspace.path(), "terminal.snowfairy", &manifest, files);
     let loader = loader();
     loader.install(&mut catalog, &package, true).unwrap();
 
@@ -314,7 +314,7 @@ fn a_removal_interrupted_before_the_catalog_write_restores_the_files() {
         &[(EXTENSION_CONTRACT, &host_version(), &host_version())],
     );
     let files: &[(&str, &[u8])] = &[("extension.wasm", b"\0asm")];
-    let package = write_package(workspace.path(), "terminal.lapis", &manifest, files);
+    let package = write_package(workspace.path(), "terminal.snowfairy", &manifest, files);
     let loader = loader();
     loader.install(&mut catalog, &package, true).unwrap();
 

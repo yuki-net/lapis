@@ -86,7 +86,7 @@ impl HostExtensions {
         })
     }
 
-    /// `.lapis` package を読み込み、目録へ宣言を登録する。
+    /// `.snowfairy` package を読み込み、目録へ宣言を登録する。
     pub(crate) fn install(
         &self,
         package: &std::path::Path,

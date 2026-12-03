@@ -6,7 +6,7 @@
 
 GitHub の Private vulnerability reporting を使ってください。
 
-- https://github.com/yuki-net/lapis/security/advisories/new
+- https://github.com/yuki-net/snowfairy/security/advisories/new
 
 ## 対象
 

@@ -171,13 +171,13 @@ fn sessions_start_accept_input_poll_resize_and_terminate() {
 
     let mut screen = Screen::new(160, 40);
     wait_ready(&service, "client-a", &id, &mut screen);
-    type_line(&service, "client-a", &id, "echo lapis-terminal-service");
+    type_line(&service, "client-a", &id, "echo snowfairy-terminal-service");
     wait_for(
         &service,
         "client-a",
         &id,
         &mut screen,
-        "lapis-terminal-service",
+        "snowfairy-terminal-service",
     );
 
     // 操作権は claim で移り、release で戻る。所有者以外の入力は拒否する。
@@ -213,8 +213,8 @@ fn sessions_start_accept_input_poll_resize_and_terminate() {
     }
     assert!(resized, "resize must publish a delta with the new size");
 
-    type_line(&service, "client-a", &id, "echo lapis-owned");
-    wait_for(&service, "client-a", &id, &mut screen, "lapis-owned");
+    type_line(&service, "client-a", &id, "echo snowfairy-owned");
+    wait_for(&service, "client-a", &id, &mut screen, "snowfairy-owned");
 
     service.terminate("workspace-1", "client-a", &id).unwrap();
     assert!(
@@ -247,13 +247,13 @@ fn every_reader_receives_the_new_session_deltas() {
         model: snapshot.screen,
         revision: snapshot.revision,
     };
-    type_line(&service, "client-a", &id, "echo lapis-shared");
+    type_line(&service, "client-a", &id, "echo snowfairy-shared");
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
         first.apply(service.poll("workspace-1", "client-a", &id).unwrap());
         second.apply(service.poll("workspace-1", "client-b", &id).unwrap());
-        if first.model.plain_text().contains("lapis-shared")
-            && second.model.plain_text().contains("lapis-shared")
+        if first.model.plain_text().contains("snowfairy-shared")
+            && second.model.plain_text().contains("snowfairy-shared")
         {
             break;
         }
@@ -290,7 +290,7 @@ fn active_terminals_are_scoped_to_their_working_directory() {
     assert!(service.active_in(&root).unwrap());
     assert!(
         !service
-            .active_in(&root.join("lapis-terminal-outside"))
+            .active_in(&root.join("snowfairy-terminal-outside"))
             .unwrap()
     );
     service.terminate("workspace-1", "client-a", &id).unwrap();

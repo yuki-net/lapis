@@ -3,7 +3,7 @@
 //! 拡張は wire の Client ではなく dispatch channel で Host と通信するため、
 //! 汎用イベントの発行と Workspace 監視の購読は broker 呼び出しとして受け、
 //! 対応する wire の entry point（`host.extensions.event` と runtime の監視購読）へ
-//! 受け渡す。Host → 拡張の監視通知は supervisor の `lapis.system.workspace_event`
+//! 受け渡す。Host → 拡張の監視通知は supervisor の `snowfairy.system.workspace_event`
 //! dispatch として送る。
 
 use std::sync::{Arc, OnceLock};
@@ -145,7 +145,7 @@ impl ExtensionEventHub {
         let extension_id = extension.to_owned();
         let workspace = request.workspace_id.clone();
         std::thread::Builder::new()
-            .name("lapis-extension-watch".to_owned())
+            .name("snowfairy-extension-watch".to_owned())
             .spawn(move || {
                 // 購読が解除されるか service が終わると channel が切れて終了する。
                 while let Ok(event) = receiver.recv() {

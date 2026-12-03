@@ -8,7 +8,7 @@ pub(crate) const READ_CAPABILITY: &str = protocol_wire::capability::WORKSPACE_GI
 pub(crate) const WRITE_CAPABILITY: &str = protocol_wire::capability::WORKSPACE_GIT_WRITE;
 
 /// Git 拡張の package identity。Host と Client が同じ拡張を指すために固定する。
-pub(crate) const GIT_EXTENSION_ID: &str = "lapis.git";
+pub(crate) const GIT_EXTENSION_ID: &str = "snowfairy.git";
 
 /// worktree の path 解決と破棄の操作名。破棄前の使用中チェックに使う。
 pub(crate) const WORKTREE_OPERATION: &str = "git.v1.worktree";
@@ -85,7 +85,10 @@ mod tests {
         ] {
             assert_eq!(capability(operation, json!({})), Some(WRITE_CAPABILITY));
         }
-        assert_eq!(capability("lapis.system.workspace_event", json!({})), None);
+        assert_eq!(
+            capability("snowfairy.system.workspace_event", json!({})),
+            None
+        );
         assert_eq!(capability("echo.v1.echo", json!({})), None);
         // 未知の git.v1.* は読み取りに倒さず、書き込みとして扱う。
         assert_eq!(

@@ -114,7 +114,7 @@ impl BrowserConnection {
 
     /// 保存済み credential または pairing token で認証する。
     ///
-    /// `endpoint` は `https://<host>:<port>/lapis` と、Host の証明書 DER の SHA-256。
+    /// `endpoint` は `https://<host>:<port>/snowfairy` と、Host の証明書 DER の SHA-256。
     /// ブラウザーはこのハッシュと一致する自己署名証明書だけを受け付ける。
     pub async fn connect(
         endpoint: &crate::browser_endpoint::WebTransportEndpoint,

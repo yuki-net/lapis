@@ -281,7 +281,7 @@ impl QuicConnection {
         let session = Arc::new(Mutex::new(None));
         let run_session = session.clone();
         thread::Builder::new()
-            .name("lapis-quic-client".to_owned())
+            .name("snowfairy-quic-client".to_owned())
             .spawn(move || {
                 let runtime = match tokio::runtime::Builder::new_current_thread()
                     .enable_all()

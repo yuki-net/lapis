@@ -17,18 +17,18 @@ fn view_session(
             generation,
             serde_json::from_value(serde_json::json!({
                 "extensions": [{
-                    "id": "lapis.terminal",
+                    "id": "snowfairy.terminal",
                     "version": "1.0.0",
                     "installed": true,
                     "enabled": true,
                     "active": active,
                 }],
                 "contributions": [{
-                    "extension_id": "lapis.terminal",
+                    "extension_id": "snowfairy.terminal",
                     "declaration": {
                         "schema": 1,
                         "translations": [{
-                            "target": "lapis.terminal",
+                            "target": "snowfairy.terminal",
                             "locale": "en-US",
                             "messages": {"terminal.title": "Terminal"},
                         }],
@@ -36,7 +36,7 @@ fn view_session(
                     "views": {
                         "schema": 1,
                         "views": [{
-                            "id": "lapis.terminal.view",
+                            "id": "snowfairy.terminal.view",
                             "content_type": content_type,
                             "title": "terminal.title",
                             "default_zone": "bottom",
@@ -74,7 +74,7 @@ fn active_extension_views_keep_owner_and_content_type() {
 #[gpui::test]
 fn terminal_pages_remain_when_the_active_owner_has_no_terminal_view(cx: &mut gpui::TestAppContext) {
     let feature = cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         SettingsCoordinator::init(
             client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap(),
             cx,
@@ -106,7 +106,7 @@ fn terminal_pages_remain_when_the_active_owner_has_no_terminal_view(cx: &mut gpu
 #[gpui::test]
 fn every_page_provider_resolves_through_the_evaluator(cx: &mut gpui::TestAppContext) {
     let feature = cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         SettingsCoordinator::init(
             client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap(),
             cx,
@@ -136,7 +136,7 @@ fn every_page_provider_resolves_through_the_evaluator(cx: &mut gpui::TestAppCont
 fn host_web_search_spans_title_description_and_actions(cx: &mut gpui::TestAppContext) {
     let control: Arc<dyn WebAccessControl> = Arc::new(TestWeb::default());
     let feature = cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         SettingsCoordinator::init(
             client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap(),
             cx,
@@ -159,7 +159,7 @@ fn host_web_search_spans_title_description_and_actions(cx: &mut gpui::TestAppCon
 fn appended_pages_keep_the_declared_order(cx: &mut gpui::TestAppContext) {
     let control: Arc<dyn WebAccessControl> = Arc::new(TestWeb::default());
     let feature = cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         SettingsCoordinator::init(
             client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap(),
             cx,

@@ -1,6 +1,6 @@
-//! `.lapis` package（zip + manifest）の読み込み。
+//! `.snowfairy` package（zip + manifest）の読み込み。
 //!
-//! package の種別は manifest の `kind` が決める。拡張子や招待 file（`.lapis-host`）の
+//! package の種別は manifest の `kind` が決める。拡張子や招待 file（`.snowfairy-host`）の
 //! 名前では区別しない。読み込みは次の順で行い、途中で失敗したら配置を変えない。
 //!
 //! 1. zip として読み、member 名・重複・上限を検証する
@@ -64,7 +64,7 @@ const OPTIONAL_MANIFEST_FIELDS: [&str; 1] = ["bundled"];
 const REQUIREMENT_FIELDS: [&str; 3] = ["contract", "minimum", "maximum"];
 const FILE_FIELDS: [&str; 2] = ["path", "sha256"];
 
-/// package の種別。`.lapis` は同じ zip 形式で、manifest のこの値だけが種別を決める。
+/// package の種別。`.snowfairy` は同じ zip 形式で、manifest のこの値だけが種別を決める。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PackageKind {
     /// 拡張 package。この crate が読み込む対象。

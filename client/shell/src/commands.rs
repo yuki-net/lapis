@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use crate::workbench::{ViewInstanceKey, ViewScope};
 
 #[derive(Clone, Debug, PartialEq, gpui::Action)]
-#[action(namespace = lapis, no_json)]
+#[action(namespace = snowfairy, no_json)]
 pub struct InvokeCommand(pub String);
 
 #[derive(Clone)]

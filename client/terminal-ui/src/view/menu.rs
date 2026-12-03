@@ -8,17 +8,17 @@ use protocol_types::terminal::TerminalId;
 
 use super::*;
 
-pub(super) const MENU_ID: &str = "lapis.core.terminal.menu";
+pub(super) const MENU_ID: &str = "snowfairy.core.terminal.menu";
 
-const NEW: &str = "lapis.core.terminal.new";
-const PASTE: &str = "lapis.core.terminal.paste";
-const CLAIM: &str = "lapis.core.terminal.claim";
-const RELEASE: &str = "lapis.core.terminal.release";
-const COPY: &str = "lapis.core.terminal.copy";
-const DISCOVER: &str = "lapis.core.terminal.discover";
-const TERMINATE: &str = "lapis.core.terminal.terminate";
-const PROFILE_PREFIX: &str = "lapis.core.terminal.profile.";
-const ATTACH_PREFIX: &str = "lapis.core.terminal.attach.";
+const NEW: &str = "snowfairy.core.terminal.new";
+const PASTE: &str = "snowfairy.core.terminal.paste";
+const CLAIM: &str = "snowfairy.core.terminal.claim";
+const RELEASE: &str = "snowfairy.core.terminal.release";
+const COPY: &str = "snowfairy.core.terminal.copy";
+const DISCOVER: &str = "snowfairy.core.terminal.discover";
+const TERMINATE: &str = "snowfairy.core.terminal.terminate";
+const PROFILE_PREFIX: &str = "snowfairy.core.terminal.profile.";
+const ATTACH_PREFIX: &str = "snowfairy.core.terminal.attach.";
 
 const SESSION: &str = "terminal.session";
 const SCREEN: &str = "terminal.screen";
@@ -63,7 +63,7 @@ fn declaration() -> PanelMenu {
         MENU_ID,
         vec![
             item(
-                "lapis.core.terminal.menu.new",
+                "snowfairy.core.terminal.menu.new",
                 "新しいタブ",
                 NEW,
                 0,
@@ -71,7 +71,7 @@ fn declaration() -> PanelMenu {
                 MenuCondition::always(),
             ),
             item(
-                "lapis.core.terminal.menu.paste",
+                "snowfairy.core.terminal.menu.paste",
                 "貼り付け",
                 PASTE,
                 20,
@@ -79,7 +79,7 @@ fn declaration() -> PanelMenu {
                 MenuCondition::when(SESSION),
             ),
             item(
-                "lapis.core.terminal.menu.claim",
+                "snowfairy.core.terminal.menu.claim",
                 "操作権を取得",
                 CLAIM,
                 30,
@@ -87,7 +87,7 @@ fn declaration() -> PanelMenu {
                 MenuCondition::when(SESSION),
             ),
             item(
-                "lapis.core.terminal.menu.release",
+                "snowfairy.core.terminal.menu.release",
                 "操作権を手放す",
                 RELEASE,
                 40,
@@ -95,7 +95,7 @@ fn declaration() -> PanelMenu {
                 MenuCondition::when(SESSION),
             ),
             item(
-                "lapis.core.terminal.menu.copy",
+                "snowfairy.core.terminal.menu.copy",
                 "画面をコピー",
                 COPY,
                 50,
@@ -103,7 +103,7 @@ fn declaration() -> PanelMenu {
                 MenuCondition::when(SCREEN),
             ),
             item(
-                "lapis.core.terminal.menu.discover",
+                "snowfairy.core.terminal.menu.discover",
                 "Host の端末を探す",
                 DISCOVER,
                 60,
@@ -111,7 +111,7 @@ fn declaration() -> PanelMenu {
                 MenuCondition::when(ROOT),
             ),
             item(
-                "lapis.core.terminal.menu.terminate",
+                "snowfairy.core.terminal.menu.terminate",
                 "終了",
                 TERMINATE,
                 80,

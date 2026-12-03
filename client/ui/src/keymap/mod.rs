@@ -164,7 +164,7 @@ impl KeymapRegistry {
         // 既定ショートカットはコアコマンド宣言を唯一の正本にする。
         let builtin = client_shell::chrome::declaration::builtin_chrome();
         let fallback = KeymapDefinition::new(
-            "lapis.default-keymap",
+            "snowfairy.default-keymap",
             builtin.commands.iter().flat_map(|command| {
                 command.shortcuts.iter().map(move |shortcut| {
                     KeyBindingDefinition::new(
@@ -239,7 +239,9 @@ impl KeymapRegistry {
             .iter()
             .map(|entry| {
                 let command = match entry.command.as_str() {
-                    "lapis.command.dev.toggle-inspector" => "lapis.command.dev.toggle-devtool",
+                    "snowfairy.command.dev.toggle-inspector" => {
+                        "snowfairy.command.dev.toggle-devtool"
+                    }
                     _ => entry.command.as_str(),
                 };
                 (CommandId::new(command), entry.entry.clone())

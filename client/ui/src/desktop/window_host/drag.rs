@@ -45,7 +45,7 @@ impl DesktopRoot {
         }
         // WindowFromPoint を使い、背後の Snowfairy や別グループへ落とさない。
         // 外部アプリ上は新 Window、別 Snowfairy Window の非 Panel 領域は取消。
-        let mut lapis_target = false;
+        let mut snowfairy_target = false;
         let mut target = None;
         for handle in cx.windows() {
             if handle == source_window.window_handle() {
@@ -61,7 +61,7 @@ impl DesktopRoot {
                 .ok()
                 .flatten();
             if let Some(position) = hit {
-                lapis_target = true;
+                snowfairy_target = true;
                 target = position.and_then(|position| {
                     self.group
                         .read(cx)
@@ -101,7 +101,7 @@ impl DesktopRoot {
                 window.activate_window();
                 crate::gpui_compat::focus(window, &editor.focus_handle(cx), cx);
             });
-        } else if !lapis_target {
+        } else if !snowfairy_target {
             self.detach_tab_at(host, drag.tab, Some(point), cx);
         }
     }

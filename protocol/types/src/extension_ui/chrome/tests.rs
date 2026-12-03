@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn command_requires_id_label_and_icon() {
     assert!(
-        CommandDeclaration::new("lapis.command.save", "command.save", "save", 0)
+        CommandDeclaration::new("snowfairy.command.save", "command.save", "save", 0)
             .validate()
             .is_ok()
     );
@@ -13,7 +13,7 @@ fn command_requires_id_label_and_icon() {
             .is_err()
     );
     assert!(
-        CommandDeclaration::new("lapis.command.save", "command.save", "", 0)
+        CommandDeclaration::new("snowfairy.command.save", "command.save", "", 0)
             .validate()
             .is_err()
     );
@@ -84,27 +84,27 @@ fn display_modes_map_to_icon_and_label() {
 #[test]
 fn old_item_declaration_with_command_migrates_to_source() {
     let declaration: ChromeItemDeclaration = serde_json::from_str(
-        r#"{"id":"chrome.save","command":"lapis.command.save-document","surface":"top-bar","region":"start","order":1}"#,
+        r#"{"id":"chrome.save","command":"snowfairy.command.save-document","surface":"top-bar","region":"start","order":1}"#,
     )
     .unwrap();
     assert_eq!(
         declaration.source,
-        ChromeSlotSource::Command("lapis.command.save-document".into())
+        ChromeSlotSource::Command("snowfairy.command.save-document".into())
     );
 }
 
 #[test]
 fn old_layout_with_top_items_is_read_as_legacy_order() {
     let layout: ChromeLayout = serde_json::from_str(
-        r#"{"top_items":["lapis.command.open-quick-search","lapis.command.open-notifications"]}"#,
+        r#"{"top_items":["snowfairy.command.open-quick-search","snowfairy.command.open-notifications"]}"#,
     )
     .unwrap();
     assert!(layout.slots.is_empty());
     assert_eq!(
         layout.legacy_top_items,
         [
-            "lapis.command.open-quick-search".into(),
-            "lapis.command.open-notifications".into()
+            "snowfairy.command.open-quick-search".into(),
+            "snowfairy.command.open-notifications".into()
         ]
     );
     let encoded = serde_json::to_string(&layout).unwrap();
@@ -129,7 +129,7 @@ fn layout_round_trips_through_json() {
             id: "chrome.custom.1".into(),
             label: "command.save-document".into(),
             resolved_label: None,
-            command: "lapis.command.save-document".into(),
+            command: "snowfairy.command.save-document".into(),
             icon: "save".into(),
         }],
         ..Default::default()

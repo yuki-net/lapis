@@ -16,15 +16,15 @@ fn pty_requires_approval_and_revocation_reclaims_sessions() {
         source.path().join("extension.json"),
         serde_json::to_vec(&serde_json::json!({
             "id": "dev.example.pty", "version": "1.0.0",
-            "requires": [{"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"},
-                         {"contract": "lapis.process.pty", "minimum": "1.0.0", "maximum": "1.0.0"}],
+            "requires": [{"contract": "snowfairy.extension", "minimum": "1.0.0", "maximum": "1.0.0"},
+                         {"contract": "snowfairy.process.pty", "minimum": "1.0.0", "maximum": "1.0.0"}],
             "capabilities": [{"id": "process.pty", "version": "1.0.0"}],
             "files": ["extension.wasm"]
         }))
         .unwrap(),
     )
     .unwrap();
-    let archive = state.path().join("fixture.lapis");
+    let archive = state.path().join("fixture.snowfairy");
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut command = std::process::Command::new("python");
     command
@@ -39,7 +39,7 @@ fn pty_requires_approval_and_revocation_reclaims_sessions() {
     let mut extensions = HostExtensions::load_with_development(Some(state.path()), true);
     let mut contracts = HostContracts::current();
     contracts.add_version(
-        ContractId::try_new("lapis.process.pty").unwrap(),
+        ContractId::try_new("snowfairy.process.pty").unwrap(),
         semver::Version::new(1, 0, 0),
     );
     extensions.loader = Loader::Ready(
@@ -63,7 +63,7 @@ fn pty_requires_approval_and_revocation_reclaims_sessions() {
         .manifest
         .requires
         .iter()
-        .position(|item| item.contract.as_str() == "lapis.process.pty")
+        .position(|item| item.contract.as_str() == "snowfairy.process.pty")
         .unwrap();
     let contract = package.manifest.requires.remove(required);
     assert!(!declares_pty_contract(&package));
@@ -218,13 +218,13 @@ fn approved_wasm_uses_host_pty_and_shutdown_reclaims_it() {
     std::fs::write(source.path().join("extension.wasm"), component).unwrap();
     std::fs::write(source.path().join("extension.json"), serde_json::to_vec(&serde_json::json!({
         "id":"dev.example.pty", "version":"1.0.0",
-        "requires":[{"contract":"lapis.extension", "minimum":"1.0.0", "maximum":"1.0.0"},
-                    {"contract":"lapis.extension.lifecycle", "minimum":"1.0.0", "maximum":"1.0.0"},
-                    {"contract":"lapis.extension.dispatch", "minimum":"1.0.0", "maximum":"1.0.0"},
-                    {"contract":"lapis.process.pty", "minimum":"1.0.0", "maximum":"1.0.0"}],
+        "requires":[{"contract":"snowfairy.extension", "minimum":"1.0.0", "maximum":"1.0.0"},
+                    {"contract":"snowfairy.extension.lifecycle", "minimum":"1.0.0", "maximum":"1.0.0"},
+                    {"contract":"snowfairy.extension.dispatch", "minimum":"1.0.0", "maximum":"1.0.0"},
+                    {"contract":"snowfairy.process.pty", "minimum":"1.0.0", "maximum":"1.0.0"}],
         "capabilities":[{"id":"process.pty", "version":"1.0.0"}], "files":["extension.wasm"]
     })).unwrap()).unwrap();
-    let archive = state.path().join("fixture.lapis");
+    let archive = state.path().join("fixture.snowfairy");
     let mut command = std::process::Command::new("python");
     command
         .current_dir(&root)
@@ -239,9 +239,9 @@ fn approved_wasm_uses_host_pty_and_shutdown_reclaims_it() {
     let mut extensions = HostExtensions::load_with_development(Some(state.path()), true);
     let mut contracts = HostContracts::current();
     for id in [
-        "lapis.extension.lifecycle",
-        "lapis.extension.dispatch",
-        "lapis.process.pty",
+        "snowfairy.extension.lifecycle",
+        "snowfairy.extension.dispatch",
+        "snowfairy.process.pty",
     ] {
         contracts.add_version(
             ContractId::try_new(id).unwrap(),

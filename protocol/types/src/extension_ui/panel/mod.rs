@@ -27,7 +27,7 @@ pub use dialog::{
 };
 pub use menu::{MenuCondition, MenuContext, PanelMenu};
 
-pub const PANEL_UI_CONTRACT: &str = "lapis.extension.panel";
+pub const PANEL_UI_CONTRACT: &str = "snowfairy.extension.panel";
 pub const PANEL_UI_VERSION: &str = "1.0.0";
 pub const PANEL_UI_SCHEMA: u32 = 1;
 /// 1 パネルで描画できるノード数。大量リストは専用ビューに残す。
@@ -88,7 +88,7 @@ impl PanelUi {
     }
 
     /// 提供元 ID に束縛して検証する。外部拡張のノード ID とアクション名は
-    /// 提供元の名前空間に限定する。組み込み（`lapis.core`）だけは制約を外す。
+    /// 提供元の名前空間に限定する。組み込み（`snowfairy.core`）だけは制約を外す。
     pub fn validate(&self, owner: &str) -> Result<(), String> {
         validate::validate(self, owner)
     }

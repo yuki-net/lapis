@@ -24,7 +24,7 @@ pub(super) fn start_background(
             let layout = match restored {
                 Ok(restored) => restored.map(|restored| restored.chrome_layout),
                 Err(error) => {
-                    tracing::warn!(target: "lapis::chrome", "バー配置キャッシュを読めません: {error}");
+                    tracing::warn!(target: "snowfairy::chrome", "バー配置キャッシュを読めません: {error}");
                     None
                 }
             };
@@ -89,9 +89,9 @@ pub(super) fn start_background(
                                     root.settings.update(cx, |settings, _| {
                                         settings.set_active_extension_views(active_views)
                                     });
-                                    let available = extension_view_available(snapshot.as_ref(), "lapis.terminal", "lapis.content.terminal-grid.v1");
-                                    let hidden = extension_view_hidden(snapshot.as_ref(), "lapis.terminal", "lapis.content.terminal-grid.v1");
-                                    let declaration = snapshot.as_ref().and_then(|snapshot| snapshot.active_view("lapis.terminal", "lapis.content.terminal-grid.v1"));
+                                    let available = extension_view_available(snapshot.as_ref(), "snowfairy.terminal", "snowfairy.content.terminal-grid.v1");
+                                    let hidden = extension_view_hidden(snapshot.as_ref(), "snowfairy.terminal", "snowfairy.content.terminal-grid.v1");
+                                    let declaration = snapshot.as_ref().and_then(|snapshot| snapshot.active_view("snowfairy.terminal", "snowfairy.content.terminal-grid.v1"));
                                     let shells = root.group.read(cx).members.values().map(|member| member.shell.clone()).collect::<Vec<_>>();
                                     if let Some(snapshot) = snapshot.as_ref() {
                                         let live = snapshot
@@ -143,7 +143,7 @@ pub(super) fn start_background(
                                         let declarations = snapshot
                                             .active_views()
                                             .filter_map(|(owner, view)| {
-                                                if view.content_type != "lapis.content.terminal-grid.v1" {
+                                                if view.content_type != "snowfairy.content.terminal-grid.v1" {
                                                     return None;
                                                 }
                                                 let contribution = protocol_types::extension_ui::UiContribution::view(
@@ -168,7 +168,7 @@ pub(super) fn start_background(
                                             if let Err(error) = shell.update(cx, |shell, cx| {
                                                 shell.sync_extension_declarations(declarations.clone(), cx)
                                             }) {
-                                                tracing::warn!(target: "lapis::extensions", "拡張宣言を登録できませんでした: {error:?}");
+                                                tracing::warn!(target: "snowfairy::extensions", "拡張宣言を登録できませんでした: {error:?}");
                                             }
                                         }
                                     }
@@ -189,7 +189,7 @@ pub(super) fn start_background(
                                                 shell.set_extension_view_title(
                                                     terminal_view.clone(),
                                                     snapshot.clone(),
-                                                    "lapis.terminal".to_owned(),
+                                                    "snowfairy.terminal".to_owned(),
                                                     protocol_types::localization::MessageId::new(view.title.clone()),
                                                     cx,
                                                 );
@@ -225,10 +225,10 @@ pub(super) fn start_background(
                                             .map(|settings| protocol_types::extension_ui::ThemeId::new(settings.read(cx).values.theme().to_owned()))
                                             .unwrap_or_else(|| client_ui_kit::theme::active_id(cx));
                                         if let Err(id) = client_ui_kit::theme::replace_source(theme_source, definitions, &selected, cx) {
-                                            tracing::warn!(target: "lapis::theme", "テーマ ID が重複しています: {}", id.as_str());
+                                            tracing::warn!(target: "snowfairy::theme", "テーマ ID が重複しています: {}", id.as_str());
                                         }
                                     }
-                                    Err(error) => tracing::warn!(target: "lapis::theme", "テーマ定義が不正です: {error}"),
+                                    Err(error) => tracing::warn!(target: "snowfairy::theme", "テーマ定義が不正です: {error}"),
                                 }
                                 root.locale_packs = packs.to_vec();
                                 let locale = root.group.read(cx).locale.clone();

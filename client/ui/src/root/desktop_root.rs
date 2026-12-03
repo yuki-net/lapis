@@ -192,7 +192,11 @@ impl DesktopRoot {
                 shell.set_view_available(ViewId::new(id::VIEW_TERMINAL), false, cx);
                 shell.set_view_hidden(ViewId::new(id::VIEW_TERMINAL), true, cx);
             }
-            shell.register_content_renderer("lapis.content.terminal-grid.v1", terminal.clone(), cx);
+            shell.register_content_renderer(
+                "snowfairy.content.terminal-grid.v1",
+                terminal.clone(),
+                cx,
+            );
             shell.configure_view_lifecycles(terminal.clone(), ViewId::new(id::VIEW_TERMINAL), cx);
             shell.open_view_in_zone(ZonePosition::Left, id::VIEW_PROJECT_TASKS.into(), cx);
             if initial.show_terminal {
@@ -258,7 +262,7 @@ impl DesktopRoot {
                     match receiver.try_recv() {
                         Ok(result) => {
                             if let Err(error) = result {
-                                tracing::error!(target: "lapis::root", "終了時の保存に失敗しました: {error}");
+                                tracing::error!(target: "snowfairy::root", "終了時の保存に失敗しました: {error}");
                             }
                             break;
                         }

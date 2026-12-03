@@ -1,20 +1,20 @@
 {
-  "id": "lapis.terminal",
+  "id": "snowfairy.terminal",
   "version": "0.2.0",
   "bundled": true,
   "requires": [
     {
-      "contract": "lapis.extension",
+      "contract": "snowfairy.extension",
       "minimum": "1.0.0",
       "maximum": "1.0.0"
     },
     {
-      "contract": "lapis.extension.contributions",
+      "contract": "snowfairy.extension.contributions",
       "minimum": "1.0.0",
       "maximum": "1.0.0"
     },
     {
-      "contract": "lapis.extension.views",
+      "contract": "snowfairy.extension.views",
       "minimum": "1.0.0",
       "maximum": "1.0.0"
     }

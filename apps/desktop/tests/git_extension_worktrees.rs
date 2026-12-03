@@ -42,7 +42,7 @@ fn terminal_test_backend(host: &BackendHost) -> Arc<dyn protocol_types::terminal
 }
 
 /// テスト用の署名鍵。リポジトリの鍵ではない。
-const TEST_KEY_ID: &str = "lapis-git-e2e-test";
+const TEST_KEY_ID: &str = "snowfairy-git-e2e-test";
 
 /// 実行環境に fixture があるか。無ければ実 git を実行せず None を返す。
 ///
@@ -80,13 +80,13 @@ fn write_git_package(directory: &Path, image: &[u8], key: &SigningKey) -> PathBu
     let manifest = serde_json::json!({
         "schema": 2,
         "kind": "extension",
-        "id": "lapis.git",
+        "id": "snowfairy.git",
         "version": "1.0.0",
         "requires": [
-            {"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"},
-            {"contract": "lapis.extension.lifecycle", "minimum": "1.0.0", "maximum": "1.0.0"},
-            {"contract": "lapis.extension.dispatch", "minimum": "1.0.0", "maximum": "1.0.0"},
-            {"contract": "lapis.extension.native-abi", "minimum": "1.0.0", "maximum": "1.0.0"},
+            {"contract": "snowfairy.extension", "minimum": "1.0.0", "maximum": "1.0.0"},
+            {"contract": "snowfairy.extension.lifecycle", "minimum": "1.0.0", "maximum": "1.0.0"},
+            {"contract": "snowfairy.extension.dispatch", "minimum": "1.0.0", "maximum": "1.0.0"},
+            {"contract": "snowfairy.extension.native-abi", "minimum": "1.0.0", "maximum": "1.0.0"},
         ],
         "capabilities": [
             {"id": "workspace.git.read", "version": "1.0.0"},
@@ -111,7 +111,7 @@ fn write_git_package(directory: &Path, image: &[u8], key: &SigningKey) -> PathBu
         "key_id": manifest["key_id"],
         "signature": STANDARD.encode(signature.to_bytes()),
     });
-    let path = directory.join("lapis-git.lapis");
+    let path = directory.join("snowfairy-git.snowfairy");
     let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
     let options = zip::write::SimpleFileOptions::default();
     zip.start_file("manifest.json", options).unwrap();
@@ -165,7 +165,7 @@ fn git_extension_host() -> Option<(tempfile::TempDir, BackendHost)> {
             }) => {
                 assert!(failed.is_empty(), "git 拡張の起動に失敗: {failed:?}");
                 assert!(
-                    active.iter().any(|id| id == "lapis.git"),
+                    active.iter().any(|id| id == "snowfairy.git"),
                     "active: {active:?}"
                 );
                 break;
@@ -179,13 +179,13 @@ fn git_extension_host() -> Option<(tempfile::TempDir, BackendHost)> {
         std::thread::sleep(Duration::from_millis(50));
     }
     for capability in ["workspace.git.read", "workspace.git.write"] {
-        let listed = host.extension_capabilities("lapis.git").ok()?;
+        let listed = host.extension_capabilities("snowfairy.git").ok()?;
         let entry = listed
             .capabilities
             .iter()
             .find(|entry| entry.id == capability)?;
         host.set_extension_capability(&protocol_wire::HostExtensionSetCapabilityRequest {
-            id: "lapis.git".to_owned(),
+            id: "snowfairy.git".to_owned(),
             manifest_digest: listed.manifest_digest.clone(),
             capability: capability.to_owned(),
             version: entry.version.clone(),

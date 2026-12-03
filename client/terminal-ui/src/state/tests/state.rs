@@ -201,14 +201,14 @@ fn terminal_uses_declared_settings_and_falls_back_to_previous_values(
     ))
     .unwrap();
     extensions.apply(generation, serde_json::from_value(serde_json::json!({
-        "extensions":[{"id":"lapis.terminal","version":"1.0.0","installed":true,"enabled":true,"active":true}],
-        "contributions":[{"extension_id":"lapis.terminal","declaration":declaration.clone()}]
+        "extensions":[{"id":"snowfairy.terminal","version":"1.0.0","installed":true,"enabled":true,"active":true}],
+        "contributions":[{"extension_id":"snowfairy.terminal","declaration":declaration.clone()}]
     })).unwrap()).unwrap();
     let other = settings.extension_contributions();
     let generation = other.begin_reload();
     other.apply(generation, serde_json::from_value(serde_json::json!({
-        "extensions":[{"id":"lapis.terminal","version":"1.0.0","installed":true,"enabled":true,"active":true}],
-        "contributions":[{"extension_id":"lapis.terminal","declaration":declaration}]
+        "extensions":[{"id":"snowfairy.terminal","version":"1.0.0","installed":true,"enabled":true,"active":true}],
+        "contributions":[{"extension_id":"snowfairy.terminal","declaration":declaration}]
     })).unwrap()).unwrap();
     let events = extensions.subscribe();
     let settings_watch = settings.subscribe();
@@ -232,23 +232,23 @@ fn terminal_uses_declared_settings_and_falls_back_to_previous_values(
                 protocol_types::settings::SettingsScope::User,
                 &[
                     (
-                        "extensions/lapis.terminal/font-size",
+                        "extensions/snowfairy.terminal/font-size",
                         Some(protocol_types::settings::SettingValue::integer(18)),
                     ),
                     (
-                        "extensions/lapis.terminal/font-family",
+                        "extensions/snowfairy.terminal/font-family",
                         Some(protocol_types::settings::SettingValue::text("Example Mono")),
                     ),
                     (
-                        "extensions/lapis.terminal/line-height-percent",
+                        "extensions/snowfairy.terminal/line-height-percent",
                         Some(protocol_types::settings::SettingValue::integer(140)),
                     ),
                     (
-                        "extensions/lapis.terminal/caret-shape",
+                        "extensions/snowfairy.terminal/caret-shape",
                         Some(protocol_types::settings::SettingValue::text("bar")),
                     ),
                     (
-                        "extensions/lapis.terminal/default-profile",
+                        "extensions/snowfairy.terminal/default-profile",
                         Some(protocol_types::settings::SettingValue::text("cmd")),
                     ),
                 ],
@@ -283,7 +283,7 @@ fn terminal_uses_declared_settings_and_falls_back_to_previous_values(
         extensions
             .update(
                 protocol_types::settings::SettingsScope::User,
-                &[("extensions/lapis.terminal/font-size", None)],
+                &[("extensions/snowfairy.terminal/font-size", None)],
             )
             .unwrap();
         entity.update(cx, |feature, cx| feature.refresh_extension_settings(cx));

@@ -68,7 +68,7 @@ pub(super) fn handle_command(context: &Console<'_>, line: &str) -> Result<bool, 
             let invitation = host_app::HostInvitation {
                 version: 1,
                 address,
-                server_name: "lapis-host".to_owned(),
+                server_name: "snowfairy-host".to_owned(),
                 certificate: context.identity.certificate.as_ref().to_vec(),
                 workspace_id: context.workspace.as_str().to_owned(),
                 name: context
@@ -96,12 +96,12 @@ pub(super) fn handle_command(context: &Console<'_>, line: &str) -> Result<bool, 
         let path = parts.next().map(str::trim).filter(|path| !path.is_empty());
         if let (Some(address), Some(path)) = (address, path) {
             if !host_app::oidc_configured() {
-                eprintln!("OIDC設定がありません（LAPIS_OIDC_* を設定してください）");
+                eprintln!("OIDC設定がありません（SNOWFAIRY_OIDC_* を設定してください）");
             } else {
                 let invitation = host_app::HostInvitation {
                     version: 1,
                     address,
-                    server_name: "lapis-host".to_owned(),
+                    server_name: "snowfairy-host".to_owned(),
                     certificate: context.identity.certificate.as_ref().to_vec(),
                     workspace_id: context.workspace.as_str().to_owned(),
                     name: context
@@ -179,7 +179,7 @@ pub(super) fn handle_command(context: &Console<'_>, line: &str) -> Result<bool, 
             );
         }
     } else if let Some(input) = line.strip_prefix("ext-install ") {
-        // `ext-install <file.lapis> [--disabled]`。読み込んだ宣言は
+        // `ext-install <file.snowfairy> [--disabled]`。読み込んだ宣言は
         // `host.extensions.list` に現れ、有効な拡張は入口の再起動で反映する。
         match parse_ext_install(input) {
             Some((path, enabled)) => {
@@ -191,7 +191,7 @@ pub(super) fn handle_command(context: &Console<'_>, line: &str) -> Result<bool, 
                     Err(error) => eprintln!("拡張を読み込めません: {error}"),
                 }
             }
-            None => eprintln!("Usage: ext-install <file.lapis> [--disabled]"),
+            None => eprintln!("Usage: ext-install <file.snowfairy> [--disabled]"),
         }
     } else if let Some(input) = line.strip_prefix("ext-enable ") {
         let id = input.trim();
@@ -267,8 +267,8 @@ pub(super) fn save_credentials(
 /// `ext-install` の引数を `(path, enabled)` にする。パスが空なら `None`。
 ///
 /// 末尾の独立した `--disabled` だけを option として分離し、残りは空白を含めてそのまま
-/// パスとして扱う。`split_whitespace` で分割すると `/tmp/Snowfairy Packages/a.lapis` の
-/// パスが途中で切れる。`a--disabled.lapis` のような語を含むパスを切り落とさないよう、
+/// パスとして扱う。`split_whitespace` で分割すると `/tmp/Snowfairy Packages/a.snowfairy` の
+/// パスが途中で切れる。`a--disabled.snowfairy` のような語を含むパスを切り落とさないよう、
 /// `--disabled` の直前が空白か先頭のときだけ option とみなす。
 pub(super) fn parse_ext_install(input: &str) -> Option<(String, bool)> {
     let input = input.trim();

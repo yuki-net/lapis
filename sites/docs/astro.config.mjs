@@ -8,7 +8,7 @@ export default defineConfig({
       description: 'Snowfairy のユーザー向けドキュメント',
       locales: { root: { label: '日本語', lang: 'ja' } },
       social: [
-        { icon: 'github', label: 'GitHub', href: 'https://github.com/yuki-net/lapis' },
+        { icon: 'github', label: 'GitHub', href: 'https://github.com/yuki-net/snowfairy' },
       ],
       customCss: ['./src/styles/custom.css'],
       components: {

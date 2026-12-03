@@ -15,7 +15,8 @@ fn signed_native_package_runs_in_extension_host() {
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let image =
-        std::fs::read(root.join("target/native-extension/debug/lapis_native_example.dll")).unwrap();
+        std::fs::read(root.join("target/native-extension/debug/snowfairy_native_example.dll"))
+            .unwrap();
     check_native_package(&image, true);
 }
 
@@ -83,7 +84,7 @@ fn check_native_package(image: &[u8], run_worker: bool) {
             let signature = key.sign(&serde_json::to_vec(&canonical(&manifest)).unwrap());
             manifest["signature"] = STANDARD.encode(signature.to_bytes()).into();
         }
-        let path = state.path().join(format!("{id}.lapis"));
+        let path = state.path().join(format!("{id}.snowfairy"));
         let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
         let options = zip::write::SimpleFileOptions::default();
         zip.start_file("manifest.json", options).unwrap();

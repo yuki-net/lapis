@@ -58,23 +58,23 @@ pub struct HostReply {
 }
 
 /// manifest の package 契約とは別の component ライフサイクル契約。
-pub const LIFECYCLE_CONTRACT: &str = "lapis.extension.lifecycle";
+pub const LIFECYCLE_CONTRACT: &str = "snowfairy.extension.lifecycle";
 pub const LIFECYCLE_VERSION: &str = "1.0.0";
 pub const PTY_VERSION: &str = "1.0.0";
-pub const PROCESS_INFO_CONTRACT: &str = "lapis.process.info";
+pub const PROCESS_INFO_CONTRACT: &str = "snowfairy.process.info";
 pub const PROCESS_INFO_VERSION: &str = "1.0.0";
-pub const DISPATCH_CONTRACT: &str = "lapis.extension.dispatch";
+pub const DISPATCH_CONTRACT: &str = "snowfairy.extension.dispatch";
 pub const DISPATCH_VERSION: &str = "1.0.0";
-pub const NATIVE_ABI_CONTRACT: &str = "lapis.extension.native-abi";
+pub const NATIVE_ABI_CONTRACT: &str = "snowfairy.extension.native-abi";
 pub const NATIVE_ABI_VERSION: &str = "1.0.0";
 pub const MAX_DISPATCH_BYTES: usize = 64 * 1024;
 /// Host のみが送信するライフサイクル通知の名前空間。
-pub const SYSTEM_OPERATION_PREFIX: &str = "lapis.system.";
-pub const SESSION_DETACHED_OPERATION: &str = "lapis.system.session-detached";
-pub const RELEASE_CLAIMS_OPERATION: &str = "lapis.system.release-claims";
+pub const SYSTEM_OPERATION_PREFIX: &str = "snowfairy.system.";
+pub const SESSION_DETACHED_OPERATION: &str = "snowfairy.system.session-detached";
+pub const RELEASE_CLAIMS_OPERATION: &str = "snowfairy.system.release-claims";
 /// Host が購読中の拡張へ送る Workspace 監視通知。payload は
 /// `{"workspace_id": ..., "event": {"type": ..., "payload": ...}}`。
-pub const WORKSPACE_EVENT_OPERATION: &str = "lapis.system.workspace_event";
+pub const WORKSPACE_EVENT_OPERATION: &str = "snowfairy.system.workspace_event";
 
 /// Host が認証済み接続から生成する。Client の payload からは受け取らない。
 #[derive(Clone, Debug, Deserialize, Serialize)]

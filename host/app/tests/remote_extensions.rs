@@ -217,7 +217,7 @@ fn extension_requests_require_the_matching_capability() {
         11,
         RequestBody::HostExtensionDispatch(HostExtensionDispatchRequest {
             id: "dev.example.one".into(),
-            operation: "lapis.system.release-claims".into(),
+            operation: "snowfairy.system.release-claims".into(),
             payload: "{}".into(),
         }),
     );
@@ -246,14 +246,14 @@ fn git_dispatch_requires_the_session_capability() {
     let rt = runtime();
     let dispatch = |operation: &str| {
         RequestBody::HostExtensionDispatch(HostExtensionDispatchRequest {
-            id: "lapis.git".into(),
+            id: "snowfairy.git".into(),
             operation: operation.into(),
             payload: "{}".into(),
         })
     };
     let dispatch_action = |action: &str| {
         RequestBody::HostExtensionDispatch(HostExtensionDispatchRequest {
-            id: "lapis.git".into(),
+            id: "snowfairy.git".into(),
             operation: "git.v1.action".into(),
             payload: serde_json::json!({
                 "request": { "action": { "action": action, "path": "note.txt" } },
@@ -379,7 +379,7 @@ fn extension_event_publish_requires_host_manage() {
     );
 }
 
-/// Web の capability（extensions.execute を含む）だけを持つ Session は、`lapis.git` を
+/// Web の capability（extensions.execute を含む）だけを持つ Session は、`snowfairy.git` を
 /// 名乗って拡張イベントを発行できない。
 ///
 /// workspace.git.read を持つ Session には Git 拡張のイベントが伏せ字なしで届くため、
@@ -418,7 +418,7 @@ fn web_session_cannot_publish_as_the_git_extension() {
             number,
             RequestBody::HostExtensionEvent(HostExtensionEventRequest {
                 workspace_id: env.workspace.clone(),
-                extension_id: "lapis.git".into(),
+                extension_id: "snowfairy.git".into(),
                 topic: "git.status_changed".into(),
                 payload: ExtensionEventPayload::try_new(payload).unwrap(),
             }),
@@ -431,14 +431,14 @@ fn web_session_cannot_publish_as_the_git_extension() {
     )));
 }
 
-/// 署名済みの `.lapis` package を組み立てる。開発 mode の Host が署名なしも受け付ける。
+/// 署名済みの `.snowfairy` package を組み立てる。開発 mode の Host が署名なしも受け付ける。
 fn write_package(
     directory: &std::path::Path,
     files: &[(&str, &[u8])],
     manifest: &serde_json::Value,
 ) -> std::path::PathBuf {
     use std::io::Write as _;
-    let path = directory.join("package.lapis");
+    let path = directory.join("package.snowfairy");
     let mut writer = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
     let options = zip::write::SimpleFileOptions::default();
     writer.start_file("manifest.json", options).unwrap();
@@ -458,11 +458,11 @@ fn write_package(
 fn unsigned_development_package_translations_survive_a_restart() {
     use sha2::Digest as _;
     let state = tempfile::tempdir().unwrap();
-    let contents = r#"{"schema":1,"translations":[{"target":"dev.example.terminal","locale":"ja-JP","messages":{"title":"端末"}},{"target":"lapis.core","locale":"fr-FR","messages":{"command.save-document":"Enregistrer"}}]}"#
+    let contents = r#"{"schema":1,"translations":[{"target":"dev.example.terminal","locale":"ja-JP","messages":{"title":"端末"}},{"target":"snowfairy.core","locale":"fr-FR","messages":{"command.save-document":"Enregistrer"}}]}"#
         .as_bytes();
     let manifest = serde_json::json!({
         "schema": 1, "kind": "extension", "id": "dev.example.japanese", "version": "0.1.0",
-        "requires": [{"contract":"lapis.extension.contributions", "minimum":"1.0.0", "maximum":"1.0.0"}],
+        "requires": [{"contract":"snowfairy.extension.contributions", "minimum":"1.0.0", "maximum":"1.0.0"}],
         "files": [{"path":"contributions.json", "sha256":format!("{:x}", sha2::Sha256::digest(contents))}]
     });
     let package = write_package(state.path(), &[("contributions.json", contents)], &manifest);
@@ -491,7 +491,7 @@ fn unsigned_development_package_translations_survive_a_restart() {
     );
     assert_eq!(
         contributions[0].declaration.translations[1].target,
-        "lapis.core"
+        "snowfairy.core"
     );
     assert_eq!(
         contributions[0].declaration.translations[1].messages["command.save-document"],

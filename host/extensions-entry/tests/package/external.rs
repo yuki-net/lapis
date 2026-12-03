@@ -10,7 +10,7 @@ fn explicit_publisher_key_can_authorize_an_external_package() {
     );
     let package = write_package(
         workspace.path(),
-        "terminal.lapis",
+        "terminal.snowfairy",
         &manifest,
         &[("extension.wasm", b"\0asm")],
     );
@@ -47,7 +47,7 @@ fn unsigned_packages_require_explicit_development_mode() {
     manifest.as_object_mut().unwrap().remove("signature");
     let package = write_package(
         workspace.path(),
-        "terminal.lapis",
+        "terminal.snowfairy",
         &manifest,
         &[("extension.wasm", b"\0asm")],
     );
@@ -78,7 +78,7 @@ fn unsigned_packages_require_explicit_development_mode() {
     manifest["signature"] = json!("AA==");
     let signed = write_package(
         workspace.path(),
-        "bad-signature.lapis",
+        "bad-signature.snowfairy",
         &manifest,
         &[("extension.wasm", b"\0asm")],
     );
@@ -95,13 +95,13 @@ fn independent_source_directory_can_be_packaged_and_installed() {
         source.join("extension.json"),
         serde_json::to_vec(&json!({
             "id": "dev.example.external", "version": "0.1.0",
-            "requires": [{"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
+            "requires": [{"contract": "snowfairy.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
             "files": ["data.json"]
         }))
         .unwrap(),
     )
     .unwrap();
-    let output = workspace.path().join("external.lapis");
+    let output = workspace.path().join("external.snowfairy");
     let seed_file = workspace.path().join("test-seed");
     std::fs::write(&seed_file, SEED).unwrap();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -145,7 +145,7 @@ fn independent_component_is_packaged_installed_and_activated() {
 
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let component = std::fs::read(
-        root.join("target/external-extension/wasm32-wasip2/debug/example_lapis_extension.wasm"),
+        root.join("target/external-extension/wasm32-wasip2/debug/example_snowfairy_extension.wasm"),
     )
     .unwrap();
     let workspace = tempfile::tempdir().unwrap();
@@ -157,9 +157,9 @@ fn independent_component_is_packaged_installed_and_activated() {
         serde_json::to_vec(&json!({
             "id": "dev.example.external", "version": "0.1.0",
             "requires": [
-                {"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"},
-                {"contract": "lapis.extension.lifecycle", "minimum": "1.0.0", "maximum": "1.0.0"},
-                {"contract": "lapis.extension.dispatch", "minimum": "1.0.0", "maximum": "1.0.0"}
+                {"contract": "snowfairy.extension", "minimum": "1.0.0", "maximum": "1.0.0"},
+                {"contract": "snowfairy.extension.lifecycle", "minimum": "1.0.0", "maximum": "1.0.0"},
+                {"contract": "snowfairy.extension.dispatch", "minimum": "1.0.0", "maximum": "1.0.0"}
             ],
             "files": ["extension.wasm"]
         }))
@@ -168,7 +168,7 @@ fn independent_component_is_packaged_installed_and_activated() {
     .unwrap();
     let seed_file = workspace.path().join("seed");
     std::fs::write(&seed_file, SEED).unwrap();
-    let archive = workspace.path().join("external.lapis");
+    let archive = workspace.path().join("external.snowfairy");
     assert!(
         Command::new("python")
             .current_dir(&root)
@@ -185,11 +185,11 @@ fn independent_component_is_packaged_installed_and_activated() {
     let mut catalog = ExtensionCatalog::open(workspace.path().join("extensions")).unwrap();
     let mut contracts = HostContracts::current();
     contracts.add_version(
-        ContractId::try_new("lapis.extension.lifecycle").unwrap(),
+        ContractId::try_new("snowfairy.extension.lifecycle").unwrap(),
         semver::Version::new(1, 0, 0),
     );
     contracts.add_version(
-        ContractId::try_new("lapis.extension.dispatch").unwrap(),
+        ContractId::try_new("snowfairy.extension.dispatch").unwrap(),
         semver::Version::new(1, 0, 0),
     );
     let loader = ExtensionLoader::new(trusted_keys(), contracts);

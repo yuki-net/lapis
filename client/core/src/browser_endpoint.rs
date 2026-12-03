@@ -30,19 +30,19 @@ mod tests {
     #[test]
     fn endpoint_requires_https_and_a_sha256_digest() {
         let valid = WebTransportEndpoint {
-            url: "https://127.0.0.1:4787/lapis".into(),
+            url: "https://127.0.0.1:4787/snowfairy".into(),
             certificate_sha256: vec![0; 32],
         };
         assert!(validate(&valid).is_ok());
 
         let insecure = WebTransportEndpoint {
-            url: "http://127.0.0.1:4787/lapis".into(),
+            url: "http://127.0.0.1:4787/snowfairy".into(),
             certificate_sha256: vec![0; 32],
         };
         assert!(validate(&insecure).is_err());
 
         let short = WebTransportEndpoint {
-            url: "https://127.0.0.1:4787/lapis".into(),
+            url: "https://127.0.0.1:4787/snowfairy".into(),
             certificate_sha256: vec![0; 31],
         };
         assert!(validate(&short).is_err());

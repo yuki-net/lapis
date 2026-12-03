@@ -94,7 +94,7 @@ fn pending_extension_tabs_survive_until_the_view_is_registered() {
 fn old_terminal_view_reference_restores_to_declared_id_with_pin() {
     let mut registry = crate::test_support::registry();
     let old = ViewId::new(crate::ids::VIEW_TERMINAL);
-    let new = ViewId::new("lapis.terminal.view");
+    let new = ViewId::new("snowfairy.terminal.view");
     let tab = PanelTab::external(old.clone(), "terminal:before", Some("session".into()));
     let mut original = ShellState::default();
     original.layout_profile.set(LayoutProfile::Wide);

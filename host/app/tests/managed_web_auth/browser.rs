@@ -8,13 +8,14 @@ use protocol_wire::*;
 use super::support::*;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "LAPIS_TEST_WEB_EXECUTABLE、LAPIS_TEST_WEB_DIST、LAPIS_TEST_CHROME を指定して実行する"]
+#[ignore = "SNOWFAIRY_TEST_WEB_EXECUTABLE、SNOWFAIRY_TEST_WEB_DIST、SNOWFAIRY_TEST_CHROME を指定して実行する"]
 async fn browser_invitation_connects_and_reloads_on_tailscale_http() {
     use futures_util::{SinkExt, StreamExt};
     use tokio_tungstenite::tungstenite::Message;
 
-    let chrome = std::path::PathBuf::from(std::env::var_os("LAPIS_TEST_CHROME").expect("chrome"));
-    let bind = std::env::var("LAPIS_TEST_WEB_ADDRESS").unwrap_or_else(|_| "127.0.0.1".into());
+    let chrome =
+        std::path::PathBuf::from(std::env::var_os("SNOWFAIRY_TEST_CHROME").expect("chrome"));
+    let bind = std::env::var("SNOWFAIRY_TEST_WEB_ADDRESS").unwrap_or_else(|_| "127.0.0.1".into());
     let loopback = bind.parse::<std::net::Ipv4Addr>().unwrap().is_loopback();
     let root = tempfile::tempdir().unwrap();
     std::fs::write(root.path().join("README.md"), "# Web test\n").unwrap();
@@ -195,7 +196,7 @@ async fn browser_invitation_connects_and_reloads_on_tailscale_http() {
         }
         let deadline = std::time::Instant::now() + Duration::from_secs(45);
         loop {
-            let state = call(&mut socket, next_id, Some(&session), "Runtime.evaluate", serde_json::json!({"expression":"JSON.stringify({state:document.body?.dataset.lapis,path:location.pathname,hash:location.hash,origin:performance.timeOrigin,secure:window.isSecureContext})","returnByValue":true})).await;
+            let state = call(&mut socket, next_id, Some(&session), "Runtime.evaluate", serde_json::json!({"expression":"JSON.stringify({state:document.body?.dataset.snowfairy,path:location.pathname,hash:location.hash,origin:performance.timeOrigin,secure:window.isSecureContext})","returnByValue":true})).await;
             next_id += 1;
             let data = state["result"]["value"]
                 .as_str()
@@ -292,7 +293,7 @@ async fn browser_invitation_connects_and_reloads_on_tailscale_http() {
     next_id += 1;
     let deadline = std::time::Instant::now() + Duration::from_secs(45);
     loop {
-        let state = call(&mut socket, next_id, Some(&session), "Runtime.evaluate", serde_json::json!({"expression":"document.body?.dataset.lapis === 'ready' && location.pathname !== '/'","returnByValue":true})).await;
+        let state = call(&mut socket, next_id, Some(&session), "Runtime.evaluate", serde_json::json!({"expression":"document.body?.dataset.snowfairy === 'ready' && location.pathname !== '/'","returnByValue":true})).await;
         next_id += 1;
         if state["result"]["value"] == true {
             break;

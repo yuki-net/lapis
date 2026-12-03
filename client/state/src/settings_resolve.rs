@@ -159,7 +159,7 @@ impl ResolvedSettings {
     }
 
     pub fn theme(&self) -> &str {
-        self.text(UI_THEME).unwrap_or("lapis.dark")
+        self.text(UI_THEME).unwrap_or("snowfairy.dark")
     }
 
     pub fn locale(&self) -> LocaleId {
@@ -247,11 +247,11 @@ mod tests {
     fn deeper_scopes_override_user_values() {
         let context = SettingsContext::new()
             .with_host(HostId::new("host-a"))
-            .with_project(ProjectId::new("lapis"));
+            .with_project(ProjectId::new("snowfairy"));
         let user = document(
             SettingsScope::User,
             &[
-                (UI_THEME, SettingValue::text("lapis.dark")),
+                (UI_THEME, SettingValue::text("snowfairy.dark")),
                 (TERMINAL_FONT_SIZE, SettingValue::integer(13)),
             ],
         );
@@ -263,7 +263,7 @@ mod tests {
         );
         let local = document(
             SettingsScope::ProjectLocal {
-                id: ProjectId::new("lapis"),
+                id: ProjectId::new("snowfairy"),
             },
             &[(TERMINAL_FONT_SIZE, SettingValue::integer(17))],
         );
@@ -272,20 +272,20 @@ mod tests {
         assert_eq!(
             resolved.origin(TERMINAL_FONT_SIZE),
             Some(&SettingsScope::ProjectLocal {
-                id: ProjectId::new("lapis")
+                id: ProjectId::new("snowfairy")
             })
         );
-        assert_eq!(resolved.theme(), "lapis.dark");
+        assert_eq!(resolved.theme(), "snowfairy.dark");
         assert_eq!(resolved.origin(UI_THEME), Some(&SettingsScope::User));
     }
 
     #[test]
     fn definitions_supply_defaults_without_an_origin() {
         let resolved = ResolvedSettings::resolve(&SettingsContext::new(), catalog(), &[]);
-        assert_eq!(resolved.theme(), "lapis.dark");
+        assert_eq!(resolved.theme(), "snowfairy.dark");
         assert_eq!(resolved.origin(UI_THEME), None);
         assert_eq!(resolved.locale().as_str(), "en-US");
-        assert_eq!(resolved.syntax_theme(), Some(SyntaxTheme::Lapis));
+        assert_eq!(resolved.syntax_theme(), Some(SyntaxTheme::Snowfairy));
         assert_eq!(resolved.terminal_font_family(), None);
         assert_eq!(resolved.terminal_caret_shape(), None);
     }
@@ -295,7 +295,7 @@ mod tests {
         let context = SettingsContext::new();
         let shared = document(
             SettingsScope::ProjectShared {
-                id: ProjectId::new("lapis"),
+                id: ProjectId::new("snowfairy"),
             },
             &[(TERMINAL_FONT_SIZE, SettingValue::integer(20))],
         );
@@ -354,7 +354,7 @@ mod tests {
                 (UPDATE_SOURCE, SettingValue::text("server")),
                 (
                     UPDATE_SOURCE_LOCATION,
-                    SettingValue::text("https://updates.example.invalid/lapis"),
+                    SettingValue::text("https://updates.example.invalid/snowfairy"),
                 ),
             ],
         );
@@ -363,7 +363,7 @@ mod tests {
         assert_eq!(resolved.update_source(), UpdateSource::Server);
         assert_eq!(
             resolved.update_source_location().as_deref(),
-            Some("https://updates.example.invalid/lapis")
+            Some("https://updates.example.invalid/snowfairy")
         );
 
         // 保存値が壊れていても起動を止めず、既定へ倒す。

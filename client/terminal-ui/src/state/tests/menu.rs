@@ -4,7 +4,7 @@ use super::*;
 fn long_session_list_menu_stays_within_the_window(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         )
@@ -129,7 +129,7 @@ fn takeover_button_claims_active_terminal_and_notice_disappears_after_owner_even
 ) {
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         );

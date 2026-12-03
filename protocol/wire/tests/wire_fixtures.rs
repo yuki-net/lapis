@@ -13,7 +13,7 @@ use protocol_wire::{
 const CLIENT_HELLO: &str = r#"{"protocol":{"major":0,"minimum_minor":15,"maximum_minor":15},"client_id":"mobile-1","client_name":"Mobile","client_kind":"android","requested_capabilities":[]}"#;
 const AUTHENTICATE: &str = r#"{"type":"auth.authenticate","payload":{"hello":{"protocol":{"major":0,"minimum_minor":15,"maximum_minor":15},"client_id":"mobile-1","client_name":"Mobile","client_kind":"android","requested_capabilities":[]},"workspace_id":"workspace-1","credential_id":"0123456789abcdef0123456789abcdef","secret":"abababababababababababababababababababababababababababababababab"}}"#;
 const OIDC: &str = r#"{"type":"auth.oidc","payload":{"hello":{"protocol":{"major":0,"minimum_minor":15,"maximum_minor":15},"client_id":"mobile-1","client_name":"Mobile","client_kind":"android","requested_capabilities":[]},"workspace_id":"workspace-1","id_token":"test-token"}}"#;
-const AUTH_REQUIRED: &str = r#"{"type":"auth.required","payload":{"methods":["token","oidc"],"oidc":{"issuer":"https://idp.example","client_id":"lapis","scopes":["openid","profile"]}}}"#;
+const AUTH_REQUIRED: &str = r#"{"type":"auth.required","payload":{"methods":["token","oidc"],"oidc":{"issuer":"https://idp.example","client_id":"snowfairy","scopes":["openid","profile"]}}}"#;
 const REQUEST_ENVELOPE: &str = r#"{"request_id":"request-1","type":"workspace.list","payload":{}}"#;
 const EVENT_ENVELOPE: &str =
     r#"{"event_sequence":7,"type":"workspace.changed","payload":{"workspace_id":"workspace-1"}}"#;
@@ -71,7 +71,7 @@ fn auth_required_matches_wire_fixture() {
         methods: vec![AuthMethod::Token, AuthMethod::Oidc],
         oidc: Some(OidcClientConfig {
             issuer: "https://idp.example".to_owned(),
-            client_id: "lapis".to_owned(),
+            client_id: "snowfairy".to_owned(),
             scopes: vec!["openid".to_owned(), "profile".to_owned()],
         }),
     });

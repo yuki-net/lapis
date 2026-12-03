@@ -38,7 +38,7 @@ fn host_file_is_detected_from_the_arguments() {
         OsString::from("--host"),
         OsString::from("target/dev-desktop/desktop.json"),
     ]));
-    if env::var_os("LAPIS_HOST_FILE").is_none_or(|value| value.is_empty()) {
+    if env::var_os("SNOWFAIRY_HOST_FILE").is_none_or(|value| value.is_empty()) {
         assert!(!uses_host_file(&[]));
     }
 }
@@ -63,7 +63,7 @@ fn launcher_modes_are_exclusive_and_default_to_desktop() {
 
 #[test]
 fn sessions_never_reuse_host_or_binary_directories() {
-    let base = create_session(&env::temp_dir().join("lapis-dev-session-tests")).unwrap();
+    let base = create_session(&env::temp_dir().join("snowfairy-dev-session-tests")).unwrap();
     let first = create_session(&base).unwrap();
     let second = create_session(&base).unwrap();
     assert_ne!(first, second);

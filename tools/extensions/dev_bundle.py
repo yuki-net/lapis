@@ -49,7 +49,7 @@ def prepare(sources: Path | list[Path], session: Path, target: Path, *, hosts: P
     stage(sources, staged, target, release=False)
     if key_file is None:
         seed = secrets.token_bytes(32)
-        key_id = "lapis-dev-session"
+        key_id = "snowfairy-dev-session"
     else:
         key_file.parent.mkdir(parents=True, exist_ok=True)
         if key_file.is_symlink():
@@ -64,7 +64,7 @@ def prepare(sources: Path | list[Path], session: Path, target: Path, *, hosts: P
                 file.write(seed)
         if len(seed) != 32:
             raise ValueError("開発用鍵が不正です")
-        key_id = "lapis-dev-" + hashlib.sha256(public_key(seed)).hexdigest()[:24]
+        key_id = "snowfairy-dev-" + hashlib.sha256(public_key(seed)).hexdigest()[:24]
     bundle(staged, packages, key_id=key_id, seed=seed)
     registry.parent.mkdir(parents=True, exist_ok=True)
     with trust_lock(registry.parent / ".dev-trust.lock"):

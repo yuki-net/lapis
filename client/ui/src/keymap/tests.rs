@@ -99,12 +99,12 @@ fn legacy_devtool_override_applies_to_new_command() {
     registry.apply_settings(&KeymapSettings {
         preset: None,
         overrides: vec![KeymapOverride {
-            command: "lapis.command.dev.toggle-inspector".into(),
+            command: "snowfairy.command.dev.toggle-inspector".into(),
             entry: KeymapEntry::Bindings(vec![shortcut("ctrl-alt-d")]),
         }],
     });
     assert_eq!(
-        registry.shortcut_label(&CommandId::new("lapis.command.dev.toggle-devtool")),
+        registry.shortcut_label(&CommandId::new("snowfairy.command.dev.toggle-devtool")),
         "Ctrl Alt D"
     );
 }

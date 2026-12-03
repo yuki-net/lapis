@@ -88,7 +88,7 @@ fn event(sequence: u64, workspace: &WorkspaceId, topic: &str) -> EventEnvelope {
         event_sequence: EventSequence::new(sequence),
         body: protocol_wire::EventBody::ExtensionEvent {
             workspace_id: workspace.clone(),
-            extension_id: "lapis.git".into(),
+            extension_id: "snowfairy.git".into(),
             topic: topic.into(),
             payload: protocol_wire::ExtensionEventPayload::try_new(serde_json::json!({
                 "repository_id": "root",
@@ -110,7 +110,7 @@ fn event(sequence: u64, workspace: &WorkspaceId, topic: &str) -> EventEnvelope {
 fn operations_send_only_relative_fields_and_parse_results() {
     let workspace = protocol_types::editor_core::WorkspaceId::new("workspace-1");
     let host = Arc::new(FakeHost::new(Vec::new()));
-    let git = ExtensionGit::new("lapis.git", host.clone());
+    let git = ExtensionGit::new("snowfairy.git", host.clone());
     assert_eq!(git.repositories(&workspace).unwrap().len(), 1);
     let status = git
         .status(&workspace, Some(&TaskId::new("task-1")))
@@ -128,7 +128,7 @@ fn operations_send_only_relative_fields_and_parse_results() {
 fn worktree_operations_parse_client_snapshots() {
     let workspace = protocol_types::editor_core::WorkspaceId::new("workspace-1");
     let host = Arc::new(FakeHost::new(Vec::new()));
-    let git = ExtensionGit::new("lapis.git", host.clone());
+    let git = ExtensionGit::new("snowfairy.git", host.clone());
     let listed = git.worktrees(&workspace).unwrap();
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].worktree_id, TaskId::new("task-1"));
@@ -168,7 +168,7 @@ fn subscription_detects_gaps_and_ignores_stale_events() {
         event(1, &api_workspace, TOPIC_STATUS_CHANGED),
         event(3, &api_workspace, TOPIC_STATUS_CHANGED),
     ]);
-    let git = ExtensionGit::new("lapis.git", Arc::new(host));
+    let git = ExtensionGit::new("snowfairy.git", Arc::new(host));
     let mut subscription = git.subscribe(&workspace).unwrap();
     assert!(matches!(
         ext_git_contract::GitSubscription::recv_timeout(&mut *subscription, Duration::from_millis(1))

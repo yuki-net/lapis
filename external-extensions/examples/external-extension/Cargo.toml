@@ -7,7 +7,7 @@ edition = "2024"
 publish = false
 
 [lib]
-name = "example_lapis_extension"
+name = "example_snowfairy_extension"
 crate-type = ["cdylib"]
 
 [dependencies]

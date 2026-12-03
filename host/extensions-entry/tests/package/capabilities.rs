@@ -18,7 +18,7 @@ fn capability_approval_is_scoped_to_signed_package_and_persists() {
             value["capabilities"] = json!([{"id":"process.pty", "version":"1.0.0"}]);
         },
     );
-    let path = write_package(root.path(), "terminal.lapis", &manifest, files);
+    let path = write_package(root.path(), "terminal.snowfairy", &manifest, files);
     let loader = loader();
     loader.install(&mut catalog, &path, true).unwrap();
     let package = loader
@@ -49,7 +49,7 @@ fn capability_approval_is_scoped_to_signed_package_and_persists() {
                 json!([{"id":"process.pty", "version":"1.0.0"}, {"id":"other", "version":"1.0.0"}]);
         },
     );
-    let updated_path = write_package(root.path(), "updated.lapis", &updated, files);
+    let updated_path = write_package(root.path(), "updated.snowfairy", &updated, files);
     assert!(
         loader
             .refresh_development_bundled(&mut catalog, &updated_path, true)
@@ -123,13 +123,13 @@ fn capability_declaration_is_signed_and_legacy_packages_stay_valid() {
         },
     );
     manifest["capabilities"][0]["version"] = json!("2.0.0");
-    let path = write_package(root.path(), "tampered.lapis", &manifest, files);
+    let path = write_package(root.path(), "tampered.snowfairy", &manifest, files);
     assert!(loader().install(&mut catalog, &path, true).is_err());
     let legacy = extension_manifest(
         "dev.example.legacy",
         &[(EXTENSION_CONTRACT, &host_version(), &host_version())],
     );
-    let path = write_package(root.path(), "legacy.lapis", &legacy, files);
+    let path = write_package(root.path(), "legacy.snowfairy", &legacy, files);
     loader().install(&mut catalog, &path, true).unwrap();
     assert!(
         loader()
@@ -165,7 +165,7 @@ fn invalid_capability_declarations_are_rejected_even_when_signed() {
         );
         let path = write_package(
             root.path(),
-            &format!("invalid-{index}.lapis"),
+            &format!("invalid-{index}.snowfairy"),
             &manifest,
             files,
         );

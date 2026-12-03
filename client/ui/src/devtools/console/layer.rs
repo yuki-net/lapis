@@ -153,7 +153,7 @@ mod tests {
         tracing::info!(
             message = "test message",
             key = "value",
-            target = "lapis::test"
+            target = "snowfairy::test"
         );
         // 注意: target は metadata の target で、フィールドの target とは異なる
 

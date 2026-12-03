@@ -3,12 +3,12 @@ use super::*;
 #[gpui::test]
 fn extension_locale_is_selectable_and_falls_back_when_disconnected(cx: &mut gpui::TestAppContext) {
     let (feature, session) = cx.update(|cx| {
-            theme::init(&ThemeId::new("lapis.dark"), None, cx);
+            theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
             let settings = client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap();
             let session = settings.extension_contributions();
             let generation = session.begin_reload();
             session.apply(generation, serde_json::from_value(serde_json::json!({"extensions":[], "contributions":[{
-                "extension_id":"dev.example.french", "declaration":{"schema":1,"translations":[{"target":"lapis.core","locale":"fr-FR","messages":{"settings.search.placeholder":"Rechercher"}}]}
+                "extension_id":"dev.example.french", "declaration":{"schema":1,"translations":[{"target":"snowfairy.core","locale":"fr-FR","messages":{"settings.search.placeholder":"Rechercher"}}]}
             }]})).unwrap()).unwrap();
             SettingsCoordinator::init(settings, cx);
             let feature = cx.new(SettingsFeature::new);
@@ -54,7 +54,7 @@ fn extension_locale_is_selectable_and_falls_back_when_disconnected(cx: &mut gpui
 #[gpui::test]
 fn failed_management_keeps_current_and_next_state(cx: &mut gpui::TestAppContext) {
     let (feature, session) = cx.update(|cx| {
-            theme::init(&ThemeId::new("lapis.dark"), None, cx);
+            theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
             let settings = client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap();
             let session = settings.extension_contributions();
             let generation = session.begin_reload();
@@ -99,7 +99,7 @@ fn capability_failure_and_workspace_change_do_not_show_stale_approval(
     cx: &mut gpui::TestAppContext,
 ) {
     let (feature, session) = cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         let settings = client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap();
         let session = settings.extension_contributions();
         let generation = session.begin_reload();
@@ -172,12 +172,12 @@ fn capability_failure_and_workspace_change_do_not_show_stale_approval(
 #[gpui::test]
 fn bundled_extensions_are_listed_with_a_badge_instead_of_the_toggle(cx: &mut gpui::TestAppContext) {
     let (feature, session) = cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         let settings = client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap();
         let session = settings.extension_contributions();
         let generation = session.begin_reload();
         session.apply(generation, serde_json::from_value(serde_json::json!({"extensions":[
-            {"id":"lapis.terminal","version":"0.2.0","installed":true,"enabled":true,"active":true,"bundled":true},
+            {"id":"snowfairy.terminal","version":"0.2.0","installed":true,"enabled":true,"active":true,"bundled":true},
             {"id":"dev.example.plain","version":"1.0.0","installed":true,"enabled":true}
         ], "contributions":[]})).unwrap()).unwrap();
         SettingsCoordinator::init(settings, cx);
@@ -195,7 +195,7 @@ fn bundled_extensions_are_listed_with_a_badge_instead_of_the_toggle(cx: &mut gpu
             let bundled = snapshot
                 .extensions()
                 .iter()
-                .find(|entry| entry.id == "lapis.terminal")
+                .find(|entry| entry.id == "snowfairy.terminal")
                 .unwrap();
             assert!(bundled.bundled);
             assert!(SettingsFeature::bundled_badge_shown(bundled));

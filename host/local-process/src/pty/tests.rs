@@ -368,7 +368,7 @@ fn killing_pty_terminates_the_spawned_process_tree() {
 #[cfg(windows)]
 #[test]
 fn crashed_host_fixture() {
-    let Some(directory) = std::env::var_os("LAPIS_PTY_TEST_DIRECTORY") else {
+    let Some(directory) = std::env::var_os("SNOWFAIRY_PTY_TEST_DIRECTORY") else {
         return;
     };
     let directory = std::path::PathBuf::from(directory);
@@ -412,7 +412,7 @@ fn host_crash_terminates_pty_process_tree() {
     let mut host = KillOnDrop(
         std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", "pty::tests::crashed_host_fixture"])
-            .env("LAPIS_PTY_TEST_DIRECTORY", directory.path())
+            .env("SNOWFAIRY_PTY_TEST_DIRECTORY", directory.path())
             .creation_flags(0x08000000)
             .spawn()
             .unwrap(),

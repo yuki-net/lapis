@@ -23,7 +23,7 @@ fn fetch_preserves_repository_ssh_command() {
         vec![
             "config",
             "core.sshCommand",
-            "printf 'LAPIS_CONFIGURED_SSH' >&2; exit 97",
+            "printf 'SNOWFAIRY_CONFIGURED_SSH' >&2; exit 97",
         ],
     ] {
         assert!(
@@ -49,7 +49,7 @@ fn fetch_preserves_repository_ssh_command() {
     )
     .unwrap();
     assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("LAPIS_CONFIGURED_SSH"));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("SNOWFAIRY_CONFIGURED_SSH"));
 }
 
 #[test]

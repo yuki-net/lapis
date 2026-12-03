@@ -4,7 +4,7 @@ use super::*;
 fn declared_view_rekeys_existing_instance_and_preserves_resource(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         );
@@ -69,7 +69,7 @@ fn declared_view_rekeys_existing_instance_and_preserves_resource(cx: &mut gpui::
 fn declared_command_opens_tabs_only_while_view_is_available(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         )
@@ -86,7 +86,7 @@ fn declared_command_opens_tabs_only_while_view_is_available(cx: &mut gpui::TestA
         shell.configure_view_lifecycles(lifecycle.clone(), ViewId::new(id::VIEW_TERMINAL), cx);
         shell.set_extension_view_command(
             ViewId::new(id::VIEW_TERMINAL),
-            Some("lapis.terminal.open".into()),
+            Some("snowfairy.terminal.open".into()),
             ZonePosition::Right,
             true,
             cx,
@@ -95,8 +95,8 @@ fn declared_command_opens_tabs_only_while_view_is_available(cx: &mut gpui::TestA
     });
     window
         .update(cx, |shell, window, cx| {
-            shell.execute_command("lapis.terminal.open".into(), window, cx);
-            shell.execute_command("lapis.terminal.open".into(), window, cx);
+            shell.execute_command("snowfairy.terminal.open".into(), window, cx);
+            shell.execute_command("snowfairy.terminal.open".into(), window, cx);
             let count = || {
                 shell
                     .shell
@@ -123,7 +123,7 @@ fn declared_command_opens_tabs_only_while_view_is_available(cx: &mut gpui::TestA
                         == Some(ZonePosition::Right))
             );
             shell.set_view_available(ViewId::new(id::VIEW_TERMINAL), false, cx);
-            shell.execute_command("lapis.terminal.open".into(), window, cx);
+            shell.execute_command("snowfairy.terminal.open".into(), window, cx);
             assert_eq!(
                 shell
                     .shell
@@ -146,7 +146,7 @@ fn declared_instance_policy_reuses_existing_tabs_without_closing_them(
 ) {
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         )
@@ -238,7 +238,7 @@ fn unbound_restored_resource_requires_confirmation_until_status_is_known(
 ) {
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         );
@@ -276,7 +276,7 @@ fn unbound_restored_resource_requires_confirmation_until_status_is_known(
 fn window_close_detects_running_work_even_when_tab_is_pinned(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         );
@@ -321,7 +321,7 @@ fn window_close_detects_running_work_even_when_tab_is_pinned(cx: &mut gpui::Test
 fn closing_running_resource_can_be_cancelled(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         )

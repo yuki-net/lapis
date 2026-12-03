@@ -34,7 +34,7 @@ fn remote_client(root: PathBuf) -> BackendClient {
 
 #[test]
 fn remote_namespace_rejects_paths_outside_the_virtual_root() {
-    let root = std::env::temp_dir().join("lapis-remote-namespace-test");
+    let root = std::env::temp_dir().join("snowfairy-remote-namespace-test");
     let outside = tempfile::tempdir().unwrap();
     let client = remote_client(root.clone());
     let documents = client.documents();
@@ -67,7 +67,7 @@ fn remote_client_root_must_be_absolute_and_stay_inside() {
         auth: QuicAuth::Oidc(Arc::new(Zeroizing::new("id-token".to_owned()))),
     };
     assert!(BackendClient::remote(PathBuf::from("relative-root"), config()).is_err());
-    let root = std::env::temp_dir().join("lapis-remote-namespace-test");
+    let root = std::env::temp_dir().join("snowfairy-remote-namespace-test");
     assert!(
         BackendClient::remote(root.join("..").join("escaped"), config()).is_err(),
         "root に ParentDir があってはいけない"

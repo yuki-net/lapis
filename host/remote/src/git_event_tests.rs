@@ -55,7 +55,7 @@ fn git_extension_events_reach_sessions_with_git_read_capability() {
         Arc::new(EmptyFiles),
     )])
     .unwrap();
-    state.set_extension_publishers(["lapis.git"]);
+    state.set_extension_publishers(["snowfairy.git"]);
     let service = BackendService::start(state).unwrap();
     let handler = BackendRemoteHandler::new(service.clone());
     let reader = SessionGrant::from_authenticated(
@@ -90,7 +90,7 @@ fn git_extension_events_reach_sessions_with_git_read_capability() {
     service
         .publish_extension_event(
             workspace_id.clone(),
-            "lapis.git".to_owned(),
+            "snowfairy.git".to_owned(),
             "git.status_changed".to_owned(),
             protocol_wire::ExtensionEventPayload::try_new(serde_json::json!({
                 "repository_id": "root",
@@ -116,7 +116,7 @@ fn git_extension_events_reach_sessions_with_git_read_capability() {
         panic!("workspace.git.read を持つ Session には内容をそのまま配る");
     };
     assert_eq!(id, workspace_id);
-    assert_eq!(extension_id, "lapis.git");
+    assert_eq!(extension_id, "snowfairy.git");
     assert_eq!(topic, "git.status_changed");
     handler.disconnect(&reader);
 }

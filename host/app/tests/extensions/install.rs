@@ -12,7 +12,7 @@ fn a_package_without_a_trusted_signature_is_rejected_and_not_declared() {
         "id": "dev.example.unsigned",
         "version": "0.1.0",
         "requires": [{
-            "contract": "lapis.extension",
+            "contract": "snowfairy.extension",
             "minimum": "1.0.0",
             "maximum": "1.0.0",
         }],
@@ -66,8 +66,8 @@ fn host_accepts_explicitly_trusted_external_publisher() {
         "id": "dev.example.language",
         "version": "0.1.0",
         "requires": [
-            {"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"},
-            {"contract": "lapis.extension.contributions", "minimum": "1.0.0", "maximum": "1.0.0"}
+            {"contract": "snowfairy.extension", "minimum": "1.0.0", "maximum": "1.0.0"},
+            {"contract": "snowfairy.extension.contributions", "minimum": "1.0.0", "maximum": "1.0.0"}
         ],
         "files": [{"path": "contributions.json", "sha256": format!("{:x}", sha2::Sha256::digest(bytes))}],
         "key_id": "external"
@@ -209,7 +209,7 @@ fn unsigned_package_is_available_only_in_development_mode() {
         "kind": "extension",
         "id": "dev.example.unsigned",
         "version": "0.1.0",
-        "requires": [{"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
+        "requires": [{"contract": "snowfairy.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
         "files": [{"path": "language.json", "sha256": format!("{:x}", sha2::Sha256::digest(bytes))}]
     });
     let package = write_package(state.path(), &[("language.json", bytes)], &manifest);

@@ -5,13 +5,13 @@ use std::sync::Arc;
 use host_remote::{OidcConfig, OidcVerifier};
 use protocol_wire::OidcClientConfig;
 
-const ISSUER: &str = "LAPIS_OIDC_ISSUER";
-const AUDIENCE: &str = "LAPIS_OIDC_AUDIENCE";
-const CLIENT_ID: &str = "LAPIS_OIDC_CLIENT_ID";
-const SCOPES: &str = "LAPIS_OIDC_SCOPES";
-const JWKS_FILE: &str = "LAPIS_OIDC_JWKS_FILE";
-const JWKS_URI: &str = "LAPIS_OIDC_JWKS_URI";
-const CLOCK_SKEW: &str = "LAPIS_OIDC_CLOCK_SKEW_SECONDS";
+const ISSUER: &str = "SNOWFAIRY_OIDC_ISSUER";
+const AUDIENCE: &str = "SNOWFAIRY_OIDC_AUDIENCE";
+const CLIENT_ID: &str = "SNOWFAIRY_OIDC_CLIENT_ID";
+const SCOPES: &str = "SNOWFAIRY_OIDC_SCOPES";
+const JWKS_FILE: &str = "SNOWFAIRY_OIDC_JWKS_FILE";
+const JWKS_URI: &str = "SNOWFAIRY_OIDC_JWKS_URI";
+const CLOCK_SKEW: &str = "SNOWFAIRY_OIDC_CLOCK_SKEW_SECONDS";
 const DEFAULT_CLOCK_SKEW: u64 = 60;
 const DEFAULT_SCOPES: &str = "openid profile";
 
@@ -174,7 +174,7 @@ mod tests {
     fn both_jwks_sources_are_rejected() {
         let error = settings(lookup(&[
             (ISSUER, "https://idp.example"),
-            (AUDIENCE, "lapis"),
+            (AUDIENCE, "snowfairy"),
             (JWKS_FILE, "jwks.json"),
             (JWKS_URI, "https://idp.example/jwks"),
         ]))
@@ -224,7 +224,7 @@ mod tests {
     fn http_issuer_is_rejected() {
         let error = settings(lookup(&[
             (ISSUER, "http://idp.example"),
-            (AUDIENCE, "lapis"),
+            (AUDIENCE, "snowfairy"),
             (JWKS_FILE, "jwks.json"),
         ]))
         .unwrap_err();
@@ -240,7 +240,7 @@ mod tests {
         ] {
             let error = settings(lookup(&[
                 (ISSUER, issuer),
-                (AUDIENCE, "lapis"),
+                (AUDIENCE, "snowfairy"),
                 (JWKS_FILE, "jwks.json"),
             ]))
             .unwrap_err();
@@ -252,7 +252,7 @@ mod tests {
     fn empty_scopes_are_rejected() {
         let error = settings(lookup(&[
             (ISSUER, "https://idp.example"),
-            (AUDIENCE, "lapis"),
+            (AUDIENCE, "snowfairy"),
             (SCOPES, "   "),
             (JWKS_FILE, "jwks.json"),
         ]))
@@ -264,7 +264,7 @@ mod tests {
     fn uri_oidc_is_accepted() {
         let settings = settings(lookup(&[
             (ISSUER, "https://idp.example"),
-            (AUDIENCE, "lapis"),
+            (AUDIENCE, "snowfairy"),
             (JWKS_URI, "https://idp.example/jwks"),
         ]))
         .unwrap()
@@ -279,7 +279,7 @@ mod tests {
     fn http_jwks_uri_is_rejected() {
         let error = settings(lookup(&[
             (ISSUER, "https://idp.example"),
-            (AUDIENCE, "lapis"),
+            (AUDIENCE, "snowfairy"),
             (JWKS_URI, "http://idp.example/jwks"),
         ]))
         .unwrap_err();
@@ -290,7 +290,7 @@ mod tests {
     fn invalid_clock_skew_is_rejected() {
         let error = settings(lookup(&[
             (ISSUER, "https://idp.example"),
-            (AUDIENCE, "lapis"),
+            (AUDIENCE, "snowfairy"),
             (JWKS_FILE, "jwks.json"),
             (CLOCK_SKEW, "soon"),
         ]))

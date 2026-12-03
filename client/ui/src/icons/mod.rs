@@ -50,7 +50,7 @@ pub struct IconThemeRegistry {
 impl IconThemeRegistry {
     pub fn bundled() -> Self {
         let fallback = IconThemeDefinition::new(
-            "lapis.fallback-icons",
+            "snowfairy.fallback-icons",
             [
                 (id::MENU, "☰"),
                 (id::TOOL_DOCK, "▤"),

@@ -1,4 +1,4 @@
-"""拡張のファイルを `.lapis` にまとめる。秘密鍵はファイルからだけ読む。"""
+"""拡張のファイルを `.snowfairy` にまとめる。秘密鍵はファイルからだけ読む。"""
 
 from __future__ import annotations
 
@@ -26,8 +26,8 @@ def validate_manifest(metadata: object) -> None:
         raise ValueError("bundled は true だけが有効です（省略時は false）")
     if not isinstance(metadata["id"], str) or not isinstance(metadata["version"], str):
         raise ValueError("拡張 ID と version は文字列が必要です")
-    if metadata["id"] == "lapis.core":
-        raise ValueError("lapis.core は本体の翻訳先として予約されています")
+    if metadata["id"] == "snowfairy.core":
+        raise ValueError("snowfairy.core は本体の翻訳先として予約されています")
     if not isinstance(metadata["requires"], list) or not metadata["requires"]:
         raise ValueError("requires は空でない配列が必要です")
     paths = metadata["files"]
@@ -117,7 +117,7 @@ def package(source: Path, output: Path, *, seed: bytes | None, key_id: str | Non
     if len(manifest_bytes) > 32 * 1024 * 1024 or total + len(manifest_bytes) > 64 * 1024 * 1024:
         raise ValueError("manifest を含む package が大きすぎます")
     output.parent.mkdir(parents=True, exist_ok=True)
-    fd, name = tempfile.mkstemp(prefix=".lapis-", dir=output.parent)
+    fd, name = tempfile.mkstemp(prefix=".snowfairy-", dir=output.parent)
     try:
         with os.fdopen(fd, "w+b") as file:
             with zipfile.ZipFile(file, "w", compression=zipfile.ZIP_DEFLATED) as archive:

@@ -74,7 +74,7 @@ body > canvas {
   pointer-events: none;
 }
 
-body[data-lapis="ready"] .loading {
+body[data-snowfairy="ready"] .loading {
   display: none;
 }
 

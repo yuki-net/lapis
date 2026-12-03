@@ -33,7 +33,7 @@ Snowfairyの状態・実行・外部環境への接続を扱う実装領域で�
 
 `--state-directory <directory>` を指定すると、共有Workbench表示状態をHostの再起動後も復元します。未指定の独立Hostではメモリー内だけに保持します。管理Hostは既存のHost状態ディレクトリを使用します。
 
-`--invitation <file>` を指定すると、待受開始後に Desktop 用の招待を書き出します。`invite` と同じ形式で、待受アドレス・server_name・Workspace ID・公開証明書に加えて1時間・1回限りの token を含みます。起動のたびに token を作り直して上書きするため、毎回同じパスを指定できます。token を含むため他の利用者が読めない場所へ置き、正常終了（`quit` / Ctrl+C）時は削除します。Desktop は `--host <file>` または環境変数 `LAPIS_HOST_FILE` でこの招待を開きます。
+`--invitation <file>` を指定すると、待受開始後に Desktop 用の招待を書き出します。`invite` と同じ形式で、待受アドレス・server_name・Workspace ID・公開証明書に加えて1時間・1回限りの token を含みます。起動のたびに token を作り直して上書きするため、毎回同じパスを指定できます。token を含むため他の利用者が読めない場所へ置き、正常終了（`quit` / Ctrl+C）時は削除します。Desktop は `--host <file>` または環境変数 `SNOWFAIRY_HOST_FILE` でこの招待を開きます。
 
 既定では `127.0.0.1:4787` でQUICを受け付けます。使用中なら `--listen <ip:port>` で変更し、`127.0.0.1:0` を渡すと空きポートを自動で選びます。`0.0.0.0` / `::` のように待受アドレスが未指定の場合、招待や表示には到達可能な NIC のアドレスを選びます。明示する場合は `--advertise <ip:port>` を使います。表示されたaddress・server_name・Workspace IDと、信頼できる経路で渡した公開証明書をClientで使用します。既存の証明書ファイルは上書きしません。
 
@@ -43,9 +43,9 @@ Hostの標準入力で `invite <Clientから到達可能なip:port> <新規の�
 
 Terminal の PTY とセッションサービスは `local-terminal/` が Host の組み込みとして持ち、profile とセッションを管理します。Host は承認された拡張に汎用 PTY 能力を提供します。
 
-`.lapis` package の読み込みは標準入力の `ext-install <file.lapis> [--disabled]` で行います。manifest の署名・SHA-256・`requires` の契約と版を検証し、合わなければ読み込まずに「非互換」として目録へ宣言します。署名が一致しない package は目録にも載せません。`ext-enable <id>` / `ext-disable <id>` は目録の状態を変えるだけで、反映は Host の再起動です。`ext-remove <id>` は導入済み package を取り除き、拡張データは残します。宣言は `host.extensions.list` に現れます。形式と配置は [拡張の入口](extensions-entry/README.md) を参照してください。拡張ホストの実行ファイルは通常は現在の実行ファイルと同じディレクトリの `lapis-extension-host.exe` ですが、開発モード（`--development-extensions`）では環境変数 `LAPIS_DEV_EXTENSION_HOST` で絶対 path を指定できます（cargo test の実行ファイルは別ディレクトリに置かれるため）。本番モードではこの環境変数を見ません。
+`.snowfairy` package の読み込みは標準入力の `ext-install <file.snowfairy> [--disabled]` で行います。manifest の署名・SHA-256・`requires` の契約と版を検証し、合わなければ読み込まずに「非互換」として目録へ宣言します。署名が一致しない package は目録にも載せません。`ext-enable <id>` / `ext-disable <id>` は目録の状態を変えるだけで、反映は Host の再起動です。`ext-remove <id>` は導入済み package を取り除き、拡張データは残します。宣言は `host.extensions.list` に現れます。形式と配置は [拡張の入口](extensions-entry/README.md) を参照してください。拡張ホストの実行ファイルは通常は現在の実行ファイルと同じディレクトリの `lapis-extension-host.exe` ですが、開発モード（`--development-extensions`）では環境変数 `LAPIS_DEV_EXTENSION_HOST` で絶対 path を指定できます（cargo test の実行ファイルは別ディレクトリに置かれるため）。本番モードではこの環境変数を見ません。
 
-Git は Host の組み込みではなく、切り離し可能な拡張です（#446 / #491）。`external-extensions/git-native/` の package（id `lapis.git`、native 拡張）を導入・有効化すると、Git UI の client 実装は `host.extensions.dispatch` 経由でその拡張プロセスへ `git.v1.*` 操作を送り、状態は拡張の `extension.event` から受け取ります。Host は Git の型・状態・操作を持ちません。`workspace.git.read` / `workspace.git.write` の能力承認がないと git.v1.* 操作は拒否されます（既定は未承認）。
+Git は Host の組み込みではなく、切り離し可能な拡張です（#446 / #491）。`external-extensions/git-native/` の package（id `snowfairy.git`、native 拡張）を導入・有効化すると、Git UI の client 実装は `host.extensions.dispatch` 経由でその拡張プロセスへ `git.v1.*` 操作を送り、状態は拡張の `extension.event` から受け取ります。Host は Git の型・状態・操作を持ちません。`workspace.git.read` / `workspace.git.write` の能力承認がないと git.v1.* 操作は拒否されます（既定は未承認）。
 
 Host は自分が spawn したプロセスとその子孫だけを Resource Manager 用に計測します。Terminal は起動時の PID を root として登録し、子孫は PID の親子関係から解決します。（Task Run worker の登録は #443 part 2 で削除済み）計測は1秒間隔・60サンプル保持、終了した root は60秒後に一覧から削除します。終了操作は root とその子孫だけを対象とし、Host 自身は終了できません。Desktop 側の Resource Manager は Host のレジストリと Desktop 自身のローカル計測を別の所有元として表示します。
 
@@ -59,19 +59,19 @@ Desktopの通常起動は `snowfairy-host.exe` の `--managed-host` modeを独�
 
 次の環境変数がすべて設定された場合だけ、Host は `AuthRequired.methods` に `Oidc` を追加します。
 
-- `LAPIS_OIDC_ISSUER`（HTTPS）
-- `LAPIS_OIDC_AUDIENCE`
-- `LAPIS_OIDC_CLIENT_ID`（任意、既定は audience）
-- `LAPIS_OIDC_SCOPES`（任意、既定 `openid profile`）
-- `LAPIS_OIDC_JWKS_FILE` または `LAPIS_OIDC_JWKS_URI`（どちらか一方）
-- `LAPIS_OIDC_CLOCK_SKEW_SECONDS`（任意、既定60秒）
+- `SNOWFAIRY_OIDC_ISSUER`（HTTPS）
+- `SNOWFAIRY_OIDC_AUDIENCE`
+- `SNOWFAIRY_OIDC_CLIENT_ID`（任意、既定は audience）
+- `SNOWFAIRY_OIDC_SCOPES`（任意、既定 `openid profile`）
+- `SNOWFAIRY_OIDC_JWKS_FILE` または `SNOWFAIRY_OIDC_JWKS_URI`（どちらか一方）
+- `SNOWFAIRY_OIDC_CLOCK_SKEW_SECONDS`（任意、既定60秒）
 
-`LAPIS_OIDC_ISSUER` と `LAPIS_OIDC_CLIENT_ID`、`LAPIS_OIDC_SCOPES` は `AuthRequired.oidc` としてネイティブ Client へ提示します。ネイティブ Client は issuer の OIDC discovery で endpoint を解決します。OIDC 認証に成功すると、Host は `HelloResponse.subject` に検証済み `sub` を返します。
+`SNOWFAIRY_OIDC_ISSUER` と `SNOWFAIRY_OIDC_CLIENT_ID`、`SNOWFAIRY_OIDC_SCOPES` は `AuthRequired.oidc` としてネイティブ Client へ提示します。ネイティブ Client は issuer の OIDC discovery で endpoint を解決します。OIDC 認証に成功すると、Host は `HelloResponse.subject` に検証済み `sub` を返します。
 
 Host の標準入力で `invite-oidc <Clientから到達可能なip:port> <新規の招待.json>` を実行すると、pairing token を含まない OIDC 用の招待を作成します。Desktop は `snowfairy --host <招待.json>` でこの招待を開き、システムブラウザーでログインします。
 
-OIDC で初めて接続した Device は既定で承認待ちになります。Host の標準入力で `devices` を実行して device ID を確認し、`approve <device-id>` で許可します。`revoke-device <device-id>` は Device とその credential / OIDC Session を失効させます。managed Host は OS ユーザーが所有するローカル実行環境のため自動承認します。独立 Host で自動承認する場合は `LAPIS_AUTO_APPROVE_OIDC_DEVICES=1` を設定します。承認待ちの Device は `UNAUTHORIZED` で接続を拒否され、Host のログに device ID が表示されます。
+OIDC で初めて接続した Device は既定で承認待ちになります。Host の標準入力で `devices` を実行して device ID を確認し、`approve <device-id>` で許可します。`revoke-device <device-id>` は Device とその credential / OIDC Session を失効させます。managed Host は OS ユーザーが所有するローカル実行環境のため自動承認します。独立 Host で自動承認する場合は `SNOWFAIRY_AUTO_APPROVE_OIDC_DEVICES=1` を設定します。承認待ちの Device は `UNAUTHORIZED` で接続を拒否され、Host のログに device ID が表示されます。
 
-Desktop の loopback redirect URI は既定で `http://127.0.0.1:53682/auth/callback` です。`LAPIS_DESKTOP_OIDC_REDIRECT_URI` で変更できます。IdP には `LAPIS_OIDC_CLIENT_ID` の public client として、この redirect URI を登録してください。
+Desktop の loopback redirect URI は既定で `http://127.0.0.1:53682/auth/callback` です。`SNOWFAIRY_DESKTOP_OIDC_REDIRECT_URI` で変更できます。IdP には `SNOWFAIRY_OIDC_CLIENT_ID` の public client として、この redirect URI を登録してください。
 
-`LAPIS_OIDC_JWKS_FILE` は起動時に読み込みます。`LAPIS_OIDC_JWKS_URI` は `https://` の URI を指定し、リダイレクト先も HTTPS に限定されます。起動時に取得し、以後5分ごとに更新します。初回取得に失敗した場合、独立 Host は起動しません。起動後の定期更新に失敗した場合は既存の鍵を保持します。HTTP はテスト専用です。設定の詳細は [認証とセッション](../docs/specs/auth.md) を参照してください。
+`SNOWFAIRY_OIDC_JWKS_FILE` は起動時に読み込みます。`SNOWFAIRY_OIDC_JWKS_URI` は `https://` の URI を指定し、リダイレクト先も HTTPS に限定されます。起動時に取得し、以後5分ごとに更新します。初回取得に失敗した場合、独立 Host は起動しません。起動後の定期更新に失敗した場合は既存の鍵を保持します。HTTP はテスト専用です。設定の詳細は [認証とセッション](../docs/specs/auth.md) を参照してください。

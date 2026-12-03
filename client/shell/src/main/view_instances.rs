@@ -97,7 +97,7 @@ impl Shell {
             .chrome_declarations
             .replace_extensions(declarations)
         {
-            tracing::warn!(target: "lapis::extensions", "パネル外宣言を登録できませんでした: {error}");
+            tracing::warn!(target: "snowfairy::extensions", "パネル外宣言を登録できませんでした: {error}");
             return;
         }
         cx.notify();

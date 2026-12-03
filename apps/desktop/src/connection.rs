@@ -54,7 +54,7 @@ impl Startup {
         };
         // 接続先は CLI、環境変数の順に解決する。どちらも無ければローカルHostを起動する。
         let host_file = option(arguments, "--host")?.map(PathBuf::from).or_else(|| {
-            std::env::var_os("LAPIS_HOST_FILE")
+            std::env::var_os("SNOWFAIRY_HOST_FILE")
                 .filter(|value| !value.is_empty())
                 .map(PathBuf::from)
         });
@@ -85,7 +85,7 @@ impl Startup {
                         client_kind: ClientKind::Desktop,
                         requested_capabilities: host_app::supported_capabilities(),
                     };
-                    let redirect_uri = std::env::var("LAPIS_DESKTOP_OIDC_REDIRECT_URI")
+                    let redirect_uri = std::env::var("SNOWFAIRY_DESKTOP_OIDC_REDIRECT_URI")
                         .unwrap_or_else(|_| "http://127.0.0.1:53682/auth/callback".to_owned());
                     let session = host_remote::login_desktop_oidc(host_remote::DesktopOidcLogin {
                         address: invitation.address,

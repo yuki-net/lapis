@@ -34,7 +34,13 @@ QpNdCy1VwA1iKz1CyJaSeQ==
 pub(crate) const TEST_JWKS: &str = r#"{"keys":[{"kty":"RSA","kid":"test-key","use":"sig","alg":"RS256","n":"u-X554nXUxF-s8in1y6DETqeqWA0wApFxMX_V8uRJEkXOC3PZNnhmAHBFyEsNL-yKF4huNNAt1ga4wc7b5IvamnKtEqwkgqhpPrzCfMGaTT7EiuMta7mYF0AkOtTY2179ILKFSDCwFC9Plxp2r04s0yuxPGDxdOlt-Cbda6hwTT1vcMDNQqVipn3eRdK35Ri7t21U78wepMc0PHA1PV40Ac_Uw66C8zK5jcRopIbKF9D1Wb99EbG4BLEg4i1uRjiH7CodND-iB2SNcrBUbK4f-LaxVauKzxgtglfQIE1_Pe0HgVpHXbr_yDHyQglekdUJcBHClWKqupFwCK-sqzPYw","e":"AQAB"}]}"#;
 
 fn config() -> OidcConfig {
-    OidcConfig::new("https://idp.example", "lapis", vec![Algorithm::RS256], 60).unwrap()
+    OidcConfig::new(
+        "https://idp.example",
+        "snowfairy",
+        vec![Algorithm::RS256],
+        60,
+    )
+    .unwrap()
 }
 
 fn verifier() -> OidcVerifier {
@@ -53,7 +59,7 @@ pub(crate) fn test_token_for(issuer: &str, subject: &str, expires_at: u64) -> St
     let claims = json!({
         "sub": subject,
         "iss": issuer,
-        "aud": "lapis",
+        "aud": "snowfairy",
         "exp": expires_at,
     });
     token(claims)
@@ -97,7 +103,7 @@ fn remote_jwks_is_fetched() {
     let claims = json!({
         "sub": "alice",
         "iss": "https://idp.example",
-        "aud": "lapis",
+        "aud": "snowfairy",
         "exp": now + 300,
     });
     assert!(verifier.verify(&token(claims)).is_ok());
@@ -109,14 +115,14 @@ fn valid_token_returns_claims() {
     let claims = json!({
         "sub": "alice",
         "iss": "https://idp.example",
-        "aud": "lapis",
+        "aud": "snowfairy",
         "exp": now + 300,
         "nbf": now - 1,
         "azp": "snowfairy-web",
     });
     let verified = verifier().verify(&token(claims)).unwrap();
     assert_eq!(verified.subject, "alice");
-    assert_eq!(verified.audience, vec!["lapis".to_owned()]);
+    assert_eq!(verified.audience, vec!["snowfairy".to_owned()]);
     assert_eq!(verified.client_id.as_deref(), Some("snowfairy-web"));
 }
 
@@ -126,7 +132,7 @@ fn wrong_issuer_is_rejected() {
     let claims = json!({
         "sub": "alice",
         "iss": "https://other.example",
-        "aud": "lapis",
+        "aud": "snowfairy",
         "exp": now + 300,
     });
     assert!(verifier().verify(&token(claims)).is_err());
@@ -150,7 +156,7 @@ fn expired_token_is_rejected() {
     let claims = json!({
         "sub": "alice",
         "iss": "https://idp.example",
-        "aud": "lapis",
+        "aud": "snowfairy",
         "exp": now - 120,
     });
     assert!(verifier().verify(&token(claims)).is_err());
@@ -162,7 +168,7 @@ fn unknown_key_is_rejected() {
     let claims = json!({
         "sub": "alice",
         "iss": "https://idp.example",
-        "aud": "lapis",
+        "aud": "snowfairy",
         "exp": now + 300,
     });
     let header = Header {
@@ -181,7 +187,7 @@ fn symmetric_algorithm_is_rejected() {
     let claims = json!({
         "sub": "alice",
         "iss": "https://idp.example",
-        "aud": "lapis",
+        "aud": "snowfairy",
         "exp": now + 300,
     });
     let header = Header::new(Algorithm::HS256);

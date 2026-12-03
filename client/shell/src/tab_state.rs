@@ -200,14 +200,14 @@ mod tests {
 
     #[test]
     fn external_tabs_rebind_their_resource_without_changing_the_instance() {
-        let tab = PanelTab::external("lapis.view.terminal", "terminal:one", None);
+        let tab = PanelTab::external("snowfairy.view.terminal", "terminal:one", None);
         let bound = tab.with_resource(Some("terminal-a".into()));
         assert_eq!(tab.resource(), None);
         assert_eq!(bound.resource(), Some("terminal-a"));
         assert_eq!(tab.instance_id(), bound.instance_id());
         assert_eq!(
             bound.view_id().map(ViewId::as_str),
-            Some("lapis.view.terminal")
+            Some("snowfairy.view.terminal")
         );
     }
 }

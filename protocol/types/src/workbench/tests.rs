@@ -18,10 +18,10 @@ fn legacy_string_tabs_are_readable_and_new_tabs_are_resource_refs() {
         "id": "panel-1",
         "tabs": [
             "document:doc-a",
-            "tool:lapis.view.terminal:lapis.view.terminal:token"
+            "tool:snowfairy.view.terminal:snowfairy.view.terminal:token"
         ],
         "pinned_tabs": ["document:doc-a"],
-        "active_tab": "tool:lapis.view.terminal:lapis.view.terminal:token",
+        "active_tab": "tool:snowfairy.view.terminal:snowfairy.view.terminal:token",
         "open": true
     });
     let panel: ZonePanelViewState = serde_json::from_value(old).unwrap();
@@ -32,7 +32,7 @@ fn legacy_string_tabs_are_readable_and_new_tabs_are_resource_refs() {
                 id: DocumentId::new("doc-a")
             },
             TabRef::View {
-                id: "lapis.view.terminal:token".into(),
+                id: "snowfairy.view.terminal:token".into(),
                 view: None,
             }
         ]
@@ -43,7 +43,7 @@ fn legacy_string_tabs_are_readable_and_new_tabs_are_resource_refs() {
     let encoded = serde_json::to_value(ZonePanelViewState {
         id: "panel-2".into(),
         tabs: vec![TabRef::Resource {
-            view: Some("lapis.view.terminal".into()),
+            view: Some("snowfairy.view.terminal".into()),
             id: "host-terminal".into(),
         }],
         pinned_tabs: Vec::new(),
@@ -55,7 +55,7 @@ fn legacy_string_tabs_are_readable_and_new_tabs_are_resource_refs() {
         encoded["tabs"][0],
         serde_json::json!({
             "kind": "resource",
-            "view": "lapis.view.terminal",
+            "view": "snowfairy.view.terminal",
             "id": "host-terminal"
         })
     );

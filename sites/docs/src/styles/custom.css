@@ -7,7 +7,7 @@ body {
   font-feature-settings: 'palt' 1;
   letter-spacing: 0.01em;
   line-height: var(--sl-line-height);
-  background-color: var(--lapis-backdrop);
+  background-color: var(--snowfairy-backdrop);
 }
 
 /* ヘッダーとサイドバーを仕切る線は不要。左パネルは背景と同化させる。 */
@@ -24,7 +24,7 @@ header.header {
 .sl-markdown-content h2 {
   margin-top: 2.5rem;
   padding-top: 1.25rem;
-  border-top: 1px solid var(--lapis-hairline);
+  border-top: 1px solid var(--snowfairy-hairline);
 }
 .sl-markdown-content h3 {
   margin-top: 1.75rem;
@@ -50,16 +50,16 @@ header.header {
 
 /* ---- コードブロック ---- */
 .sl-markdown-content :not(pre) > code {
-  border: 1px solid var(--lapis-hairline);
-  background: var(--lapis-surface-3);
+  border: 1px solid var(--snowfairy-hairline);
+  background: var(--snowfairy-surface-3);
   padding: 0.12em 0.36em;
   border-radius: 0.3rem;
 }
 .sl-markdown-content pre {
-  border: 1px solid var(--lapis-hairline);
+  border: 1px solid var(--snowfairy-hairline);
   border-radius: 0.6rem;
   line-height: 1.7;
-  background-color: var(--lapis-surface-3) !important;
+  background-color: var(--snowfairy-surface-3) !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
 }
 
@@ -104,16 +104,16 @@ header.header {
   list-style: none;
 }
 .sl-markdown-content ul:has(> li > a:only-child) > li {
-  border: 1px solid var(--lapis-hairline);
+  border: 1px solid var(--snowfairy-hairline);
   border-radius: 0.75rem;
-  background: var(--lapis-surface-3);
+  background: var(--snowfairy-surface-3);
   padding: 1.1rem 1.25rem;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
   transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease;
 }
 .sl-markdown-content ul:has(> li > a:only-child) > li:hover {
-  border-color: var(--lapis-hairline-strong);
-  background-color: var(--lapis-selected);
+  border-color: var(--snowfairy-hairline-strong);
+  background-color: var(--snowfairy-selected);
   transform: translateY(-1px);
 }
 .sl-markdown-content ul:has(> li > a:only-child) > li > a {
@@ -142,74 +142,74 @@ header.header {
 
 /* --- アプリのテーマ値 --- */
 :root {
-  --lapis-panel-width: 16rem;
-  --lapis-toc-width: 14.5rem;
-  --lapis-backdrop: #0c0d10;      /* 外側の深い黒背景（キャンバス） */
-  --lapis-island: #16181f;        /* 浮島（アイランド）のサーフェス色：はっきりと区別できる明度 */
-  --lapis-hairline: rgba(255, 255, 255, 0.08);        /* 繊細なヘアライン境界 */
-  --lapis-hairline-soft: rgba(255, 255, 255, 0.045);  /* 目次レールなど従属境界 */
-  --lapis-hairline-strong: rgba(255, 255, 255, 0.16); /* アイランド外枠の境界 */
-  --lapis-rail: #14161d;          /* 目次レール: 本文より一段だけ暗い */
-  --lapis-surface-3: #1d2029;     /* コードブロックやカードの背景 */
-  --lapis-selected: #252a36;      /* 選択項目の背景 */
+  --snowfairy-panel-width: 16rem;
+  --snowfairy-toc-width: 14.5rem;
+  --snowfairy-backdrop: #0c0d10;      /* 外側の深い黒背景（キャンバス） */
+  --snowfairy-island: #16181f;        /* 浮島（アイランド）のサーフェス色：はっきりと区別できる明度 */
+  --snowfairy-hairline: rgba(255, 255, 255, 0.08);        /* 繊細なヘアライン境界 */
+  --snowfairy-hairline-soft: rgba(255, 255, 255, 0.045);  /* 目次レールなど従属境界 */
+  --snowfairy-hairline-strong: rgba(255, 255, 255, 0.16); /* アイランド外枠の境界 */
+  --snowfairy-rail: #14161d;          /* 目次レール: 本文より一段だけ暗い */
+  --snowfairy-surface-3: #1d2029;     /* コードブロックやカードの背景 */
+  --snowfairy-selected: #252a36;      /* 選択項目の背景 */
 
   /* 島の左端。サイドバーがあるときだけその分だけ逃がす。 */
-  --lapis-main-inset: 0px;
+  --snowfairy-main-inset: 0px;
 
   --sl-nav-height: 4rem;
-  --sl-color-bg: var(--lapis-backdrop);
-  --sl-color-bg-nav: var(--lapis-backdrop);
-  --sl-color-bg-sidebar: var(--lapis-backdrop);
-  --sl-color-bg-inline-code: var(--lapis-surface-3);
-  --sl-color-hairline: var(--lapis-hairline);
-  --sl-color-hairline-light: var(--lapis-hairline-strong);
-  --sl-color-hairline-shade: var(--lapis-hairline);
+  --sl-color-bg: var(--snowfairy-backdrop);
+  --sl-color-bg-nav: var(--snowfairy-backdrop);
+  --sl-color-bg-sidebar: var(--snowfairy-backdrop);
+  --sl-color-bg-inline-code: var(--snowfairy-surface-3);
+  --sl-color-hairline: var(--snowfairy-hairline);
+  --sl-color-hairline-light: var(--snowfairy-hairline-strong);
+  --sl-color-hairline-shade: var(--snowfairy-hairline);
   --sl-color-gray-1: #eef0f5;
   --sl-color-gray-2: #c5c9d4;
   --sl-color-gray-3: #9297a5;
   --sl-color-gray-4: #646875;
   --sl-color-gray-5: #2c303c;
-  --sl-color-gray-6: var(--lapis-surface-3);
-  --sl-color-black: var(--lapis-backdrop);
+  --sl-color-gray-6: var(--snowfairy-surface-3);
+  --sl-color-black: var(--snowfairy-backdrop);
   --sl-color-white: #f5f6fa;
   --sl-color-accent-low: #141c33;
   --sl-color-accent: #82a8f8;
   --sl-color-accent-high: #9bbaf9;
 
-  --sl-sidebar-width: var(--lapis-panel-width);
+  --sl-sidebar-width: var(--snowfairy-panel-width);
   --sl-content-width: 50rem;
   --sl-text-body: 1rem;
   --sl-line-height: 1.75;
 }
 
 :root[data-has-sidebar] {
-  --lapis-main-inset: var(--lapis-panel-width);
+  --snowfairy-main-inset: var(--snowfairy-panel-width);
 }
 
 :root[data-theme='light'] {
-  --lapis-backdrop: #f0f2f6;
-  --lapis-island: #ffffff;
-  --lapis-hairline: rgba(0, 0, 0, 0.08);
-  --lapis-hairline-soft: rgba(0, 0, 0, 0.045);
-  --lapis-hairline-strong: rgba(0, 0, 0, 0.14);
-  --lapis-rail: #f7f9fc;
-  --lapis-surface-3: #f5f7fa;
-  --lapis-selected: #e5e9f2;
+  --snowfairy-backdrop: #f0f2f6;
+  --snowfairy-island: #ffffff;
+  --snowfairy-hairline: rgba(0, 0, 0, 0.08);
+  --snowfairy-hairline-soft: rgba(0, 0, 0, 0.045);
+  --snowfairy-hairline-strong: rgba(0, 0, 0, 0.14);
+  --snowfairy-rail: #f7f9fc;
+  --snowfairy-surface-3: #f5f7fa;
+  --snowfairy-selected: #e5e9f2;
 
-  --sl-color-bg: var(--lapis-backdrop);
-  --sl-color-bg-nav: var(--lapis-backdrop);
-  --sl-color-bg-sidebar: var(--lapis-backdrop);
-  --sl-color-bg-inline-code: var(--lapis-surface-3);
-  --sl-color-hairline: var(--lapis-hairline);
-  --sl-color-hairline-light: var(--lapis-hairline-strong);
-  --sl-color-hairline-shade: var(--lapis-hairline);
+  --sl-color-bg: var(--snowfairy-backdrop);
+  --sl-color-bg-nav: var(--snowfairy-backdrop);
+  --sl-color-bg-sidebar: var(--snowfairy-backdrop);
+  --sl-color-bg-inline-code: var(--snowfairy-surface-3);
+  --sl-color-hairline: var(--snowfairy-hairline);
+  --sl-color-hairline-light: var(--snowfairy-hairline-strong);
+  --sl-color-hairline-shade: var(--snowfairy-hairline);
   --sl-color-gray-1: #1e2129;
   --sl-color-gray-2: #3e4452;
   --sl-color-gray-3: #616877;
   --sl-color-gray-4: #8b92a1;
   --sl-color-gray-5: #d8dce6;
-  --sl-color-gray-6: var(--lapis-surface-3);
-  --sl-color-black: var(--lapis-backdrop);
+  --sl-color-gray-6: var(--snowfairy-surface-3);
+  --sl-color-black: var(--snowfairy-backdrop);
   --sl-color-white: #12141a;
   --sl-color-accent-low: #eaf2ff;
   --sl-color-accent: #3366cc;
@@ -223,7 +223,7 @@ main h1#_top {
 }
 
 /* パンくず: 記事タイトルの上に置く、目立たない階層表示 */
-main .lapis-breadcrumb {
+main .snowfairy-breadcrumb {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -232,13 +232,13 @@ main .lapis-breadcrumb {
   letter-spacing: 0.02em;
   color: var(--sl-color-gray-4);
 }
-main .lapis-breadcrumb .sep {
+main .snowfairy-breadcrumb .sep {
   color: var(--sl-color-gray-5);
 }
-main .lapis-breadcrumb .current {
+main .snowfairy-breadcrumb .current {
   color: var(--sl-color-gray-3);
 }
-main .lapis-breadcrumb + h1#_top {
+main .snowfairy-breadcrumb + h1#_top {
   margin-top: 0.6rem;
 }
 
@@ -269,8 +269,8 @@ main .lapis-breadcrumb + h1#_top {
     inset-block-start: var(--sl-nav-height);
     inset-block-end: 0;
     inset-inline-start: 0;
-    width: var(--lapis-panel-width);
-    background-color: var(--lapis-backdrop);
+    width: var(--snowfairy-panel-width);
+    background-color: var(--snowfairy-backdrop);
     border: none;
     border-radius: 0;
     box-shadow: none;
@@ -283,15 +283,15 @@ main .lapis-breadcrumb + h1#_top {
    */
   .main-frame {
     margin-top: var(--sl-nav-height);
-    margin-inline-start: var(--lapis-main-inset) !important;
+    margin-inline-start: var(--snowfairy-main-inset) !important;
     margin-inline-end: 0 !important;
     width: auto !important;
     padding-inline-start: 0 !important;
     padding-inline-end: 0 !important;
     padding-top: 0 !important;
-    background-color: var(--lapis-island) !important;
-    border-top: 1px solid var(--lapis-hairline-strong);
-    border-left: 1px solid var(--lapis-hairline-strong);
+    background-color: var(--snowfairy-island) !important;
+    border-top: 1px solid var(--snowfairy-hairline-strong);
+    border-left: 1px solid var(--snowfairy-hairline-strong);
     border-top-left-radius: 18px;
     height: calc(100vh - var(--sl-nav-height));
     min-height: 0;
@@ -306,7 +306,7 @@ main .lapis-breadcrumb + h1#_top {
   .main-frame > div {
     display: flex !important;
     flex-direction: row !important;
-    background-color: var(--lapis-island) !important;
+    background-color: var(--snowfairy-island) !important;
     border: none !important;
     border-radius: 0 !important;
     margin: 0 !important;
@@ -323,7 +323,7 @@ main .lapis-breadcrumb + h1#_top {
     width: auto !important;
     max-width: none !important;
     order: 1 !important;
-    background-color: var(--lapis-island) !important;
+    background-color: var(--snowfairy-island) !important;
     border: none !important;
     border-radius: 0 !important;
     margin: 0 !important;
@@ -347,13 +347,13 @@ main .lapis-breadcrumb + h1#_top {
   @media (min-width: 72rem) {
     .right-sidebar-container {
       position: relative !important;
-      width: var(--lapis-toc-width) !important;
-      max-width: var(--lapis-toc-width) !important;
-      flex: 0 0 var(--lapis-toc-width) !important;
+      width: var(--snowfairy-toc-width) !important;
+      max-width: var(--snowfairy-toc-width) !important;
+      flex: 0 0 var(--snowfairy-toc-width) !important;
       order: 2 !important;
       margin: 0 0 0 auto !important;
-      border-inline-start: 1px solid var(--lapis-hairline-soft) !important;
-      background-color: var(--lapis-rail) !important;
+      border-inline-start: 1px solid var(--snowfairy-hairline-soft) !important;
+      background-color: var(--snowfairy-rail) !important;
     }
 
     .right-sidebar {
@@ -366,7 +366,7 @@ main .lapis-breadcrumb + h1#_top {
       max-height: calc(100vh - var(--sl-nav-height)) !important;
       padding-top: 2.5rem !important;
       padding-inline: 1.25rem !important;
-      background-color: var(--lapis-rail) !important;
+      background-color: var(--snowfairy-rail) !important;
       border: none !important;
       border-inline-start: none !important;
       overflow-y: auto !important;
@@ -385,7 +385,7 @@ main .lapis-breadcrumb + h1#_top {
 }
 
 /* サイドバー先頭: セクション切り替え。増えても横スクロールで追従する。 */
-.lapis-section-tabs {
+.snowfairy-section-tabs {
   flex: 0 0 auto;
   overflow-x: auto;
   overscroll-behavior-x: contain;
@@ -393,10 +393,10 @@ main .lapis-breadcrumb + h1#_top {
   -ms-overflow-style: none;
   margin-bottom: 0.25rem;
 }
-.lapis-section-tabs::-webkit-scrollbar {
+.snowfairy-section-tabs::-webkit-scrollbar {
   display: none;
 }
-.lapis-section-tabs ul {
+.snowfairy-section-tabs ul {
   display: flex;
   gap: 0.25rem;
   width: max-content;
@@ -404,7 +404,7 @@ main .lapis-breadcrumb + h1#_top {
   padding: 0;
   list-style: none;
 }
-.lapis-section-tab {
+.snowfairy-section-tab {
   display: inline-flex;
   align-items: center;
   padding: 0.3rem 0.7rem;
@@ -416,14 +416,14 @@ main .lapis-breadcrumb + h1#_top {
   white-space: nowrap;
   transition: color 120ms ease, background-color 120ms ease;
 }
-.lapis-section-tab:hover {
+.snowfairy-section-tab:hover {
   color: var(--sl-color-gray-1);
-  background-color: var(--lapis-surface-3);
+  background-color: var(--snowfairy-surface-3);
 }
-.lapis-section-tab.active {
+.snowfairy-section-tab.active {
   color: var(--sl-color-white);
-  background-color: var(--lapis-selected);
-  box-shadow: inset 0 0 0 1px var(--lapis-hairline);
+  background-color: var(--snowfairy-selected);
+  box-shadow: inset 0 0 0 1px var(--snowfairy-hairline);
 }
 
 /* サイドバー: リスト項目 */
@@ -440,14 +440,14 @@ main .lapis-breadcrumb + h1#_top {
 }
 .sidebar-content a:hover {
   color: var(--sl-color-gray-1);
-  background-color: var(--lapis-surface-3);
+  background-color: var(--snowfairy-surface-3);
 }
 .sidebar-content a[aria-current='page'],
 .sidebar-content a[aria-current='page']:hover {
-  background-color: var(--lapis-selected);
+  background-color: var(--snowfairy-selected);
   color: var(--sl-color-white);
   font-weight: 500;
-  box-shadow: inset 0 0 0 1px var(--lapis-hairline);
+  box-shadow: inset 0 0 0 1px var(--snowfairy-hairline);
 }
 .sidebar-content .group-label > .large {
   font-size: 0.6875rem;

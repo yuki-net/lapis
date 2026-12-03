@@ -289,7 +289,7 @@ mod tests {
     fn parses_bundled_theme_and_rejects_unknown_version() {
         let source = include_str!("../../assets/themes/dark.json");
         let definition = ThemeDefinition::from_json(source).unwrap();
-        assert_eq!(definition.id.as_str(), "lapis.dark");
+        assert_eq!(definition.id.as_str(), "snowfairy.dark");
         assert_eq!(definition.name, "Dark");
         assert_eq!(definition.appearance, ThemeAppearance::Dark);
 

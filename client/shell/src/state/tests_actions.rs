@@ -230,7 +230,7 @@ fn view_visibility_in_layout_covers_views_that_only_poll_while_shown() {
     state.layout.set_panel_open(&panel, false);
     assert!(!state.view_visible_in_layout(id::VIEW_RESOURCES));
     // 未登録の View も安全に false になる。
-    assert!(!state.view_visible_in_layout("lapis.view.unknown"));
+    assert!(!state.view_visible_in_layout("snowfairy.view.unknown"));
 }
 
 #[test]
@@ -242,8 +242,8 @@ fn generated_tool_instances_are_stable_and_distinct() {
     let second = state.next_tool_instance(&view).unwrap();
 
     assert_ne!(first, second);
-    assert!(first.as_str().starts_with("lapis.view.terminal:"));
-    assert!(second.as_str().starts_with("lapis.view.terminal:"));
+    assert!(first.as_str().starts_with("snowfairy.view.terminal:"));
+    assert!(second.as_str().starts_with("snowfairy.view.terminal:"));
 }
 
 #[test]

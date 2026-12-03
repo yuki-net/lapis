@@ -45,7 +45,7 @@ fn record() -> Record {
         started_at: process_started_at(std::process::id()).unwrap(),
         managed_lease: false,
         address: "127.0.0.1:1".parse().unwrap(),
-        server_name: "lapis-host".to_owned(),
+        server_name: "snowfairy-host".to_owned(),
         label: "test".to_owned(),
         host_id: None,
         certificate: Vec::new(),

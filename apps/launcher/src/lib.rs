@@ -66,7 +66,7 @@ impl From<serde_json::Error> for Error {
 pub type Result<T> = std::result::Result<T, Error>;
 
 const INSTALL_ROOT_FLAG: &str = "--install-root";
-const INSTALL_ROOT_ENV: &str = "LAPIS_INSTALL_ROOT";
+const INSTALL_ROOT_ENV: &str = "SNOWFAIRY_INSTALL_ROOT";
 
 pub struct Staged {
     pub version: String,
@@ -219,7 +219,7 @@ pub fn is_newer(candidate: &str, current: &str) -> bool {
 
 /// per-user の install root。`--install-root` を除いた既定値。
 ///
-/// 環境変数 `LAPIS_INSTALL_ROOT`、`<home>/.snowfairy` の順に決める。
+/// 環境変数 `SNOWFAIRY_INSTALL_ROOT`、`<home>/.snowfairy` の順に決める。
 pub fn install_root() -> PathBuf {
     if let Some(explicit) = std::env::var_os(INSTALL_ROOT_ENV) {
         return PathBuf::from(explicit);
@@ -393,8 +393,8 @@ mod tests {
 
     #[test]
     fn install_root_is_removed_from_forwarded_arguments() {
-        let (root, forwarded) = parse(&["--install-root", "C:/lapis", "--workspace", "repo"]);
-        assert_eq!(root, Some(OsString::from("C:/lapis")));
+        let (root, forwarded) = parse(&["--install-root", "C:/snowfairy", "--workspace", "repo"]);
+        assert_eq!(root, Some(OsString::from("C:/snowfairy")));
         assert_eq!(
             forwarded,
             vec![OsString::from("--workspace"), OsString::from("repo")]
@@ -403,8 +403,8 @@ mod tests {
 
     #[test]
     fn install_root_can_be_an_equals_option() {
-        let (root, forwarded) = parse(&["--install-root=/tmp/lapis", "--show-terminal"]);
-        assert_eq!(root, Some(OsString::from("/tmp/lapis")));
+        let (root, forwarded) = parse(&["--install-root=/tmp/snowfairy", "--show-terminal"]);
+        assert_eq!(root, Some(OsString::from("/tmp/snowfairy")));
         assert_eq!(forwarded, vec![OsString::from("--show-terminal")]);
     }
 

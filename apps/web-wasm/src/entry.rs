@@ -174,7 +174,7 @@ fn notify_workspace_switched() {
     let init = web_sys::CustomEventInit::new();
     init.set_detail(&JsValue::from_str(&detail));
     if let Ok(event) =
-        web_sys::CustomEvent::new_with_event_init_dict("lapis:workspace-switched", &init)
+        web_sys::CustomEvent::new_with_event_init_dict("snowfairy:workspace-switched", &init)
     {
         let _ = window.dispatch_event(&event);
     }

@@ -39,7 +39,7 @@ impl Render for Fixture {
 fn gpui_panels_fit_after_window_shrink_and_restore(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         )
@@ -172,7 +172,7 @@ fn panel_frame_applies_shared_content_padding_to_every_view(cx: &mut gpui::TestA
 
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         )
@@ -242,7 +242,7 @@ fn panel_content_keeps_horizontal_padding_and_keeps_wide_content_scrollable(
 
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         )
@@ -274,7 +274,7 @@ fn panel_content_keeps_horizontal_padding_and_keeps_wide_content_scrollable(
 fn preview_rectangle_matches_the_committed_gpui_panel(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         )

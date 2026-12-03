@@ -134,7 +134,7 @@ fn run() -> Result<(), Error> {
     // 妨げない専用threadで読む。EOFはClient切断と同様、Host終了の理由にしない。
     let (input_sender, mut input) = tokio::sync::mpsc::channel(16);
     std::thread::Builder::new()
-        .name("lapis-host-console".to_owned())
+        .name("snowfairy-host-console".to_owned())
         .spawn(move || {
             for line in std::io::stdin().lock().lines() {
                 if input_sender.blocking_send(line).is_err() {
@@ -148,7 +148,7 @@ fn run() -> Result<(), Error> {
         // listenに失敗した起動が稼働中Hostの証明書を置き換えない。
         write_public_certificate(&options.certificate, identity.certificate.as_ref(), options.replace_certificate)?;
         let address = resolve_advertise(server.listening_address()?, options.advertise)?;
-        println!("address={address} server_name=lapis-host workspace={}", workspace.as_str());
+        println!("address={address} server_name=snowfairy-host workspace={}", workspace.as_str());
         // Desktop用の招待は1回限りのtokenを含むため、起動のたびに作り直す。
         if let Some(path) = &options.invitation {
             let token = auth
@@ -158,7 +158,7 @@ fn run() -> Result<(), Error> {
             let invitation = host_app::HostInvitation {
                 version: 1,
                 address,
-                server_name: "lapis-host".to_owned(),
+                server_name: "snowfairy-host".to_owned(),
                 certificate: identity.certificate.as_ref().to_vec(),
                 workspace_id: workspace.as_str().to_owned(),
                 name: options
@@ -172,7 +172,7 @@ fn run() -> Result<(), Error> {
             host_app::write_invitation_replacing(path, &invitation)?;
             println!("invitation={}", path.display());
         }
-        println!("Commands: pair / pair-user / register <directory> / invite <address:port> <new-file.json> / devices / approve <device-id> / revoke-device <device-id> / revoke <credential-id> / ext-install <file.lapis> [--disabled] / ext-enable <id> / ext-disable <id> / ext-remove <id> / quit");
+        println!("Commands: pair / pair-user / register <directory> / invite <address:port> <new-file.json> / devices / approve <device-id> / revoke-device <device-id> / revoke <credential-id> / ext-install <file.snowfairy> [--disabled] / ext-enable <id> / ext-disable <id> / ext-remove <id> / quit");
         std::io::stdout().flush()?;
         let console = console::Console {
             host: &host,
@@ -218,6 +218,6 @@ fn run() -> Result<(), Error> {
 }
 
 fn auto_approve_oidc_devices() -> bool {
-    std::env::var("LAPIS_AUTO_APPROVE_OIDC_DEVICES")
+    std::env::var("SNOWFAIRY_AUTO_APPROVE_OIDC_DEVICES")
         .is_ok_and(|value| value == "1" || value.eq_ignore_ascii_case("true"))
 }

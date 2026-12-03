@@ -47,7 +47,7 @@ def build(args) -> int:
         microsecond=0
     ).isoformat().replace("+00:00", "Z")
     # 一時 directory には package の写しが残るため、成功・失敗のどちらでも消す。
-    with tempfile.TemporaryDirectory(prefix="lapis-package-") as work:
+    with tempfile.TemporaryDirectory(prefix="snowfairy-package-") as work:
         packages = {}
         for platform, directory in _platforms(args.platform).items():
             packages[platform] = package.build(
@@ -187,7 +187,7 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="tag に対応する Release が無い場合に作成する（tag は作らない）",
     )
-    publish_parser.add_argument("--repo", default="yuki-net/lapis")
+    publish_parser.add_argument("--repo", default="yuki-net/snowfairy")
     publish_parser.add_argument("--trusted-keys", default=str(TRUSTED_KEYS))
     publish_parser.add_argument(
         "--execute", action="store_true", help="GitHub へ実際に upload する"

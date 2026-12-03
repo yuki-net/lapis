@@ -38,7 +38,7 @@ fn dispatch_contract_is_checked_against_the_startup_package() {
             "schema":1, "kind":"extension", "id":id, "version":"1.0.0", "requires":requires,
             "files":[{"path":"extension.wasm", "sha256":format!("{:x}", sha2::Sha256::digest(component))}]
         });
-        let path = state.path().join(format!("{id}.lapis"));
+        let path = state.path().join(format!("{id}.snowfairy"));
         let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
         let options = zip::write::SimpleFileOptions::default();
         zip.start_file("manifest.json", options).unwrap();
@@ -100,9 +100,9 @@ fn git_capabilities_default_to_unapproved_and_follow_extension_approval() {
     // git 拡張の package。schema 2 で能力を宣言する（署名なしの開発 package）。
     let component = b"fixture component";
     let manifest = serde_json::json!({
-        "schema": 2, "kind": "extension", "id": "lapis.git", "version": "1.0.0",
+        "schema": 2, "kind": "extension", "id": "snowfairy.git", "version": "1.0.0",
         "requires": [
-            {"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"},
+            {"contract": "snowfairy.extension", "minimum": "1.0.0", "maximum": "1.0.0"},
             {"contract": host_extension_runtime::LIFECYCLE_CONTRACT, "minimum": "1.0.0", "maximum": "1.0.0"},
             {"contract": host_extension_runtime::DISPATCH_CONTRACT, "minimum": "1.0.0", "maximum": "1.0.0"},
         ],
@@ -113,7 +113,7 @@ fn git_capabilities_default_to_unapproved_and_follow_extension_approval() {
         ],
         "files": [{"path": "extension.wasm", "sha256": format!("{:x}", sha2::Sha256::digest(component))}],
     });
-    let path = state.path().join("git.lapis");
+    let path = state.path().join("git.snowfairy");
     let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
     let options = zip::write::SimpleFileOptions::default();
     zip.start_file("manifest.json", options).unwrap();
@@ -125,16 +125,16 @@ fn git_capabilities_default_to_unapproved_and_follow_extension_approval() {
     extensions.install(&path, true).unwrap();
     let (_, _, _, runtime_ids, failures, _) = extensions.startup_components();
     assert!(failures.is_empty(), "{failures:?}");
-    assert_eq!(runtime_ids, ["lapis.git"]);
+    assert_eq!(runtime_ids, ["snowfairy.git"]);
     let git_extensions = extensions.git_extensions().unwrap();
-    assert_eq!(git_extensions.primary.as_deref(), Some("lapis.git"));
-    assert_eq!(git_extensions.declared, ["lapis.git"]);
+    assert_eq!(git_extensions.primary.as_deref(), Some("snowfairy.git"));
+    assert_eq!(git_extensions.declared, ["snowfairy.git"]);
 
     // 未承認が既定。workspace.git.read / write は拡張 package の能力承認として扱う。
     assert!(
         !extensions
             .operation_capability_granted(
-                "lapis.git",
+                "snowfairy.git",
                 crate::extension_capabilities::READ_CAPABILITY
             )
             .unwrap()
@@ -142,12 +142,12 @@ fn git_capabilities_default_to_unapproved_and_follow_extension_approval() {
     assert!(
         !extensions
             .operation_capability_granted(
-                "lapis.git",
+                "snowfairy.git",
                 crate::extension_capabilities::WRITE_CAPABILITY
             )
             .unwrap()
     );
-    let listed = extensions.capabilities("lapis.git").unwrap();
+    let listed = extensions.capabilities("snowfairy.git").unwrap();
     assert_eq!(listed.capabilities.len(), 3);
     for capability in &listed.capabilities {
         if capability.id == "dev.unknown" {
@@ -169,7 +169,7 @@ fn git_capabilities_default_to_unapproved_and_follow_extension_approval() {
     assert!(
         extensions
             .set_capability_approval(
-                "lapis.git",
+                "snowfairy.git",
                 crate::extension_capabilities::READ_CAPABILITY,
                 "1.1.0",
                 true,
@@ -179,7 +179,7 @@ fn git_capabilities_default_to_unapproved_and_follow_extension_approval() {
     );
     extensions
         .set_capability_approval(
-            "lapis.git",
+            "snowfairy.git",
             crate::extension_capabilities::READ_CAPABILITY,
             "1.1.0",
             true,
@@ -189,7 +189,7 @@ fn git_capabilities_default_to_unapproved_and_follow_extension_approval() {
     assert!(
         extensions
             .operation_capability_granted(
-                "lapis.git",
+                "snowfairy.git",
                 crate::extension_capabilities::READ_CAPABILITY
             )
             .unwrap()
@@ -197,13 +197,13 @@ fn git_capabilities_default_to_unapproved_and_follow_extension_approval() {
     assert!(
         !extensions
             .operation_capability_granted(
-                "lapis.git",
+                "snowfairy.git",
                 crate::extension_capabilities::WRITE_CAPABILITY
             )
             .unwrap(),
         "承認は能力ごとに独立する"
     );
-    let listed = extensions.capabilities("lapis.git").unwrap();
+    let listed = extensions.capabilities("snowfairy.git").unwrap();
     let read = listed
         .capabilities
         .iter()
@@ -214,7 +214,7 @@ fn git_capabilities_default_to_unapproved_and_follow_extension_approval() {
     // 取消も能力単位で動く。
     extensions
         .set_capability_approval(
-            "lapis.git",
+            "snowfairy.git",
             crate::extension_capabilities::READ_CAPABILITY,
             "1.1.0",
             false,
@@ -224,7 +224,7 @@ fn git_capabilities_default_to_unapproved_and_follow_extension_approval() {
     assert!(
         !extensions
             .operation_capability_granted(
-                "lapis.git",
+                "snowfairy.git",
                 crate::extension_capabilities::READ_CAPABILITY
             )
             .unwrap()
@@ -232,7 +232,7 @@ fn git_capabilities_default_to_unapproved_and_follow_extension_approval() {
     // 宣言していない能力は承認できない。
     assert!(
         extensions
-            .set_capability_approval("lapis.git", "process.pty", "1.0.0", true, &digest,)
+            .set_capability_approval("snowfairy.git", "process.pty", "1.0.0", true, &digest,)
             .is_err()
     );
 }

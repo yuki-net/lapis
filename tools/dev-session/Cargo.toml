@@ -6,7 +6,7 @@ publish = false
 autobins = false
 
 [[bin]]
-name = "lapis-dev-session"
+name = "snowfairy-dev-session"
 path = "src/main.rs"
 
 [workspace]

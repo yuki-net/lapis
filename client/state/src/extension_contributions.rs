@@ -285,7 +285,7 @@ fn build_snapshot(
     let mut chrome_menu_items = BTreeSet::new();
     for contribution in &contributions {
         let owner = &contribution.extension_id;
-        if !valid_extension_id(owner) || owner == "lapis.core" {
+        if !valid_extension_id(owner) || owner == "snowfairy.core" {
             return Err(SettingsError::new(format!("拡張 ID が不正です: {owner}")));
         }
         if !owners.insert(owner.clone()) {
@@ -402,7 +402,7 @@ fn build_snapshot(
             .iter()
             .filter(|entry| entry.target != contribution.extension_id)
         {
-            if translation.target == "lapis.core" {
+            if translation.target == "snowfairy.core" {
                 if translation.locale.eq_ignore_ascii_case("en-US") {
                     return Err(SettingsError::new("Host の既定言語は置換できません"));
                 }

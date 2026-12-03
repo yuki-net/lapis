@@ -2,7 +2,7 @@
   "schema": 1,
   "translations": [
     {
-      "target": "lapis.core",
+      "target": "snowfairy.core",
       "locale": "ja-JP",
       "messages": {
         "view.files": "ファイル",

@@ -138,11 +138,11 @@ fn tree(owner: &str) -> PanelUi {
 fn builtin_declarations_render_through_the_shared_renderer(test_cx: &mut gpui::TestAppContext) {
     test_cx.update(|cx| {
         crate::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         );
-        let ui = tree("lapis.core");
+        let ui = tree("snowfairy.core");
         ui.validate(protocol_types::extension_ui::CORE_OWNER)
             .unwrap();
         let _ = panel_ui(&ui, &state(), |_, _, _| {}, cx);
@@ -153,7 +153,7 @@ fn builtin_declarations_render_through_the_shared_renderer(test_cx: &mut gpui::T
 fn extension_declarations_render_without_builtin_state(test_cx: &mut gpui::TestAppContext) {
     test_cx.update(|cx| {
         crate::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         );
@@ -183,22 +183,22 @@ impl gpui::Render for ScrollColumn {
 fn scroll_in_a_column_keeps_its_sibling_and_stays_bounded(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
         crate::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         )
     });
     let ui = PanelUi::new(UiNode::new(
-        "lapis.core.scroll-column",
+        "snowfairy.core.scroll-column",
         UiNodeKind::Column(UiBox {
             gap: 4.0,
             children: vec![
-                text("lapis.core.heading", "Heading"),
+                text("snowfairy.core.heading", "Heading"),
                 UiNode::new(
-                    "lapis.core.body",
+                    "snowfairy.core.body",
                     UiNodeKind::Scroll(UiScroll {
                         axis: ScrollAxis::Vertical,
-                        child: Box::new(text("lapis.core.body-text", "Body")),
+                        child: Box::new(text("snowfairy.core.body-text", "Body")),
                     }),
                 ),
             ],
@@ -214,10 +214,10 @@ fn scroll_in_a_column_keeps_its_sibling_and_stays_bounded(cx: &mut gpui::TestApp
         window.draw(cx).clear();
     });
     let heading = visual
-        .debug_bounds("lapis.core.heading")
+        .debug_bounds("snowfairy.core.heading")
         .expect("heading must be drawn");
     let body = visual
-        .debug_bounds("lapis.core.body")
+        .debug_bounds("snowfairy.core.body")
         .expect("scroll body must be drawn");
     let window_height = visual.update(|window, _| window.bounds().size.height);
     assert!(

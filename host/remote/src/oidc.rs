@@ -165,7 +165,7 @@ impl OidcVerifier {
         let shutdown = self.shutdown.clone();
         let interval = self.refresh_interval;
         std::thread::Builder::new()
-            .name("lapis-oidc-jwks".to_owned())
+            .name("snowfairy-oidc-jwks".to_owned())
             .spawn(move || {
                 while !shutdown.load(Ordering::Acquire) {
                     let mut waited = Duration::ZERO;

@@ -21,7 +21,7 @@ impl WebAccessControl for CountingWeb {
 fn selecting_a_page_with_the_refresh_action_reloads_web_devices(cx: &mut gpui::TestAppContext) {
     let control = Arc::new(CountingWeb::default());
     let feature = cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         SettingsCoordinator::init(
             client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap(),
             cx,
@@ -60,7 +60,7 @@ fn selecting_a_page_with_the_refresh_action_reloads_web_devices(cx: &mut gpui::T
 fn search_driven_page_change_runs_the_open_action_once(cx: &mut gpui::TestAppContext) {
     let control = Arc::new(CountingWeb::default());
     let feature = cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         SettingsCoordinator::init(
             client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap(),
             cx,
@@ -110,7 +110,7 @@ fn search_driven_page_change_runs_the_open_action_once(cx: &mut gpui::TestAppCon
 fn web_invitation_uses_the_configured_page_url(cx: &mut gpui::TestAppContext) {
     let control = Arc::new(TestWeb::default());
     let feature = cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         SettingsCoordinator::init(
             client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap(),
             cx,
@@ -145,7 +145,7 @@ fn web_invitation_uses_the_configured_page_url(cx: &mut gpui::TestAppContext) {
             feature.read(cx).web.as_ref().unwrap().connection_url.as_deref(),
             Some(
                 format!(
-                    "http://localhost:4747/#/connect?host=127.0.0.1:4787&name=lapis-host&sha256={}&token={}",
+                    "http://localhost:4747/#/connect?host=127.0.0.1:4787&name=snowfairy-host&sha256={}&token={}",
                     "0".repeat(64),
                     "ab".repeat(32)
                 )
@@ -190,7 +190,7 @@ fn web_invitation_uses_the_configured_page_url(cx: &mut gpui::TestAppContext) {
 #[gpui::test]
 fn web_management_page_can_be_opened_from_settings_navigation(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         SettingsCoordinator::init(
             client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap(),
             cx,
