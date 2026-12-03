@@ -47,10 +47,10 @@ impl SessionViewSession {
             workspace,
             watch,
             stopped: AtomicBool::new(false),
-            applied: AtomicU64::new(snapshot.revision),
+            applied: AtomicU64::new(0),
             update_gate: Mutex::new(()),
         });
-        publish_snapshot(&inner, &snapshot);
+        inner.apply_snapshot(&snapshot);
         let worker = inner.clone();
         std::thread::spawn(move || run_events(worker, events));
         Ok(Self { inner })
@@ -74,11 +74,8 @@ impl SessionViewSession {
     /// スリープ復帰などで snapshot を取り直して再同期する。
     pub fn resync(&self) -> Result<u64, String> {
         let snapshot = self.inner.connection.subscribe(&self.inner.workspace)?;
-        self.inner
-            .applied
-            .fetch_max(snapshot.revision, Ordering::AcqRel);
-        publish_snapshot(&self.inner, &snapshot);
-        Ok(snapshot.revision)
+        self.inner.apply_snapshot(&snapshot);
+        Ok(self.inner.applied.load(Ordering::Acquire))
     }
 
     /// 購読を終了する。以後の delta は Host から届かない。
@@ -187,9 +184,22 @@ impl Inner {
 
     fn resubscribe(&self) -> Result<(), String> {
         let snapshot = self.connection.subscribe(&self.workspace)?;
-        self.applied.fetch_max(snapshot.revision, Ordering::AcqRel);
-        publish_snapshot(self, &snapshot);
+        self.apply_snapshot(&snapshot);
         Ok(())
+    }
+
+    /// snapshot を watch へ反映する。event の適用と同じ gate で直列化し、
+    /// 適用済みより古い snapshot で表示を巻き戻さない。
+    fn apply_snapshot(&self, snapshot: &SessionViewSnapshot) {
+        let _gate = lock(&self.update_gate);
+        if self.stopped.load(Ordering::Acquire) {
+            return;
+        }
+        if snapshot.revision < self.applied.load(Ordering::Acquire) {
+            return;
+        }
+        self.applied.fetch_max(snapshot.revision, Ordering::AcqRel);
+        publish_snapshot(self, snapshot);
     }
 }
 

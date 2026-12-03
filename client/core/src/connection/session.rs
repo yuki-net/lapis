@@ -17,6 +17,11 @@ struct Restored {
     recovery: Option<EventEnvelope>,
 }
 
+enum RequestOutcome {
+    Body(Result<ResponseBody, ConnectionError>),
+    Cancelled,
+}
+
 pub(super) async fn run(
     mut config: QuicConnectionConfig,
     mut commands: tokio::sync::mpsc::Receiver<Command>,
@@ -59,14 +64,14 @@ pub(super) async fn run(
                     if apply_frame(message, &mut core, &mut subscribers) {
                         continue;
                     }
-                    fail_connection(&mut socket, &mut core);
+                    fail_connection(&mut socket, &mut core, &session);
                     continue;
                 }
                 message = bulk.next() => {
                     if apply_frame(message, &mut core, &mut subscribers) {
                         continue;
                     }
-                    fail_connection(&mut socket, &mut core);
+                    fail_connection(&mut socket, &mut core, &session);
                     continue;
                 }
             }
@@ -89,10 +94,14 @@ pub(super) async fn run(
                 }
                 Err(ConnectionError::Rejected(_)) => {
                     // 認証拒否は一時切断ではない。購読者を切断し、再試行しない。
+                    clear_session(&session);
                     subscribers.clear();
                     paused = true;
                 }
-                Err(_) => attempts = attempts.saturating_add(1),
+                Err(_) => {
+                    clear_session(&session);
+                    attempts = attempts.saturating_add(1);
+                }
             },
             Wait::Command(None) => break,
             Wait::Command(Some(command)) => {
@@ -101,6 +110,7 @@ pub(super) async fn run(
                     Command::Disconnect(reply) => {
                         close(&mut socket).await;
                         core.disconnect();
+                        clear_session(&session);
                         paused = true;
                         let _ = reply.send(());
                     }
@@ -123,24 +133,39 @@ pub(super) async fn run(
                             async {
                                 if socket.is_none() {
                                     let restored =
-                                        restore(&config, &mut core, &mut subscribers).await?;
+                                        match restore(&config, &mut core, &mut subscribers).await {
+                                            Ok(restored) => restored,
+                                            Err(error) => {
+                                                return RequestOutcome::Body(Err(error));
+                                            }
+                                        };
                                     set_session(&session, &restored.session_id);
                                     publish_recovery(&mut subscribers, restored.recovery);
                                     socket = Some(restored.client);
                                     attempts = 0;
                                 }
-                                if let Some(client) = socket.as_mut() {
+                                // 復元を待つ間に待ち手が消えた要求は送信しない。
+                                if reply.is_cancelled() {
+                                    return RequestOutcome::Cancelled;
+                                }
+                                let body = if let Some(client) = socket.as_mut() {
                                     exchange(client, body, &mut core, &mut subscribers).await
                                 } else {
                                     Err(ConnectionError::Unavailable)
-                                }
+                                };
+                                RequestOutcome::Body(body)
                             },
                         )
                         .await
-                        .unwrap_or(Err(ConnectionError::Unavailable));
+                        .unwrap_or(RequestOutcome::Body(Err(ConnectionError::Unavailable)));
+                        let result = match result {
+                            RequestOutcome::Cancelled => continue,
+                            RequestOutcome::Body(result) => result,
+                        };
                         if let Err(error) = &result {
                             close(&mut socket).await;
                             core.disconnect();
+                            clear_session(&session);
                             if matches!(error, ConnectionError::Rejected(_)) {
                                 subscribers.clear();
                                 paused = true;
@@ -153,6 +178,7 @@ pub(super) async fn run(
         }
     }
     close(&mut socket).await;
+    clear_session(&session);
 }
 
 fn set_session(session: &Arc<Mutex<Option<SessionId>>>, session_id: &SessionId) {
@@ -161,12 +187,23 @@ fn set_session(session: &Arc<Mutex<Option<SessionId>>>, session_id: &SessionId) 
     }
 }
 
-fn fail_connection(socket: &mut Option<QuicClient>, core: &mut ClientCore) {
+fn clear_session(session: &Arc<Mutex<Option<SessionId>>>) {
+    if let Ok(mut current) = session.lock() {
+        *current = None;
+    }
+}
+
+fn fail_connection(
+    socket: &mut Option<QuicClient>,
+    core: &mut ClientCore,
+    session: &Arc<Mutex<Option<SessionId>>>,
+) {
     if let Some(client) = socket.take() {
         // 送信失敗後の stream を再利用しない。close packet は次回接続で置き換わる。
         drop(client);
     }
     core.disconnect();
+    clear_session(session);
 }
 
 fn apply_frame(

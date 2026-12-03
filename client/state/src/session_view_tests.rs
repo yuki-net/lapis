@@ -251,6 +251,33 @@ fn resync_replaces_a_stale_local_revision_with_the_host_value() {
 }
 
 #[test]
+fn resync_ignores_an_older_snapshot() {
+    let workspace = WorkspaceId::new("workspace-1");
+    let shared = Arc::new(SharedView::new());
+    let watch = SessionViewWatch::new();
+    let session =
+        SessionViewSession::start(shared.clone(), workspace.clone(), watch.clone()).unwrap();
+    shared
+        .update(&workspace, SharedView::view("document-a"))
+        .unwrap();
+    let (last, _) = wait_for(&watch, &workspace, 0);
+
+    // 応答が遅れて古い snapshot が届いた状態を模す。
+    {
+        let mut state = shared.state.lock().unwrap();
+        state.revision = 0;
+        state.view = Some(SharedView::view("document-stale"));
+    }
+    let revision = session.resync().unwrap();
+    assert_eq!(revision, 1, "適用済み revision を維持する");
+    assert!(
+        watch.take_if_changed(&workspace, last).is_none(),
+        "古い snapshot で watch を巻き戻さない"
+    );
+    session.close();
+}
+
+#[test]
 fn failed_update_reports_an_error_and_keeps_the_current_view() {
     let workspace = WorkspaceId::new("workspace-1");
     let shared = Arc::new(SharedView::new());

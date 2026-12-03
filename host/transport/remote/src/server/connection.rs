@@ -128,8 +128,14 @@ pub(crate) async fn handle_socket(
                 }
                 // イベントは高頻度データ用 stream に集約し、応答との追い越しで
                 // event 連番が欠落しないようにする。制御 stream は要求応答だけを運ぶ。
+                // WebTransport は同じ writer を使うため、送信完了にも期限を設ける。
                 let message = ServerMessage::Event(event);
-                if socket.send_bulk(&message).await.is_err() {
+                let sent = timeout(
+                    state.limits.request_timeout().duration(),
+                    socket.send_bulk(&message),
+                )
+                .await;
+                if !matches!(sent, Ok(Ok(()))) {
                     break;
                 }
                 // event 送信も活動とみなす。

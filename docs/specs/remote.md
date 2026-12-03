@@ -15,7 +15,7 @@
 
 ## Server側で実装済みの制御
 
-- `server.rs`・`quic.rs` と `tls.rs`: Remoteが有効化されていなければlistenしません。QUICはTLS 1.3のみを許可し、TLS early dataを無効にしています。認証・認可・イベント配信は同じSession処理を使用します。WebSocket経路は廃止し、QUICとWebTransportだけを使います。
+- `server.rs`・`quic.rs` と `tls.rs`: Remoteが有効化されていなければlistenしません。QUICはTLS 1.3のみを許可します。サーバーはブラウザーのセッション再開用に TLS early data を許可しますが、Client は 0-RTT を使いません（client-core の QUIC 接続は `enable_early_data = false`）。認証・認可・イベント配信は同じSession処理を使用します。WebSocket経路は廃止し、QUICとWebTransportだけを使います。
 - `auth.rs`: Pairing Tokenには有効期限があり、照合時に取り除くことで再使用を防ぎます。Remote credentialはClient・許可capability・期限に結び付き、失効させると関連sessionも無効になります。`workspace.switch` を持たないcredentialはWorkspaceにも固定し、`workspace.switch` を持つcredentialは接続ごとにWorkspaceを選べます。Client bindingは維持します。Workspaceを指定しなかった場合は固定先、無ければHostが解決するprimary Workspaceを使います。未登録のWorkspace、固定先との不一致、期限切れ、別Hostのcredentialは区別したerror codeで拒否します。
 - `auth.rs`: 認証済みsessionの有効性と、requestが要求するWorkspace・capabilityを検証します。
   `workspace.connect` だけは `workspace.switch` を持つ Session に限り接続中と別の Workspace を

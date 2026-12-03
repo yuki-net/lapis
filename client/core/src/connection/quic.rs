@@ -41,11 +41,18 @@ struct ClientIdleConfig {
 
 /// limits から Client の idle timeout と keep-alive 間隔を決める。
 ///
-/// keep-alive は idle の 1/3 を 1〜20 秒に収めた間隔とし、idle より確実に短くする。
+/// keep-alive は idle の 1/3 を 100ms〜20 秒に収め、最後に idle/2 で頭打ちにする。
+/// idle が短い場合でも正の keep-alive が idle を追い越さない。
 fn client_idle_config(limits: ClientLimits) -> Result<ClientIdleConfig, Error> {
+    if limits.idle_timeout.is_zero() {
+        return Err("idle timeout must be greater than zero".into());
+    }
+    let keepalive = (limits.idle_timeout / 3)
+        .clamp(Duration::from_millis(100), Duration::from_secs(20))
+        .min(limits.idle_timeout / 2);
     Ok(ClientIdleConfig {
         idle: limits.idle_timeout.try_into()?,
-        keepalive: (limits.idle_timeout / 3).clamp(Duration::from_secs(1), Duration::from_secs(20)),
+        keepalive,
     })
 }
 
@@ -115,7 +122,7 @@ impl QuicClient {
         // QUIC は stream を開いただけでは相手に通知されない。サーバーが 2 本目を
         // accept できるよう、イベント stream に空の preface frame を 1 つ送る。
         let mut bulk_writer = codec(limits).new_write(bulk_send);
-        bulk_writer.send(Vec::new().into()).await?;
+        bulk_writer.send(bytes::Bytes::new()).await?;
         Ok(Self {
             endpoint,
             connection,
@@ -130,7 +137,12 @@ impl QuicClient {
     pub async fn send(&mut self, message: &wire::ClientMessage) -> Result<(), Error> {
         let bytes = serde_json::to_vec(message)?;
         // 書込途中の timeout 後は同じ stream を再利用しない。
-        match timeout(self.request_timeout, self.control_writer.send(bytes.into())).await {
+        match timeout(
+            self.request_timeout,
+            self.control_writer.send(bytes::Bytes::from(bytes)),
+        )
+        .await
+        {
             Ok(Ok(())) => Ok(()),
             result => {
                 self.connection.close(1u32.into(), b"send failed");
@@ -210,6 +222,10 @@ mod tests {
                 idle_timeout: Duration::from_secs(5),
                 ..ClientLimits::default()
             },
+            ClientLimits {
+                idle_timeout: Duration::from_millis(500),
+                ..ClientLimits::default()
+            },
         ];
         for limits in cases {
             let config = client_idle_config(limits).unwrap();
@@ -223,6 +239,13 @@ mod tests {
             );
             assert!(client_transport_config(limits).is_ok());
         }
+        assert!(
+            client_idle_config(ClientLimits {
+                idle_timeout: Duration::ZERO,
+                ..ClientLimits::default()
+            })
+            .is_err()
+        );
     }
 
     #[test]
