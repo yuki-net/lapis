@@ -444,7 +444,11 @@ fn dialog_validation_accounts_for_the_node_prefix_and_suffixes() {
     let suffix = sample.confirm_node_id().len() - sample.node_id().len();
     let budget = 128 - prefix - suffix;
     let at_limit = "a".repeat(budget);
-    assert!(DialogRequest::new(&at_limit, "Title", "OK").validate().is_ok());
+    assert!(
+        DialogRequest::new(&at_limit, "Title", "OK")
+            .validate()
+            .is_ok()
+    );
     let over_limit = "a".repeat(budget + 1);
     assert!(
         DialogRequest::new(&over_limit, "Title", "OK")
