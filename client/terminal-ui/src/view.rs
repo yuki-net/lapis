@@ -263,6 +263,7 @@ impl Render for TerminalFeature {
                         ),
                     cx,
                 )
+                .debug_selector(|| "terminal-output".into())
                 .flex_1(),
             )
             .when(!self.marked.is_empty(), |view| {

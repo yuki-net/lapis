@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use gpui::{Focusable, TestAppContext};
+use gpui::{Focusable, Modifiers, MouseButton, TestAppContext, px};
 use terminal_state::TerminalSession;
 use types::editor_core::ConversationId;
 use types::terminal::{
@@ -90,5 +90,43 @@ fn dialog_consumes_ctrl_c_before_the_terminal(cx: &mut TestAppContext) {
     );
     feature.read_with(visual, |feature, _| {
         assert!(feature.dialog.is_some(), "Ctrl+C must not close the dialog");
+    });
+}
+
+#[gpui::test]
+fn right_click_outside_the_dialog_does_not_open_the_terminal_menu(cx: &mut TestAppContext) {
+    cx.update(|cx| ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
+    let backend = Arc::new(StubBackend::default());
+    let (feature, visual) = cx.add_window_view(|_, cx| {
+        TerminalFeature::test_new(
+            TerminalSession::new(backend.clone()),
+            Some("workspace".into()),
+            ConversationId::new("task-a"),
+            cx,
+        )
+    });
+    feature.update(visual, |feature, cx| {
+        feature.terminals.push(snapshot());
+        feature.selected = Some(TerminalId::new("terminal-0"));
+        feature.confirm_terminate(cx);
+        cx.notify();
+    });
+    visual.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear();
+    });
+    let output = visual
+        .debug_bounds("terminal-output")
+        .expect("terminal output must be drawn");
+    let point = gpui::point(output.left() + px(4.0), output.bottom() - px(4.0));
+    visual.simulate_mouse_down(point, MouseButton::Right, Modifiers::none());
+    visual.simulate_mouse_up(point, MouseButton::Right, Modifiers::none());
+    visual.run_until_parked();
+
+    feature.read_with(visual, |feature, _| {
+        assert!(
+            feature.context_menu.is_none(),
+            "the backdrop must block right clicks from reaching the terminal"
+        );
     });
 }

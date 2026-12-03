@@ -125,6 +125,11 @@ impl TerminalFeature {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // モーダル表示中は Terminal へキーを渡さない。文字入力は
+        // PanelDialog が focused field の input handler へ届ける。
+        if self.dialog.is_some() {
+            return;
+        }
         let key = &event.keystroke;
         if key.modifiers.control && key.key.eq_ignore_ascii_case("v") {
             self.send_clipboard(cx);

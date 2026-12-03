@@ -20,10 +20,19 @@ const TERMINATE: &str = "lapis.core.terminal.terminate";
 const PROFILE_PREFIX: &str = "lapis.core.terminal.profile.";
 const ATTACH_PREFIX: &str = "lapis.core.terminal.attach.";
 
-const HAS_SESSION: &str = "terminal.has-session";
 const SESSION: &str = "terminal.session";
 const SCREEN: &str = "terminal.screen";
 const ROOT: &str = "terminal.root";
+
+fn set_order(menu: &mut PanelMenu, command: &str, order: i32) {
+    if let Some(item) = menu.items.iter_mut().find(|item| {
+        item.command
+            .as_ref()
+            .is_some_and(|item_command| item_command.as_str() == command)
+    }) {
+        item.order = order;
+    }
+}
 
 fn item(
     id: &str,
@@ -59,7 +68,7 @@ fn declaration() -> PanelMenu {
                 NEW,
                 0,
                 false,
-                MenuCondition::when(HAS_SESSION),
+                MenuCondition::always(),
             ),
             item(
                 "lapis.core.terminal.menu.paste",
@@ -121,6 +130,7 @@ pub(super) fn menu() -> &'static PanelMenu {
 /// 宣言へ現在の profile・接続先を足した、1 回の描画分のメニュー。
 pub(super) fn resolved(feature: &TerminalFeature) -> PanelMenu {
     let mut menu = menu().clone();
+    let profile_count = feature.profiles.profiles.len() as i32;
     for (index, profile) in feature.profiles.profiles.iter().enumerate() {
         let key = format!("{PROFILE_PREFIX}{}", profile.id.as_str());
         menu.items.push(MenuItemDeclaration {
@@ -138,6 +148,14 @@ pub(super) fn resolved(feature: &TerminalFeature) -> PanelMenu {
             enabled: MenuCondition::always(),
         });
     }
+    // 動的項目の件数で後続の固定項目をずらし、order の衝突を避ける。
+    let fixed_base = 10 + profile_count;
+    set_order(&mut menu, PASTE, fixed_base);
+    set_order(&mut menu, CLAIM, fixed_base + 1);
+    set_order(&mut menu, RELEASE, fixed_base + 2);
+    set_order(&mut menu, COPY, fixed_base + 3);
+    set_order(&mut menu, DISCOVER, fixed_base + 4);
+    let attach_base = fixed_base + 5;
     for (index, terminal) in feature.discovered.iter().enumerate() {
         menu.items.push(MenuItemDeclaration {
             id: format!("{MENU_ID}.attach.{}", terminal.id.as_str()),
@@ -147,7 +165,7 @@ pub(super) fn resolved(feature: &TerminalFeature) -> PanelMenu {
                 "{ATTACH_PREFIX}{}",
                 terminal.id.as_str()
             ))),
-            order: 70 + index as i32,
+            order: attach_base + index as i32,
             separator_before: false,
             shortcut_hint: None,
             icon: None,
@@ -157,6 +175,11 @@ pub(super) fn resolved(feature: &TerminalFeature) -> PanelMenu {
             enabled: MenuCondition::always(),
         });
     }
+    set_order(
+        &mut menu,
+        TERMINATE,
+        attach_base + feature.discovered.len() as i32,
+    );
     menu
 }
 

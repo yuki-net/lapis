@@ -274,7 +274,7 @@ mod declaration_tests {
                 .iter()
                 .find(|item| item.id == "lapis.core.terminal.menu.new")
                 .expect("new tab item must be declared");
-            assert!(!new.enabled.matches(&feature.menu_context()));
+            assert!(new.enabled.matches(&feature.menu_context()));
             feature.terminals.push(snapshot("terminal-0"));
             feature.selected = Some(TerminalId::new("terminal-0"));
             let context = feature.menu_context();
@@ -381,10 +381,32 @@ mod declaration_tests {
                 Some(types::terminal::TerminalProfileId::new("pwsh")),
             );
             feature.default_profile = Some(types::terminal::TerminalProfileId::new("pwsh"));
+            feature.discovered.push(snapshot("host-1"));
+            feature.discovered.push(snapshot("host-2"));
             let menu = super::super::menu::resolved(feature);
-            let found = menu.items.last().unwrap();
+            let found = menu
+                .items
+                .iter()
+                .find(|item| item.id.contains(".profile.pwsh"))
+                .unwrap();
             assert_eq!((found.indent, found.selected), (1, true));
             assert!(found.command.is_some());
+            let orders = menu.items.iter().map(|item| item.order).collect::<Vec<_>>();
+            let mut unique = orders.clone();
+            unique.sort_unstable();
+            unique.dedup();
+            assert_eq!(orders.len(), unique.len(), "menu order must be unique");
+            let attach = menu
+                .items
+                .iter()
+                .find(|item| item.id.ends_with(".attach.host-2"))
+                .unwrap();
+            let terminate = menu
+                .items
+                .iter()
+                .find(|item| item.id.ends_with(".menu.terminate"))
+                .unwrap();
+            assert!(attach.order < terminate.order);
         });
     }
 }

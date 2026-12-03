@@ -108,16 +108,32 @@ impl PanelDialog {
     }
 
     fn key_down(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let modifiers = event.keystroke.modifiers;
-        if !(modifiers.control || modifiers.alt || modifiers.shift || modifiers.platform) {
-            match event.keystroke.key.as_str() {
+        let keystroke = &event.keystroke;
+        // 文字入力は Window::dispatch_keystroke が focused field の input handler
+        // へ届ける。ここで止めると文字が入力されない。
+        let text_input = !(keystroke.modifiers.control
+            || keystroke.modifiers.alt
+            || keystroke.modifiers.function
+            || keystroke.modifiers.platform)
+            && keystroke.key != "enter"
+            && keystroke.key != "tab"
+            && (keystroke.key_char.is_some() || keystroke.is_ime_in_progress());
+        if text_input {
+            return;
+        }
+        if !(keystroke.modifiers.control
+            || keystroke.modifiers.alt
+            || keystroke.modifiers.shift
+            || keystroke.modifiers.platform
+            || keystroke.modifiers.function)
+        {
+            match keystroke.key.as_str() {
                 "escape" => self.cancel(cx),
                 "enter" => self.confirm(cx),
                 _ => {}
             }
         }
-        // モーダルなので、ダイアログ自身が処理しないキーも背後の Terminal 等へ
-        // 渡さない。
+        // 文字以外のキーはモーダル内で消費し、背後の Terminal 等へ渡さない。
         cx.stop_propagation();
     }
 
@@ -172,6 +188,7 @@ impl Render for PanelDialog {
             .items_center()
             .justify_center()
             .bg(gpui::rgba(0x00000066))
+            .occlude()
             .on_mouse_down(MouseButton::Left, move |_, _, cx| {
                 backdrop.update(cx, |dialog, cx| dialog.cancel(cx));
             })
@@ -288,6 +305,47 @@ mod tests {
             panic!("confirm must produce a confirmed result");
         };
         assert_eq!(values.get("name"), Some("new name"));
+    }
+
+    #[gpui::test]
+    fn typed_text_reaches_the_focused_field_through_dispatch_keystroke(cx: &mut TestAppContext) {
+        let request = DialogRequest::new("dev.example.typing", "Rename", "OK")
+            .cancel("Cancel")
+            .field(DialogField::new("name", "Name"));
+        let (fixture, visual) = open_dialog(cx, request);
+        draw(&mut *visual);
+        visual.simulate_input("ab");
+        visual.run_until_parked();
+        let button = visual
+            .debug_bounds("lapis.core.dialog.dev.example.typing.confirm")
+            .expect("confirm button must be drawn");
+        visual.simulate_click(button.center(), Modifiers::none());
+        visual.run_until_parked();
+        let results = fixture.read_with(&*visual, |fixture, _| fixture.results.borrow().clone());
+        assert_eq!(results.len(), 1);
+        let DialogOutcome::Confirmed(values) = &results[0].outcome else {
+            panic!("confirm must produce a confirmed result");
+        };
+        assert_eq!(values.get("name"), Some("ab"));
+    }
+
+    #[gpui::test]
+    fn backdrop_click_cancels_the_dialog(cx: &mut TestAppContext) {
+        let request =
+            DialogRequest::new("dev.example.backdrop", "Delete?", "Delete").cancel("Cancel");
+        let (fixture, visual) = open_dialog(cx, request);
+        draw(&mut *visual);
+        let overlay = visual
+            .debug_bounds("lapis.core.dialog.dev.example.backdrop.overlay")
+            .expect("overlay must be drawn");
+        visual.simulate_click(
+            overlay.origin + gpui::point(px(4.0), px(4.0)),
+            Modifiers::none(),
+        );
+        visual.run_until_parked();
+        let results = fixture.read_with(&*visual, |fixture, _| fixture.results.borrow().clone());
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].outcome, DialogOutcome::Cancelled);
     }
 
     #[gpui::test]
