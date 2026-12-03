@@ -228,7 +228,7 @@ pub fn install_root() -> PathBuf {
         .or_else(|| std::env::var_os("USERPROFILE"))
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir)
-        .join(types::app_identity::LAUNCHER.data_directory_name())
+        .join(protocol_types::app_identity::LAUNCHER.data_directory_name())
 }
 
 /// launcher の実体。staging を適用して本体を起動し、終了 code を返す。

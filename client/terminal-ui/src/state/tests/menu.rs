@@ -2,7 +2,13 @@ use super::*;
 
 #[gpui::test]
 fn long_session_list_menu_stays_within_the_window(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| {
+        client_ui_kit::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        )
+    });
     let (feature, visual) = cx.add_window_view(|_, cx| {
         let (_, backend) = feature();
         TerminalFeature::test_new(
@@ -16,8 +22,8 @@ fn long_session_list_menu_stays_within_the_window(cx: &mut gpui::TestAppContext)
         // 1 行 30px では Window の高さに収まらない件数のセッション一覧を開く。
         feature.terminals = (0..40)
             .map(|index| {
-                types::terminal::TerminalSnapshot::empty(
-                    types::terminal::TerminalId::new(format!("terminal-{index:02}")),
+                protocol_types::terminal::TerminalSnapshot::empty(
+                    protocol_types::terminal::TerminalId::new(format!("terminal-{index:02}")),
                     "workspace".into(),
                     TerminalStatus::Running,
                     TerminalSize::new(80, 24),
@@ -62,13 +68,13 @@ fn non_owner_notice_is_localized_and_hidden_for_the_owner(cx: &mut gpui::TestApp
         entity.update(cx, |feature, cx| {
             feature
                 .terminals
-                .push(types::terminal::TerminalSnapshot::empty(
-                    types::terminal::TerminalId::new("terminal-0"),
+                .push(protocol_types::terminal::TerminalSnapshot::empty(
+                    protocol_types::terminal::TerminalId::new("terminal-0"),
                     "workspace".into(),
                     TerminalStatus::Running,
                     TerminalSize::new(80, 24),
                 ));
-            feature.selected = Some(types::terminal::TerminalId::new("terminal-0"));
+            feature.selected = Some(protocol_types::terminal::TerminalId::new("terminal-0"));
 
             // 別の Client が owner の間だけ案内が出る。
             let owners =
@@ -83,7 +89,7 @@ fn non_owner_notice_is_localized_and_hidden_for_the_owner(cx: &mut gpui::TestApp
             assert!(
                 feature
                     .locale
-                    .set_active(&ui_kit::localization::LocaleId::new("ja-JP"))
+                    .set_active(&client_ui_kit::localization::LocaleId::new("ja-JP"))
             );
             let (notice, paused, takeover) = feature.owner_notice().expect("notice");
             assert_eq!(notice, "other-client が操作中です");
@@ -95,7 +101,7 @@ fn non_owner_notice_is_localized_and_hidden_for_the_owner(cx: &mut gpui::TestApp
             assert!(
                 feature
                     .locale
-                    .set_active(&ui_kit::localization::LocaleId::new("en-US"))
+                    .set_active(&client_ui_kit::localization::LocaleId::new("en-US"))
             );
 
             // 非 owner の間は入力を backend へ送らない。
@@ -122,7 +128,11 @@ fn takeover_button_claims_active_terminal_and_notice_disappears_after_owner_even
     cx: &mut gpui::TestAppContext,
 ) {
     cx.update(|cx| {
-        ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx);
+        client_ui_kit::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        );
     });
     let backend = Arc::new(Backend::default());
     let (feature, visual) = cx.add_window_view(|_, cx| {
@@ -136,13 +146,13 @@ fn takeover_button_claims_active_terminal_and_notice_disappears_after_owner_even
     feature.update(visual, |feature, cx| {
         feature
             .terminals
-            .push(types::terminal::TerminalSnapshot::empty(
-                types::terminal::TerminalId::new("terminal-0"),
+            .push(protocol_types::terminal::TerminalSnapshot::empty(
+                protocol_types::terminal::TerminalId::new("terminal-0"),
                 "workspace".into(),
                 TerminalStatus::Running,
                 TerminalSize::new(80, 24),
             ));
-        feature.selected = Some(types::terminal::TerminalId::new("terminal-0"));
+        feature.selected = Some(protocol_types::terminal::TerminalId::new("terminal-0"));
         let owners = HashMap::from([("terminal-0".to_owned(), Some("other-client".to_owned()))]);
         feature.apply_projection(1, feature.terminals.clone(), owners);
         feature.tab_visible = true;
@@ -161,7 +171,7 @@ fn takeover_button_claims_active_terminal_and_notice_disappears_after_owner_even
     // ボタンはアクティブな Terminal へ claim を発行する。
     assert_eq!(
         backend.claims.lock().unwrap().as_slice(),
-        &[types::terminal::TerminalId::new("terminal-0")]
+        &[protocol_types::terminal::TerminalId::new("terminal-0")]
     );
     // claim 後の Owner 通知で自分が owner になると案内は消える。
     feature.update(visual, |feature, cx| feature.note_change(cx));
@@ -190,13 +200,13 @@ fn failed_takeover_reports_the_error_as_status_message(cx: &mut gpui::TestAppCon
         entity.update(cx, |feature, cx| {
             feature
                 .terminals
-                .push(types::terminal::TerminalSnapshot::empty(
-                    types::terminal::TerminalId::new("terminal-0"),
+                .push(protocol_types::terminal::TerminalSnapshot::empty(
+                    protocol_types::terminal::TerminalId::new("terminal-0"),
                     "workspace".into(),
                     TerminalStatus::Running,
                     TerminalSize::new(80, 24),
                 ));
-            feature.selected = Some(types::terminal::TerminalId::new("terminal-0"));
+            feature.selected = Some(protocol_types::terminal::TerminalId::new("terminal-0"));
             let owners =
                 HashMap::from([("terminal-0".to_owned(), Some("other-client".to_owned()))]);
             feature.apply_projection(1, feature.terminals.clone(), owners);

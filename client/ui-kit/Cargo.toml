@@ -1,12 +1,12 @@
 [package]
-name = "ui-kit"
+name = "client-ui-kit"
 version.workspace = true
 edition.workspace = true
 description.workspace = true
 license.workspace = true
 
 [dependencies]
-types = { path = "../../protocol/types" }
+protocol-types = { path = "../../protocol/types" }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 serde.workspace = true
 serde_json.workspace = true

@@ -160,6 +160,100 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2a4385e2e34eb35d6b3efe798b9eb88096925d87726c0798709bf56d9ed84af3"
 
 [[package]]
+name = "app-desktop"
+version = "0.1.0"
+dependencies = [
+ "app-launcher",
+ "app-persistence",
+ "base64",
+ "client-shell",
+ "client-state",
+ "client-terminal-state",
+ "client-ui",
+ "ed25519-dalek",
+ "ext-git-contract",
+ "ext-git-state",
+ "futures-channel",
+ "getrandom 0.3.4",
+ "gpui",
+ "host-app",
+ "host-extension-runtime",
+ "host-local-process",
+ "host-platform",
+ "host-remote",
+ "host-runtime",
+ "protocol-types",
+ "protocol-wire",
+ "raw-window-handle",
+ "reqwest",
+ "rfd",
+ "serde_json",
+ "sha2 0.10.9",
+ "sysinfo",
+ "tempfile",
+ "windows 0.61.3",
+ "winresource",
+ "zeroize",
+ "zip",
+]
+
+[[package]]
+name = "app-launcher"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "ed25519-dalek",
+ "flate2",
+ "protocol-types",
+ "semver",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "winresource",
+ "zip",
+]
+
+[[package]]
+name = "app-persistence"
+version = "0.1.0"
+dependencies = [
+ "client-state",
+ "client-terminal-state",
+ "protocol-types",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "app-web-wasm"
+version = "0.1.0"
+dependencies = [
+ "client-core",
+ "client-state",
+ "client-terminal-state",
+ "client-ui",
+ "console_error_panic_hook",
+ "ext-git-contract",
+ "ext-git-state",
+ "futures-channel",
+ "futures-util",
+ "gloo-timers",
+ "gpui-pre",
+ "gpui-pre-platform",
+ "gpui-pre-web",
+ "js-sys",
+ "protocol-types",
+ "protocol-wire",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "zeroize",
+]
+
+[[package]]
 name = "ar_archive_writer"
 version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1206,15 +1300,15 @@ dependencies = [
  "futures-channel",
  "futures-util",
  "gloo-timers",
+ "protocol-types",
+ "protocol-wire",
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "types",
  "url",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-transport-wasm",
- "wire",
  "zeroize",
 ]
 
@@ -1223,12 +1317,12 @@ name = "client-runtime"
 version = "0.1.0"
 dependencies = [
  "client-state",
+ "client-terminal-state",
+ "client-ui-kit",
  "gpui",
  "gpui-pre",
+ "protocol-types",
  "serde_json",
- "terminal-state",
- "types",
- "ui-kit",
 ]
 
 [[package]]
@@ -1236,13 +1330,13 @@ name = "client-shell"
 version = "0.1.0"
 dependencies = [
  "client-state",
+ "client-ui-kit",
  "getrandom 0.3.4",
  "gpui",
  "gpui-pre",
+ "protocol-types",
  "serde_json",
  "tracing",
- "types",
- "ui-kit",
 ]
 
 [[package]]
@@ -1250,20 +1344,50 @@ name = "client-state"
 version = "0.1.0"
 dependencies = [
  "client-core",
+ "client-terminal-state",
  "futures-channel",
  "futures-util",
  "getrandom 0.3.4",
  "gloo-timers",
+ "protocol-types",
+ "protocol-wire",
  "serde",
  "serde_json",
  "tempfile",
- "terminal-state",
- "types",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
- "wire",
  "zeroize",
+]
+
+[[package]]
+name = "client-terminal-state"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "futures-channel",
+ "futures-util",
+ "protocol-terminal-renderer",
+ "protocol-types",
+ "protocol-wire",
+ "serde",
+]
+
+[[package]]
+name = "client-terminal-ui"
+version = "0.1.0"
+dependencies = [
+ "client-runtime",
+ "client-shell",
+ "client-state",
+ "client-terminal-state",
+ "client-ui-kit",
+ "futures-util",
+ "gpui",
+ "gpui-pre",
+ "protocol-types",
+ "serde_json",
+ "tracing",
 ]
 
 [[package]]
@@ -1275,34 +1399,51 @@ dependencies = [
  "client-runtime",
  "client-shell",
  "client-state",
+ "client-terminal-state",
+ "client-terminal-ui",
+ "client-ui-kit",
  "console_error_panic_hook",
  "dioxus-devtools",
+ "ext-git-ui",
  "futures-util",
  "getrandom 0.3.4",
- "git-ui",
  "gloo-timers",
  "gpui",
  "gpui-pre",
  "gpui-pre-platform",
  "gpui-pre-web",
+ "protocol-types",
+ "protocol-wire",
  "raw-window-handle",
  "serde",
  "serde_json",
  "subsecond",
  "syntect",
- "terminal-state",
- "terminal-ui",
  "tracing",
  "tracing-subscriber",
- "types",
- "ui-kit",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
  "web-time",
  "windows 0.61.3",
- "wire",
  "zeroize",
+]
+
+[[package]]
+name = "client-ui-kit"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "gloo-timers",
+ "gpui",
+ "gpui-pre",
+ "protocol-types",
+ "serde",
+ "serde_json",
+ "syntect",
+ "tracing",
+ "ttf-parser 0.25.1",
+ "web-time",
 ]
 
 [[package]]
@@ -2551,38 +2692,64 @@ dependencies = [
 ]
 
 [[package]]
-name = "extension-native-api"
-version = "0.1.0"
-
-[[package]]
-name = "extension-runtime"
+name = "ext-git-adapter"
 version = "0.1.0"
 dependencies = [
- "base64",
- "extension-native-api",
- "libloading",
+ "ext-git-contract",
+ "notify",
+ "protocol-types",
  "serde",
  "serde_json",
  "tempfile",
- "types",
- "wasmtime",
- "wasmtime-wasi",
- "wat",
 ]
 
 [[package]]
-name = "extensions-entry"
+name = "ext-git-contract"
 version = "0.1.0"
 dependencies = [
- "base64",
- "ed25519-dalek",
- "flate2",
- "semver",
+ "protocol-types",
+ "serde",
+]
+
+[[package]]
+name = "ext-git-native"
+version = "0.1.0"
+dependencies = [
+ "ext-git-adapter",
+ "ext-git-contract",
+ "protocol-extension-api",
+ "protocol-types",
  "serde",
  "serde_json",
- "sha2 0.10.9",
  "tempfile",
- "zip",
+]
+
+[[package]]
+name = "ext-git-state"
+version = "0.1.0"
+dependencies = [
+ "client-state",
+ "ext-git-contract",
+ "protocol-types",
+ "protocol-wire",
+ "serde",
+ "serde_json",
+ "web-time",
+]
+
+[[package]]
+name = "ext-git-ui"
+version = "0.1.0"
+dependencies = [
+ "client-runtime",
+ "client-shell",
+ "client-state",
+ "client-ui-kit",
+ "ext-git-contract",
+ "ext-git-state",
+ "gpui",
+ "gpui-pre",
+ "protocol-types",
 ]
 
 [[package]]
@@ -3141,55 +3308,6 @@ dependencies = [
  "hashbrown 0.16.1",
  "indexmap",
  "stable_deref_trait",
-]
-
-[[package]]
-name = "git-contract"
-version = "0.1.0"
-dependencies = [
- "serde",
- "types",
-]
-
-[[package]]
-name = "git-extension-native"
-version = "0.1.0"
-dependencies = [
- "extension-native-api",
- "git-contract",
- "local-git",
- "serde",
- "serde_json",
- "tempfile",
- "types",
-]
-
-[[package]]
-name = "git-state"
-version = "0.1.0"
-dependencies = [
- "client-state",
- "git-contract",
- "serde",
- "serde_json",
- "types",
- "web-time",
- "wire",
-]
-
-[[package]]
-name = "git-ui"
-version = "0.1.0"
-dependencies = [
- "client-runtime",
- "client-shell",
- "client-state",
- "git-contract",
- "git-state",
- "gpui",
- "gpui-pre",
- "types",
- "ui-kit",
 ]
 
 [[package]]
@@ -4190,23 +4308,25 @@ dependencies = [
 ]
 
 [[package]]
-name = "host"
+name = "host-app"
 version = "0.1.0"
 dependencies = [
  "base64",
  "ed25519-dalek",
- "extension-runtime",
- "extensions-entry",
  "futures-channel",
  "futures-util",
  "getrandom 0.3.4",
+ "host-extension-runtime",
+ "host-extensions-entry",
+ "host-local-process",
+ "host-local-terminal",
+ "host-platform",
+ "host-remote",
+ "host-runtime",
  "libc",
- "local-process",
- "local-terminal",
- "platform",
+ "protocol-types",
+ "protocol-wire",
  "rcgen",
- "remote",
- "runtime",
  "rustls",
  "semver",
  "serde",
@@ -4217,12 +4337,150 @@ dependencies = [
  "time",
  "tokio",
  "tokio-tungstenite",
- "types",
  "windows-sys 0.61.2",
  "winresource",
- "wire",
  "zeroize",
  "zip",
+]
+
+[[package]]
+name = "host-extension-runtime"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "libloading",
+ "protocol-extension-api",
+ "protocol-types",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "wasmtime",
+ "wasmtime-wasi",
+ "wat",
+]
+
+[[package]]
+name = "host-extensions-entry"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "ed25519-dalek",
+ "flate2",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "zip",
+]
+
+[[package]]
+name = "host-local-process"
+version = "0.1.0"
+dependencies = [
+ "getrandom 0.3.4",
+ "libc",
+ "portable-pty",
+ "protocol-types",
+ "sysinfo",
+ "tempfile",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "host-local-terminal"
+version = "0.1.0"
+dependencies = [
+ "futures-channel",
+ "host-local-process",
+ "portable-pty",
+ "protocol-terminal-renderer",
+ "protocol-types",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "host-platform"
+version = "0.1.0"
+dependencies = [
+ "getrandom 0.3.4",
+ "host-runtime",
+ "notify",
+ "protocol-types",
+ "rcgen",
+ "rusqlite",
+ "rustls",
+ "serde_json",
+ "tempfile",
+ "time",
+ "windows-sys 0.61.2",
+ "zeroize",
+]
+
+[[package]]
+name = "host-remote"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "axum-server",
+ "bytes",
+ "client-core",
+ "futures-util",
+ "getrandom 0.3.4",
+ "host-runtime",
+ "http",
+ "jsonwebtoken",
+ "protocol-types",
+ "protocol-wire",
+ "quinn",
+ "rcgen",
+ "reqwest",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "subtle",
+ "tempfile",
+ "time",
+ "tokio",
+ "tokio-tungstenite",
+ "tokio-util",
+ "url",
+ "web-transport-proto",
+ "web-transport-quinn",
+ "zeroize",
+]
+
+[[package]]
+name = "host-runtime"
+version = "0.1.0"
+dependencies = [
+ "protocol-types",
+ "protocol-wire",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "host-web"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "client-core",
+ "futures-util",
+ "getrandom 0.3.4",
+ "notify",
+ "protocol-types",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sysinfo",
+ "tokio",
+ "tower-http 0.7.1",
+ "url",
+ "winresource",
 ]
 
 [[package]]
@@ -5045,44 +5303,6 @@ name = "litrs"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4744e383959f0db86ede514b809b1c53251889093803c05267acc7d4e7030d70"
-
-[[package]]
-name = "local-git"
-version = "0.1.0"
-dependencies = [
- "git-contract",
- "notify",
- "serde",
- "serde_json",
- "tempfile",
- "types",
-]
-
-[[package]]
-name = "local-process"
-version = "0.1.0"
-dependencies = [
- "getrandom 0.3.4",
- "libc",
- "portable-pty",
- "sysinfo",
- "tempfile",
- "types",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "local-terminal"
-version = "0.1.0"
-dependencies = [
- "futures-channel",
- "local-process",
- "portable-pty",
- "serde",
- "serde_json",
- "terminal-renderer",
- "types",
-]
 
 [[package]]
 name = "lock_api"
@@ -6278,18 +6498,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
-name = "persistence"
-version = "0.1.0"
-dependencies = [
- "client-state",
- "serde",
- "serde_json",
- "tempfile",
- "terminal-state",
- "types",
-]
-
-[[package]]
 name = "pest"
 version = "2.9.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6437,24 +6645,6 @@ name = "pkg-config"
 version = "0.3.33"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "19f132c84eca552bf34cab8ec81f1c1dcc229b811638f9d283dceabe58c5569e"
-
-[[package]]
-name = "platform"
-version = "0.1.0"
-dependencies = [
- "getrandom 0.3.4",
- "notify",
- "rcgen",
- "runtime",
- "rusqlite",
- "rustls",
- "serde_json",
- "tempfile",
- "time",
- "types",
- "windows-sys 0.61.2",
- "zeroize",
-]
 
 [[package]]
 name = "png"
@@ -6677,6 +6867,43 @@ checksum = "4488a4a36b9a4ba6b9334a32a39971f77c1436ec82c38707bce707699cc3bbcb"
 dependencies = [
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "protocol-extension-api"
+version = "0.1.0"
+
+[[package]]
+name = "protocol-terminal-renderer"
+version = "0.1.0"
+dependencies = [
+ "protocol-types",
+ "vt100",
+ "wezterm-surface",
+ "wezterm-term",
+]
+
+[[package]]
+name = "protocol-types"
+version = "0.1.0"
+dependencies = [
+ "futures-channel",
+ "ropey",
+ "serde",
+ "serde_json",
+ "wit-parser 0.243.0",
+]
+
+[[package]]
+name = "protocol-wire"
+version = "0.1.0"
+dependencies = [
+ "protocol-types",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "zeroize",
 ]
 
 [[package]]
@@ -7195,40 +7422,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 
 [[package]]
-name = "remote"
-version = "0.1.0"
-dependencies = [
- "axum",
- "axum-server",
- "bytes",
- "client-core",
- "futures-util",
- "getrandom 0.3.4",
- "http",
- "jsonwebtoken",
- "quinn",
- "rcgen",
- "reqwest",
- "runtime",
- "rustls",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "subtle",
- "tempfile",
- "time",
- "tokio",
- "tokio-tungstenite",
- "tokio-util",
- "types",
- "url",
- "web-transport-proto",
- "web-transport-quinn",
- "wire",
- "zeroize",
-]
-
-[[package]]
 name = "renderdoc-sys"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7375,17 +7568,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9da7f59328b09405b181fee1018925fad50f157afb43c0c0f5c522c256dd5907"
 dependencies = [
  "memchr",
-]
-
-[[package]]
-name = "runtime"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "tempfile",
- "types",
- "wire",
 ]
 
 [[package]]
@@ -8176,80 +8358,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "snowfairy"
-version = "0.1.0"
-dependencies = [
- "base64",
- "client-shell",
- "client-state",
- "client-ui",
- "ed25519-dalek",
- "extension-runtime",
- "futures-channel",
- "getrandom 0.3.4",
- "git-contract",
- "git-state",
- "gpui",
- "host",
- "local-process",
- "persistence",
- "platform",
- "raw-window-handle",
- "remote",
- "reqwest",
- "rfd",
- "runtime",
- "serde_json",
- "sha2 0.10.9",
- "snowfairy-launcher",
- "sysinfo",
- "tempfile",
- "terminal-state",
- "types",
- "windows 0.61.3",
- "winresource",
- "wire",
- "zeroize",
- "zip",
-]
-
-[[package]]
-name = "snowfairy-launcher"
-version = "0.1.0"
-dependencies = [
- "base64",
- "ed25519-dalek",
- "flate2",
- "semver",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "types",
- "winresource",
- "zip",
-]
-
-[[package]]
-name = "snowfairy-web"
-version = "0.1.0"
-dependencies = [
- "axum",
- "client-core",
- "futures-util",
- "getrandom 0.3.4",
- "notify",
- "reqwest",
- "serde",
- "serde_json",
- "sysinfo",
- "tokio",
- "tower-http 0.7.1",
- "types",
- "url",
- "winresource",
-]
-
-[[package]]
 name = "socket2"
 version = "0.6.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8780,46 +8888,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "06794f8f6c5c898b3275aebefa6b8a1cb24cd2c6c79397ab15774837a0bc5755"
 dependencies = [
  "winapi-util",
-]
-
-[[package]]
-name = "terminal-renderer"
-version = "0.1.0"
-dependencies = [
- "types",
- "vt100",
- "wezterm-surface",
- "wezterm-term",
-]
-
-[[package]]
-name = "terminal-state"
-version = "0.1.0"
-dependencies = [
- "futures",
- "futures-channel",
- "futures-util",
- "serde",
- "terminal-renderer",
- "types",
- "wire",
-]
-
-[[package]]
-name = "terminal-ui"
-version = "0.1.0"
-dependencies = [
- "client-runtime",
- "client-shell",
- "client-state",
- "futures-util",
- "gpui",
- "gpui-pre",
- "serde_json",
- "terminal-state",
- "tracing",
- "types",
- "ui-kit",
 ]
 
 [[package]]
@@ -9423,17 +9491,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
-name = "types"
-version = "0.1.0"
-dependencies = [
- "futures-channel",
- "ropey",
- "serde",
- "serde_json",
- "wit-parser 0.243.0",
-]
-
-[[package]]
 name = "ucd-trie"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9448,23 +9505,6 @@ dependencies = [
  "memoffset",
  "tempfile",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "ui-kit"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "gloo-timers",
- "gpui",
- "gpui-pre",
- "serde",
- "serde_json",
- "syntect",
- "tracing",
- "ttf-parser 0.25.1",
- "types",
- "web-time",
 ]
 
 [[package]]
@@ -10355,34 +10395,6 @@ dependencies = [
  "log",
  "once_cell",
  "pkg-config",
-]
-
-[[package]]
-name = "web"
-version = "0.1.0"
-dependencies = [
- "client-core",
- "client-state",
- "client-ui",
- "console_error_panic_hook",
- "futures-channel",
- "futures-util",
- "git-contract",
- "git-state",
- "gloo-timers",
- "gpui-pre",
- "gpui-pre-platform",
- "gpui-pre-web",
- "js-sys",
- "serde",
- "serde_json",
- "terminal-state",
- "types",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "wire",
- "zeroize",
 ]
 
 [[package]]
@@ -11567,18 +11579,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d129932f4644ac2396cb456385cbf9e63b5b30c6e8dc4820bdca4eb082037a5"
 dependencies = [
  "winapi",
-]
-
-[[package]]
-name = "wire"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "types",
- "zeroize",
 ]
 
 [[package]]

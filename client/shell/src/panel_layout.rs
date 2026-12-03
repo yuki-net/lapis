@@ -1,6 +1,6 @@
 //! Zone内のPanel順序と比率。ViewやResourceの寿命は扱わない。
 
-use types::extension_ui::ZonePosition;
+use protocol_types::extension_ui::ZonePosition;
 
 use super::PanelId;
 

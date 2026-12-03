@@ -1,9 +1,9 @@
 //! 切り替え時に保持する Workspace 複製の再同期と退避。
 
 use client_core::browser::BrowserConnection;
-use types::document::ExternalChange;
-use types::editor_core::WorkspaceId;
-use wire::{
+use protocol_types::document::ExternalChange;
+use protocol_types::editor_core::WorkspaceId;
+use protocol_wire::{
     DocumentInspectRequest, RequestBody, ResponseBody, SnapshotReason, SnapshotRequest,
     WorkbenchGetRequest,
 };
@@ -101,7 +101,7 @@ async fn attach_cached_documents(
                 }
             }
             // Host から消えた Document は外部削除として残し、切替自体は継続する。
-            Err(error) if error == wire::NOT_FOUND => {
+            Err(error) if error == protocol_wire::NOT_FOUND => {
                 if let Some(state) = replica
                     .documents
                     .values_mut()

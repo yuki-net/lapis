@@ -1,8 +1,8 @@
-use wire::SessionId;
+use protocol_wire::SessionId;
 
 use super::*;
+use protocol_types::terminal::{TerminalKey, TerminalKeyEvent, TerminalRevision, TerminalScreen};
 use std::time::{Duration, Instant};
-use types::terminal::{TerminalKey, TerminalKeyEvent, TerminalRevision, TerminalScreen};
 
 fn dispatch(
     host: &BackendHost,
@@ -11,12 +11,12 @@ fn dispatch(
     body: RequestBody,
 ) -> TerminalResponse {
     // Client と同じ envelope を通して wire の往復を検証する。
-    let envelope = wire::RequestEnvelope {
-        request_id: wire::RequestId::try_new("terminal-request").unwrap(),
+    let envelope = protocol_wire::RequestEnvelope {
+        request_id: protocol_wire::RequestId::try_new("terminal-request").unwrap(),
         body,
     };
     let encoded = serde_json::to_string(&envelope).unwrap();
-    let decoded: wire::RequestEnvelope = serde_json::from_str(&encoded).unwrap();
+    let decoded: protocol_wire::RequestEnvelope = serde_json::from_str(&encoded).unwrap();
     let RequestBody::Terminal(request) = decoded.body else {
         panic!("expected a terminal request");
     };
@@ -24,7 +24,7 @@ fn dispatch(
     let ResponseBody::Terminal(response) = response else {
         panic!("terminal request failed: {response:?}");
     };
-    let response = wire::ResponseEnvelope {
+    let response = protocol_wire::ResponseEnvelope {
         request_id: envelope.request_id,
         body: ResponseBody::Terminal(response),
     };
@@ -33,7 +33,7 @@ fn dispatch(
         !encoded.contains(&host_root(host, workspace).to_string_lossy().into_owned()),
         "wire response must not contain a host path: {encoded}"
     );
-    let decoded: wire::ResponseEnvelope = serde_json::from_str(&encoded).unwrap();
+    let decoded: protocol_wire::ResponseEnvelope = serde_json::from_str(&encoded).unwrap();
     let ResponseBody::Terminal(response) = decoded.body else {
         panic!("expected a terminal response");
     };
@@ -237,5 +237,5 @@ fn remote_terminal_requests_are_rejected_for_another_workspace() {
     let ResponseBody::Error(error) = response else {
         panic!("expected a workspace mismatch");
     };
-    assert_eq!(error.code.as_str(), wire::WORKSPACE_MISMATCH);
+    assert_eq!(error.code.as_str(), protocol_wire::WORKSPACE_MISMATCH);
 }

@@ -1,6 +1,6 @@
-use host::BackendHost;
-use types::document::{DocumentErrorKind, ExternalChange};
-use wire::{
+use host_app::BackendHost;
+use protocol_types::document::{DocumentErrorKind, ExternalChange};
+use protocol_wire::{
     DocumentEditRequest, DocumentHistoryRequest, DocumentInspectRequest, DocumentSaveRequest,
     DocumentTextEdit, DocumentTransaction, RequestBody, ResponseBody, Revision as WireRevision,
 };
@@ -125,10 +125,12 @@ fn overlapping_workspace_grants_cannot_create_a_second_document_owner() {
         .unwrap();
     let nested = host.connect(&child).unwrap();
     let response = nested
-        .request(RequestBody::DocumentOpen(wire::DocumentOpenRequest {
-            workspace_id: nested.workspace_id().clone(),
-            path: wire::WorkspaceRelativePath::parse("shared.md").unwrap(),
-        }))
+        .request(RequestBody::DocumentOpen(
+            protocol_wire::DocumentOpenRequest {
+                workspace_id: nested.workspace_id().clone(),
+                path: protocol_wire::WorkspaceRelativePath::parse("shared.md").unwrap(),
+            },
+        ))
         .unwrap();
     let ResponseBody::Error(error) = response else {
         panic!("overlapping scope created a duplicate Document")
@@ -170,7 +172,7 @@ fn desktop_port_and_wire_share_identity_edits_history_and_saved_state() {
     let client = host.connect(root.path()).unwrap();
     let desktop = host.documents();
     let first = desktop.open(&path).unwrap();
-    let id = wire::DocumentId::try_from(&first.id).unwrap();
+    let id = protocol_wire::DocumentId::try_from(&first.id).unwrap();
     let inspect = || match client
         .request(RequestBody::DocumentInspect(DocumentInspectRequest {
             document_id: id.clone(),
@@ -402,10 +404,12 @@ fn same_workspace_path_aliases_reuse_one_canonical_document() {
     let host = BackendHost::start().unwrap();
     let client = host.connect(root.path()).unwrap();
     let open = |path: &str| match client
-        .request(RequestBody::DocumentOpen(wire::DocumentOpenRequest {
-            workspace_id: client.workspace_id().clone(),
-            path: wire::WorkspaceRelativePath::parse(path).unwrap(),
-        }))
+        .request(RequestBody::DocumentOpen(
+            protocol_wire::DocumentOpenRequest {
+                workspace_id: client.workspace_id().clone(),
+                path: protocol_wire::WorkspaceRelativePath::parse(path).unwrap(),
+            },
+        ))
         .unwrap()
     {
         ResponseBody::DocumentOpen(response) => response.document,

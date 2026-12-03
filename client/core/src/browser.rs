@@ -7,12 +7,12 @@ use crate::ClientCore;
 use futures_channel::{mpsc, oneshot};
 use futures_util::future::{Either, select};
 use gloo_timers::future::TimeoutFuture;
-use std::pin::pin;
-use web_transport_wasm::{RecvStream, SendStream, Session};
-use wire::{
+use protocol_wire::{
     CURRENT_PROTOCOL, ClientMessage, EventEnvelope, HelloRequest, RequestBody, ResponseBody,
     ServerMessage,
 };
+use std::pin::pin;
+use web_transport_wasm::{RecvStream, SendStream, Session};
 
 mod credentials;
 
@@ -57,7 +57,7 @@ struct Shared {
     authenticated: bool,
     pairing: bool,
     /// Host が認証応答で割り当てた Session。
-    session_id: Option<wire::SessionId>,
+    session_id: Option<protocol_wire::SessionId>,
 }
 
 impl Shared {
@@ -108,7 +108,7 @@ impl BrowserConnection {
     }
 
     /// 認証応答で Host が割り当てた Session。認証前は `None`。
-    pub fn session_id(&self) -> Option<wire::SessionId> {
+    pub fn session_id(&self) -> Option<protocol_wire::SessionId> {
         self.shared.borrow().session_id.clone()
     }
 

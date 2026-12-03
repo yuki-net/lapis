@@ -3,7 +3,7 @@
 導入済み拡張の目録・状態、`.lapis` package の読み込み、package・拡張データの置き場所を
 持つ crate。配布や販売を意味する `store` ではなく、拡張の入口としての最小実装。
 
-Wasm component の実行はこの crate の対象外で、別プロセスの `extension-runtime` が担う。
+Wasm component の実行はこの crate の対象外で、別プロセスの `host-extension-runtime` が担う。
 
 ## 構成
 
@@ -177,7 +177,7 @@ Client は宣言を設定画面と翻訳へ適用する。`lapis.core` を翻訳
   有効化・無効化（`set_enabled`）はバンドル拡張にも許す。トグルであり取り外しではないこと、
   無効化しても再起動で同梱 package が消えるわけではないことが理由。
 - それ以外の拡張は切り離し可能であり、通常の package として導入・無効化・取り除きができる。
-  Git は #446 により Host 非依存へ切り離され、part 3 で `external-extensions/git/native/` の native package
+  Git は #446 により Host 非依存へ切り離され、part 3 で `external-extensions/git-native/` の native package
   （id `lapis.git`。能力 `workspace.git.read` / `workspace.git.write` を宣言）として導入する。
 - バンドル拡張の `extension.json` / `views.json` / `contributions.json` は、他の拡張と
   同じスキーマ・同じ登録経路で扱う。宣言は Host 側の `host/bundled/<name>/` に置き（#462）、
@@ -237,8 +237,8 @@ Client は宣言を設定画面と翻訳へ適用する。`lapis.core` を翻訳
 
 ## 検証
 
-- `cargo test -p extensions-entry`：目録の冪等性・破損時の非上書き・並行登録・配置解決、
+- `cargo test -p host-extensions-entry`：目録の冪等性・破損時の非上書き・並行登録・配置解決、
   署名の正規化・registry、署名済み package の正常系、非互換 package、署名不正 package、
   改竄 file、宣言外 file、`kind: host` の拒否、有効化・無効化・除去。
-- `cargo test -p host --test extensions`：Host の state directory 配下の目録、非互換の
+- `cargo test -p host-app --test extensions`：Host の state directory 配下の目録、非互換の
   宣言、再起動後の反映、署名不正 package の拒否。

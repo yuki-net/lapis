@@ -22,6 +22,7 @@ pub use panel_ui::{
     PanelDialog, PanelUiInputs, panel_menu_entries, panel_ui, panel_ui_with_inputs,
 };
 pub use popup::{Popup, PopupPlacement, PopupScope};
+pub use protocol_types::extension_ui::ScrollAxis;
 pub use row::{hover_row, selectable_row};
 #[cfg(all(debug_assertions, not(target_family = "wasm")))]
 pub use scroll::scroll_surface;
@@ -29,4 +30,3 @@ pub use scroll::{ScrollState, scroll_items_viewport, scroll_viewport};
 pub use search_input::{SearchInput, SearchInputEvent};
 pub use separator::separator;
 pub use surface::{SurfaceVariant, panel_content, panel_header, panel_surface, surface};
-pub use types::extension_ui::ScrollAxis;

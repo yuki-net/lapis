@@ -1,11 +1,11 @@
 use crate::BackendHost;
-use remote::{
+use host_remote::{
     BackendRemoteHandler, RemoteRequestHandler, RemoteResponseFuture, RemoteSubscriptionFuture,
     SessionGrant, SharedRemoteAuth,
 };
-use runtime::{BackendServiceError, BackendSession, BackendStateError};
+use host_runtime::{BackendServiceError, BackendSession, BackendStateError};
+use protocol_wire::*;
 use std::path::Path;
-use wire::*;
 
 pub struct HostRemoteHandler {
     host: BackendHost,
@@ -146,9 +146,9 @@ impl RemoteRequestHandler for HostRemoteHandler {
                                     name: device.name,
                                     kind: device.kind,
                                     status: match device.status {
-                                        runtime::DeviceStatus::Pending => "pending",
-                                        runtime::DeviceStatus::Approved => "approved",
-                                        runtime::DeviceStatus::Revoked => "revoked",
+                                        host_runtime::DeviceStatus::Pending => "pending",
+                                        host_runtime::DeviceStatus::Approved => "approved",
+                                        host_runtime::DeviceStatus::Revoked => "revoked",
                                     }
                                     .to_owned(),
                                     last_seen_at: device.last_seen_at,
@@ -264,7 +264,8 @@ impl RemoteRequestHandler for HostRemoteHandler {
                         request,
                     ),
                     RequestBody::HostExtensionSetEnabled(request) => {
-                        if extensions_entry::ExtensionPackageId::try_new(&request.id).is_err() {
+                        if host_extensions_entry::ExtensionPackageId::try_new(&request.id).is_err()
+                        {
                             return error(INVALID_REQUEST);
                         }
                         match host.set_extension_enabled(&request.id, request.enabled) {
@@ -391,7 +392,7 @@ fn service_error(problem: BackendServiceError) -> ResponseBody {
             ResponseBody::Error(ProtocolError::revision_conflict(conflict))
         }
         BackendServiceError::State(BackendStateError::Document(problem))
-            if problem.kind() == types::document::DocumentErrorKind::Conflict =>
+            if problem.kind() == protocol_types::document::DocumentErrorKind::Conflict =>
         {
             error("document_conflict")
         }

@@ -1,4 +1,4 @@
-//! Shell / Root が共有する window 部品。ネイティブ起動 entry は `apps/desktop/app` が持つ。
+//! Shell / Root が共有する window 部品。ネイティブ起動 entry は `apps/desktop` が持つ。
 
 pub(crate) mod window_host;
 mod window_options;

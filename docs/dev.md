@@ -136,7 +136,7 @@ loopback で待ち受けているときは `open` の 1 行だけです。
 - 初回と依存 crate を変えたときは数十秒かかります。2回目以降は cargo の増分ビルドで数秒です。
 - 250ms 以内の連続保存は1回にまとまり、ビルド中に保存した分は終わってから1回だけ追加で走ります。ビルドは常に1本です。
 - 失敗すると `snowfairy-web` のコンソールに `web: build failed` と出力の末尾20行が出て、古い `dist` を配り続けます。画面は壊れず、修正して保存すれば再試行します。
-- 監視するのは `client/ui`・`client/state`・`protocol`・`external-extensions/git/contract`・`external-extensions/git/ui`・`external-extensions/git/state` の `.rs` と `apps/web` のページ一式です。`vendor/`（patched GPUI）や `apps/web/src/generated` 配下は監視しません。必要なら `npm run wasm` を手で実行してください。
+- 監視するのは `client/ui`・`client/state`・`protocol`・`external-extensions/git-contract`・`external-extensions/git-ui`・`external-extensions/git-state` の `.rs` と `apps/web` のページ一式です。`vendor/`（patched GPUI）や `apps/web/src/generated` 配下は監視しません。必要なら `npm run wasm` を手で実行してください。
 - 再ビルドは開発サーバーだけの機能です。`npm run build` と CI は起動時に1回だけ生成します。
 
 ## Windows でのプロセス表示
@@ -153,10 +153,10 @@ Task Manager などの表示名には exe に埋め込んだ Windows リソー�
 
 | ビルド | 設定場所 |
 | --- | --- |
-| dx（Hot Reload） | `apps/desktop/app/Dioxus.toml` |
+| dx（Hot Reload） | `apps/desktop/Dioxus.toml` |
 | cargo（`Run Desktop`、Host、`snowfairy-web`） | `protocol/types` の定義を各 crate の `build.rs` が読む |
 
-表示名・実行ファイル名の定義元は `protocol/types` である（[アプリの同一性と名称定義](specs/app-identity.md)）。dx は自前でリソースをリンクするため、`build.rs` は `DX_RUSTC` があるときは何もしない。アイコンは `apps/desktop/app/Dioxus.toml` と同じ crate の `build.rs` の両方で指定する。dx は `apps/desktop/app/Dioxus.toml` から独立して表示名を埋め込むため、`cargo test -p types` が `apps/desktop/app/Dioxus.toml` と Desktop の表示名の一致を検査する。Host の表示名は静的で、インスタンスごとの名前は Task Manager では表現できない。
+表示名・実行ファイル名の定義元は `protocol/types` である（[アプリの同一性と名称定義](specs/app-identity.md)）。dx は自前でリソースをリンクするため、`build.rs` は `DX_RUSTC` があるときは何もしない。アイコンは `apps/desktop/Dioxus.toml` と同じ crate の `build.rs` の両方で指定する。dx は `apps/desktop/Dioxus.toml` から独立して表示名を埋め込むため、`cargo test -p protocol-types` が `apps/desktop/Dioxus.toml` と Desktop の表示名の一致を検査する。Host の表示名は静的で、インスタンスごとの名前は Task Manager では表現できない。
 
 ## 検証
 
@@ -166,7 +166,7 @@ Task Manager などの表示名には exe に埋め込んだ Windows リソー�
 | Host | `python tools/check.py host` |
 | 全体とアーキテクチャ | `python tools/check.py repository architecture` |
 | Web のビルド | `cd apps\web; npm run build` |
-| Host と Web の結合 | `cargo build -p host -p snowfairy-web` → `cargo test -p host --test quic` |
+| Host と Web の結合 | `cargo build -p host-app -p snowfairy-web` → `cargo test -p host-app --test quic` |
 | launcher と Hot Reload | `python -m unittest discover -s tools -p test_dev_session.py` |
-| 更新 launcher の適用と起動 | `cargo test -p snowfairy-launcher` |
-| アプリ側の更新（download・検証・staging・同意） | `cargo test -p snowfairy` |
+| 更新 launcher の適用と起動 | `cargo test -p app-launcher` |
+| アプリ側の更新（download・検証・staging・同意） | `cargo test -p app-desktop` |

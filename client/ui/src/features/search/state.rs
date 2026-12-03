@@ -1,8 +1,8 @@
 use crate::{client_adapter::ClientWorker, commands::UiCommand};
 use client_state::WorkspaceSearchSession;
 use gpui::Context;
+use protocol_types::workspace::SearchHit;
 use std::path::PathBuf;
-use types::workspace::SearchHit;
 
 pub(crate) struct SearchFeature {
     worker: ClientWorker<WorkspaceSearchSession>,

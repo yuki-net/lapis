@@ -3,18 +3,18 @@
 //! 認可・失効・セッション境界・拡張目録などの純粋ロジックは `remote` crate の
 //! 単体テスト（`session.rs` / `auth.rs` / `authorization.rs`）と Host 側の
 //! `tests/remote_auth.rs` が持ち、実接続が必要な transport 検証は
-//! `host/transport/remote/tests/quic_live.rs` が持つ。1 test ごとに
+//! `host/remote/tests/quic_live.rs` が持つ。1 test ごとに
 //! QUIC server と証明書を作るコストを払わないため。
 
-use host::BackendHost;
-use remote::*;
+use host_app::BackendHost;
+use host_remote::*;
+use protocol_wire::*;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
 use std::{
     net::SocketAddr,
     sync::{Arc, Mutex},
     time::Duration,
 };
-use wire::*;
 
 struct Fixture {
     _root: tempfile::TempDir,
@@ -56,7 +56,7 @@ impl Fixture {
             ),
             AuthPolicy::new(
                 CapabilitySet::try_new(
-                    host::supported_capabilities()
+                    host_app::supported_capabilities()
                         .iter()
                         .cloned()
                         .chain([CapabilityId::try_new(capability::HOST_MANAGE).unwrap()]),
@@ -78,7 +78,7 @@ impl Fixture {
             "127.0.0.1:0".parse().unwrap(),
             tls,
             auth.clone(),
-            Arc::new(host::HostRemoteHandler::new(host.clone()).with_auth(auth.clone())),
+            Arc::new(host_app::HostRemoteHandler::new(host.clone()).with_auth(auth.clone())),
             limits,
         )
         .await
@@ -130,7 +130,7 @@ fn hello(id: &str) -> HelloRequest {
         client_id: ClientId::try_new(id).unwrap(),
         client_name: id.to_owned(),
         client_kind: ClientKind::Desktop,
-        requested_capabilities: host::supported_capabilities(),
+        requested_capabilities: host_app::supported_capabilities(),
     }
 }
 

@@ -1,12 +1,13 @@
 [workspace]
 
 [package]
-name = "example-pty-extension"
+name = "ext-pty-extension"
 version = "0.1.0"
 edition = "2024"
 publish = false
 
 [lib]
+name = "example_pty_extension"
 crate-type = ["cdylib"]
 
 [features]

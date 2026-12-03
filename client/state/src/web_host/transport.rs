@@ -3,9 +3,9 @@
 use std::{cell::RefCell, rc::Rc};
 
 use client_core::{AsyncHostConnection, browser::BrowserConnection};
-use types::document::ExternalChange;
-use types::workspace::FileEntry;
-use wire::{
+use protocol_types::document::ExternalChange;
+use protocol_types::workspace::FileEntry;
+use protocol_wire::{
     DocumentOpenRequest, FileTreeEntry, FileTreeRequest, RequestBody, ResponseBody,
     WorkspaceId as ApiWorkspaceId, WorkspaceRelativePath,
 };

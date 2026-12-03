@@ -6,7 +6,7 @@ use crate::components::{
     ScrollAxis, ScrollState, header_button, panel_header, panel_surface, scroll_surface,
     scroll_viewport,
 };
-use ui_kit::{theme, tokens};
+use client_ui_kit::{theme, tokens};
 
 use super::console::entry::{DiagnosticLevel, DiagnosticLogEntry};
 use super::console::store::store;

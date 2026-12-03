@@ -3,7 +3,7 @@
 mod common;
 
 use common::{Scope, env, grant, handle, runtime};
-use wire::*;
+use protocol_wire::*;
 
 fn extension_capabilities(extra: &[&str]) -> CapabilitySet {
     let mut capabilities = vec![CapabilityId::try_new(capability::WORKSPACES_CONNECT).unwrap()];

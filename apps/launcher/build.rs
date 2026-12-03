@@ -6,7 +6,7 @@ fn main() {
     println!("cargo:rerun-if-changed=../../assets/lapis.ico");
     // `include_str!` の依存は cargo が自動で追跡しないため、明示する。
     println!("cargo:rerun-if-changed=../../tools/release/trusted-keys.json");
-    let identity = types::app_identity::LAUNCHER;
+    let identity = protocol_types::app_identity::LAUNCHER;
     // build script はホストで動くため、ホストの EXE_SUFFIX ではなく埋め込む対象の
     // Windows の拡張子を使う。
     let filename = format!("{}.exe", identity.binary_name);
@@ -23,7 +23,7 @@ fn embed(description: &str, filename: &str, icon: &str) {
     resource
         .set_icon(&icon.to_string_lossy())
         .set("FileDescription", description)
-        .set("ProductName", types::app_identity::PRODUCT_NAME)
+        .set("ProductName", protocol_types::app_identity::PRODUCT_NAME)
         .set("OriginalFilename", filename);
     resource
         .compile()

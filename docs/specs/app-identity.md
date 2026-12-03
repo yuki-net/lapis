@@ -8,18 +8,18 @@
 
 | アプリ | 定数 | 表示名 | 実行ファイル | package 名 | 保存先 | client_name |
 | --- | --- | --- | --- | --- | --- | --- |
-| Desktop | `DESKTOP` | `Snowfairy` | `snowfairy` | `snowfairy` | `<LOCALAPPDATA>/Snowfairy` | `Desktop` |
-| Host | `HOST` | `Snowfairy Host` | `snowfairy-host` | `host` | `<LOCALAPPDATA>/Snowfairy` | なし |
-| Launcher | `LAUNCHER` | `Snowfairy Launcher` | `snowfairy-launcher` | `snowfairy-launcher` | `<home>/.snowfairy` | なし |
-| Web | `WEB` | `Snowfairy Web` | `snowfairy-web` | `snowfairy-web` | なし | `snowfairy-web` |
+| Desktop | `DESKTOP` | `Snowfairy` | `snowfairy` | `app-desktop` | `<LOCALAPPDATA>/Snowfairy` | `Desktop` |
+| Host | `HOST` | `Snowfairy Host` | `snowfairy-host` | `host-app` | `<LOCALAPPDATA>/Snowfairy` | なし |
+| Launcher | `LAUNCHER` | `Snowfairy Launcher` | `snowfairy-launcher` | `app-launcher` | `<home>/.snowfairy` | なし |
+| Web | `WEB` | `Snowfairy Web` | `snowfairy-web` | `host-web` | なし | `snowfairy-web` |
 
 - Windows の `ProductName` は配布物全体の製品名 `PRODUCT_NAME`、`FileDescription` は各アプリの `display_name` を使う。`PRODUCT_NAME` は Desktop の表示名とは独立した定数で、現在は同じ `Snowfairy`。`app-identity` のテストが一致を検査するので、Desktop だけを改名するときは `PRODUCT_NAME` を追従させるかを同じ PR で決める。`PRODUCT_NAME` は全 exe 共通の製品名であり、Web のログイン完了ページの title には使わない（Web は `WEB.display_name` を使う）。
 - `client_name` は Host の Hello で名乗るクライアント名で、OIDC の client id ではない。Hello を組み立てるアプリは定義から取る（Desktop は固定値 `Desktop`、Web は `snowfairy-web`）。Web の OIDC client id は起動時に `LAPIS_WEB_OIDC_CLIENT_ID` で渡す。
-- Host の package 名 `host` は役割名であり、製品名を含まない内部 crate 名として据え置く。表示名と実行ファイル名は `Snowfairy Host` / `snowfairy-host` へ切り替える。
+- package 名は領域プレフィックス付きの内部 crate 名（`app-desktop` / `host-app` / `app-launcher` / `host-web`）とし、製品名を含めない。表示名と実行ファイル名は `Snowfairy` / `snowfairy`、`Snowfairy Host` / `snowfairy-host` などブランド名を保つ。
 - Desktop と Host は現在同じ保存先名 `Snowfairy` を持つ。片方だけ変えると Local Host と Desktop が同じ状態ディレクトリを共有しなくなるため、保存先を変えるときは両方の定義と起動経路を同時に確認する。Launcher の保存先 `.snowfairy` は拡張 package の拡張子 `.lapis` とは別物である。
-- package 名と実行ファイル名は Cargo のビルド入力（`Cargo.toml` の `[package]` / `[[bin]]`）と一致していなければならない。`app-identity` は参照用の定義を持ち、テストが manifest との不一致を拒否する。
+- package 名は `Cargo.toml` の `[package]`、実行ファイル名は `[[bin]]` と一致していなければならない。両者は別名でよく、crate 名には領域プレフィックスのみを付け、ブランド名は実行ファイル名に残す。`app-identity` は参照用の定義を持ち、テストが manifest との不一致を拒否する。
 - dx（Hot Reload）は `Dioxus.toml` の `application.name` と `bundle.short_description` を独立して使う。`app-identity` のテストが `DESKTOP.display_name` との一致を検査する。生成に寄せるまでの手動箇所であり、改名時は同じ PR で更新する。
-- Web の表示名は `WEB.display_name` を正本とし、`apps/web/index.html` の `<title>`、`apps/web/src/main.ts` の `APP_NAME`（ローディング・ログイン画面と Workspace 一覧の `<h1>`・エラー文言はこの定数から組む）、`apps/web/wasm/src/prototype.rs` のプロトタイプ Workspace のルートと README、OIDC のログイン完了ページの title が同じ値を使う。`app-identity` のテストが、title・`APP_NAME` の値・`main.ts` に `APP_NAME` 以外の直書きが無いこと・`prototype.rs` のルートと README が `WEB.display_name` から作られることを検査するため、Web だけを改名したときに旧名が残らない。
+- Web の表示名は `WEB.display_name` を正本とし、`apps/web/index.html` の `<title>`、`apps/web/src/main.ts` の `APP_NAME`（ローディング・ログイン画面と Workspace 一覧の `<h1>`・エラー文言はこの定数から組む）、`apps/web-wasm/src/prototype.rs` のプロトタイプ Workspace のルートと README、OIDC のログイン完了ページの title が同じ値を使う。`app-identity` のテストが、title・`APP_NAME` の値・`main.ts` に `APP_NAME` 以外の直書きが無いこと・`prototype.rs` のルートと README が `WEB.display_name` から作られることを検査するため、Web だけを改名したときに旧名が残らない。
 
 ## 固定の内部識別子
 
@@ -33,7 +33,7 @@
 - リリース署名の key id `lapis-release`（`tools/release/cli.py` の `keygen --key-id` と `tools/release/trusted-keys.json`）
 - Web の `localStorage` key（`lapis.*`）と、Host へ送る client kind / client ID のうちプロトコルが定める値
 - コマンド ID・view ID・tracing target・named pipe 名などの内部スラッグ（`lapis.command.*`、`lapis::theme`、`lapis-host-bootstrap` など）
-- 開発・拡張用の内部ツール名（`tools/dev-session` の `lapis-dev-session`、`lapis-extension-host`）。アプリの表示名ではない
+- 開発・拡張用の内部ツール名（`tools/dev-session` の `tool-dev-session`、`lapis-extension-host`）。アプリの表示名ではない
 - 改名前に署名・公開した履歴 fixture（`apps/launcher/tests/fixtures/` 配下の package 名、`apps/launcher/src/layout.rs`・`apps/launcher/src/manifest.rs` が参照する `lapis-*.zip` の file 名、中の `lapis.exe`）。署名と hash を変えないため、当時の名前のまま固定する
 - OIDC の client id（`LAPIS_WEB_OIDC_CLIENT_ID` などで起動時に渡す IdP の登録値）。運用設定であり、アプリ名に追従させる識別子ではない。テストの sample は表示名に合わせた任意の値を使うが、その一致は要求しない
 - `assets/lapis.ico`。アイコン制作は別 Issue のため、ファイル名と内容を据え置く

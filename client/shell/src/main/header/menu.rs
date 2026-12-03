@@ -1,8 +1,8 @@
 use crate::HeaderMenuSection as MenuId;
 use crate::chrome::declaration;
+use client_ui_kit::components::{Menu, MenuEntry, MenuItemSpec, Popup, PopupPlacement, PopupScope};
 use gpui::{ElementId, SharedString};
-use types::extension_ui::{MenuDeclaration, MenuItemDeclaration};
-use ui_kit::components::{Menu, MenuEntry, MenuItemSpec, Popup, PopupPlacement, PopupScope};
+use protocol_types::extension_ui::{MenuDeclaration, MenuItemDeclaration};
 
 use super::*;
 
@@ -103,7 +103,7 @@ impl Shell {
                             row.on_click(cx.listener(move |this, _, window, cx| {
                                 this.toggle_panel_visibility(panel_id.clone(), cx);
                                 this.close_header_menu(cx);
-                                ui_kit::gpui_compat::focus(window, &this.focus_handle, cx);
+                                client_ui_kit::gpui_compat::focus(window, &this.focus_handle, cx);
                             }))
                             .into_any_element()
                         },
@@ -164,7 +164,10 @@ impl Shell {
 }
 
 /// メニューでは Keymap の表示を `Ctrl+S` 形式へ詰める。
-fn menu_shortcut(cx: &gpui::App, command: &types::extension_ui::CommandId) -> Option<SharedString> {
+fn menu_shortcut(
+    cx: &gpui::App,
+    command: &protocol_types::extension_ui::CommandId,
+) -> Option<SharedString> {
     let label = crate::shortcut_label(cx, command);
     if label.is_empty() {
         return None;
@@ -192,7 +195,11 @@ mod tests {
 
     fn setup(cx: &mut TestAppContext) -> (gpui::Entity<Shell>, &mut VisualTestContext) {
         cx.add_window_view(|_, cx| {
-            theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx);
+            theme::init(
+                &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+                None,
+                cx,
+            );
             let document = cx.new(|_| Empty);
             Shell::new(
                 document.into(),

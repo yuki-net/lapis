@@ -1,9 +1,9 @@
-use serde::{Deserialize, Serialize};
-use std::{path::Path, path::PathBuf, sync::Arc};
-use types::terminal::{
+use protocol_types::terminal::{
     TerminalBackend, TerminalError, TerminalId, TerminalInput, TerminalSnapshot, TerminalStatus,
 };
-use types::terminal::{TerminalEvent, TerminalSize};
+use protocol_types::terminal::{TerminalEvent, TerminalSize};
+use serde::{Deserialize, Serialize};
+use std::{path::Path, path::PathBuf, sync::Arc};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RestoredTerminal {
@@ -67,7 +67,7 @@ impl TerminalSession {
                     TerminalStatus::Exited
                 },
                 revision: 0,
-                screen: types::terminal::TerminalScreen::empty(TerminalSize::new(
+                screen: protocol_types::terminal::TerminalScreen::empty(TerminalSize::new(
                     terminal.columns,
                     terminal.rows,
                 )),
@@ -103,7 +103,7 @@ impl TerminalSession {
         cwd: &Path,
         columns: u16,
         rows: u16,
-        profile: Option<types::terminal::TerminalProfileId>,
+        profile: Option<protocol_types::terminal::TerminalProfileId>,
     ) -> Result<TerminalId, TerminalError> {
         let id = self
             .backend
@@ -117,13 +117,18 @@ impl TerminalSession {
             cwd: cwd.to_owned(),
             status: TerminalStatus::Running,
             revision: 0,
-            screen: types::terminal::TerminalScreen::empty(TerminalSize::new(columns, rows)),
+            screen: protocol_types::terminal::TerminalScreen::empty(TerminalSize::new(
+                columns, rows,
+            )),
         });
         Ok(id)
     }
 
     /// Host が許可する profile 一覧。
-    pub fn profiles(&self, cwd: &Path) -> Result<types::terminal::TerminalProfiles, TerminalError> {
+    pub fn profiles(
+        &self,
+        cwd: &Path,
+    ) -> Result<protocol_types::terminal::TerminalProfiles, TerminalError> {
         self.backend.profiles(cwd)
     }
 

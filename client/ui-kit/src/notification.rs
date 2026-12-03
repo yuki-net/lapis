@@ -1,7 +1,7 @@
 use crate::time::SystemTime;
 
 use gpui::{App, Context as GpuiContext, Render, Subscription, Window, div, prelude::*};
-use types::extension_ui::CommandId;
+use protocol_types::extension_ui::CommandId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Severity {
@@ -71,7 +71,7 @@ impl Severity {
             Self::Warning => "notification.severity.warning",
             Self::Error => "notification.severity.error",
         };
-        locale.resolve(&types::localization::MessageId::new(key))
+        locale.resolve(&protocol_types::localization::MessageId::new(key))
     }
 }
 
@@ -184,8 +184,8 @@ pub struct Center {
 impl Center {
     pub fn set_locale_packs(
         &mut self,
-        packs: &[types::localization::LocalePack],
-        locale: &types::localization::LocaleId,
+        packs: &[protocol_types::localization::LocalePack],
+        locale: &protocol_types::localization::LocaleId,
         cx: &mut GpuiContext<Self>,
     ) {
         let _ = self.locale.replace_external(packs);
@@ -203,7 +203,7 @@ impl Center {
 
     pub fn set_locale(
         &mut self,
-        locale: &types::localization::LocaleId,
+        locale: &protocol_types::localization::LocaleId,
         cx: &mut GpuiContext<Self>,
     ) {
         self.locale.set_active(locale);
@@ -224,7 +224,7 @@ impl Render for Center {
         let empty = events.is_empty();
         let resolve = |key: &str| {
             self.locale
-                .resolve(&types::localization::MessageId::new(key))
+                .resolve(&protocol_types::localization::MessageId::new(key))
         };
         let empty_label = resolve("notification.empty");
         let unread = resolve("notification.unread");

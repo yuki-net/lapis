@@ -74,7 +74,7 @@ impl DesktopRoot {
     /// 左の会話一覧・Command・ショートカットが共有する会話選択APIです。
     pub(super) fn select_conversation(
         &mut self,
-        id: types::editor_core::ConversationId,
+        id: protocol_types::editor_core::ConversationId,
         cx: &mut Context<Self>,
     ) {
         if self.group.read(cx).closing || self.group.read(cx).synchronization_required {

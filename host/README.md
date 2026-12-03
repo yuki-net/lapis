@@ -13,23 +13,23 @@ Snowfairyの状態・実行・外部環境への接続を扱う実装領域で�
 
 ## クレート構成
 
-- `runtime/`（package `runtime`）：正規状態、操作判断、実行リソースの寿命。Workbench / Document / Workspace / Auth の値・検証・port は `src/domain/` のモジュールとして持つ（#494 で domains クレートを統合）。
-- `adapters/platform/`（package `platform`）：ファイルシステム、検索、Workspace / Workbench の永続化、credential、Host 同一性（証明書・DPAPI）のローカル実装。独立したプロセスを持たないため 1 crate のモジュールとして持つ（#494 で credentials / identity / search / workbench / workspace / workspace-store を統合）。
-- `adapters/local-process/`（package `local-process`）：OS プロセスの spawn・計測・終了と PTY の実行境界。Desktop も同じ実装を使う。
-- `adapters/local-terminal/`（package `local-terminal`）：Terminal の Host 実装。セッション判断・Workspace ごとの状態・PTY port 配線を持つ。
-- `adapters/extension-runtime/`（package `extension-runtime`）：別バイナリ `lapis-extension-host` と wasm / native 拡張の実行。
-- `extensions-entry/`（package `extensions-entry`）：拡張 package の読み込み・互換照合・署名検証・目録。
-- `transport/remote/`（package `remote`）：Remote 認証・wire・接続と Runtime への配送。
-- `transport/snowfairy-web/`（package `snowfairy-web`）：Web ページサーバー。
-- `app/`（package `host`）：Runtime と具体実装の組み立て、Desktop向けport、実行リソースの起動・終了。Desktop の接続を破棄しても Host 自体は終了しない。package 名 `host` は CI（`-p host`）と Desktop（`host::`）が参照するため維持し、ディレクトリは役割名 `app/` とする。
+- `runtime/`（crate `host-runtime`）：正規状態、操作判断、実行リソースの寿命。Workbench / Document / Workspace / Auth の値・検証・port は `src/domain/` のモジュールとして持つ（#494 で domains クレートを統合）。
+- `platform/`（crate `host-platform`）：ファイルシステム、検索、Workspace / Workbench の永続化、credential、Host 同一性（証明書・DPAPI）のローカル実装。独立したプロセスを持たないため 1 crate のモジュールとして持つ（#494 で credentials / identity / search / workbench / workspace / workspace-store を統合）。
+- `local-process/`（crate `host-local-process`）：OS プロセスの spawn・計測・終了と PTY の実行境界。Desktop も同じ実装を使う。
+- `local-terminal/`（crate `host-local-terminal`）：Terminal の Host 実装。セッション判断・Workspace ごとの状態・PTY port 配線を持つ。
+- `extension-runtime/`（crate `host-extension-runtime`）：別バイナリ `lapis-extension-host` と wasm / native 拡張の実行。
+- `extensions-entry/`（crate `host-extensions-entry`）：拡張 package の読み込み・互換照合・署名検証・目録。
+- `remote/`（crate `host-remote`）：Remote 認証・wire・接続と Runtime への配送。
+- `web/`（crate `host-web`）：Web ページサーバー。実行ファイル名は `snowfairy-web`。
+- `app/`（crate `host-app`）：Runtime と具体実装の組み立て、Desktop向けport、実行リソースの起動・終了。Desktop の接続を破棄しても Host 自体は終了しない。実行ファイル名は `snowfairy-host`。
 
-`host/domains/*` と `host/adapters/{credentials,identity,search,workbench,workspace,workspace-store,local,fs}` は #494 で廃止した。
+`host/domains/*` と `host/{credentials,identity,search,workbench,workspace,workspace-store,local,fs}` は #494 で廃止した。
 
 依存方向は [責務と依存方向](../docs/specs/architecture.md) を参照してください。
 
 ## 独立Hostの起動
 
-`cargo run -p host -- --workspace <既存フォルダ> --certificate <新規の公開証明書.der>`
+`cargo run -p host-app -- --workspace <既存フォルダ> --certificate <新規の公開証明書.der>`
 
 `--state-directory <directory>` を指定すると、共有Workbench表示状態をHostの再起動後も復元します。未指定の独立Hostではメモリー内だけに保持します。管理Hostは既存のHost状態ディレクトリを使用します。
 
@@ -39,13 +39,13 @@ Snowfairyの状態・実行・外部環境への接続を扱う実装領域で�
 
 Hostの標準入力で `invite <Clientから到達可能なip:port> <新規の招待.json>` を実行すると、公開証明書・Workspace・1時間で一回限りの招待をファイルにまとめます。信頼できる経路でClientごとに渡してください。`pair` はWorkspace限定の招待token、`pair-user` はWorkspaceの一覧・切替・登録を許可するユーザー用tokenをconsoleへ表示する低水準の操作です。ユーザー用tokenにはその他のHost管理権限はありません。Host所有者は `register <directory>` で別のWorkspaceを登録できます。`devices` は接続済みDeviceの一覧、`approve <device-id>` は承認待ちDeviceの許可、`revoke-device <device-id>` はDeviceとそのcredential / OIDC Sessionの失効、`revoke <credential-id>` は資格情報の失効、`quit` またはCtrl+CはHost自体を終了します。Client切断や標準入力のEOFではHostを終了しません。
 
-`--state-directory` を指定したHostは、秘密鍵と証明書を `<state>/identity` に保存して再利用するため、再起動しても同じ証明書で接続できます。未指定の場合はメモリ内だけで保持するため、再起動後は新しい公開証明書とペアリングが必要です。保存済みの同一性を読めない場合は作り直し、その場合だけ証明書が変わります。credentialは状態ディレクトリの `credentials.sqlite3` に保存し、Host再起動後に復元します。単独起動 Host の credential の期限は100年です。状態ディレクトリを指定したHostは登録済みWorkspaceを再起動後に復元します。見つからないフォルダの登録情報は削除しません。旧形式には登録一覧がないため、既存Workspaceは次に開いたとき一覧へ記録し、従来のWorkbench状態を引き続き使います。Desktopは「ファイル → Hostに接続…」または `cargo run -p snowfairy -- --host <招待.jsonまたは保存済みprofile.host>` で接続します。取り込んだ証明書とcredentialはWindowsのユーザー単位DPAPIで保護して保存し、以後はprofileから接続します。同じHostへ接続済みなら、使用済みの招待を開いても保存済みprofileを使います。別のHost（証明書が違う）の招待は流用せず、認証・証明書の不一致時に自動で信頼し直しません。
+`--state-directory` を指定したHostは、秘密鍵と証明書を `<state>/identity` に保存して再利用するため、再起動しても同じ証明書で接続できます。未指定の場合はメモリ内だけで保持するため、再起動後は新しい公開証明書とペアリングが必要です。保存済みの同一性を読めない場合は作り直し、その場合だけ証明書が変わります。credentialは状態ディレクトリの `credentials.sqlite3` に保存し、Host再起動後に復元します。単独起動 Host の credential の期限は100年です。状態ディレクトリを指定したHostは登録済みWorkspaceを再起動後に復元します。見つからないフォルダの登録情報は削除しません。旧形式には登録一覧がないため、既存Workspaceは次に開いたとき一覧へ記録し、従来のWorkbench状態を引き続き使います。Desktopは「ファイル → Hostに接続…」または `cargo run -p app-desktop -- --host <招待.jsonまたは保存済みprofile.host>` で接続します。取り込んだ証明書とcredentialはWindowsのユーザー単位DPAPIで保護して保存し、以後はprofileから接続します。同じHostへ接続済みなら、使用済みの招待を開いても保存済みprofileを使います。別のHost（証明書が違う）の招待は流用せず、認証・証明書の不一致時に自動で信頼し直しません。
 
-Terminal の PTY とセッションサービスは `adapters/local-terminal/` が Host の組み込みとして持ち、profile とセッションを管理します。Host は承認された拡張に汎用 PTY 能力を提供します。
+Terminal の PTY とセッションサービスは `local-terminal/` が Host の組み込みとして持ち、profile とセッションを管理します。Host は承認された拡張に汎用 PTY 能力を提供します。
 
 `.lapis` package の読み込みは標準入力の `ext-install <file.lapis> [--disabled]` で行います。manifest の署名・SHA-256・`requires` の契約と版を検証し、合わなければ読み込まずに「非互換」として目録へ宣言します。署名が一致しない package は目録にも載せません。`ext-enable <id>` / `ext-disable <id>` は目録の状態を変えるだけで、反映は Host の再起動です。`ext-remove <id>` は導入済み package を取り除き、拡張データは残します。宣言は `host.extensions.list` に現れます。形式と配置は [拡張の入口](extensions-entry/README.md) を参照してください。拡張ホストの実行ファイルは通常は現在の実行ファイルと同じディレクトリの `lapis-extension-host.exe` ですが、開発モード（`--development-extensions`）では環境変数 `LAPIS_DEV_EXTENSION_HOST` で絶対 path を指定できます（cargo test の実行ファイルは別ディレクトリに置かれるため）。本番モードではこの環境変数を見ません。
 
-Git は Host の組み込みではなく、切り離し可能な拡張です（#446 / #491）。`external-extensions/git/native/` の package（id `lapis.git`、native 拡張）を導入・有効化すると、Git UI の client 実装は `host.extensions.dispatch` 経由でその拡張プロセスへ `git.v1.*` 操作を送り、状態は拡張の `extension.event` から受け取ります。Host は Git の型・状態・操作を持ちません。`workspace.git.read` / `workspace.git.write` の能力承認がないと git.v1.* 操作は拒否されます（既定は未承認）。
+Git は Host の組み込みではなく、切り離し可能な拡張です（#446 / #491）。`external-extensions/git-native/` の package（id `lapis.git`、native 拡張）を導入・有効化すると、Git UI の client 実装は `host.extensions.dispatch` 経由でその拡張プロセスへ `git.v1.*` 操作を送り、状態は拡張の `extension.event` から受け取ります。Host は Git の型・状態・操作を持ちません。`workspace.git.read` / `workspace.git.write` の能力承認がないと git.v1.* 操作は拒否されます（既定は未承認）。
 
 Host は自分が spawn したプロセスとその子孫だけを Resource Manager 用に計測します。Terminal は起動時の PID を root として登録し、子孫は PID の親子関係から解決します。（Task Run worker の登録は #443 part 2 で削除済み）計測は1秒間隔・60サンプル保持、終了した root は60秒後に一覧から削除します。終了操作は root とその子孫だけを対象とし、Host 自身は終了できません。Desktop 側の Resource Manager は Host のレジストリと Desktop 自身のローカル計測を別の所有元として表示します。
 
@@ -53,7 +53,7 @@ Desktopの通常起動は `snowfairy-host.exe` の `--managed-host` modeを独�
 
 `snowfairy.exe`（Desktop Client）と `snowfairy-host.exe`（Host）は明確に分離されたbinaryです。Desktopは自身をHostとして起動せず、既定では同じ出力ディレクトリから `snowfairy-host.exe` を解決して起動します。`--local-host-executable <path>` を指定した場合はDesktopのComposition Rootがそのファイルを解決してLocal接続へ注入します。Hot Reload launcherはこの指定でdxの一時出力先とHostを分離します。
 
-実通信と別processの回帰検証は `cargo test -p host --test quic --test standalone --test managed_client` で実行します。QUIC/WebSocket の transport 検証（TLS検証・失効時のevent遮断・shutdown cleanup・再接続）は `cargo test -p remote --test quic_live` に置き、認可・失効・セッション境界の純粋ロジックは `remote` crate の単体テストと `host/app/tests/remote_auth.rs` が socket 無しで持ちます。Unixの開発・CI環境ではDPAPIの代わりにdirectory 0700・file 0600を使用します。
+実通信と別processの回帰検証は `cargo test -p host-app --test quic --test standalone --test managed_client` で実行します。QUIC/WebSocket の transport 検証（TLS検証・失効時のevent遮断・shutdown cleanup・再接続）は `cargo test -p host-remote --test quic_live` に置き、認可・失効・セッション境界の純粋ロジックは `host-remote` crate の単体テストと `host/app/tests/remote_auth.rs` が socket 無しで持ちます。Unixの開発・CI環境ではDPAPIの代わりにdirectory 0700・file 0600を使用します。
 
 ## OIDC
 

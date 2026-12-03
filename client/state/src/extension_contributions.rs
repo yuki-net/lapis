@@ -4,9 +4,11 @@ use std::{
     sync::{Arc, Mutex, Weak, mpsc},
 };
 
-use types::localization::{ExtensionLocalizations, LocaleId, LocalePack, MessageId};
-use types::settings::{ExtensionSettingsCatalog, SettingValue, SettingsError, SettingsScope};
-use wire::{HostExtension, HostExtensionContributions, HostExtensionsListResponse};
+use protocol_types::localization::{ExtensionLocalizations, LocaleId, LocalePack, MessageId};
+use protocol_types::settings::{
+    ExtensionSettingsCatalog, SettingValue, SettingsError, SettingsScope,
+};
+use protocol_wire::{HostExtension, HostExtensionContributions, HostExtensionsListResponse};
 
 use crate::SettingsModel;
 use crate::settings_resolve::ResolvedSettings;
@@ -37,7 +39,7 @@ impl ExtensionContributionSnapshot {
     /// enabled は次回起動時の設定なので、現在の表示可否には active を使う。
     pub fn active_views(
         &self,
-    ) -> impl Iterator<Item = (&str, &types::extension_ui::ContributedView)> + '_ {
+    ) -> impl Iterator<Item = (&str, &protocol_types::extension_ui::ContributedView)> + '_ {
         self.contributions()
             .iter()
             .filter(move |entry| {
@@ -59,7 +61,7 @@ impl ExtensionContributionSnapshot {
         &self,
         owner: &str,
         content_type: &str,
-    ) -> Option<&types::extension_ui::ContributedView> {
+    ) -> Option<&protocol_types::extension_ui::ContributedView> {
         self.active_views()
             .find(|(extension, view)| *extension == owner && view.content_type == content_type)
             .map(|(_, view)| view)
@@ -72,7 +74,7 @@ impl ExtensionContributionSnapshot {
     /// 稼働中の拡張が公開したパネル外宣言。停止中の拡張は含めない。
     pub fn active_chrome(
         &self,
-    ) -> impl Iterator<Item = (&str, &types::extension_ui::StaticChrome)> + '_ {
+    ) -> impl Iterator<Item = (&str, &protocol_types::extension_ui::StaticChrome)> + '_ {
         self.contributions()
             .iter()
             .filter(move |entry| {
@@ -299,7 +301,7 @@ fn build_snapshot(
                 .translations
                 .iter()
                 .find(|pack| pack.target == *owner && pack.locale == declaration.default_locale);
-            let labeled = |label: &types::localization::MessageId| {
+            let labeled = |label: &protocol_types::localization::MessageId| {
                 fallback.is_some_and(|pack| pack.messages.contains_key(label.as_str()))
             };
             if chrome

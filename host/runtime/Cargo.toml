@@ -1,13 +1,13 @@
 [package]
-name = "runtime"
+name = "host-runtime"
 version.workspace = true
 edition.workspace = true
 description.workspace = true
 license.workspace = true
 
 [dependencies]
-wire = { path = "../../protocol/wire" }
-types = { path = "../../protocol/types" }
+protocol-wire = { path = "../../protocol/wire" }
+protocol-types = { path = "../../protocol/types" }
 serde.workspace = true
 serde_json.workspace = true
 

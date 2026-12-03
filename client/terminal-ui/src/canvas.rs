@@ -7,7 +7,7 @@ use gpui::{
     PaintQuad, Pixels, Point, ShapedLine, SharedString, Style, TextRun, UnderlineStyle, Window,
     fill, point, px, relative, size,
 };
-use types::terminal::TerminalRow;
+use protocol_types::terminal::TerminalRow;
 
 use super::TerminalFeature;
 use super::view::TerminalMetrics;
@@ -180,7 +180,13 @@ impl Element for TerminalElement {
             }
             match &*line.layout {
                 TerminalLineLayout::Whole(shaped) => {
-                    ui_kit::gpui_compat::paint_line(shaped, line.origin, row_height, window, cx);
+                    client_ui_kit::gpui_compat::paint_line(
+                        shaped,
+                        line.origin,
+                        row_height,
+                        window,
+                        cx,
+                    );
                 }
                 TerminalLineLayout::Cells(cells) => {
                     for cell in cells {
@@ -188,7 +194,7 @@ impl Element for TerminalElement {
                             line.origin.x + px(cell.column as f32 * cell_width),
                             line.origin.y,
                         );
-                        ui_kit::gpui_compat::paint_line(
+                        client_ui_kit::gpui_compat::paint_line(
                             &cell.shaped,
                             origin,
                             row_height,

@@ -1,5 +1,5 @@
 use crate::features::id;
-use types::extension_ui::{FeatureDescriptor, UiContribution, UiSlot};
+use protocol_types::extension_ui::{FeatureDescriptor, UiContribution, UiSlot};
 
 mod state;
 

@@ -4,7 +4,12 @@ use gpui::{App, Bounds, TitlebarOptions, WindowBounds, WindowOptions, size};
 
 /// Returns centered 1440 by 900 logical-pixel bounds with a transparent Desktop title bar.
 pub(crate) fn window_options(cx: &App) -> WindowOptions {
-    window_options_with_title(cx, types::app_identity::DESKTOP.display_name.to_owned())
+    window_options_with_title(
+        cx,
+        protocol_types::app_identity::DESKTOP
+            .display_name
+            .to_owned(),
+    )
 }
 
 /// メインウィンドウだけ、開いている Workspace を短い形式でタイトルに出す。
@@ -12,8 +17,8 @@ pub(crate) fn window_options_with_title(cx: &App, title: String) -> WindowOption
     let bounds = Bounds::centered(
         None,
         size(
-            ui_kit::tokens::size::DEFAULT_WINDOW_WIDTH,
-            ui_kit::tokens::size::DEFAULT_WINDOW_HEIGHT,
+            client_ui_kit::tokens::size::DEFAULT_WINDOW_WIDTH,
+            client_ui_kit::tokens::size::DEFAULT_WINDOW_HEIGHT,
         ),
         cx,
     );

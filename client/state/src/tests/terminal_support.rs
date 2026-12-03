@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::sync::Mutex;
 
-use types::terminal::{
+use protocol_types::terminal::{
     TerminalBackend, TerminalDelta, TerminalError, TerminalEvent, TerminalId, TerminalInput,
     TerminalRow, TerminalRowUpdate, TerminalScreen, TerminalSize, TerminalSnapshot, TerminalStatus,
 };

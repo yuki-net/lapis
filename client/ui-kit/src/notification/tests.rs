@@ -182,7 +182,7 @@ fn history_is_shared_and_popup_targets_only_the_active_window(cx: &mut gpui::Tes
 fn notification_labels_exist_in_both_locales_and_time_is_local() {
     let mut locale = crate::localization::Localizer::bundled();
     for locale_id in ["en-US", "ja-JP"] {
-        assert!(locale.set_active(&types::localization::LocaleId::new(locale_id)));
+        assert!(locale.set_active(&protocol_types::localization::LocaleId::new(locale_id)));
         for key in [
             "notification.empty",
             "notification.unread",
@@ -198,11 +198,13 @@ fn notification_labels_exist_in_both_locales_and_time_is_local() {
             "notification.error.persistence",
         ] {
             assert_ne!(
-                locale.resolve(&types::localization::MessageId::new(key)),
+                locale.resolve(&protocol_types::localization::MessageId::new(key)),
                 key
             );
         }
-        let empty = locale.resolve(&types::localization::MessageId::new("notification.empty"));
+        let empty = locale.resolve(&protocol_types::localization::MessageId::new(
+            "notification.empty",
+        ));
         assert_eq!(
             empty,
             if locale_id == "ja-JP" {

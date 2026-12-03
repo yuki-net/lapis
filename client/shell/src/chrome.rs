@@ -3,8 +3,8 @@
 //! メイン画面のウィンドウ操作ボタンはヘッダーへ埋め込まず、[`window_controls_overlay`]
 //! が独立して右上へ描画する。ヘッダー非表示時はこのオーバーレイだけをホバーで出す。
 
+use client_ui_kit::{theme, tokens};
 use gpui::{App, ClickEvent, Div, IntoElement, Window, div, prelude::*};
-use ui_kit::{theme, tokens};
 
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 use gpui::WindowControlArea;
@@ -220,11 +220,11 @@ mod controls {
     }
 
     impl WindowControlIconName {
-        fn icon_name(self) -> ui_kit::components::IconName {
+        fn icon_name(self) -> client_ui_kit::components::IconName {
             match self {
-                Self::Minimize => ui_kit::components::IconName::Minus,
-                Self::Maximize => ui_kit::components::IconName::Square,
-                Self::Close => ui_kit::components::IconName::X,
+                Self::Minimize => client_ui_kit::components::IconName::Minus,
+                Self::Maximize => client_ui_kit::components::IconName::Square,
+                Self::Close => client_ui_kit::components::IconName::X,
             }
         }
     }
@@ -251,7 +251,7 @@ mod controls {
                 .items_center()
                 .justify_center()
                 .text_color(theme::colors(cx).text_secondary)
-                .child(ui_kit::components::Icon::new(self.name.icon_name()))
+                .child(client_ui_kit::components::Icon::new(self.name.icon_name()))
         }
     }
 

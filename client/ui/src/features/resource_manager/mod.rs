@@ -1,8 +1,8 @@
 use crate::{client_adapter::ClientWorker, features::id};
-use types::extension_ui::{
+use protocol_types::extension_ui::{
     ActivationCondition, FeatureDescriptor, UiActionEvent, UiContribution, UiSlot, ViewId,
 };
-use types::process::{ProcessKind, ProcessRootId, ProcessSnapshot};
+use protocol_types::process::{ProcessKind, ProcessRootId, ProcessSnapshot};
 
 mod panel_ui;
 mod state;
@@ -12,7 +12,7 @@ pub(crate) use state::ProcessWorker;
 
 pub(crate) struct ResourceManagerFeature {
     worker: ClientWorker<ProcessWorker>,
-    workspace: Option<types::editor_core::WorkspaceId>,
+    workspace: Option<protocol_types::editor_core::WorkspaceId>,
     pub(super) state: ProcessPanelState,
     busy: bool,
     scheduled: bool,

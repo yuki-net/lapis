@@ -22,7 +22,7 @@ pub enum EventBody {
     WorkspaceViewChanged {
         workspace_id: WorkspaceId,
         revision: u64,
-        view: Option<types::workbench::WorkspaceView>,
+        view: Option<protocol_types::workbench::WorkspaceView>,
     },
     #[serde(rename = "workspace.changed")]
     WorkspaceChanged { workspace_id: WorkspaceId },

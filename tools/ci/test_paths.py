@@ -22,7 +22,7 @@ class TestPathRouting(unittest.TestCase):
         self.assertEqual(jobs_for_paths(["client/state/src/lib.rs"]), {"desktop", "rust_core", "web"})
         # 移設前の path も削除差分として同じ面へ割り当てる。
         self.assertEqual(jobs_for_paths(["clients/state/src/lib.rs"]), {"desktop", "rust_core", "web"})
-        self.assertEqual(jobs_for_paths(["apps/desktop/persistence/src/lib.rs"]), {"desktop", "rust_core"})
+        self.assertEqual(jobs_for_paths(["apps/persistence/src/lib.rs"]), {"desktop", "rust_core"})
         self.assertEqual(jobs_for_paths(["assets/locales/ja-JP/messages/common.json"]), {"repository", "rust_core", "desktop"})
 
     def test_route_names_match_the_workflow(self):
@@ -51,7 +51,7 @@ class TestPathRouting(unittest.TestCase):
         self.assertRegex(ROUTES["format"].rust_components, r"\brustfmt\b")
 
     def test_desktop_path_runs_desktop(self):
-        self.assertIn("desktop", jobs_for_paths(["apps/desktop/app/src/main.rs"]))
+        self.assertIn("desktop", jobs_for_paths(["apps/desktop/src/main.rs"]))
 
     def test_dioxus_manifest_runs_the_identity_check(self):
         """Dioxus.toml の表示名は dx が読むため、app-identity の一致 test を走らせる。
@@ -60,7 +60,7 @@ class TestPathRouting(unittest.TestCase):
         Dioxus.toml の name だけを変える改名が CI 緑のまま drift する。
         """
         self.assertEqual(
-            jobs_for_paths(["apps/desktop/app/Dioxus.toml"]),
+            jobs_for_paths(["apps/desktop/Dioxus.toml"]),
             {"desktop", "rust_core"},
         )
 
@@ -70,7 +70,7 @@ class TestPathRouting(unittest.TestCase):
         汎用の apps/web/ 規則だけだと Web job しか走らず、これらの path だけを
         変えたときに app-identity の一致 test が CI で動かない。
         """
-        for path in ("apps/web/src/main.ts", "apps/web/wasm/src/prototype.rs"):
+        for path in ("apps/web/src/main.ts", "apps/web-wasm/src/prototype.rs"):
             self.assertEqual(
                 jobs_for_paths([path]),
                 {"web", "rust_core"},
@@ -80,7 +80,7 @@ class TestPathRouting(unittest.TestCase):
     def test_app_identity_inputs_run_the_identity_check(self):
         """app-identity が include する manifest と Web の直書きも rust_core を起こす。"""
         for path, expected in [
-            ("apps/desktop/app/Cargo.toml", {"desktop", "rust_core"}),
+            ("apps/desktop/Cargo.toml", {"desktop", "rust_core"}),
             ("host/app/Cargo.toml", {"host", "desktop", "rust_core"}),
             ("apps/web/index.html", {"web", "rust_core"}),
             ("apps/web/src/main.ts", {"web", "rust_core"}),
@@ -95,7 +95,7 @@ class TestPathRouting(unittest.TestCase):
             {"rust_core", "host", "desktop"},
         )
         self.assertEqual(
-            jobs_for_paths(["external-extensions/git/contract/src/lib.rs"]),
+            jobs_for_paths(["external-extensions/git-contract/src/lib.rs"]),
             {"repository", "rust_core", "host", "desktop", "web", "extensions"},
         )
 
@@ -104,10 +104,10 @@ class TestPathRouting(unittest.TestCase):
         実 git を使う検証の受け皿となる extensions route を起こす。"""
         expected = {"rust_core", "extensions"}
         for path in (
-            "external-extensions/git/adapter/src/lib.rs",
-            "external-extensions/git/adapter/Cargo.toml",
-            "external-extensions/git/adapter/src/git_action/mod.rs",
-            "external-extensions/git/adapter/src/git_watch.rs",
+            "external-extensions/git-adapter/src/lib.rs",
+            "external-extensions/git-adapter/Cargo.toml",
+            "external-extensions/git-adapter/src/git_action/mod.rs",
+            "external-extensions/git-adapter/src/git_watch.rs",
         ):
             self.assertEqual(jobs_for_paths([path]), expected, path)
 
@@ -116,10 +116,10 @@ class TestPathRouting(unittest.TestCase):
         extensions route が持ち、宣言の検査は repository が持つ。"""
         expected = {"repository", "rust_core", "extensions"}
         for path in (
-            "external-extensions/git/native/src/lib.rs",
-            "external-extensions/git/native/Cargo.toml",
-            "external-extensions/git/native/extension.json",
-            "external-extensions/git/native-build.json",
+            "external-extensions/git-native/src/lib.rs",
+            "external-extensions/git-native/Cargo.toml",
+            "external-extensions/git-native/extension.json",
+            "external-extensions/git-native/native-build.json",
         ):
             self.assertEqual(jobs_for_paths([path]), expected, path)
 
@@ -131,12 +131,12 @@ class TestPathRouting(unittest.TestCase):
             {"host", "extensions"},
         )
         self.assertEqual(
-            jobs_for_paths(["apps/desktop/app/tests/git_extension_worktrees.rs"]),
+            jobs_for_paths(["apps/desktop/tests/git_extension_worktrees.rs"]),
             {"desktop", "extensions"},
         )
         # それ以外の host / desktop の test は extensions route を起こさない。
         self.assertEqual(jobs_for_paths(["host/app/tests/extensions.rs"]), {"host"})
-        self.assertEqual(jobs_for_paths(["apps/desktop/app/tests/project_conversations.rs"]), {"desktop"})
+        self.assertEqual(jobs_for_paths(["apps/desktop/tests/project_conversations.rs"]), {"desktop"})
 
     def test_new_extension_paths_run_repository_and_all_rust_surfaces(self):
         """拡張の事前登録がなくても、コードと宣言・アセットを検証する。"""
@@ -172,10 +172,10 @@ class TestPathRouting(unittest.TestCase):
     def test_legacy_extension_routes_match_the_current_paths(self):
         """legacy rule が新配置と同じ route 集合を選ぶことを固定する（#500）。"""
         for old, new in (
-            ("extensions/git/adapter/src/lib.rs", "external-extensions/git/adapter/src/lib.rs"),
-            ("extensions/git/native/src/lib.rs", "external-extensions/git/native/src/lib.rs"),
-            ("extensions/git/native-build.json", "external-extensions/git/native-build.json"),
-            ("extensions/git/contract/src/lib.rs", "external-extensions/git/contract/src/lib.rs"),
+            ("extensions/git/adapter/src/lib.rs", "external-extensions/git-adapter/src/lib.rs"),
+            ("extensions/git/native/src/lib.rs", "external-extensions/git-native/src/lib.rs"),
+            ("extensions/git/native-build.json", "external-extensions/git-native/native-build.json"),
+            ("extensions/git/contract/src/lib.rs", "external-extensions/git-contract/src/lib.rs"),
             ("extensions/language-ja/extension.json", "external-extensions/language-ja/extension.json"),
             ("examples/native-extension/src/lib.rs", "external-extensions/examples/native-extension/src/lib.rs"),
         ):
@@ -194,8 +194,8 @@ class TestPathRouting(unittest.TestCase):
         """拡張の native 実行と PTY の実装は extensions route でも検証する。"""
         expected = {"rust_core", "host", "desktop", "extensions"}
         for path in (
-            "host/adapters/extension-runtime/src/lib.rs",
-            "host/adapters/local-process/src/lib.rs",
+            "host/extension-runtime/src/lib.rs",
+            "host/local-process/src/lib.rs",
         ):
             self.assertEqual(jobs_for_paths([path]), expected, path)
 
@@ -225,13 +225,13 @@ class TestPathRouting(unittest.TestCase):
             {"repository", "rust_core", "host", "desktop", "web", "extensions"},
         )
         self.assertEqual(
-            jobs_for_paths(["protocol/extension-api/native/src/lib.rs"]),
+            jobs_for_paths(["protocol/extension-api/src/lib.rs"]),
             {"rust_core", "host", "desktop", "extensions"},
         )
-        # Terminal の Host 実装は host/adapters/local-terminal/ に集約した（#492, #494）。
+        # Terminal の Host 実装は host/local-terminal/ に集約した（#492, #494）。
         for path in (
-            "host/adapters/local-terminal/src/lib.rs",
-            "host/adapters/local-terminal/Cargo.toml",
+            "host/local-terminal/src/lib.rs",
+            "host/local-terminal/Cargo.toml",
         ):
             self.assertEqual(
                 jobs_for_paths([path]), {"rust_core", "host", "desktop"}, path
@@ -280,8 +280,8 @@ class TestPathRouting(unittest.TestCase):
             "client/state/src/terminal_extension/web_projection.rs",
             "clients/state/src/web_host/extension_terminal.rs",
             "clients/state/src/terminal_extension/web_projection.rs",
-            "apps/web/wasm/src/entry.rs",
-            "apps/web/wasm/src/startup.rs",
+            "apps/web-wasm/src/entry.rs",
+            "apps/web-wasm/src/startup.rs",
         ):
             self.assertIn("web", jobs_for_paths([path]), path)
 
@@ -309,7 +309,7 @@ class TestPathRouting(unittest.TestCase):
 
     def test_deleted_host_crate_paths_stay_in_the_rust_surfaces(self):
         """移動で消えた旧 path でも全 job を起こさない。"""
-        for path in ("host/terminal/src/lib.rs", "host/adapters/terminal/src/lib.rs"):
+        for path in ("host/terminal/src/lib.rs", "host/terminal/src/lib.rs"):
             self.assertEqual(
                 jobs_for_paths([path]), {"rust_core", "host", "desktop"}, path
             )
@@ -353,11 +353,11 @@ class TestPathRouting(unittest.TestCase):
 
     def test_backend_transport_runs_rust_surfaces(self):
         expected = {"rust_core", "host", "desktop"}
-        self.assertEqual(jobs_for_paths(["host/transport/remote/src/lib.rs"]), expected)
+        self.assertEqual(jobs_for_paths(["host/remote/src/lib.rs"]), expected)
 
     def test_web_page_server_runs_web_and_rust_surfaces(self):
         expected = {"rust_core", "host", "desktop", "web"}
-        self.assertEqual(jobs_for_paths(["host/transport/snowfairy-web/src/main.rs"]), expected)
+        self.assertEqual(jobs_for_paths(["host/web/src/main.rs"]), expected)
 
     def test_rust_core_path_runs_rust_core(self):
         jobs = jobs_for_paths(["protocol/types/src/workspace/mod.rs"])
@@ -370,7 +370,7 @@ class TestPathRouting(unittest.TestCase):
         )
 
     def test_web_path_runs_web(self):
-        for path in ("apps/web/package.json", "apps/web/wasm/src/lib.rs"):
+        for path in ("apps/web/package.json", "apps/web-wasm/src/lib.rs"):
             self.assertIn("web", jobs_for_paths([path]), path)
 
     def test_removed_web_path_stays_in_web(self):
@@ -421,7 +421,7 @@ class TestPathRouting(unittest.TestCase):
 
     def test_infrastructure_runs_rust_core_and_host(self):
         """infrastructureはRust CoreとHostの両方に影響する。"""
-        jobs = jobs_for_paths(["host/adapters/platform/src/lib.rs"])
+        jobs = jobs_for_paths(["host/platform/src/lib.rs"])
         self.assertIn("rust_core", jobs)
         self.assertIn("host", jobs)
 
@@ -453,7 +453,7 @@ class TestPathRouting(unittest.TestCase):
     def test_multiple_paths_combine_jobs(self):
         """複数のpathが異なるjobを要求する場合、合体される。"""
         jobs = jobs_for_paths([
-            "apps/desktop/app/src/main.rs",
+            "apps/desktop/src/main.rs",
             "host/app/src/main.rs",
         ])
         self.assertIn("desktop", jobs)
@@ -473,7 +473,7 @@ class TestPathRouting(unittest.TestCase):
         self.assertNotIn("dev_commands", jobs_for_paths(["tools/other.py"]))
 
     def test_gate_checks_mapped_jobs_and_expected_skips(self):
-        for route, path in (("desktop", "apps/desktop/app/src/main.rs"), ("host", "host/app/src/main.rs")):
+        for route, path in (("desktop", "apps/desktop/src/main.rs"), ("host", "host/app/src/main.rs")):
             selected = sorted(jobs_for_paths([path]))
             needs = {
                 "plan": {"result": "success"},

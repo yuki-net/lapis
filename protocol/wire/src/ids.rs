@@ -80,43 +80,43 @@ resource_id!(SessionId, "session");
 resource_id!(WorkspaceId, "workspace");
 resource_id!(DocumentId, "document");
 
-impl TryFrom<&types::editor_core::WorkspaceId> for WorkspaceId {
+impl TryFrom<&protocol_types::editor_core::WorkspaceId> for WorkspaceId {
     type Error = InvalidResourceId;
 
-    fn try_from(value: &types::editor_core::WorkspaceId) -> Result<Self, Self::Error> {
+    fn try_from(value: &protocol_types::editor_core::WorkspaceId) -> Result<Self, Self::Error> {
         Self::try_new(value.as_str())
     }
 }
 
-impl From<WorkspaceId> for types::editor_core::WorkspaceId {
+impl From<WorkspaceId> for protocol_types::editor_core::WorkspaceId {
     fn from(value: WorkspaceId) -> Self {
         Self::new(value.into_inner())
     }
 }
 
-impl TryFrom<&types::editor_core::DocumentId> for DocumentId {
+impl TryFrom<&protocol_types::editor_core::DocumentId> for DocumentId {
     type Error = InvalidResourceId;
 
-    fn try_from(value: &types::editor_core::DocumentId) -> Result<Self, Self::Error> {
+    fn try_from(value: &protocol_types::editor_core::DocumentId) -> Result<Self, Self::Error> {
         Self::try_new(value.as_str())
     }
 }
 
-impl From<DocumentId> for types::editor_core::DocumentId {
+impl From<DocumentId> for protocol_types::editor_core::DocumentId {
     fn from(value: DocumentId) -> Self {
         Self::new(value.into_inner())
     }
 }
 
-impl TryFrom<&types::editor_core::SessionId> for SessionId {
+impl TryFrom<&protocol_types::editor_core::SessionId> for SessionId {
     type Error = InvalidResourceId;
 
-    fn try_from(value: &types::editor_core::SessionId) -> Result<Self, Self::Error> {
+    fn try_from(value: &protocol_types::editor_core::SessionId) -> Result<Self, Self::Error> {
         Self::try_new(value.as_str())
     }
 }
 
-impl From<SessionId> for types::editor_core::SessionId {
+impl From<SessionId> for protocol_types::editor_core::SessionId {
     fn from(value: SessionId) -> Self {
         Self::new(value.into_inner())
     }
@@ -139,19 +139,19 @@ mod tests {
 
     #[test]
     fn domain_ids_convert_through_try_from_and_from() {
-        let domain = types::editor_core::WorkspaceId::new("workspace-1");
+        let domain = protocol_types::editor_core::WorkspaceId::new("workspace-1");
         let wire = WorkspaceId::try_from(&domain).unwrap();
         assert_eq!(wire.as_str(), "workspace-1");
-        assert_eq!(types::editor_core::WorkspaceId::from(wire), domain);
+        assert_eq!(protocol_types::editor_core::WorkspaceId::from(wire), domain);
 
-        let domain = types::editor_core::DocumentId::new("document-1");
+        let domain = protocol_types::editor_core::DocumentId::new("document-1");
         let wire = DocumentId::try_from(&domain).unwrap();
         assert_eq!(wire.as_str(), "document-1");
-        assert_eq!(types::editor_core::DocumentId::from(wire), domain);
+        assert_eq!(protocol_types::editor_core::DocumentId::from(wire), domain);
 
-        let domain = types::editor_core::SessionId::new("session-1");
+        let domain = protocol_types::editor_core::SessionId::new("session-1");
         let wire = SessionId::try_from(&domain).unwrap();
         assert_eq!(wire.as_str(), "session-1");
-        assert_eq!(types::editor_core::SessionId::from(wire), domain);
+        assert_eq!(protocol_types::editor_core::SessionId::from(wire), domain);
     }
 }

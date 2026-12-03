@@ -6,9 +6,9 @@
 
 use std::time::Duration;
 
-use types::extension_ui::ChromeLayout;
-use ui_kit::time::Instant;
-use ui_kit::tokens;
+use client_ui_kit::time::Instant;
+use client_ui_kit::tokens;
+use protocol_types::extension_ui::ChromeLayout;
 
 mod slots;
 
@@ -213,9 +213,9 @@ impl ChromeState {
         layout: &crate::DockLayout,
     ) -> crate::dock_geometry::ChromeMetrics {
         let zone_factor = [
-            types::extension_ui::ZonePosition::Left,
-            types::extension_ui::ZonePosition::Right,
-            types::extension_ui::ZonePosition::Bottom,
+            protocol_types::extension_ui::ZonePosition::Left,
+            protocol_types::extension_ui::ZonePosition::Right,
+            protocol_types::extension_ui::ZonePosition::Bottom,
         ]
         .into_iter()
         .map(|position| layout.zone(position).visual_factor(now))

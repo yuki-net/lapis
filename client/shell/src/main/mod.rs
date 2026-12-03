@@ -10,24 +10,24 @@ use crate::{
     extension_ui::{ActivationEvent, FeatureRegistry},
     ids as id,
 };
-use gpui::{
-    AnyElement, AnyView, App, ClickEvent, Context, CursorStyle, ElementId, FocusHandle, Focusable,
-    KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, Render, SharedString,
-    Window, div, point, prelude::*, px, relative,
-};
-use std::{cell::RefCell, collections::HashMap, time::Duration};
-use types::extension_ui::{PanelScrollPolicy, UiSlot, ViewId, ZonePosition};
-use types::localization::Localizer;
-use types::workspace::FileEntryKind;
-use ui_kit::timer::Timer;
-pub use ui_kit::tokens;
-use ui_kit::{
+use client_ui_kit::timer::Timer;
+pub use client_ui_kit::tokens;
+use client_ui_kit::{
     components::{
         Icon, IconName, ScrollAxis, ScrollState, SurfaceVariant, panel_content, panel_empty_state,
         panel_empty_state_element, scroll_viewport,
     },
     theme,
 };
+use gpui::{
+    AnyElement, AnyView, App, ClickEvent, Context, CursorStyle, ElementId, FocusHandle, Focusable,
+    KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, Render, SharedString,
+    Window, div, point, prelude::*, px, relative,
+};
+use protocol_types::extension_ui::{PanelScrollPolicy, UiSlot, ViewId, ZonePosition};
+use protocol_types::localization::Localizer;
+use protocol_types::workspace::FileEntryKind;
+use std::{cell::RefCell, collections::HashMap, time::Duration};
 
 mod actions;
 mod command_palette;
@@ -59,9 +59,9 @@ pub struct Shell {
     /// パネル外バーのカスタマイズ画面を開いているか。
     customize_open: bool,
     /// カスタマイズ画面で選択中の面。
-    customize_surface: types::extension_ui::ChromeSurface,
+    customize_surface: protocol_types::extension_ui::ChromeSurface,
     /// カスタムショートカット作成画面を開いている面。
-    custom_shortcut_picker: Option<types::extension_ui::ChromeSurface>,
+    custom_shortcut_picker: Option<protocol_types::extension_ui::ChromeSurface>,
     tab_bounds: std::rc::Rc<RefCell<HashMap<PanelTab, gpui::Bounds<Pixels>>>>,
     _drag_keys: gpui::Subscription,
     _notifications: gpui::Subscription,
@@ -79,12 +79,12 @@ pub struct Shell {
         (
             client_state::ExtensionContributionSnapshot,
             String,
-            types::localization::MessageId,
+            protocol_types::localization::MessageId,
         ),
     >,
-    notification_center: gpui::Entity<ui_kit::notification::Center>,
+    notification_center: gpui::Entity<client_ui_kit::notification::Center>,
     locale: Localizer,
-    languages: types::language::LanguageRegistry,
+    languages: protocol_types::language::LanguageRegistry,
     scroll_states: ShellScrollStates,
     status: String,
     /// 通常の status とは独立した警告。共有状態が古い可能性の表示に使う。
@@ -106,7 +106,7 @@ pub struct ShellPresentation {
     pub workspace_name: String,
     pub workspace_id: Option<String>,
     pub connection: Option<crate::ConnectionIdentity>,
-    pub active: Option<types::editor_core::DocumentId>,
+    pub active: Option<protocol_types::editor_core::DocumentId>,
     pub cursor: (usize, usize),
     pub line_ending: &'static str,
     pub encoding: client_state::Encoding,
@@ -122,7 +122,7 @@ impl ShellPresentation {
     fn workspace_name(&self) -> &str {
         &self.workspace_name
     }
-    fn active_document_id(&self) -> Option<&types::editor_core::DocumentId> {
+    fn active_document_id(&self) -> Option<&protocol_types::editor_core::DocumentId> {
         self.active.as_ref()
     }
     fn active_path(&self) -> Option<&std::path::Path> {

@@ -3,39 +3,39 @@
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
-use remote::{QuicConnection, QuicConnectionConfig};
-use runtime::BackendServiceError;
-use wire::{RequestBody, ResponseBody, WorkspaceId, WorkspaceRelativePath};
+use host_remote::{QuicConnection, QuicConnectionConfig};
+use host_runtime::BackendServiceError;
+use protocol_wire::{RequestBody, ResponseBody, WorkspaceId, WorkspaceRelativePath};
 
 use super::{BackendClient, Client, Source};
 
 impl BackendClient {
-    pub fn workspaces(&self) -> Arc<dyn types::workspace::WorkspaceRepository> {
+    pub fn workspaces(&self) -> Arc<dyn protocol_types::workspace::WorkspaceRepository> {
         Arc::new(crate::workspace::HostWorkspaces::new(self.clone()))
     }
-    pub fn documents(&self) -> Arc<dyn types::document::DocumentConnection> {
+    pub fn documents(&self) -> Arc<dyn protocol_types::document::DocumentConnection> {
         Arc::new(crate::document::HostDocuments::new(self.clone()))
     }
-    pub fn workbench(&self) -> Arc<dyn types::workbench::WorkbenchConnection> {
+    pub fn workbench(&self) -> Arc<dyn protocol_types::workbench::WorkbenchConnection> {
         Arc::new(crate::workbench::HostWorkbench::new(self.clone()))
     }
     /// Workspace の view state を Session 間で共有する接続。
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn session_view(&self) -> Arc<dyn types::workbench::SessionViewConnection> {
+    pub fn session_view(&self) -> Arc<dyn protocol_types::workbench::SessionViewConnection> {
         Arc::new(crate::session_view::HostSessionView::new(self.clone()))
     }
-    pub fn processes(&self) -> Arc<dyn types::process::ProcessConnection> {
+    pub fn processes(&self) -> Arc<dyn protocol_types::process::ProcessConnection> {
         Arc::new(crate::features::HostProcesses::new(self.clone()))
     }
     /// Workspace の event を購読する。拡張の `extension.event` もここへ届く。
     pub fn subscribe_workspace(
         &self,
         workspace: WorkspaceId,
-    ) -> Result<runtime::BackendEventReceiver, BackendServiceError> {
+    ) -> Result<host_runtime::BackendEventReceiver, BackendServiceError> {
         self.connect_workspace(workspace)?.subscribe()
     }
     /// Host が所有する Terminal。Desktop の in-process 接続とリモート接続で共有する。
-    pub fn terminals(&self) -> Arc<dyn types::terminal::TerminalBackend> {
+    pub fn terminals(&self) -> Arc<dyn protocol_types::terminal::TerminalBackend> {
         Arc::new(crate::host_terminals::HostTerminals::new(self.clone()))
     }
 
@@ -235,8 +235,8 @@ impl BackendClient {
         &self,
         source: WorkspaceId,
         destination: WorkspaceId,
-        document: wire::DocumentId,
-        revision: wire::Revision,
+        document: protocol_wire::DocumentId,
+        revision: protocol_wire::Revision,
         path: WorkspaceRelativePath,
     ) -> Result<(), BackendServiceError> {
         match &self.source {
@@ -247,7 +247,7 @@ impl BackendClient {
             Source::Local(_) => {
                 let client = self.connect_workspace(source)?;
                 match client.request(RequestBody::DocumentRelocate(
-                    wire::DocumentRelocateRequest {
+                    protocol_wire::DocumentRelocateRequest {
                         document_id: document,
                         destination_workspace: destination,
                         base_revision: revision,

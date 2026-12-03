@@ -1,14 +1,14 @@
-use host::BackendHost;
-use wire::{RequestBody, ResponseBody, WorkspaceRelativePath};
+use host_app::BackendHost;
+use protocol_wire::{RequestBody, ResponseBody, WorkspaceRelativePath};
 
 #[test]
 fn workbench_port_shares_updates_and_returns_conflicts() {
-    use types::workbench::{ConversationViewState, WorkbenchUpdate};
+    use protocol_types::workbench::{ConversationViewState, WorkbenchUpdate};
     let root = tempfile::tempdir().unwrap();
     let host = BackendHost::start().unwrap();
     let id = host.register_workspace(root.path()).unwrap();
-    let workspace = types::editor_core::WorkspaceId::new(id.as_str());
-    let client = host::BackendClient::from(host);
+    let workspace = protocol_types::editor_core::WorkspaceId::new(id.as_str());
+    let client = host_app::BackendClient::from(host);
     let first = client.workbench();
     let second = client.workbench();
     let mut subscription = second.subscribe(&workspace).unwrap();
@@ -46,7 +46,7 @@ fn workbench_port_shares_updates_and_returns_conflicts() {
 
 #[test]
 fn persisted_workbench_survives_host_restart() {
-    use wire::{WorkbenchGetRequest, WorkbenchPutRequest, WorkbenchPutResponse};
+    use protocol_wire::{WorkbenchGetRequest, WorkbenchPutRequest, WorkbenchPutResponse};
     let root = tempfile::tempdir().unwrap();
     let state = tempfile::tempdir().unwrap();
     let saved = {
@@ -79,7 +79,7 @@ fn persisted_workbench_survives_host_restart() {
 
 #[test]
 fn unregistering_a_workspace_keeps_its_workbench_file() {
-    use wire::{WorkbenchPutRequest, WorkbenchPutResponse};
+    use protocol_wire::{WorkbenchPutRequest, WorkbenchPutResponse};
     let root = tempfile::tempdir().unwrap();
     let state = tempfile::tempdir().unwrap();
     let (workspace, saved) = {
@@ -107,7 +107,7 @@ fn unregistering_a_workspace_keeps_its_workbench_file() {
     assert!(workbench.is_file());
     {
         let store =
-            platform::WorkspaceStore::open(&state.path().join("workspaces.sqlite3")).unwrap();
+            host_platform::WorkspaceStore::open(&state.path().join("workspaces.sqlite3")).unwrap();
         store.unregister(workspace.as_str()).unwrap();
     }
     let host = BackendHost::start_with_state_directory(state.path().to_owned()).unwrap();
@@ -120,8 +120,10 @@ fn unregistering_a_workspace_keeps_its_workbench_file() {
 
 #[test]
 fn shared_workbench_documents_are_scoped_and_survive_restart() {
-    use types::workbench::{ConversationViewState, SharedDocumentView, SharedWorkspaceView};
-    use wire::{WorkbenchGetRequest, WorkbenchPutRequest, WorkbenchPutResponse};
+    use protocol_types::workbench::{
+        ConversationViewState, SharedDocumentView, SharedWorkspaceView,
+    };
+    use protocol_wire::{WorkbenchGetRequest, WorkbenchPutRequest, WorkbenchPutResponse};
     let root = tempfile::tempdir().unwrap();
     let state = tempfile::tempdir().unwrap();
     let expected = {
@@ -130,7 +132,7 @@ fn shared_workbench_documents_are_scoped_and_survive_restart() {
         let id = client.workspace_id().clone();
         let mut view = ConversationViewState {
             workspace: Some(SharedWorkspaceView {
-                workspace_id: types::editor_core::WorkspaceId::new("other-workspace"),
+                workspace_id: protocol_types::editor_core::WorkspaceId::new("other-workspace"),
                 open_documents: vec![SharedDocumentView {
                     document_id: None,
                     path: Some(WorkspaceRelativePath::parse("src/画面.rs").unwrap()),
@@ -157,7 +159,7 @@ fn shared_workbench_documents_are_scoped_and_survive_restart() {
         };
         assert!(matches!(put(&view), ResponseBody::Error(_)));
         view.workspace.as_mut().unwrap().workspace_id =
-            types::editor_core::WorkspaceId::new(id.as_str());
+            protocol_types::editor_core::WorkspaceId::new(id.as_str());
         let ResponseBody::WorkbenchPut(WorkbenchPutResponse::Updated(saved)) = put(&view) else {
             panic!("valid shared state rejected")
         };
@@ -176,8 +178,10 @@ fn shared_workbench_documents_are_scoped_and_survive_restart() {
 
 #[test]
 fn large_unsaved_draft_survives_host_restart() {
-    use types::workbench::{ConversationViewState, SharedDocumentView, SharedWorkspaceView};
-    use wire::{WorkbenchGetRequest, WorkbenchPutRequest, WorkbenchPutResponse};
+    use protocol_types::workbench::{
+        ConversationViewState, SharedDocumentView, SharedWorkspaceView,
+    };
+    use protocol_wire::{WorkbenchGetRequest, WorkbenchPutRequest, WorkbenchPutResponse};
     let root = tempfile::tempdir().unwrap();
     let state = tempfile::tempdir().unwrap();
     let draft = "x".repeat(3 * 1024 * 1024);
@@ -187,7 +191,7 @@ fn large_unsaved_draft_survives_host_restart() {
         let id = client.workspace_id().clone();
         let view = ConversationViewState {
             workspace: Some(SharedWorkspaceView {
-                workspace_id: types::editor_core::WorkspaceId::new(id.as_str()),
+                workspace_id: protocol_types::editor_core::WorkspaceId::new(id.as_str()),
                 open_documents: vec![SharedDocumentView {
                     document_id: None,
                     path: Some(WorkspaceRelativePath::parse("src/画面.rs").unwrap()),
@@ -227,7 +231,7 @@ fn large_unsaved_draft_survives_host_restart() {
 
 #[test]
 fn in_memory_workbench_rejects_another_workspaces_document_state() {
-    use wire::WorkbenchPutRequest;
+    use protocol_wire::WorkbenchPutRequest;
     let root = tempfile::tempdir().unwrap();
     let host = BackendHost::start().unwrap();
     let client = host.connect(root.path()).unwrap();
@@ -244,17 +248,19 @@ fn in_memory_workbench_rejects_another_workspaces_document_state() {
     })).unwrap();
     assert!(matches!(response, ResponseBody::Error(_)));
     let response = client
-        .request(RequestBody::WorkbenchGet(wire::WorkbenchGetRequest {
-            workspace_id: client.workspace_id().clone(),
-        }))
+        .request(RequestBody::WorkbenchGet(
+            protocol_wire::WorkbenchGetRequest {
+                workspace_id: client.workspace_id().clone(),
+            },
+        ))
         .unwrap();
     assert!(matches!(response, ResponseBody::WorkbenchGet(snapshot) if snapshot.revision == 0));
 }
 
 #[test]
 fn legacy_layout_updates_preserve_shared_documents_until_explicitly_cleared() {
-    use types::workbench::{ConversationViewState, SharedWorkspaceView, WorkbenchUpdate};
-    use wire::{WorkbenchGetRequest, WorkbenchPutRequest, WorkbenchPutResponse};
+    use protocol_types::workbench::{ConversationViewState, SharedWorkspaceView, WorkbenchUpdate};
+    use protocol_wire::{WorkbenchGetRequest, WorkbenchPutRequest, WorkbenchPutResponse};
     for persisted in [false, true] {
         let root = tempfile::tempdir().unwrap();
         let state = tempfile::tempdir().unwrap();
@@ -265,8 +271,8 @@ fn legacy_layout_updates_preserve_shared_documents_until_explicitly_cleared() {
         };
         let client = host.connect(root.path()).unwrap();
         let id = client.workspace_id().clone();
-        let model_id = types::editor_core::WorkspaceId::new(id.as_str());
-        let port = host::BackendClient::from(host).workbench();
+        let model_id = protocol_types::editor_core::WorkspaceId::new(id.as_str());
+        let port = host_app::BackendClient::from(host).workbench();
         let view = ConversationViewState {
             workspace: Some(SharedWorkspaceView {
                 workspace_id: model_id.clone(),
@@ -312,8 +318,8 @@ fn legacy_layout_updates_preserve_shared_documents_until_explicitly_cleared() {
 
 #[test]
 fn concurrent_workbench_writers_cannot_silently_overwrite_each_other() {
+    use protocol_wire::{WorkbenchGetRequest, WorkbenchPutRequest, WorkbenchPutResponse};
     use std::sync::{Arc, Barrier};
-    use wire::{WorkbenchGetRequest, WorkbenchPutRequest, WorkbenchPutResponse};
 
     let root = tempfile::tempdir().unwrap();
     let state = tempfile::tempdir().unwrap();
@@ -322,7 +328,7 @@ fn concurrent_workbench_writers_cannot_silently_overwrite_each_other() {
     let second = host.connect(root.path()).unwrap();
     let workspace_id = first.workspace_id().clone();
     let barrier = Arc::new(Barrier::new(3));
-    let spawn = |client: runtime::EmbeddedClient, label: &str| {
+    let spawn = |client: host_runtime::EmbeddedClient, label: &str| {
         let barrier = barrier.clone();
         let workspace_id = workspace_id.clone();
         let label = label.to_owned();
@@ -369,8 +375,10 @@ fn concurrent_workbench_writers_cannot_silently_overwrite_each_other() {
 
 #[test]
 fn clients_share_workbench_updates_and_reject_stale_writes() {
+    use protocol_wire::{
+        EventBody, WorkbenchGetRequest, WorkbenchPutRequest, WorkbenchPutResponse,
+    };
     use std::time::Duration;
-    use wire::{EventBody, WorkbenchGetRequest, WorkbenchPutRequest, WorkbenchPutResponse};
 
     let root = tempfile::tempdir().unwrap();
     let host = BackendHost::start().unwrap();

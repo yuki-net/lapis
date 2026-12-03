@@ -1,9 +1,9 @@
+use protocol_types::workspace::{SearchError, SearchHit, WorkspaceSearchBackend};
 #[cfg(target_family = "wasm")]
 use std::sync::{atomic::Ordering, mpsc};
 use std::{path::PathBuf, sync::Arc, sync::atomic::AtomicBool};
 #[cfg(not(target_family = "wasm"))]
 use std::{sync::atomic::Ordering, sync::mpsc, thread};
-use types::workspace::{SearchError, SearchHit, WorkspaceSearchBackend};
 
 pub struct WorkspaceSearchSession {
     backend: Arc<dyn WorkspaceSearchBackend>,

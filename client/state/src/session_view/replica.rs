@@ -1,5 +1,5 @@
-use types::editor_core::WorkspaceId;
-use types::workbench::WorkspaceView;
+use protocol_types::editor_core::WorkspaceId;
+use protocol_types::workbench::WorkspaceView;
 
 use super::{SessionViewCursor, SessionViewWatch};
 

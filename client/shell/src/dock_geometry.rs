@@ -1,13 +1,13 @@
 //! 保存済みの比率とWindow寸法から、描画・操作で共有する矩形を計算する。
 
+use client_ui_kit::time::Instant;
 use std::collections::BTreeMap;
-use ui_kit::time::Instant;
 
 use super::PanelDrop;
 use super::panel_layout::Axis;
 use super::panel_layout::{EdgeCandidate, PanelEdge, insertion_edges, nearest_edge};
 use super::{DockLayout, PanelId};
-use types::extension_ui::ZonePosition;
+use protocol_types::extension_ui::ZonePosition;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct DockRect {
@@ -39,13 +39,13 @@ pub struct ChromeMetrics {
 impl Default for ChromeMetrics {
     fn default() -> Self {
         Self {
-            frame_top: (f32::from(ui_kit::tokens::size::TITLE_BAR_HEIGHT)
-                + f32::from(ui_kit::tokens::size::HEADER_BUTTON))
+            frame_top: (f32::from(client_ui_kit::tokens::size::TITLE_BAR_HEIGHT)
+                + f32::from(client_ui_kit::tokens::size::HEADER_BUTTON))
                 / 2.0
-                + f32::from(ui_kit::tokens::spacing::XS),
-            top_height: f32::from(ui_kit::tokens::size::TITLE_BAR_HEIGHT),
-            footer_height: f32::from(ui_kit::tokens::size::STATUS_BAR_HEIGHT),
-            padding: f32::from(ui_kit::tokens::spacing::GAP),
+                + f32::from(client_ui_kit::tokens::spacing::XS),
+            top_height: f32::from(client_ui_kit::tokens::size::TITLE_BAR_HEIGHT),
+            footer_height: f32::from(client_ui_kit::tokens::size::STATUS_BAR_HEIGHT),
+            padding: f32::from(client_ui_kit::tokens::spacing::GAP),
         }
     }
 }
@@ -119,25 +119,29 @@ impl DockGeometry {
             }
         }
         faces.sort();
-        nearest_edge(&edges, point, f32::from(ui_kit::tokens::spacing::GAP) * 2.5)
-            .map(|candidate| PanelDrop::Edge {
-                panel: candidate.panel.clone(),
-                edge: candidate.edge,
-            })
-            .or_else(|| faces.into_iter().next().map(PanelDrop::Into))
-            .or_else(|| {
-                zones
-                    .filter(|(position, rect)| {
-                        layout.zone_open(*position)
-                            && !layout.zone_has_panels(*position)
-                            && point.0 >= rect.x
-                            && point.1 >= rect.y
-                            && point.0 < rect.x + rect.width
-                            && point.1 < rect.y + rect.height
-                    })
-                    .map(|(position, _)| PanelDrop::IntoZone(position))
-                    .next()
-            })
+        nearest_edge(
+            &edges,
+            point,
+            f32::from(client_ui_kit::tokens::spacing::GAP) * 2.5,
+        )
+        .map(|candidate| PanelDrop::Edge {
+            panel: candidate.panel.clone(),
+            edge: candidate.edge,
+        })
+        .or_else(|| faces.into_iter().next().map(PanelDrop::Into))
+        .or_else(|| {
+            zones
+                .filter(|(position, rect)| {
+                    layout.zone_open(*position)
+                        && !layout.zone_has_panels(*position)
+                        && point.0 >= rect.x
+                        && point.1 >= rect.y
+                        && point.0 < rect.x + rect.width
+                        && point.1 < rect.y + rect.height
+                })
+                .map(|(position, _)| PanelDrop::IntoZone(position))
+                .next()
+        })
     }
 
     /// Window縮小はこの値だけを変え、保存比率や開閉状態は更新しない。
@@ -191,7 +195,7 @@ impl DockGeometry {
             height: (height - header - footer).max(0.0),
         };
         let padding = chrome.padding.max(0.0).min(width / 2.0);
-        let gap = f32::from(ui_kit::tokens::spacing::GAP);
+        let gap = f32::from(client_ui_kit::tokens::spacing::GAP);
         let inner_x = padding;
         let inner_width = (width - padding * 2.0).max(0.0);
         let factor = |position| {
@@ -337,7 +341,7 @@ impl DockGeometry {
             layout,
             frame,
             BTreeMap::from([(position, frame)]),
-            f32::from(ui_kit::tokens::spacing::GAP),
+            f32::from(client_ui_kit::tokens::spacing::GAP),
         )
     }
 

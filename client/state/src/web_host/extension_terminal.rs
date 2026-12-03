@@ -1,21 +1,21 @@
 //! Web の認証済み接続に紐づく Terminal 接続の薄い wire adapter。
 //!
 //! 接続の解決と仮想 root の path 変換だけをここが持ち、実体（端末ごとの actor と
-//! 画面投影）は `terminal_state::terminal_extension::web_channel` が持つ。
+//! 画面投影）は `client_terminal_state::terminal_extension::web_channel` が持つ。
 
 use std::{cell::RefCell, path::Path, path::PathBuf, rc::Rc};
 
 use client_core::browser::BrowserConnection;
-use futures_channel::mpsc;
-use terminal_state::terminal_extension::web_channel::{
+use client_terminal_state::terminal_extension::web_channel::{
     BoxFuture, WebChannelConfig, WebChannelDriver, WebTerminalChannel, WebTerminalWire,
 };
-use types::editor_core::WorkspaceId;
-use types::terminal::{
+use futures_channel::mpsc;
+use protocol_types::editor_core::WorkspaceId;
+use protocol_types::terminal::{
     TerminalBackend, TerminalError, TerminalEvent, TerminalId, TerminalInput, TerminalProfileId,
     TerminalProfiles, TerminalSize, TerminalSnapshot,
 };
-use wire::{
+use protocol_wire::{
     RequestBody, ResponseBody, TerminalRequest, TerminalResponse,
     WorkspaceRelativePath as ApiWorkspaceRelativePath,
 };

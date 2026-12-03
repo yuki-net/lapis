@@ -11,7 +11,7 @@ use std::{
     time::Duration,
 };
 
-use wire::{EventEnvelope, RequestEnvelope, ResponseEnvelope, SessionId, WorkspaceId};
+use protocol_wire::{EventEnvelope, RequestEnvelope, ResponseEnvelope, SessionId, WorkspaceId};
 
 use crate::{
     BackendEventReceiver, BackendEventSink, BackendSession, BackendStateError,
@@ -76,7 +76,7 @@ enum Command {
     CommitWorkbench {
         workspace_id: WorkspaceId,
         expected: u64,
-        saved: types::workbench::VersionedViewState,
+        saved: protocol_types::workbench::VersionedViewState,
         respond: mpsc::SyncSender<Result<(), BackendStateError>>,
     },
     ReserveWorktreeRemoval {
@@ -89,24 +89,24 @@ enum Command {
     },
     PrepareWorkspaceOperation {
         session: BackendSession,
-        request: wire::WorkspaceOperationRequest,
+        request: protocol_wire::WorkspaceOperationRequest,
         respond:
             mpsc::SyncSender<Result<crate::state::PreparedWorkspaceOperation, BackendStateError>>,
     },
     CompleteWorkspaceOperation {
         workspace_id: WorkspaceId,
         changed: bool,
-        request_id: wire::RequestId,
-        result: Result<wire::WorkspaceOperationResponse, BackendStateError>,
+        request_id: protocol_wire::RequestId,
+        result: Result<protocol_wire::WorkspaceOperationResponse, BackendStateError>,
         admitted: bool,
         respond: mpsc::SyncSender<ResponseEnvelope>,
     },
     RelocateDocument {
         source: WorkspaceId,
         destination: WorkspaceId,
-        document_id: wire::DocumentId,
-        revision: wire::Revision,
-        path: wire::WorkspaceRelativePath,
+        document_id: protocol_wire::DocumentId,
+        revision: protocol_wire::Revision,
+        path: protocol_wire::WorkspaceRelativePath,
         respond: mpsc::SyncSender<Result<(), BackendStateError>>,
     },
     RegisterWorkspace {
@@ -115,7 +115,7 @@ enum Command {
     },
     PrepareWorkspaceSearch {
         session: BackendSession,
-        request: wire::WorkspaceSearchRequest,
+        request: protocol_wire::WorkspaceSearchRequest,
         respond: mpsc::SyncSender<Result<crate::state::PreparedWorkspaceSearch, BackendStateError>>,
     },
     Dispatch {
@@ -137,8 +137,8 @@ enum Command {
         workspace_id: WorkspaceId,
         extension_id: String,
         topic: String,
-        payload: wire::ExtensionEventPayload,
-        respond: mpsc::SyncSender<Result<wire::EventSequence, BackendStateError>>,
+        payload: protocol_wire::ExtensionEventPayload,
+        respond: mpsc::SyncSender<Result<protocol_wire::EventSequence, BackendStateError>>,
     },
     ExtensionWatchSubscribe {
         extension_id: String,
@@ -176,7 +176,7 @@ use worker::is_watch_event;
 #[cfg(test)]
 mod tests {
     use super::is_watch_event;
-    use wire::{DocumentId, EventBody, Revision, WorkspaceId};
+    use protocol_wire::{DocumentId, EventBody, Revision, WorkspaceId};
 
     #[test]
     fn watch_events_are_the_existing_workspace_notification_kinds() {
@@ -196,10 +196,10 @@ mod tests {
             revision: 1,
         }));
         assert!(!is_watch_event(&EventBody::ExtensionEvent {
-            workspace_id: wire::WorkspaceId::try_new("workspace-1").unwrap(),
+            workspace_id: protocol_wire::WorkspaceId::try_new("workspace-1").unwrap(),
             extension_id: "dev.example.git".into(),
             topic: "status.changed".into(),
-            payload: wire::ExtensionEventPayload::try_new(serde_json::json!({})).unwrap(),
+            payload: protocol_wire::ExtensionEventPayload::try_new(serde_json::json!({})).unwrap(),
         }));
     }
 }
@@ -208,7 +208,7 @@ mod tests {
 pub enum BackendServiceError {
     ThreadSpawn(std::io::Error),
     State(BackendStateError),
-    Rejected(wire::ProtocolError),
+    Rejected(protocol_wire::ProtocolError),
     Connection(String),
     Unavailable,
 }

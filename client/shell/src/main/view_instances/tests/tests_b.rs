@@ -2,7 +2,13 @@ use super::*;
 
 #[gpui::test]
 fn persistence_can_read_owner_while_feature_is_read(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| {
+        client_ui_kit::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        )
+    });
     let lifecycle = Rc::new(RefCell::new(RecordingLifecycle::default()));
     let shell = cx.new(|cx| {
         let document = cx.new(|_| Empty);
@@ -29,18 +35,21 @@ fn persistence_can_read_owner_while_feature_is_read(cx: &mut gpui::TestAppContex
 #[gpui::test]
 fn extension_view_title_tracks_the_selected_language(cx: &mut gpui::TestAppContext) {
     struct Memory;
-    impl types::settings::SettingsRepository for Memory {
+    impl protocol_types::settings::SettingsRepository for Memory {
         fn load(
             &self,
-        ) -> Result<types::settings::SettingsDocument, types::settings::SettingsError> {
-            Ok(types::settings::SettingsDocument::empty(
-                types::settings::SettingsScope::User,
+        ) -> Result<
+            protocol_types::settings::SettingsDocument,
+            protocol_types::settings::SettingsError,
+        > {
+            Ok(protocol_types::settings::SettingsDocument::empty(
+                protocol_types::settings::SettingsScope::User,
             ))
         }
         fn save(
             &self,
-            _: &types::settings::SettingsDocument,
-        ) -> Result<(), types::settings::SettingsError> {
+            _: &protocol_types::settings::SettingsDocument,
+        ) -> Result<(), protocol_types::settings::SettingsError> {
             Ok(())
         }
     }
@@ -57,7 +66,13 @@ fn extension_view_title_tracks_the_selected_language(cx: &mut gpui::TestAppConte
                 "views":{"schema":1,"views":[{"id":"example.terminal.view","content_type":"example.grid.v1","title":"terminal.title","default_zone":"bottom"}]}}]
         })).unwrap()).unwrap();
     let snapshot = contributions.snapshot().unwrap();
-    cx.update(|cx| ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| {
+        client_ui_kit::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        )
+    });
     let shell = cx.new(|cx| {
         let document = cx.new(|_| Empty);
         Shell::new(
@@ -86,7 +101,13 @@ fn extension_view_title_tracks_the_selected_language(cx: &mut gpui::TestAppConte
 
 #[gpui::test]
 fn a_declared_tab_gets_its_instance_from_the_owning_feature(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| {
+        client_ui_kit::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        )
+    });
     let lifecycle = Rc::new(RefCell::new(RecordingLifecycle::default()));
     let shell = cx.new(|cx| {
         let document = cx.new(|_| Empty);
@@ -131,7 +152,13 @@ fn a_declared_tab_gets_its_instance_from_the_owning_feature(cx: &mut gpui::TestA
 fn external_declaration_uses_the_shared_content_renderer_without_provider_binding(
     cx: &mut gpui::TestAppContext,
 ) {
-    cx.update(|cx| ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| {
+        client_ui_kit::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        )
+    });
     let lifecycle = Rc::new(RefCell::new(RecordingLifecycle::default()));
     let shell = cx.new(|cx| {
         let document = cx.new(|_| Empty);
@@ -145,15 +172,15 @@ fn external_declaration_uses_the_shared_content_renderer_without_provider_bindin
         shell
     });
     shell.update(cx, |shell, cx| {
-        let contributed = types::extension_ui::ContributedView {
+        let contributed = protocol_types::extension_ui::ContributedView {
             id: "example.extension.view".into(),
             content_type: "example.grid.v1".into(),
             title: "view.title".into(),
-            default_zone: types::extension_ui::ContributedZone::Bottom,
+            default_zone: protocol_types::extension_ui::ContributedZone::Bottom,
             multiple_instances: true,
             open_command: Some("example.extension.open".into()),
         };
-        let contribution = types::extension_ui::UiContribution::view(
+        let contribution = protocol_types::extension_ui::UiContribution::view(
             contributed.id.clone(),
             UiSlot::BottomDock,
             contributed.title.clone(),
@@ -199,7 +226,13 @@ fn external_declaration_uses_the_shared_content_renderer_without_provider_bindin
 /// 2つ目のタブは独立した個体になり、1つ目と同じセッションに畳まれない。
 #[gpui::test]
 fn opening_the_same_declared_view_twice_creates_two_instances(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| {
+        client_ui_kit::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        )
+    });
     let lifecycle = Rc::new(RefCell::new(RecordingLifecycle::default()));
     let shell = cx.new(|cx| {
         let document = cx.new(|_| Empty);
@@ -236,7 +269,13 @@ fn opening_the_same_declared_view_twice_creates_two_instances(cx: &mut gpui::Tes
 /// タブを閉じると、その個体だけを所有者へ終了として伝える。
 #[gpui::test]
 fn closing_one_tab_only_deactivates_that_instance(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| {
+        client_ui_kit::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        )
+    });
     let lifecycle = Rc::new(RefCell::new(RecordingLifecycle::default()));
     let shell = cx.new(|cx| {
         let document = cx.new(|_| Empty);
@@ -278,7 +317,13 @@ fn closing_one_tab_only_deactivates_that_instance(cx: &mut gpui::TestAppContext)
 /// 機能からの Resource 差し替え要求は、個体IDを変えずにタブへ反映する。
 #[gpui::test]
 fn a_resource_request_rebinds_the_tab_without_changing_the_instance(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| {
+        client_ui_kit::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        )
+    });
     let shell = cx.new(|cx| {
         let document = cx.new(|_| Empty);
         Shell::new(
@@ -317,7 +362,13 @@ fn a_resource_request_rebinds_the_tab_without_changing_the_instance(cx: &mut gpu
 /// Task 切替や Layout の置き換えは detach であり、終了は明示的な close だけが行う。
 #[gpui::test]
 fn a_disappearing_tab_is_released_without_terminating_the_session(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| {
+        client_ui_kit::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        )
+    });
     let lifecycle = Rc::new(RefCell::new(RecordingLifecycle::default()));
     let shell = cx.new(|cx| {
         let document = cx.new(|_| Empty);
@@ -349,7 +400,7 @@ fn a_disappearing_tab_is_released_without_terminating_the_session(cx: &mut gpui:
         shell
             .shell
             .layout
-            .remove_tab(&panel, &tab, ui_kit::time::Instant::now());
+            .remove_tab(&panel, &tab, client_ui_kit::time::Instant::now());
         shell.refresh_feature_activation(cx);
         assert_eq!(lifecycle.borrow().closed, Vec::<ViewInstanceId>::new());
         assert_eq!(lifecycle.borrow().released, vec![instance]);

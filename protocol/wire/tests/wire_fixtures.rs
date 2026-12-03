@@ -2,7 +2,7 @@
 //!
 //! wire DTO の serde 表現を JSON 文字列で固定し、契約の差分を検出する。
 
-use wire::{
+use protocol_wire::{
     AuthMethod, AuthRequired, AuthenticateRequest, CURRENT_PROTOCOL, ClientId, ClientKind,
     ClientMessage, CredentialId, ErrorCode, EventBody, EventEnvelope, EventSequence, HelloRequest,
     HelloResponse, INVALID_REQUEST, OidcClientConfig, OidcRequest, PairedResponse, ProtocolError,
@@ -125,7 +125,7 @@ fn view_state_messages_match_the_documented_wire_shape() {
 
     let subscribe = RequestEnvelope {
         request_id: RequestId::try_new("request-2").unwrap(),
-        body: RequestBody::WorkspaceViewSubscribe(wire::WorkspaceViewSubscribeRequest {
+        body: RequestBody::WorkspaceViewSubscribe(protocol_wire::WorkspaceViewSubscribeRequest {
             workspace_id: workspace_id.clone(),
         }),
     };
@@ -133,9 +133,9 @@ fn view_state_messages_match_the_documented_wire_shape() {
 
     let update = RequestEnvelope {
         request_id: RequestId::try_new("request-3").unwrap(),
-        body: RequestBody::WorkspaceViewUpdate(wire::WorkspaceViewUpdateRequest {
+        body: RequestBody::WorkspaceViewUpdate(protocol_wire::WorkspaceViewUpdateRequest {
             workspace_id: workspace_id.clone(),
-            view: wire::WorkspaceView {
+            view: protocol_wire::WorkspaceView {
                 open_documents: Vec::new(),
                 active_path: None,
                 active_document_id: None,
@@ -144,15 +144,15 @@ fn view_state_messages_match_the_documented_wire_shape() {
     };
     assert_eq!(serde_json::to_string(&update).unwrap(), VIEW_UPDATE);
 
-    let path = wire::WorkspaceRelativePath::parse("src/main.rs").unwrap();
-    let document_id = types::editor_core::DocumentId::new("document-1");
+    let path = protocol_wire::WorkspaceRelativePath::parse("src/main.rs").unwrap();
+    let document_id = protocol_types::editor_core::DocumentId::new("document-1");
     let event = EventEnvelope {
         event_sequence: EventSequence::new(8),
         body: EventBody::WorkspaceViewChanged {
             workspace_id,
             revision: 3,
-            view: Some(wire::WorkspaceView {
-                open_documents: vec![wire::WorkspaceDocumentView {
+            view: Some(protocol_wire::WorkspaceView {
+                open_documents: vec![protocol_wire::WorkspaceDocumentView {
                     document_id: Some(document_id.clone()),
                     path: Some(path.clone()),
                     cursor_char: 4,

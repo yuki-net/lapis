@@ -2,7 +2,7 @@ use gpui::{Div, DivInspectorState, InspectorElementId, div, prelude::*, px, rgb,
 use serde_json::Value;
 
 use super::style_view::{detail_row, render_style};
-use ui_kit::theme;
+use client_ui_kit::theme;
 
 pub(crate) fn render_div_inspector(
     _id: InspectorElementId,

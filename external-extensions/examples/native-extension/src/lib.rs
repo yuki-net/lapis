@@ -3,7 +3,7 @@
 //! Terminal には依存せず、`echo.v1.echo` だけを公開する。native 拡張基盤の
 //! 動作確認用で、配布はしない。
 
-use extension_native_api::{
+use protocol_extension_api::{
     ABI_VERSION, ByteView, ExtensionApiV1, HostApiV1, MAX_MESSAGE_BYTES, OwnedBytes, STATUS_ERROR,
     STATUS_OK,
 };

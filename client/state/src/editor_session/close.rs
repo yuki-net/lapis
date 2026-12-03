@@ -1,6 +1,6 @@
 use super::*;
-use types::document::DocumentError;
-use types::editor_core::DocumentId;
+use protocol_types::document::DocumentError;
+use protocol_types::editor_core::DocumentId;
 
 impl EditorSession {
     pub fn close_document(
@@ -71,7 +71,7 @@ impl EditorSession {
         documents: &[(
             DocumentId,
             DocumentCloseDisposition,
-            types::document::Revision,
+            protocol_types::document::Revision,
         )],
     ) -> Result<DocumentCloseProgress, DocumentCloseFailure> {
         let mut progress = DocumentCloseProgress::default();
@@ -136,7 +136,7 @@ impl EditorSession {
         documents: &[(
             DocumentId,
             DocumentCloseDisposition,
-            types::document::Revision,
+            protocol_types::document::Revision,
         )],
     ) -> Result<(), DocumentError> {
         for (id, disposition, revision) in documents {

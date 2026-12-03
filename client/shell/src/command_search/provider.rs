@@ -1,6 +1,6 @@
 use crate::extension_ui::FeatureRegistry;
-use types::extension_ui::{CommandId, UiContribution, UiSlot};
-use types::localization::Localizer;
+use protocol_types::extension_ui::{CommandId, UiContribution, UiSlot};
+use protocol_types::localization::Localizer;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SearchItem {
@@ -96,8 +96,8 @@ mod tests {
     #[test]
     fn extension_commands_appear_only_when_the_view_is_available() {
         use crate::extension_ui::ViewLifecycle;
+        use protocol_types::extension_ui::{FeatureDescriptor, UiContribution, UiSlot, ViewId};
         use std::{cell::RefCell, rc::Rc};
-        use types::extension_ui::{FeatureDescriptor, UiContribution, UiSlot, ViewId};
 
         struct Lifecycle;
         impl ViewLifecycle for Lifecycle {}

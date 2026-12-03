@@ -1,0 +1,10 @@
+[package]
+name = "ext-git-contract"
+version.workspace = true
+edition.workspace = true
+description.workspace = true
+license.workspace = true
+
+[dependencies]
+protocol-types = { path = "../../protocol/types" }
+serde.workspace = true

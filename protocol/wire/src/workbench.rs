@@ -18,7 +18,7 @@ pub struct WorkbenchPutRequest {
 
 /// 新Clientはworkspaceを明示し、旧Clientが省略した場合と区別する。
 pub fn encode_workbench_view(
-    view: &types::workbench::ConversationViewState,
+    view: &protocol_types::workbench::ConversationViewState,
 ) -> Result<serde_json::Value, serde_json::Error> {
     let mut value = serde_json::to_value(view)?;
     if view.workspace.is_none() {
@@ -52,7 +52,8 @@ mod tests {
     #[test]
     fn new_client_explicitly_encodes_workspace_clear() {
         let encoded =
-            encode_workbench_view(&types::workbench::ConversationViewState::default()).unwrap();
+            encode_workbench_view(&protocol_types::workbench::ConversationViewState::default())
+                .unwrap();
         assert_eq!(encoded.get("workspace"), Some(&serde_json::Value::Null));
     }
 }

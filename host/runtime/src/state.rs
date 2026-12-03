@@ -5,10 +5,10 @@ use std::{
 };
 
 use crate::domain::{DocumentRegistry, DocumentResource, workbench_state};
-use ::types::document::Document;
-use types::text::TextEdit;
-use types::workspace::WorkspaceSearchBackend;
-use wire::{
+use ::protocol_types::document::Document;
+use protocol_types::text::TextEdit;
+use protocol_types::workspace::WorkspaceSearchBackend;
+use protocol_wire::{
     DocumentCloseResponse, DocumentCreateResponse, DocumentEditResponse, DocumentEncoding,
     DocumentHistoryResponse, DocumentId, DocumentOpenResponse, DocumentSaveResponse, ErrorCode,
     EventBody, EventEnvelope, EventSequence, FORBIDDEN, FileTreeEntry, FileTreeKind,
@@ -63,11 +63,11 @@ pub struct WorkspaceRegistration {
     /// Workspace の検索 backend。未指定の Host は `workspace.search` を unsupported にする。
     pub search: Option<Arc<dyn WorkspaceSearchBackend>>,
     /// Host が spawn したプロセスのレジストリ。
-    pub processes: Option<Arc<dyn types::process::ProcessRegistry>>,
+    pub processes: Option<Arc<dyn protocol_types::process::ProcessRegistry>>,
     pub workbench_persistence: Option<Arc<dyn crate::WorkbenchPersistence>>,
     /// Document の編集権を無操作で解放するまでの時間。`None` は既定値。
     pub document_owner_idle_timeout: Option<std::time::Duration>,
-    pub(crate) workbench_initial: types::workbench::VersionedViewState,
+    pub(crate) workbench_initial: protocol_types::workbench::VersionedViewState,
 }
 
 impl WorkspaceRegistration {
@@ -86,7 +86,7 @@ impl WorkspaceRegistration {
             processes: None,
             workbench_persistence: None,
             document_owner_idle_timeout: None,
-            workbench_initial: types::workbench::VersionedViewState::default(),
+            workbench_initial: protocol_types::workbench::VersionedViewState::default(),
         }
     }
 
@@ -102,7 +102,10 @@ impl WorkspaceRegistration {
         self
     }
 
-    pub fn with_processes(mut self, processes: Arc<dyn types::process::ProcessRegistry>) -> Self {
+    pub fn with_processes(
+        mut self,
+        processes: Arc<dyn protocol_types::process::ProcessRegistry>,
+    ) -> Self {
         self.processes = Some(processes);
         self
     }
@@ -145,11 +148,13 @@ pub(crate) struct PublishedEvent {
 pub(crate) struct PreparedWorkspaceOperation {
     operations: Arc<Mutex<crate::operations::WorkspaceOperations>>,
     root: PathBuf,
-    operation: wire::WorkspaceOperation,
+    operation: protocol_wire::WorkspaceOperation,
 }
 
 impl PreparedWorkspaceOperation {
-    pub(crate) fn execute(self) -> Result<wire::WorkspaceOperationResponse, BackendStateError> {
+    pub(crate) fn execute(
+        self,
+    ) -> Result<protocol_wire::WorkspaceOperationResponse, BackendStateError> {
         self.operations
             .lock()
             .map_err(|_| BackendStateError::Operation("Workspace operation unavailable".into()))?
@@ -192,7 +197,7 @@ fn take_changed(slot: &mut Option<std::sync::mpsc::Receiver<()>>) -> bool {
 }
 
 struct WorkspaceState {
-    workbench: types::workbench::VersionedViewState,
+    workbench: protocol_types::workbench::VersionedViewState,
     view: view::SessionViewState,
     summary: WorkspaceSummary,
     identity: WorkspaceIdentitySnapshot,
@@ -275,7 +280,7 @@ pub(crate) fn protocol_error(error: BackendStateError) -> ProtocolError {
             .with_detail("他のClientが編集中です");
     }
     if let BackendStateError::Document(ref document) = error
-        && document.kind() == ::types::document::DocumentErrorKind::Conflict
+        && document.kind() == ::protocol_types::document::DocumentErrorKind::Conflict
     {
         return ProtocolError::new(ErrorCode::try_new("document_conflict").expect("valid code"));
     }

@@ -17,13 +17,13 @@ BACKEND_SCOPE = [
     "--workspace",
     "--all-targets",
     "--exclude",
-    "snowfairy",
+    "app-desktop",
     "--exclude",
     "client-ui",
     "--exclude",
-    "snowfairy-launcher",
+    "app-launcher",
     "--exclude",
-    "host",
+    "host-app",
 ]
 
 ROUTE = Route(

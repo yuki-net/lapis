@@ -25,7 +25,7 @@ pub fn unregister_preset(cx: &mut ::gpui::App, id: &KeymapId) -> Result<(), Stri
     })
 }
 
-use types::extension_ui::{CommandId, KeymapId};
+use protocol_types::extension_ui::{CommandId, KeymapId};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeyBindingDefinition {

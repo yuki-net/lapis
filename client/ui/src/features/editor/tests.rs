@@ -6,7 +6,7 @@ struct Observer {
 }
 use crate::client_adapter::{ClientSnapshot, ClientWorker};
 use gpui::prelude::*;
-use types::editor_core::DocumentId;
+use protocol_types::editor_core::DocumentId;
 
 fn tab(id: &str) -> client_state::DocumentTab {
     client_state::DocumentTab {
@@ -14,8 +14,8 @@ fn tab(id: &str) -> client_state::DocumentTab {
         display_name: id.to_owned(),
         path: None,
         dirty: false,
-        external_change: types::document::ExternalChange::Unchanged,
-        encoding: types::document::Encoding::Utf8,
+        external_change: protocol_types::document::ExternalChange::Unchanged,
+        encoding: protocol_types::document::Encoding::Utf8,
         active: false,
     }
 }
@@ -82,7 +82,7 @@ fn no_deferred_shared_active_keeps_the_snapshot_active() {
 
 /// 本文を書き込んだ 3 つの文書を持つ Client と Editor を用意する。
 fn fixture(cx: &mut gpui::TestAppContext) -> (gpui::Entity<Editor>, ClientSnapshot) {
-    use types::document::DocumentConnection;
+    use protocol_types::document::DocumentConnection;
 
     let port = client_runtime::client_adapter::fixture::Fixture::default();
     let mut client = port.client();

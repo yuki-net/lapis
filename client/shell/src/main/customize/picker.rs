@@ -46,59 +46,63 @@ impl Shell {
                 },
             )
             .collect::<Vec<_>>();
-        ui_kit::components::floating_panel("chrome-shortcut-picker", SurfaceVariant::Popover, cx)
-            .debug_selector(|| "chrome-shortcut-picker".into())
-            .absolute()
-            .top(px(70.0))
-            .left(relative(0.5))
-            .ml(px(-190.0))
-            .w(px(380.0))
-            .max_h(px(460.0))
-            .p(tokens::spacing::SM)
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .child(
-                        div()
-                            .flex_1()
-                            .text_size(tokens::typography::FONT_MD)
-                            .child(self.t("chrome.customize.add-shortcut")),
-                    )
-                    .child(
-                        div()
-                            .id("chrome-shortcut-picker-close")
-                            .cursor(CursorStyle::PointingHand)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.custom_shortcut_picker = None;
-                                cx.notify();
-                            }))
-                            .child(Icon::new(IconName::X).size(px(12.0))),
-                    ),
-            )
-            .child(
-                div()
-                    .text_size(tokens::typography::FONT_XS)
-                    .text_color(theme::colors(cx).text_tertiary)
-                    .child(self.t("chrome.customize.add-shortcut-hint")),
-            )
-            .child(
-                scroll_viewport(
-                    "chrome-shortcut-picker-scroll",
-                    ScrollAxis::Vertical,
-                    &self.scroll_states.chrome_shortcuts(),
-                    div().flex().flex_col().gap_1().children(rows),
-                    cx,
+        client_ui_kit::components::floating_panel(
+            "chrome-shortcut-picker",
+            SurfaceVariant::Popover,
+            cx,
+        )
+        .debug_selector(|| "chrome-shortcut-picker".into())
+        .absolute()
+        .top(px(70.0))
+        .left(relative(0.5))
+        .ml(px(-190.0))
+        .w(px(380.0))
+        .max_h(px(460.0))
+        .p(tokens::spacing::SM)
+        .flex()
+        .flex_col()
+        .gap_1()
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(
+                    div()
+                        .flex_1()
+                        .text_size(tokens::typography::FONT_MD)
+                        .child(self.t("chrome.customize.add-shortcut")),
                 )
-                .max_h(px(390.0)),
+                .child(
+                    div()
+                        .id("chrome-shortcut-picker-close")
+                        .cursor(CursorStyle::PointingHand)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.custom_shortcut_picker = None;
+                            cx.notify();
+                        }))
+                        .child(Icon::new(IconName::X).size(px(12.0))),
+                ),
+        )
+        .child(
+            div()
+                .text_size(tokens::typography::FONT_XS)
+                .text_color(theme::colors(cx).text_tertiary)
+                .child(self.t("chrome.customize.add-shortcut-hint")),
+        )
+        .child(
+            scroll_viewport(
+                "chrome-shortcut-picker-scroll",
+                ScrollAxis::Vertical,
+                &self.scroll_states.chrome_shortcuts(),
+                div().flex().flex_col().gap_1().children(rows),
+                cx,
             )
-            .on_mouse_down_out(cx.listener(|this, _, _, cx| {
-                this.custom_shortcut_picker = None;
-                cx.notify();
-            }))
+            .max_h(px(390.0)),
+        )
+        .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+            this.custom_shortcut_picker = None;
+            cx.notify();
+        }))
     }
 }

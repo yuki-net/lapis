@@ -2,8 +2,8 @@ use super::*;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use types::document::{DocumentCache, DocumentConnection, DocumentError};
-use types::workspace::WorkspaceError;
+use protocol_types::document::{DocumentCache, DocumentConnection, DocumentError};
+use protocol_types::workspace::WorkspaceError;
 
 impl EditorSession {
     pub fn choose_workspace(&mut self) -> Result<DocumentAction, WorkspaceError> {

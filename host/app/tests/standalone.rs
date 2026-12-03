@@ -1,10 +1,10 @@
-use remote::*;
+use host_remote::*;
+use protocol_wire::*;
 use std::{
     io::{BufRead, BufReader, Write},
     process::{Child, Command, Stdio},
     time::{Duration, Instant},
 };
-use wire::*;
 
 struct HostProcess(Child);
 impl Drop for HostProcess {
@@ -20,7 +20,7 @@ fn hello() -> HelloRequest {
         client_id: ClientId::try_new("standalone-test").unwrap(),
         client_name: "Test".to_owned(),
         client_kind: ClientKind::Desktop,
-        requested_capabilities: host::supported_capabilities(),
+        requested_capabilities: host_app::supported_capabilities(),
     }
 }
 

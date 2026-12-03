@@ -4,7 +4,7 @@ use std::sync::{
     mpsc,
 };
 
-use types::workbench::ConversationViewState;
+use protocol_types::workbench::ConversationViewState;
 
 /// 別Clientが保存したWorkbenchをUIへ渡すための共有スロット。
 #[derive(Clone, Default)]

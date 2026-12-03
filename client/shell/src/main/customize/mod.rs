@@ -7,10 +7,10 @@
 use super::*;
 use crate::chrome::declaration;
 use crate::chrome::state::ChromeSlot;
-use types::extension_ui::{
+use client_ui_kit::components::{ButtonSize, button, icon_button};
+use protocol_types::extension_ui::{
     ChromeRegion, ChromeSlotSource, ChromeSurface, ChromeWidget, SidebarColumns, TabDisplay,
 };
-use ui_kit::components::{ButtonSize, button, icon_button};
 
 /// 編集中に運ぶバー項目。位置は ID だけで表し、ドロップ先で解決する。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -127,7 +127,7 @@ impl Shell {
     ) -> gpui::Div {
         let mut row = div().flex().items_center().gap(tokens::spacing::XS);
         for slot in self.shell.chrome.slots(surface, region) {
-            if slot.visibility == types::extension_ui::ChromeItemVisibility::PanelControls
+            if slot.visibility == protocol_types::extension_ui::ChromeItemVisibility::PanelControls
                 && !self.shell.show_panel_controls
             {
                 continue;
@@ -289,7 +289,7 @@ impl Shell {
 
     pub(super) fn customize_chrome_command(
         &mut self,
-        command: &types::extension_ui::CommandId,
+        command: &protocol_types::extension_ui::CommandId,
         cx: &mut Context<Self>,
     ) -> bool {
         match command.as_str() {
@@ -319,10 +319,10 @@ impl Shell {
         &self,
     ) -> Vec<(
         String,
-        types::extension_ui::MessageId,
+        protocol_types::extension_ui::MessageId,
         Option<String>,
-        types::extension_ui::CommandId,
-        types::extension_ui::IconId,
+        protocol_types::extension_ui::CommandId,
+        protocol_types::extension_ui::IconId,
     )> {
         let mut candidates = Vec::new();
         for command in declaration::BUILTIN_COMMANDS {
@@ -337,7 +337,7 @@ impl Shell {
         }
         for contribution in self
             .feature_registry
-            .contributions(types::extension_ui::UiSlot::CommandPalette)
+            .contributions(protocol_types::extension_ui::UiSlot::CommandPalette)
         {
             if let Some(command) = contribution.command.clone() {
                 let label = self.locale.resolve(&contribution.title);

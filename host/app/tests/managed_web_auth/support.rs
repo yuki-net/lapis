@@ -1,11 +1,11 @@
-use remote::*;
+use host_remote::*;
+use protocol_wire::*;
 use std::{
     io::{BufRead, BufReader},
     net::SocketAddr,
     process::{Child, Command, Stdio},
     time::Duration,
 };
-use wire::*;
 
 pub(super) struct ManagedHost {
     process: Child,
@@ -78,7 +78,7 @@ impl ManagedHost {
         let server_name = self.bootstrap["server_name"].as_str().unwrap().to_owned();
         let certificate: Vec<u8> =
             serde_json::from_value(self.bootstrap["certificate"].clone()).unwrap();
-        (address, server_name, wire::sha256(&certificate))
+        (address, server_name, protocol_wire::sha256(&certificate))
     }
 }
 
@@ -152,7 +152,7 @@ pub(super) fn hello(id: &str) -> HelloRequest {
         client_id: ClientId::try_new(id).unwrap(),
         client_name: "Web test".into(),
         client_kind: ClientKind::Desktop,
-        requested_capabilities: host::supported_capabilities(),
+        requested_capabilities: host_app::supported_capabilities(),
     }
 }
 

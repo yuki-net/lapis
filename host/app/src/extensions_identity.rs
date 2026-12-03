@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use extensions_entry::VerifiedPackage;
+use host_extensions_entry::VerifiedPackage;
 
 /// `workspace.git.read` を宣言する package 群から、worktree 解決の宛先と
 /// イベント redaction の対象を決める。

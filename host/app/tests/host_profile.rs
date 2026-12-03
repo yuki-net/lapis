@@ -2,7 +2,7 @@
 
 use std::net::SocketAddr;
 
-use host::{
+use host_app::{
     HostInvitation, OidcProfile, host_profile_info, read_invitation, write_invitation,
     write_oidc_profile,
 };

@@ -29,10 +29,11 @@ impl Editor {
     }
 
     pub(super) fn line_start_char(&self, line: usize) -> Result<usize, DocumentError> {
-        self.session.position_to_char(types::document::Position {
-            line: line as u32,
-            utf16_column: 0,
-        })
+        self.session
+            .position_to_char(protocol_types::document::Position {
+                line: line as u32,
+                utf16_column: 0,
+            })
     }
 
     pub(crate) fn cursor_line_column(&self) -> (usize, usize) {

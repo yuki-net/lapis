@@ -2,10 +2,10 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use types::document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
-use types::editor_core::{ConversationId, WorkspaceId};
-use types::settings::{SettingsError, SettingsRepository};
-use types::workspace::{FileEntry, FileEntryKind, WorkspaceError, WorkspaceIdentity};
+use protocol_types::document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
+use protocol_types::editor_core::{ConversationId, WorkspaceId};
+use protocol_types::settings::{SettingsError, SettingsRepository};
+use protocol_types::workspace::{FileEntry, FileEntryKind, WorkspaceError, WorkspaceIdentity};
 
 use crate::*;
 
@@ -14,14 +14,16 @@ use super::document_support::MemoryDocuments;
 #[derive(Default)]
 pub(crate) struct MemoryRepository(pub(crate) Mutex<HashMap<PathBuf, FileData>>);
 
-pub(crate) struct FailingSettingsRepository(pub(crate) Mutex<types::settings::SettingsDocument>);
+pub(crate) struct FailingSettingsRepository(
+    pub(crate) Mutex<protocol_types::settings::SettingsDocument>,
+);
 
 impl SettingsRepository for FailingSettingsRepository {
-    fn load(&self) -> Result<types::settings::SettingsDocument, SettingsError> {
+    fn load(&self) -> Result<protocol_types::settings::SettingsDocument, SettingsError> {
         Ok(self.0.lock().unwrap().clone())
     }
 
-    fn save(&self, _: &types::settings::SettingsDocument) -> Result<(), SettingsError> {
+    fn save(&self, _: &protocol_types::settings::SettingsDocument) -> Result<(), SettingsError> {
         Err(SettingsError::new("settings storage unavailable"))
     }
 }

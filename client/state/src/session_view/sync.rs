@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
-use types::editor_core::WorkspaceId;
-use types::workbench::{SessionViewConnection, WorkspaceView};
+use protocol_types::editor_core::WorkspaceId;
+use protocol_types::workbench::{SessionViewConnection, WorkspaceView};
 
 use super::{SessionViewSession, SessionViewWatch};
 

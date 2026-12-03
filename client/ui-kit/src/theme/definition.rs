@@ -1,7 +1,7 @@
 use gpui::Rgba;
 use serde::Deserialize;
 
-use types::extension_ui::ThemeId;
+use protocol_types::extension_ui::ThemeId;
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]

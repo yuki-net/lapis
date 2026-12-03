@@ -3,7 +3,7 @@ use std::{
     time::Duration,
 };
 
-use wire::*;
+use protocol_wire::*;
 
 use super::support::*;
 
@@ -45,7 +45,7 @@ async fn browser_invitation_connects_and_reloads_on_tailscale_http() {
         .unwrap()
         .0;
     let invite_fragment = |token: &str| {
-        wire::InviteFragment::new(
+        protocol_wire::InviteFragment::new(
             format!("{page_host}:{}", quic.port()),
             server_name.clone(),
             certificate_sha256.clone(),

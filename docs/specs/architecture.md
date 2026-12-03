@@ -2,49 +2,49 @@
 
 機能を追加・移行する開発者が、状態の所有者と配置先を判断するための正本。
 
-tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layout の旧識別子、Feature からの viewport / user-agent / file_dialog 参照、Feature のスクロール直書き、crate をまたぐ同名の公開型、crate 外への `#[path]` 直接参照、未登録の拡張サブディレクトリを検査する。同名型を新たに増やす場合は重複として拒否される。
+tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layout の旧識別子、Feature からの viewport / user-agent / file_dialog 参照、Feature のスクロール直書き、crate をまたぐ同名の公開型、crate 外への `#[path]` 直接参照、未登録の拡張ディレクトリを検査する。同名型を新たに増やす場合は重複として拒否される。
 
 | 領域 | 所有するもの | 所有しないもの |
 | --- | --- | --- |
-| `apps/desktop/` | Desktop の起動 entry・Composition Root・表示状態の保存・OS ネイティブの window 操作（`apps/desktop/app/src/window_platform.rs`） | 共通 UI の Window / Panel 実装、Host 上の実行資源 |
+| `apps/desktop/`（crate `app-desktop`） | Desktop の起動 entry・Composition Root・OS ネイティブの window 操作（`apps/desktop/src/window_platform.rs`） | 共通 UI の Window / Panel 実装、Host 上の実行資源 |
+| `apps/persistence/`（crate `app-persistence`） | Desktop の Conversation・Window 表示状態・設定の保存 | Backend の実行資源の復元・再起動 |
 | `client/state/`（crate `client-state`）・`client/ui/`（crate `client-ui`） | Client の Feature 実装、Resource への配線、表示 cache、同期通知の platform adapter（`SessionViewHandle` / `SyncNotifications`） | Host 上の実行資源、共通 Window / Panel の実装 |
 | `client/runtime/`（crate `client-runtime`） | Client の worker（`ClientWorker` / `ResponseGate`）、設定の保存と購読（settings coordinator / sources）、拡張宣言の読み込み状態 | Feature の画面、Host の正規状態、同期通知の受信経路（`client/state` の port を呼ぶだけ） |
 | `client/shell/`（crate `client-shell`） | Window / Panel / Tab の状態、Dock 配置、Shell の描画。OS API は `platform::NativeWindowAdapter` の境界越しにだけ使う | Feature の実装、Host の正規状態、OS 固有処理の実装 |
-| `client/ui-kit/`（crate `ui-kit`） | 共通 Widget、Theme / Token、通知・ローカライズの表示基盤、同梱フォント（Cascadia Mono）とアイコン・テーマのアセット | Feature 固有の画面、Host の判断 |
+| `client/ui-kit/`（crate `client-ui-kit`） | 共通 Widget、Theme / Token、通知・ローカライズの表示基盤、同梱フォント（Cascadia Mono）とアイコン・テーマのアセット | Feature 固有の画面、Host の判断 |
 | `client/ui/src/devtools/` | 開発時のみ使う Inspector・診断 UI（debug・非 wasm の client-ui が crate 内 module として持つ。他領域のソースを `#[path]` で読み込まない） | 製品の画面構成、Host の正規状態 |
-| `client/terminal-state/`（crate `terminal-state`）・`client/terminal-ui/`（crate `terminal-ui`） | Terminal の Client 実装（#492）。`terminal-ui` は `client-ui` が内部で `features::terminal` として参照し、`terminal-state` は利用側が直接参照する。どちらも画面モデル・描画エンジンを所有せず、共有 crate を参照する | Client の Window・Panel・Tab の正規状態、PTY 実装と Host 側セッションサービス、画面モデル |
-| `apps/web/` | Web の Wasm entry（ページ起動、Host 接続、prototype backend）、配信ページ、ブラウザー結合テスト（`apps/web/tests/`） | Desktop と共通の UI 実装、Host の正規状態 |
-| `apps/launcher/` | staging 済み package の適用と本体の起動、および検証・staging の共通実装 | 更新モードの設定、同意の判断、アプリの実行 |
-| `protocol/types/` | アプリ共通の Transport 非依存の値・ドメイン規則・port。crate `types` のモジュール（`app_identity` / `document` / `workspace` / `workbench` / `settings` / `terminal` など）として持つ | GPUI、通信、外部プロセスの具体実装 |
+| `client/terminal-state/`（crate `client-terminal-state`）・`client/terminal-ui/`（crate `client-terminal-ui`） | Terminal の Client 実装（#492）。`client-terminal-ui` は `client-ui` が内部で `features::terminal` として参照し、`client-terminal-state` は利用側が直接参照する。どちらも画面モデル・描画エンジンを所有せず、共有 crate を参照する | Client の Window・Panel・Tab の正規状態、PTY 実装と Host 側セッションサービス、画面モデル |
+| `apps/web-wasm/`（crate `app-web-wasm`） | Web の Wasm entry（ページ起動、Host 接続、prototype backend） | Desktop と共通の UI 実装、Host の正規状態 |
+| `apps/web/` | 配信ページ（HTML / TypeScript）とブラウザー結合テスト（`apps/web/tests/`） | Wasm entry の crate、Host の正規状態 |
+| `apps/launcher/`（crate `app-launcher`） | staging 済み package の適用と本体の起動、および検証・staging の共通実装 | 更新モードの設定、同意の判断、アプリの実行 |
+| `protocol/types/` | アプリ共通の Transport 非依存の値・ドメイン規則・port。crate `protocol-types` のモジュール（`app_identity` / `document` / `workspace` / `workbench` / `settings` / `terminal` など）として持つ | GPUI、通信、外部プロセスの具体実装 |
 | `protocol/types/src/extension_ui/` | 拡張が公開する UI 宣言の語彙（配置・表示名・アイコン・表示条件、`UiContribution` / `FeatureDescriptor`） | GPUI の View・Entity 生成、表示状態の解決、Feature の実装 |
-| `protocol/wire/` | request/response/event、revision、認可可能な操作契約と transport 固有 DTO。crate `wire` のモジュールとして持つ | OS 実装、Client の画面構成 |
-| `external-extensions/git/` | Git 拡張の `contract/` は Git の値・操作・状態 DTO と `GitConnection` port の正本（crate `git-contract`）、`adapter/` は git CLI 実装（`local-git`）、`native/` は native 拡張プロセスの実行コードと package 宣言（id `lapis.git`）、`ui/` は crate `git-ui`（`client-ui` は内部で `features::git` として参照する）、`state/` は crate `git-state`（拡張ディスパッチの client adapter と `GitSession` を持つ） | 拡張の実装判断、Client の画面構成 |
+| `protocol/wire/` | request/response/event、revision、認可可能な操作契約と transport 固有 DTO。crate `protocol-wire` のモジュールとして持つ | OS 実装、Client の画面構成 |
+| `external-extensions/git-contract/`（crate `ext-git-contract`）・`git-adapter/`（`ext-git-adapter`）・`git-native/`（`ext-git-native`、package id `lapis.git`）・`git-ui/`（`ext-git-ui`）・`git-state/`（`ext-git-state`） | Git 拡張の契約（値・操作・状態 DTO と `GitConnection` port）、git CLI 実装、native 拡張プロセスの実行コードと package 宣言、Client UI（`client-ui` は内部で `features::git` として参照する）、Client 状態（拡張ディスパッチの client adapter と `GitSession`） | 拡張の実装判断、Client の画面構成 |
 | `protocol/types/src/terminal/` | Terminal の値・wire DTO（状態・delta・入力・snapshot）と `TerminalBackend` port の正本 | PTY 実装、Client の Window・Panel・Tab の正規状態 |
-| `protocol/types/terminal-renderer/` | Host と Client が共有する画面モデル（crate `terminal-renderer`）。PTY bytes を画面へ反映するネイティブエンジンと、wasm でもビルドできる portable エンジンを cfg で分ける。PTY・セッションは所有しない | PTY 実装、Host のセッション判断、Client の画面構成 |
+| `protocol/terminal-renderer/` | Host と Client が共有する画面モデル（crate `protocol-terminal-renderer`）。PTY bytes を画面へ反映するネイティブエンジンと、wasm でもビルドできる portable エンジンを cfg で分ける。PTY・セッションは所有しない | PTY 実装、Host のセッション判断、Client の画面構成 |
 | `protocol/types/src/terminal_session_api.rs` | Terminal 拡張が公開するセッション操作の v1 DTO（`terminal.v1.*` の操作名と要求・応答。#462 で `extensions/terminal/api` から移動） | Host 内部型、PTY 実装、Client の画面モデル |
 | `host/bundled/` | バンドル拡張の同梱 package 宣言（`terminal/` の `extension.json` / `contributions.json` / `views.json`。設定・翻訳・表示。#462 で `extensions/terminal/` から移動し、ディレクトリごと廃止した） | 実行時の挙動（Host の組み込みが持つ）、Client の画面モデル・状態、PTY 実装 |
 | `client/core/` | Client 共通の非同期要求・応答照合と接続世代（crate `client-core`）。#493 で protocol から移した | UI、具体的な通信経路 |
-| `host/application/` | 操作と判断、port による外部連携 | GPUI、OS 固有 API |
-| `host/runtime/` | 正規状態、操作の直列化、購読・revision・実行資源の寿命。Workbench / Document / Workspace / Auth の値・検証・port は `src/domain/` のモジュールとして持つ（#494） | Window、Panel、focus |
-| `host/adapters/platform/` | FS、検索、Workspace / Workbench の永続化、credential、Host 同一性（証明書・DPAPI）のローカル実装。独立したプロセスを持たないため 1 crate のモジュールとして持つ（#494） | 画面の判断、正規状態の所有 |
-| `host/adapters/local-process/` | OS プロセスの spawn・計測・終了と PTY の実行境界（crate `local-process`） | 画面の判断、Terminal のセッション判断 |
-| `host/adapters/local-terminal/` | Terminal の Host 実装（crate `local-terminal`）。セッション判断・Workspace ごとの状態・PTY port 配線をモジュールで持つ | Client の画面モデル、Client の Window / Panel / Tab の正規状態 |
-| `host/adapters/extension-runtime/` | 別バイナリ `lapis-extension-host` と wasm / native 拡張の実行 | Host の正規状態、画面の判断 |
+| `host/runtime/`（crate `host-runtime`） | 正規状態、操作の直列化、購読・revision・実行資源の寿命。Workbench / Document / Workspace / Auth の値・検証・port は `src/domain/` のモジュールとして持つ（#494） | Window、Panel、focus |
+| `host/platform/`（crate `host-platform`） | FS、検索、Workspace / Workbench の永続化、credential、Host 同一性（証明書・DPAPI）のローカル実装。独立したプロセスを持たないため 1 crate のモジュールとして持つ（#494） | 画面の判断、正規状態の所有 |
+| `host/local-process/`（crate `host-local-process`） | OS プロセスの spawn・計測・終了と PTY の実行境界 | 画面の判断、Terminal のセッション判断 |
+| `host/local-terminal/`（crate `host-local-terminal`） | Terminal の Host 実装。セッション判断・Workspace ごとの状態・PTY port 配線をモジュールで持つ | Client の画面モデル、Client の Window / Panel / Tab の正規状態 |
+| `host/extension-runtime/`（crate `host-extension-runtime`） | 別バイナリ `lapis-extension-host` と wasm / native 拡張の実行 | Host の正規状態、画面の判断 |
+| `host/extensions-entry/`（crate `host-extensions-entry`） | 拡張の入口（導入済み拡張の目録・状態、`.lapis` package の読み込み・互換照合・署名検証、package と拡張データの置き場所） | Wasm ランタイム上での実行、画面の判断 |
+| `host/remote/`（crate `host-remote`）・`host/web/`（crate `host-web`） | 認証・wire・接続と共通 Runtime への配送、Web ページ配信 | 独立した Workspace/Document 正本 |
+| `host/app/`（crate `host-app`） | Runtime と具体実装の組み立て、開始・終了 | UI |
 
 > Task 機能は #443 part 2 で Host 側（domain / runner / 永続化 adapter / wire 操作・capability）から、#444 で Client 側（Task UI・TaskSession・`protocol/types/task`）からも削除済みで、再設計待ちです。
-| `external-extensions/git/adapter/` | Git 拡張の Host 実装（CLI 操作・監視） | 画面の判断、Workspace の正規状態 |
-| `host/extensions-entry/` | 拡張の入口（導入済み拡張の目録・状態、`.lapis` package の読み込み・互換照合・署名検証、package と拡張データの置き場所） | Wasm ランタイム上での実行、画面の判断 |
-| `host/transport/` | 認証・wire・接続と共通 Runtime への配送 | 独立した Workspace/Document 正本 |
-| `host/app/` | Runtime と具体実装の組み立て、開始・終了 | UI |
 
 ### バンドル拡張と切り離し可能な拡張（#456）
 
-- バンドル拡張（現時点では Terminal）は Host と一緒にコンパイルされ、Host 内部に配置される。物理ディレクトリ `extensions/terminal/` は #462 で廃止済み。最終的な配置は #492 で確定した: 契約は `protocol/types`（#459）、共有する画面モデルは `protocol/types/terminal-renderer`、Host 実装は `host/adapters/local-terminal/`（crate `local-terminal`、#460/#492、ディレクトリ名は #494 で統一）、Client 実装は `client/terminal-state/`（crate `terminal-state`）と `client/terminal-ui/`（crate `terminal-ui`）（#461）、同梱 package 宣言は `host/bundled/terminal/` とセッション操作 DTO は `protocol/types/src/terminal_session_api.rs`（#462）。Shell は Terminal の内部型を参照せず、保存する Resource は `	ypes::extension_ui::PersistedResource` として所有機能が種別と payload を決める。
+- バンドル拡張（現時点では Terminal）は Host と一緒にコンパイルされ、Host 内部に配置される。物理ディレクトリ `extensions/terminal/` は #462 で廃止済み。最終的な配置は #492 で確定した: 契約は `protocol/types`（#459）、共有する画面モデルは `protocol/terminal-renderer`、Host 実装は `host/local-terminal/`（crate `host-local-terminal`、#460/#492、ディレクトリ名は #494 で統一）、Client 実装は `client/terminal-state/`（crate `client-terminal-state`）と `client/terminal-ui/`（crate `client-terminal-ui`）（#461）、同梱 package 宣言は `host/bundled/terminal/` とセッション操作 DTO は `protocol/types/src/terminal_session_api.rs`（#462）。Shell は Terminal の内部型を参照せず、保存する Resource は `protocol_types::extension_ui::PersistedResource` として所有機能が種別と payload を決める。
 - バンドル拡張は拡張ストア（目録）に表示されるが、取り外し（uninstall）はできない。更新は同梱 package の規則（`InstallPolicy::BundledUpgrade` による版の更新のみ）に限る。
 - バンドル拡張の UI 宣言（`extension.json` / `views.json` / `contributions.json`）は `host/bundled/<name>/` に置き、他の拡張と同じ拡張スキーマ・同じ登録経路で扱う。スキーマは変えない。
-- 対して Git のような切り離し可能な拡張は Host 非依存であり、Host はその拡張なしでも成立する（#446）。同梱（bundled）にはせず、`external-extensions/git/native/` の package（id `lapis.git`）として導入する。
-- #446 part 1 の暫定だった `host/adapters/git-host/`（crate `local-git-host`）と `host::git_port` の glue は part 2 で削除済み。さらに #491 で Host の橋渡し層と Host 側の Git 状態を削除した。Host は Git の型・状態・実行を持たず、Git UI の client 実装が `host.extensions.dispatch` と `extension.event` だけを使って Git 拡張（id `lapis.git`）と通信する（`docs/specs/remote.md` 参照）。`protocol/wire` に `git.*` の操作・DTO・event は無い。Host が知るのは、dispatch の capability 対応と、互換の `host.worktree_path` が使う worktree 応答の形だけである。
-- #446 part 3 で git 拡張は native 拡張として package 化された（`external-extensions/git/native/`。git は fs / process を要するため wasm ではなく native とし、platform ごとの image をビルドする）。#491 で `workspace.git.read` / `workspace.git.write` は拡張 package の能力承認と Session の capability の両方で確認し、`host` の `dispatch_extension` が `git.v1.*` 操作ごとに承認を確認する。`git.v1.action` は payload の action が read-only かで read / write を分ける。実 git を使う統合テストは extensions route に置き、Host / Desktop の CI では実 git を実行しない。
+- 対して Git のような切り離し可能な拡張は Host 非依存であり、Host はその拡張なしでも成立する（#446）。同梱（bundled）にはせず、`external-extensions/git-native/` の package（id `lapis.git`）として導入する。
+- #446 part 1 の暫定だった `host/git-host/`（crate `local-git-host`）と `host::git_port` の glue は part 2 で削除済み。さらに #491 で Host の橋渡し層と Host 側の Git 状態を削除した。Host は Git の型・状態・実行を持たず、Git UI の client 実装が `host.extensions.dispatch` と `extension.event` だけを使って Git 拡張（id `lapis.git`）と通信する（`docs/specs/remote.md` 参照）。`protocol/wire` に `git.*` の操作・DTO・event は無い。Host が知るのは、dispatch の capability 対応と、互換の `host.worktree_path` が使う worktree 応答の形だけである。
+- #446 part 3 で git 拡張は native 拡張として package 化された（`external-extensions/git-native/`。git は fs / process を要するため wasm ではなく native とし、platform ごとの image をビルドする）。#491 で `workspace.git.read` / `workspace.git.write` は拡張 package の能力承認と Session の capability の両方で確認し、`host-app` の `dispatch_extension` が `git.v1.*` 操作ごとに承認を確認する。`git.v1.action` は payload の action が read-only かで read / write を分ける。実 git を使う統合テストは extensions route に置き、Host / Desktop の CI では実 git を実行しない。
 - 理由: リモート接続において Terminal のセッション・PTY の寿命は Host の責務であるため、Terminal はコア機能として Host 内部に残す（#456）。
 
 ## 配置の判断
@@ -55,10 +55,18 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 2. 外部環境に触れる具体実装は infrastructure。認証や wire は transport。
 3. 実際の所有・寿命の境界がなければモジュールで分割する。空 crate や転送だけの層を作らない。
 
+### クレート配置と命名（#522）
+
+- クレートは `apps/` / `client/` / `host/` / `protocol/` / `external-extensions/` / `tools/` の領域直下 1 階層に置き、1 ディレクトリ = 1 クレートとする。クレートの入れ子と、クレートを包む中間フォルダを作らない。
+- package 名は `<領域プレフィックス>-<フォルダ名>` に統一する。接頭辞はアプリ本体 `app-`、Client `client-`、Host `host-`、共通型・通信 `protocol-`、外部拡張 `ext-`、ツール `tool-`。アプリ本体の crate 名にブランド名を含めず、実行ファイル名だけブランド名を保つ。
+- `apps/web/`・`apps/mobile/`・`host/bundled/`・`external-extensions/examples/`・`external-extensions/language-ja/` は Cargo package ではないため、これらを含む領域は glob にせずクレートを明示列挙する（`client/*` と `protocol/*` は全ディレクトリがクレートなので glob のまま）。
+- 外部拡張は拡張単位の中間フォルダを作らず、`external-extensions/<拡張名>-<役割>/` にフラット化する（Git は `git-contract` / `git-adapter` / `git-native` / `git-ui` / `git-state`）。native package は `git-native/extension.json` と `git-native/native-build.json` を同じディレクトリに置く。workspace 解決を 1 階層に保ち、Dependabot の glob 制約にも依存しないため。
+- クレートの入れ子・命名規則の再発防止 lint は #523 で追加する。この変更では `tools/check_architecture.py` のパス分類だけを新配置へ追随させる。
+
 ### protocol のクレートとモジュール境界（#493）
 
-- アプリ共通の値・規則・port は `protocol/types`（crate `types`）のモジュールで分割する。通信契約は `protocol/wire`（crate `wire`）が `types` に依存し、request/response/event と transport 固有 DTO を持つ。逆方向の依存は作らない。
-- 画面モデルのようにターゲット固有の重い依存（vt100 / wezterm）を持つものは `protocol/types/terminal-renderer` として分ける。値と実装の境界が crate のまま必要な例として残す。
+- アプリ共通の値・規則・port は `protocol/types`（crate `protocol-types`）のモジュールで分割する。通信契約は `protocol/wire`（crate `protocol-wire`）が `protocol-types` に依存し、request/response/event と transport 固有 DTO を持つ。逆方向の依存は作らない。
+- 画面モデルのようにターゲット固有の重い依存（vt100 / wezterm）を持つものは `protocol/terminal-renderer` として分ける。値と実装の境界が crate のまま必要な例として残す。
 - 拡張の公開契約（WIT / Native ABI / UI 宣言）は実装を持たない契約なので protocol に置く。配置の最終判断は外部拡張整理 Issue（#500）に委ねる。
 - クレート内のモジュール境界は依存検査で強制しない。`tools/check_architecture.py` は crate 間の層と、crate および統合 crate 内のモジュールをまたぐ同名公開型を検査し、モジュール分割はコンパイル時の参照とレビューで保つ。
 
@@ -66,27 +74,27 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 
 - `client/` 配下は役割単位の 8 crate に固定する。`client/core`（共通通信の要求・応答照合）、`client/state`（GPUI 非依存の Client 状態）、`client/runtime`（worker・設定購読・拡張宣言の読み込み）、`client/shell`（Layout / Tab / Window のプレゼンテーション）、`client/ui`（Feature 画面）、`client/ui-kit`（Widget / Theme / Asset）、`client/terminal-state` / `client/terminal-ui`（Terminal の Client 実装）。
 - `client-state` は GPUI に依存させない。`client-runtime` / `client-shell` / `client-ui` は GPUI を使ってよいが、`client-state` への依存方向を逆転させない。
-- Wasm と Desktop の境界は crate ではなく cfg と注入で持つ。`client-shell` は OS API を直接参照せず、`platform::NativeWindowAdapter` を起動時に受け取る。Desktop entry（`apps/desktop/app/src/window_platform.rs`）が Windows 実装を登録し、未登録の wasm / 非 Windows は座標変換とネイティブ drag preview を行わない。`client-shell` / `client-runtime` / `client-state` / `client-core` / `ui-kit` の `windows` / `raw-window-handle` 依存は `tools/check_architecture.py` が拒否する。debug の Inspector / native smoke は `client-ui` の cfg 付き module に残るが、製品の window 操作を行うのは Desktop entry の adapter だけである。
+- Wasm と Desktop の境界は crate ではなく cfg と注入で持つ。`client-shell` は OS API を直接参照せず、`platform::NativeWindowAdapter` を起動時に受け取る。Desktop entry（`apps/desktop/src/window_platform.rs`）が Windows 実装を登録し、未登録の wasm / 非 Windows は座標変換とネイティブ drag preview を行わない。`client-shell` / `client-runtime` / `client-state` / `client-core` / `client-ui-kit` の `windows` / `raw-window-handle` 依存は `tools/check_architecture.py` が拒否する。debug の Inspector / native smoke は `client-ui` の cfg 付き module に残るが、製品の window 操作を行うのは Desktop entry の adapter だけである。
 - UI アセット（アイコン・フォント・テーマ）は `client/ui-kit/assets` と `client/ui/assets` に残す。Web も Desktop と同じアセットを読む。
-- ディレクトリは `client/<役割>` の 1 階層に揃え、workspace は `client/*` の glob で列挙する。package 名は `client-<役割>`（`ui-kit` / `terminal-state` / `terminal-ui` は役割名そのまま）とし、Desktop 専用を意味する `desktop-*` は使わない。Terminal の Client crate も同じ階層へ平坦化し、workspace の `exclude` は `vendor/` だけにした。
-- クレート内のモジュール境界は依存検査で強制しない。`tools/check_architecture.py` は crate 間の層方向と、crate および統合 crate（`types` / `wire`）内の同名公開型を検査し、Client のモジュール分割はコンパイル時の参照とレビューで保つ。
+- ディレクトリは `client/<役割>` の 1 階層に揃え、workspace は `client/*` の glob で列挙する。package 名は `client-<フォルダ名>`（`client-ui-kit` / `client-terminal-state` / `client-terminal-ui`）とし、Desktop 専用を意味する `desktop-*` は使わない。Terminal の Client crate も同じ階層へ平坦化し、workspace の `exclude` は `vendor/` だけにした。
+- クレート内のモジュール境界は依存検査で強制しない。`tools/check_architecture.py` は crate 間の層方向と、crate および統合 crate（`protocol-types` / `protocol-wire`）内の同名公開型を検査し、Client のモジュール分割はコンパイル時の参照とレビューで保つ。
 
 ### `protocol/types` の集約方針
 
 - ID は `protocol/types` に集約する（`ProjectId` / `WorkspaceId` / `ConversationId` / `DocumentId` / `TaskId` / `ExecutionId`）。複数機能が同じ ID を参照するため、機能別 crate へ分散させない。（`TaskId` / `ExecutionId` は現状 Git Worktree の ID として残る。Task 機能は #443/#444 で削除済み）
 - アプリの表示名・実行ファイル名・package 名・保存先・クライアント名は `protocol/types` を正本とする。Desktop と Host は別アプリとして別の定数を持つ。拡張コントラクト ID・環境変数名・テーマ ID・プロトコル識別子は固定の内部識別子であり、アプリ名変更に追従させない（[アプリの同一性と名称定義](app-identity.md)）。
-- 状態・値・エラーは各機能の domain crate（`document` / `workspace` / `workbench` / `settings` など）が所有する。Git は `external-extensions/git/contract` が正本を持つ。機能をまたぐ移動は、複数 crate が同じ型を必要とする場合だけ行う。
+- 状態・値・エラーは各機能の domain crate（`document` / `workspace` / `workbench` / `settings` など）が所有する。Git は `external-extensions/git-contract` が正本を持つ。機能をまたぐ移動は、複数 crate が同じ型を必要とする場合だけ行う。
 - 拡張へ自己完結させる機能は、型・port を自分の contract crate が正本として持つ。Terminal は値・wire DTO と `TerminalBackend` port を `protocol/types` が正本として持つ。正本が二重にならないよう、移動は正本の移送と同じ PR で完結させる。
-- Host と Client の双方が参照する画面モデルは、値の crate に実装を混ぜず、`protocol/types/terminal-renderer` のように分離した crate に置く。Terminal はバイト列を画面へ反映するエンジンだけを共有し、PTY・セッション・画面構成は Host または Client の実装が持つ。
-- 自己完結した拡張は `external-extensions/<機能>/` の下を役割ディレクトリで分ける。`contract/` は契約、`host/` は Host 側の正規状態、`adapter/` は OS に触れる具体実装、`assets/` は拡張が配布する固定データを置く。役割を追加するときは、その領域の README に「誰が何を判断するために置くか」を書いてから増やす。層の意味は拡張の中でも変えない（`host/` は runtime、`adapter/` は infrastructure として依存検査する）。役割ディレクトリに未登録のサブディレクトリへ crate を置くと依存検査がエラーになる。
-- port（`WorkspaceRepository` / `TerminalBackend` / `WorkspaceSearchBackend` / `DocumentRepository` / `WorkbenchConnection` / `SettingsRepository`）は、実装ではなく利用側が正本を持つ crate に置く。`TerminalBackend` は `protocol/types`、それ以外は `host/runtime` の `domain` モジュールが持つ。Git の port（`GitBackend` / `GitConnection`）は `external-extensions/git/contract` が持ち、Client 側の worktree 切替は `client/state` の `WorktreeEnvironments` を経由する。実装は `host/adapters/*`（Terminal は `host/adapters/local-terminal/`）、および自己完結した拡張の `external-extensions/<機能>/host` / `external-extensions/<機能>/adapter` が持つ。（Task の port・値型は #443 part 2 と #444 で削除済み）
-- 追加の集約は行わない。`host` 配下は #494 で役割単位（Runtime / local platform / process / terminal / extension runtime）まで統合済みで、これ以上まとめると独立した寿命やプロセス境界が失われる。
+- Host と Client の双方が参照する画面モデルは、値の crate に実装を混ぜず、`protocol/terminal-renderer` のように分離した crate に置く。Terminal はバイト列を画面へ反映するエンジンだけを共有し、PTY・セッション・画面構成は Host または Client の実装が持つ。
+- 自己完結した拡張は `external-extensions/<機能>-<役割>/` の 1 階層に置く。`contract` は契約、`host` は Host 側の正規状態、`adapter` は OS に触れる具体実装、`assets` は拡張が配布する固定データを持つ。役割を追加するときは、その領域の README に「誰が何を判断するために置くか」を書いてから増やす。層の意味は拡張の中でも変えない（`-host` は runtime、`-adapter` は infrastructure として依存検査する）。未登録の役割のディレクトリへ crate を置くと依存検査がエラーになる。
+- port（`WorkspaceRepository` / `TerminalBackend` / `WorkspaceSearchBackend` / `DocumentRepository` / `WorkbenchConnection` / `SettingsRepository`）は、実装ではなく利用側が正本を持つ crate に置く。`TerminalBackend` は `protocol/types`、それ以外は `host/runtime` の `domain` モジュールが持つ。Git の port（`GitBackend` / `GitConnection`）は `external-extensions/git-contract` が持ち、Client 側の worktree 切替は `client/state` の `WorktreeEnvironments` を経由する。実装は `host/*`（Terminal は `host/local-terminal/`）、および自己完結した拡張の `external-extensions/<機能>-host` / `external-extensions/<機能>-adapter` が持つ。（Task の port・値型は #443 part 2 と #444 で削除済み）
+- 追加の集約は行わない。`host-*` 配下は #494 で役割単位（Runtime / local platform / process / terminal / extension runtime）まで統合済みで、これ以上まとめると独立した寿命やプロセス境界が失われる。
 
 ### `host/application` を独立させない
 
-- 操作の判断は `host/runtime`（`state` / `operations` / `state/*`）が持ち、`runtime` を application とみなす。`host/application` は作らない。
+- 操作の判断は `host/runtime/`（crate `host-runtime`、`state` / `operations` / `state/*`）が持ち、`host-runtime` を application とみなす。`host/application` は作らない。
 - 理由: 判断と正規状態が同じ lock と寿命を共有しており、crate を分けると状態の受け渡しだけの層が増える。ドメイン値・検証・port も #494 で `host/runtime/src/domain/` のモジュールへ統合した。
-- 将来、外部 I/O を伴わない純粋な判断が増え、`runtime` から独立した寿命を持つ場合だけ再検討する。
+- 将来、外部 I/O を伴わない純粋な判断が増え、`host-runtime` から独立した寿命を持つ場合だけ再検討する。
 
 ### Runtime を分割しない
 
@@ -140,18 +148,18 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 ## Desktop の更新境界
 
 - 更新の適用は `apps/launcher/` が行い、Desktop の Composition Root と状態を共有しない。更新の検出・download・同意はアプリ側の責務であり、launcher は `staging/` と `current.json` の契約だけを使う（[配布と更新の内部契約](release.md)）。
-- アプリ側の更新は `apps/desktop/app/` が所有し、manifest の取得・検証・staging は launcher の library を共用する。状態は `client/state` の `UpdateWatch` / `UpdateController` で共有し、UI は描画と操作の入口だけを持つ。data 世代の決定は `app/` の `install.rs` が行い、Feature から layout を直接読まない。
+- アプリ側の更新は `apps/desktop/` が所有し、manifest の取得・検証・staging は launcher の library を共用する。状態は `client/state` の `UpdateWatch` / `UpdateController` で共有し、UI は描画と操作の入口だけを持つ。data 世代の決定は `app/` の `install.rs` が行い、Feature から layout を直接読まない。
 
 ## 拡張の入口
 
-- `host/extensions-entry/`（crate `extensions-entry`）は拡張の入口として、導入済み拡張の目録と状態、`.lapis` package の読み込み・互換照合・署名検証、package と拡張データの置き場所を持つ。「配布・販売」を意味する `store` は使わない。Wasm component の実行は別プロセスの `extension-runtime` が担当する。
+- `host/extensions-entry/`（crate `host-extensions-entry`）は拡張の入口として、導入済み拡張の目録と状態、`.lapis` package の読み込み・互換照合・署名検証、package と拡張データの置き場所を持つ。「配布・販売」を意味する `store` は使わない。Wasm component の実行は別プロセスの `host-extension-runtime` が担当する。
 - 目録（`<state>/extensions/catalog.json`）・package・journal による中断復旧の詳細な契約は `host/extensions-entry/README.md` を正本とする。署名検証はリリース署名（[配布と更新の内部契約](release.md)）と同じ Ed25519 の規則を使い、信頼鍵は Host の `<state>/extensions/trusted-keys.json` で管理する。明示的なローカル開発モード以外では未署名 package を許可しない。
 
 ## 依存の検査
 
 `python tools/check_architecture.py` は `cargo metadata --locked --no-deps` の全 workspace member と全 dependency（dev/build/target 条件を含む）を検査する。
 許可行列は `tools/check_architecture.py` が実行上の正本。models は models のみ、protocol は models、application は models、runtime は application/models/protocol、infrastructure は application/runtime/models、transport は runtime/protocol/models へ依存できる。各層内の依存も許可する。
-Desktop の Composition Root は `apps/desktop/app/` として具体実装を組み立てる。Client 側の crate（`client/state`・`client/ui` 等）は models/protocol への依存に限定し、Backend の実装に直接依存させない。`client/ui` は `client/state` / `client/runtime` / `client/shell` / `ui-kit` と models/protocol へ依存できる。`client/state` は models/protocol のみ（と `client-core`）へ依存し、GPUI と OS 実装へ依存しない。Desktop 表示状態を保存する persistence は state/models のみへ依存できる。Backend からこれらの Client 実装への依存は dev-dependency も禁止する。
+Desktop の Composition Root は `apps/desktop/` として具体実装を組み立てる。Client 側の crate（`client/state`・`client/ui` 等）は models/protocol への依存に限定し、Backend の実装に直接依存させない。`client/ui` は `client/state` / `client/runtime` / `client/shell` / `client-ui-kit` と models/protocol へ依存できる。`client/state` は models/protocol のみ（と `client-core`）へ依存し、GPUI と OS 実装へ依存しない。Desktop 表示状態を保存する `app-persistence` は state/models のみへ依存できる。Backend からこれらの Client 実装への依存は dev-dependency も禁止する。
 Backend と共通契約から GPUI/native dialog への依存は禁止。
 
 既存違反は `tools/architecture-exceptions.json` の完全一致した crate 対（crate 内のモジュールを限定する `crate::module` を含む）と理由に限定する。未使用例外も失敗するため、削除した違反を再導入する余地を残さない。新規違反を「移行中」として追加しない。

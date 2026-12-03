@@ -30,14 +30,14 @@ pub struct WorkspaceViewUnsubscribeResponse {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct WorkspaceViewSnapshot {
     pub revision: u64,
-    pub view: Option<types::workbench::WorkspaceView>,
+    pub view: Option<protocol_types::workbench::WorkspaceView>,
 }
 
 /// view state 全体を置き換える。Host は同時更新を直列化し last-writer-wins とする。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct WorkspaceViewUpdateRequest {
     pub workspace_id: WorkspaceId,
-    pub view: types::workbench::WorkspaceView,
+    pub view: protocol_types::workbench::WorkspaceView,
 }
 
 /// 受理した view state の revision。

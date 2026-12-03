@@ -31,8 +31,8 @@ impl PanelToggleIcon {
 impl gpui::RenderOnce for PanelToggleIcon {
     fn render(self, _: &mut Window, cx: &mut gpui::App) -> impl IntoElement {
         let name = match self.state {
-            PanelState::Open => ui_kit::components::IconName::PanelLeft,
-            PanelState::Close => ui_kit::components::IconName::PanelLeftDashed,
+            PanelState::Open => client_ui_kit::components::IconName::PanelLeft,
+            PanelState::Close => client_ui_kit::components::IconName::PanelLeftDashed,
         };
         let rotation = match self.position {
             ZonePosition::Left => 0.0,
@@ -46,16 +46,16 @@ impl gpui::RenderOnce for PanelToggleIcon {
             .items_center()
             .justify_center()
             .text_color(theme::colors(cx).text_secondary)
-            .child(ui_kit::components::Icon::new(name).with_rotation(rotation))
+            .child(client_ui_kit::components::Icon::new(name).with_rotation(rotation))
     }
 }
 
-pub fn open_panel_icon(position: types::extension_ui::ZonePosition) -> PanelToggleIcon {
+pub fn open_panel_icon(position: protocol_types::extension_ui::ZonePosition) -> PanelToggleIcon {
     let position = match position {
-        types::extension_ui::ZonePosition::Left => ZonePosition::Left,
-        types::extension_ui::ZonePosition::Bottom => ZonePosition::Bottom,
-        types::extension_ui::ZonePosition::Right => ZonePosition::Right,
-        types::extension_ui::ZonePosition::Main => ZonePosition::Left,
+        protocol_types::extension_ui::ZonePosition::Left => ZonePosition::Left,
+        protocol_types::extension_ui::ZonePosition::Bottom => ZonePosition::Bottom,
+        protocol_types::extension_ui::ZonePosition::Right => ZonePosition::Right,
+        protocol_types::extension_ui::ZonePosition::Main => ZonePosition::Left,
     };
     PanelToggleIcon::new(position, PanelState::Open)
 }

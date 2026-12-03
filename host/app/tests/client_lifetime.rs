@@ -1,8 +1,8 @@
-use host::{BackendClient, BackendHost};
-use remote::*;
+use host_app::{BackendClient, BackendHost};
+use host_remote::*;
+use protocol_wire::*;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use wire::*;
 
 /// `subscribe_workspace` が購読用の一時 Client を保持し、Session を切断しないことを確かめる。
 ///
@@ -34,7 +34,7 @@ async fn short_lived_clients_release_connections_and_feature_ports_keep_working(
             PairingLifetime::new(300).unwrap(),
             CredentialLifetime::new(3600).unwrap(),
         ),
-        AuthPolicy::new(host::supported_capabilities()),
+        AuthPolicy::new(host_app::supported_capabilities()),
     )));
     auth.lock().unwrap().enable();
     let token = auth
@@ -67,7 +67,7 @@ async fn short_lived_clients_release_connections_and_feature_ports_keep_working(
             client_id: ClientId::try_new("lifetime-test").unwrap(),
             client_name: "test".to_owned(),
             client_kind: ClientKind::Desktop,
-            requested_capabilities: host::supported_capabilities(),
+            requested_capabilities: host_app::supported_capabilities(),
         },
         Some(workspace.clone()),
         token.secret_bytes(),

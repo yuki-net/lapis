@@ -4,12 +4,12 @@
 
 use std::{net::SocketAddr, path::PathBuf, sync::Arc};
 
-use host::BackendClient;
-use remote::{QuicAuth, QuicConnectionConfig};
-use rustls::pki_types::CertificateDer;
-use wire::{
+use host_app::BackendClient;
+use host_remote::{QuicAuth, QuicConnectionConfig};
+use protocol_wire::{
     CURRENT_PROTOCOL, CapabilitySet, ClientId, ClientKind, HelloRequest, ProtocolRange, WorkspaceId,
 };
+use rustls::pki_types::CertificateDer;
 use zeroize::Zeroizing;
 
 /// 接続を張らずに Remote 接続の client を組み立てる（workspace 指定済みなら接続しない）。

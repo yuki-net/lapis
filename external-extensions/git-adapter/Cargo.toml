@@ -1,0 +1,14 @@
+[package]
+name = "ext-git-adapter"
+version.workspace = true
+edition.workspace = true
+description.workspace = true
+license.workspace = true
+
+[dependencies]
+protocol-types = { path = "../../protocol/types" }
+ext-git-contract = { package = "ext-git-contract", path = "../git-contract" }
+notify = "8.2.0"
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true

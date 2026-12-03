@@ -1,8 +1,8 @@
 use client_state::{
     ConversationSession, EditorSession, ProcessSession, SettingsSession, WorkspaceSearchSession,
 };
+use client_terminal_state::TerminalSession;
 use gpui::{App, AppContext, Application};
-use terminal_state::TerminalSession;
 
 use crate::features::git::GitHost;
 use crate::root::DesktopRoot;
@@ -13,7 +13,10 @@ pub use client_runtime::session_view::SessionViewHandle;
 pub(crate) use client_shell::actions::*;
 pub(crate) use client_shell::commands::InvokeCommand;
 pub use client_shell::{ConnectionIdentity, WorkspaceOption};
-pub(crate) fn shortcut_label(cx: &gpui::App, command: &types::extension_ui::CommandId) -> String {
+pub(crate) fn shortcut_label(
+    cx: &gpui::App,
+    command: &protocol_types::extension_ui::CommandId,
+) -> String {
     cx.try_global::<crate::keymap::KeymapRegistry>()
         .map(|registry| registry.shortcut_label(command))
         .unwrap_or_default()
@@ -24,13 +27,15 @@ pub type WebAccessSource =
 
 #[cfg(not(target_family = "wasm"))]
 pub type ExtensionManager = std::sync::Arc<
-    dyn Fn(types::editor_core::WorkspaceId, String, bool) -> Result<(), String> + Send + Sync,
+    dyn Fn(protocol_types::editor_core::WorkspaceId, String, bool) -> Result<(), String>
+        + Send
+        + Sync,
 >;
 
 #[cfg(not(target_family = "wasm"))]
 pub type ExtensionCapabilityManager = std::sync::Arc<
     dyn Fn(
-            types::editor_core::WorkspaceId,
+            protocol_types::editor_core::WorkspaceId,
             String,
             Option<client_state::HostExtensionSetCapabilityRequest>,
         ) -> Result<client_state::HostExtensionCapabilitiesResponse, String>
@@ -186,7 +191,7 @@ impl DesktopServices {
     pub fn with_extension_loader(
         mut self,
         loader: impl Fn(
-            types::editor_core::WorkspaceId,
+            protocol_types::editor_core::WorkspaceId,
             u64,
             client_state::ExtensionContributionSession,
             std::sync::mpsc::Receiver<()>,
@@ -200,7 +205,7 @@ impl DesktopServices {
     #[cfg(not(target_family = "wasm"))]
     pub fn with_extension_manager(
         mut self,
-        manager: impl Fn(types::editor_core::WorkspaceId, String, bool) -> Result<(), String>
+        manager: impl Fn(protocol_types::editor_core::WorkspaceId, String, bool) -> Result<(), String>
         + Send
         + Sync
         + 'static,
@@ -212,7 +217,7 @@ impl DesktopServices {
     pub fn with_extension_capability_manager(
         mut self,
         manager: impl Fn(
-            types::editor_core::WorkspaceId,
+            protocol_types::editor_core::WorkspaceId,
             String,
             Option<client_state::HostExtensionSetCapabilityRequest>,
         ) -> Result<client_state::HostExtensionCapabilitiesResponse, String>
@@ -268,8 +273,8 @@ pub fn init_tracing() {
 #[cfg(not(target_family = "wasm"))]
 pub fn initialize(cx: &mut App, services: &DesktopServices) {
     let settings = services.settings.settings();
-    ui_kit::theme::init(
-        &types::extension_ui::ThemeId::new(settings.theme().to_owned()),
+    client_ui_kit::theme::init(
+        &protocol_types::extension_ui::ThemeId::new(settings.theme().to_owned()),
         settings.syntax_theme(),
         cx,
     );
@@ -316,14 +321,14 @@ pub(crate) fn init_release_tracing() {
 pub(crate) struct WindowFactory {
     connect_host: Option<std::sync::Arc<dyn Fn() -> Result<(), String> + Send + Sync>>,
     connection: Option<ConnectionIdentity>,
-    repository: std::sync::Arc<dyn types::workspace::WorkspaceRepository>,
+    repository: std::sync::Arc<dyn protocol_types::workspace::WorkspaceRepository>,
     dialog: std::sync::Arc<dyn client_state::WorkspaceDialog>,
     state: std::sync::Arc<dyn client_state::WorkspaceStateRepository>,
-    documents: std::sync::Arc<dyn types::document::DocumentConnection>,
+    documents: std::sync::Arc<dyn protocol_types::document::DocumentConnection>,
     git: std::sync::Arc<dyn GitHost>,
-    terminal: std::sync::Arc<dyn types::terminal::TerminalBackend>,
+    terminal: std::sync::Arc<dyn protocol_types::terminal::TerminalBackend>,
     extension_terminal: bool,
-    search: std::sync::Arc<dyn types::workspace::WorkspaceSearchBackend>,
+    search: std::sync::Arc<dyn protocol_types::workspace::WorkspaceSearchBackend>,
     conversation: std::sync::Arc<dyn client_state::ConversationRepository>,
     settings: SettingsSession,
     process: ProcessSession,
@@ -426,12 +431,12 @@ pub fn open_desktop_window(
     );
     if let Err(error) = result {
         tracing::error!(target: "lapis::app", "Windowを開けませんでした: {error}");
-        let mut locale = ui_kit::localization::Localizer::bundled();
+        let mut locale = client_ui_kit::localization::Localizer::bundled();
         locale.set_active(&locale_id);
-        let title = locale.resolve(&types::localization::MessageId::new(
+        let title = locale.resolve(&protocol_types::localization::MessageId::new(
             "notification.error.window",
         ));
-        ui_kit::notification::publish_error(
+        client_ui_kit::notification::publish_error(
             cx,
             "window.creation_failed",
             &title,

@@ -1,6 +1,6 @@
 //! Terminal 拡張の版付き DTO（v1）と、クライアント側の出力カーソル・描画器。
 
-pub use types::terminal_session_api::v1;
+pub use protocol_types::terminal_session_api::v1;
 
 #[cfg(any(target_arch = "wasm32", test))]
 pub mod web_channel;
@@ -36,12 +36,12 @@ pub enum ReadError {
 #[cfg(not(target_arch = "wasm32"))]
 pub struct NativeRenderer {
     cursor: OutputCursor,
-    engine: terminal_renderer::TerminalEngine,
+    engine: protocol_terminal_renderer::TerminalEngine,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 pub struct NativeOutput {
-    pub delta: Option<types::terminal::TerminalDelta>,
+    pub delta: Option<protocol_types::terminal::TerminalDelta>,
     pub exit: Option<v1::Exit>,
     pub read_error: Option<String>,
     pub write_error: Option<String>,
@@ -51,11 +51,11 @@ pub struct NativeOutput {
 /// Web でも利用できる描画器と、順序を検証する出力位置。
 pub struct PortableRenderer {
     cursor: OutputCursor,
-    engine: terminal_renderer::portable::Renderer,
+    engine: protocol_terminal_renderer::portable::Renderer,
 }
 
 pub struct PortableOutput {
-    pub screen: types::terminal::TerminalScreen,
+    pub screen: protocol_types::terminal::TerminalScreen,
     pub reply: Vec<u8>,
     pub exit: Option<v1::Exit>,
     pub read_error: Option<String>,
@@ -64,18 +64,18 @@ pub struct PortableOutput {
 }
 
 impl PortableRenderer {
-    pub fn new(id: String, size: types::terminal::TerminalSize) -> Result<Self, String> {
+    pub fn new(id: String, size: protocol_types::terminal::TerminalSize) -> Result<Self, String> {
         Self::with_pty(id, size, v1::PtyFlavor::Posix)
     }
 
     pub fn with_pty(
         id: String,
-        size: types::terminal::TerminalSize,
+        size: protocol_types::terminal::TerminalSize,
         pty: v1::PtyFlavor,
     ) -> Result<Self, String> {
         Ok(Self {
             cursor: OutputCursor::new(id),
-            engine: terminal_renderer::portable::Renderer::with_conpty(
+            engine: protocol_terminal_renderer::portable::Renderer::with_conpty(
                 size,
                 pty == v1::PtyFlavor::Conpty,
             )?,
@@ -115,13 +115,16 @@ impl PortableRenderer {
 
     pub fn resize(
         &mut self,
-        size: types::terminal::TerminalSize,
-    ) -> Result<types::terminal::TerminalScreen, String> {
+        size: protocol_types::terminal::TerminalSize,
+    ) -> Result<protocol_types::terminal::TerminalScreen, String> {
         self.engine.resize(size)?;
         Ok(self.engine.snapshot())
     }
 
-    pub fn input(&self, input: &types::terminal::TerminalInput) -> Result<Vec<u8>, String> {
+    pub fn input(
+        &self,
+        input: &protocol_types::terminal::TerminalInput,
+    ) -> Result<Vec<u8>, String> {
         self.engine.input(input)
     }
 }
@@ -131,13 +134,13 @@ impl NativeRenderer {
     /// writer は非同期に Host へ送る入力キューとする。
     pub fn new(
         id: String,
-        size: types::terminal::TerminalSize,
+        size: protocol_types::terminal::TerminalSize,
         writer: Box<dyn std::io::Write + Send>,
         pty_flavor: v1::PtyFlavor,
     ) -> Self {
         Self {
             cursor: OutputCursor::new(id),
-            engine: terminal_renderer::TerminalEngine::with_conpty_quirks(
+            engine: protocol_terminal_renderer::TerminalEngine::with_conpty_quirks(
                 size,
                 writer,
                 pty_flavor == v1::PtyFlavor::Conpty,
@@ -178,21 +181,21 @@ impl NativeRenderer {
         })
     }
 
-    pub fn snapshot(&self) -> &types::terminal::TerminalScreen {
+    pub fn snapshot(&self) -> &protocol_types::terminal::TerminalScreen {
         self.engine.snapshot()
     }
 
     pub fn resize(
         &mut self,
-        size: types::terminal::TerminalSize,
-    ) -> types::terminal::TerminalDelta {
+        size: protocol_types::terminal::TerminalSize,
+    ) -> protocol_types::terminal::TerminalDelta {
         self.engine.resize(size)
     }
 
     pub fn input(
         &mut self,
-        input: &types::terminal::TerminalInput,
-    ) -> Result<(), types::terminal::TerminalError> {
+        input: &protocol_types::terminal::TerminalInput,
+    ) -> Result<(), protocol_types::terminal::TerminalError> {
         self.engine.input(input)
     }
 

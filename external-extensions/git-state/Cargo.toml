@@ -1,0 +1,16 @@
+[package]
+name = "ext-git-state"
+version.workspace = true
+edition.workspace = true
+description.workspace = true
+license.workspace = true
+
+[dependencies]
+protocol-wire = { path = "../../protocol/wire" }
+protocol-types = { path = "../../protocol/types" }
+client-state = { path = "../../client/state" }
+ext-git-contract = { path = "../git-contract" }
+serde.workspace = true
+serde_json.workspace = true
+# wasm32 でも performance.now を使える Instant。
+web-time = "1.1"

@@ -4,8 +4,8 @@ use std::sync::{
 };
 use std::time::Duration;
 
-use types::editor_core::WorkspaceId;
-use types::workbench::{
+use protocol_types::editor_core::WorkspaceId;
+use protocol_types::workbench::{
     SessionViewConnection, SessionViewEvent, SessionViewEvents, SessionViewSnapshot, WorkspaceView,
 };
 

@@ -1,4 +1,4 @@
-use host::BackendClient;
+use host_app::BackendClient;
 use serde::Deserialize;
 use std::{
     fs,
@@ -161,7 +161,7 @@ fn desktop_ports_reuse_one_independent_host_and_preserve_unsaved_documents_acros
     assert!(moved.can_undo);
     // 接続pickerでLocal profileを選んだ別画面も、仮想rootから同じ資源へ接続する。
     let (remote, virtual_root, _) =
-        host::open_host_file(&state.path().join("local-v1.host"), state.path()).unwrap();
+        host_app::open_host_file(&state.path().join("local-v1.host"), state.path()).unwrap();
     remote.workspaces().list_tree(&virtual_root).unwrap();
     for _ in 0..16 {
         remote.documents().workspace(&virtual_root).unwrap();
@@ -191,12 +191,12 @@ fn git_extension_dispatch_fails_cleanly_without_an_installed_git_extension() {
     let client = backend(state.path());
     let documents = client.documents();
     let workspace = documents.workspace(root.path()).unwrap();
-    let workspace = wire::WorkspaceId::try_from(&workspace).unwrap();
+    let workspace = protocol_wire::WorkspaceId::try_from(&workspace).unwrap();
     assert!(
         client
             .dispatch_extension(
                 workspace,
-                wire::HostExtensionDispatchRequest {
+                protocol_wire::HostExtensionDispatchRequest {
                     id: "lapis.git".to_owned(),
                     operation: "git.v1.status".to_owned(),
                     payload: "{}".to_owned(),

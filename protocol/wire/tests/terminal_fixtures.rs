@@ -3,7 +3,7 @@
 //! 要求は Workspace と Workspace 相対 path だけを運ぶ。`wire_fixtures.rs` の
 //! 汎用 wire fixture とは独立しているため、同じ file に置かない。
 
-use wire::{
+use protocol_wire::{
     RequestBody, RequestEnvelope, RequestId, ResponseBody, ResponseEnvelope, TerminalId,
     TerminalRequest, TerminalResponse, WorkspaceId,
 };

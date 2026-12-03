@@ -1,7 +1,7 @@
 //! 構文スコープの色だけを解決する。原典・ライセンスはassets/syntax-themes/NOTICE.md。
+use protocol_types::settings::SyntaxTheme;
 use std::sync::LazyLock;
 use syntect::{highlighting::ScopeSelectors, parsing::Scope};
-use types::settings::SyntaxTheme;
 
 use super::ThemeAppearance;
 
@@ -162,7 +162,7 @@ impl Preset {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use types::extension_ui::ThemeId;
+    use protocol_types::extension_ui::ThemeId;
 
     #[test]
     fn five_families_have_ten_scoped_palettes() {
@@ -207,7 +207,11 @@ mod tests {
         test_cx: &mut gpui::TestAppContext,
     ) {
         test_cx.update(|cx| {
-            crate::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx);
+            crate::theme::init(
+                &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+                None,
+                cx,
+            );
             let original = super::super::active_id(cx);
             for (family, _) in FAMILIES {
                 let previous_ui = super::super::active_id(cx);
@@ -239,7 +243,11 @@ mod tests {
     #[gpui::test]
     fn custom_light_theme_uses_light_syntax_palette(test_cx: &mut gpui::TestAppContext) {
         test_cx.update(|cx| {
-            crate::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx);
+            crate::theme::init(
+                &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+                None,
+                cx,
+            );
             let original = super::super::active_id(cx);
             let custom_id = ThemeId::new("test.light.syntax");
             let colors = super::super::colors(cx);

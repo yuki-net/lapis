@@ -195,7 +195,7 @@ impl WebAccess {
         let page_port = page
             .as_ref()
             .and_then(|page| page.port)
-            .unwrap_or(wire::WEB_PAGE_PORT);
+            .unwrap_or(protocol_wire::WEB_PAGE_PORT);
         let addresses = page
             .as_ref()
             .map(|page| {
@@ -390,7 +390,7 @@ mod tests {
     fn omitted_ports_are_not_replaced_in_the_displayed_urls() {
         let access = WebAccess::from_urls(Some("https://web.example/"), None);
         let address = access.addresses().first();
-        assert_eq!(access.page_port, wire::WEB_PAGE_PORT);
+        assert_eq!(access.page_port, protocol_wire::WEB_PAGE_PORT);
         assert_eq!(
             access.page_url(address).as_deref(),
             Some("https://web.example/")

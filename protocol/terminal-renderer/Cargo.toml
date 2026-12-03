@@ -1,0 +1,14 @@
+[package]
+name = "protocol-terminal-renderer"
+version.workspace = true
+edition.workspace = true
+description.workspace = true
+license.workspace = true
+
+[dependencies]
+protocol-types = { path = "../types" }
+vt100 = "=0.16.2"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+wezterm-term.workspace = true
+wezterm-surface.workspace = true

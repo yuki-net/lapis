@@ -25,9 +25,9 @@ use client_state::EditorSession;
 use gpui::{
     AnyView, AppContext, Context, Entity, Focusable, Render, Subscription, Window, div, prelude::*,
 };
+use protocol_types::extension_ui::{ViewId, ZonePosition};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
-use types::extension_ui::{ViewId, ZonePosition};
 
 mod background;
 mod command;
@@ -69,38 +69,38 @@ fn extension_view_hidden(
     Some(!snapshot.has_active_view(owner, content_type))
 }
 
-fn contributed_zone(zone: types::extension_ui::ContributedZone) -> ZonePosition {
+fn contributed_zone(zone: protocol_types::extension_ui::ContributedZone) -> ZonePosition {
     match zone {
-        types::extension_ui::ContributedZone::Main => ZonePosition::Main,
-        types::extension_ui::ContributedZone::Left => ZonePosition::Left,
-        types::extension_ui::ContributedZone::Bottom => ZonePosition::Bottom,
-        types::extension_ui::ContributedZone::Right => ZonePosition::Right,
+        protocol_types::extension_ui::ContributedZone::Main => ZonePosition::Main,
+        protocol_types::extension_ui::ContributedZone::Left => ZonePosition::Left,
+        protocol_types::extension_ui::ContributedZone::Bottom => ZonePosition::Bottom,
+        protocol_types::extension_ui::ContributedZone::Right => ZonePosition::Right,
     }
 }
 
 enum PathRequest {
     Open(std::path::PathBuf),
-    Save(std::path::PathBuf, types::editor_core::DocumentId),
+    Save(std::path::PathBuf, protocol_types::editor_core::DocumentId),
     CloseSave(std::sync::mpsc::Sender<Result<String, String>>),
 }
 
 type PersistSignature = (
     Vec<(
-        types::editor_core::DocumentId,
-        types::document::Revision,
+        protocol_types::editor_core::DocumentId,
+        protocol_types::document::Revision,
         bool,
     )>,
     Option<(
-        types::editor_core::DocumentId,
+        protocol_types::editor_core::DocumentId,
         std::ops::Range<usize>,
         usize,
         f32,
         f32,
     )>,
     client_state::ConversationViewState,
-    Option<types::editor_core::ConversationId>,
-    Option<Vec<terminal_state::RestoredTerminal>>,
-    types::extension_ui::ChromeLayout,
+    Option<protocol_types::editor_core::ConversationId>,
+    Option<Vec<client_terminal_state::RestoredTerminal>>,
+    protocol_types::extension_ui::ChromeLayout,
 );
 
 pub(crate) struct DesktopRoot {
@@ -116,9 +116,15 @@ pub(crate) struct DesktopRoot {
     search: Entity<SearchFeature>,
     conversation: Entity<ConversationFeature>,
     preview: Entity<PreviewFeature>,
-    preview_revision: Option<(types::editor_core::DocumentId, types::document::Revision)>,
+    preview_revision: Option<(
+        protocol_types::editor_core::DocumentId,
+        protocol_types::document::Revision,
+    )>,
     line_ending_cache: Option<(
-        (types::editor_core::DocumentId, types::document::Revision),
+        (
+            protocol_types::editor_core::DocumentId,
+            protocol_types::document::Revision,
+        ),
         &'static str,
     )>,
     settings: Entity<SettingsFeature>,
@@ -126,7 +132,7 @@ pub(crate) struct DesktopRoot {
     update: Option<Entity<UpdateFeature>>,
     quick_search: Entity<QuickSearch>,
     universal_search: Entity<QuickSearch>,
-    locale_packs: Vec<types::localization::LocalePack>,
+    locale_packs: Vec<protocol_types::localization::LocalePack>,
     universal_search_open: bool,
     universal_previous_focus: Option<gpui::FocusHandle>,
     path_request: Option<PathRequest>,
@@ -166,7 +172,7 @@ pub(crate) struct DesktopRoot {
 }
 
 struct TerminalContextTarget<'a> {
-    conversation: types::editor_core::ConversationId,
+    conversation: protocol_types::editor_core::ConversationId,
     record: Option<&'a client_state::ConversationRecord>,
 }
 
@@ -174,7 +180,7 @@ struct TerminalContextTarget<'a> {
 /// フォールバックしない。
 fn terminal_context_target<'a>(
     scope: Option<&ViewScope>,
-    current: &types::editor_core::ConversationId,
+    current: &protocol_types::editor_core::ConversationId,
     records: &'a [client_state::ConversationRecord],
 ) -> Option<TerminalContextTarget<'a>> {
     if let Some(ViewScope::Resource(resource)) = scope {

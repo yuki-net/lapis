@@ -5,8 +5,8 @@
 mod common;
 
 use common::{Scope, env, forbidden, grant, handle, owner_capabilities, runtime};
-use host::BackendHost;
-use wire::*;
+use host_app::BackendHost;
+use protocol_wire::*;
 
 fn extension_capabilities(extra: &[&str]) -> CapabilitySet {
     let mut capabilities = vec![CapabilityId::try_new(capability::WORKSPACES_CONNECT).unwrap()];
@@ -101,12 +101,12 @@ fn extension_requests_require_the_matching_capability() {
 
     // 目録へ登録すると、所有者は有効化を反映できる。
     let mut catalog =
-        extensions_entry::ExtensionCatalog::open(env.state.path().join("extensions")).unwrap();
+        host_extensions_entry::ExtensionCatalog::open(env.state.path().join("extensions")).unwrap();
     catalog
-        .register(extensions_entry::ExtensionEntry::new(
-            extensions_entry::ExtensionPackageId::try_new("dev.example.one").unwrap(),
-            extensions_entry::ExtensionVersion::parse("0.2.0").unwrap(),
-            extensions_entry::ExtensionState::installed(true),
+        .register(host_extensions_entry::ExtensionEntry::new(
+            host_extensions_entry::ExtensionPackageId::try_new("dev.example.one").unwrap(),
+            host_extensions_entry::ExtensionVersion::parse("0.2.0").unwrap(),
+            host_extensions_entry::ExtensionState::installed(true),
         ))
         .unwrap();
     drop(catalog);
@@ -129,10 +129,10 @@ fn extension_requests_require_the_matching_capability() {
         })
     );
     let reopened =
-        extensions_entry::ExtensionCatalog::open(env.state.path().join("extensions")).unwrap();
+        host_extensions_entry::ExtensionCatalog::open(env.state.path().join("extensions")).unwrap();
     assert!(
         !reopened
-            .get(&extensions_entry::ExtensionPackageId::try_new("dev.example.one").unwrap())
+            .get(&host_extensions_entry::ExtensionPackageId::try_new("dev.example.one").unwrap())
             .unwrap()
             .state
             .is_enabled()

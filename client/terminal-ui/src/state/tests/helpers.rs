@@ -1,15 +1,15 @@
 use super::*;
+use protocol_types::terminal::TerminalId;
+use protocol_types::terminal::{
+    TerminalBackend, TerminalDelta, TerminalEvent, TerminalInput, TerminalRow, TerminalRowUpdate,
+    TerminalSize, TerminalStatus,
+};
 use std::{
     path::Path,
     sync::{
         Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
     },
-};
-use types::terminal::TerminalId;
-use types::terminal::{
-    TerminalBackend, TerminalDelta, TerminalEvent, TerminalInput, TerminalRow, TerminalRowUpdate,
-    TerminalSize, TerminalStatus,
 };
 
 pub(super) fn model_row(columns: u16, text: &str) -> TerminalRow {
@@ -46,7 +46,7 @@ pub(super) struct Backend {
     pub(super) polls: AtomicUsize,
     pub(super) fail_poll_for: Mutex<Option<String>>,
     /// 起動時に要求された profile。自動起動と例外操作の検証に使う。
-    pub(super) started_profiles: Mutex<Vec<Option<types::terminal::TerminalProfileId>>>,
+    pub(super) started_profiles: Mutex<Vec<Option<protocol_types::terminal::TerminalProfileId>>>,
     /// 起動時に要求された列数・行数。初回起動サイズの検証に使う。
     pub(super) started_sizes: Mutex<Vec<(u16, u16)>>,
     /// 再アタッチの回数。起動直後の二重 attach を検証する。
@@ -54,7 +54,7 @@ pub(super) struct Backend {
     /// attach を成功させるか。既定は失敗し、起動時のフォールバックを通す。
     pub(super) attach_succeeds: std::sync::atomic::AtomicBool,
     /// Host が公開する profile 一覧。
-    pub(super) profiles: Mutex<types::terminal::TerminalProfiles>,
+    pub(super) profiles: Mutex<protocol_types::terminal::TerminalProfiles>,
     pub(super) fail_profiles: std::sync::atomic::AtomicBool,
     /// この backend を使う Client 自身の caller id。
     pub(super) caller: String,
@@ -80,7 +80,7 @@ impl Default for Backend {
             started_sizes: Mutex::new(Vec::new()),
             attach_calls: AtomicUsize::new(0),
             attach_succeeds: std::sync::atomic::AtomicBool::new(false),
-            profiles: Mutex::new(types::terminal::TerminalProfiles::default()),
+            profiles: Mutex::new(protocol_types::terminal::TerminalProfiles::default()),
             fail_profiles: std::sync::atomic::AtomicBool::new(false),
             caller: "test-client".to_owned(),
             claims: Mutex::new(Vec::new()),
@@ -98,7 +98,7 @@ impl TerminalBackend for Backend {
         _: &Path,
         columns: u16,
         rows: u16,
-        profile: Option<&types::terminal::TerminalProfileId>,
+        profile: Option<&protocol_types::terminal::TerminalProfileId>,
     ) -> Result<TerminalId, TerminalError> {
         self.started_profiles.lock().unwrap().push(profile.cloned());
         self.started_sizes.lock().unwrap().push((columns, rows));
@@ -111,7 +111,7 @@ impl TerminalBackend for Backend {
         &self,
         cwd: &Path,
         id: &TerminalId,
-    ) -> Result<types::terminal::TerminalSnapshot, TerminalError> {
+    ) -> Result<protocol_types::terminal::TerminalSnapshot, TerminalError> {
         self.attach_calls.fetch_add(1, Ordering::Relaxed);
         if !self.attach_succeeds.load(Ordering::Relaxed) {
             return Err(TerminalError::new("attach unavailable"));
@@ -123,14 +123,17 @@ impl TerminalBackend for Backend {
             .last()
             .copied()
             .unwrap_or((80, 24));
-        Ok(types::terminal::TerminalSnapshot::empty(
+        Ok(protocol_types::terminal::TerminalSnapshot::empty(
             id.clone(),
             cwd.to_owned(),
             TerminalStatus::Running,
             TerminalSize::new(columns, rows),
         ))
     }
-    fn profiles(&self, _: &Path) -> Result<types::terminal::TerminalProfiles, TerminalError> {
+    fn profiles(
+        &self,
+        _: &Path,
+    ) -> Result<protocol_types::terminal::TerminalProfiles, TerminalError> {
         if self.fail_profiles.load(Ordering::Relaxed) {
             return Err(TerminalError::new("profiles unavailable"));
         }

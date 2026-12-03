@@ -7,8 +7,8 @@ use std::rc::Rc;
 
 use futures_channel::mpsc;
 use futures_util::{FutureExt, StreamExt};
-use types::terminal::{TerminalId, TerminalProfileId, TerminalSize};
-use wire::{
+use protocol_types::terminal::{TerminalId, TerminalProfileId, TerminalSize};
+use protocol_wire::{
     TerminalRequest, TerminalResponse, WorkspaceId as ApiWorkspaceId, WorkspaceRelativePath,
 };
 

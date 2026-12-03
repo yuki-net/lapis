@@ -18,29 +18,29 @@ STEPS = (
         ["cargo", "build", "--locked", "--manifest-path", "external-extensions/examples/native-extension/Cargo.toml",
          "--target-dir", "target/native-extension"],
     ),
-    Step("Test extension-runtime native", ["cargo", "test", "--locked", "-p", "extension-runtime", "--lib", "native::tests"]),
+    Step("Test extension-runtime native", ["cargo", "test", "--locked", "-p", "host-extension-runtime", "--lib", "native::tests"]),
     Step(
         "Test staged image is locked",
-        ["cargo", "test", "--locked", "-p", "extension-runtime", "--lib",
+        ["cargo", "test", "--locked", "-p", "host-extension-runtime", "--lib",
          "staged_image_is_locked_until_extension_is_unloaded", "--", "--ignored"],
     ),
     Step(
         "Test supervisor keeps invocation context",
-        ["cargo", "test", "--locked", "-p", "extension-runtime", "--test", "supervisor",
+        ["cargo", "test", "--locked", "-p", "host-extension-runtime", "--test", "supervisor",
          "native_image_runs_in_worker_and_preserves_invocation_context", "--", "--ignored"],
     ),
     Step(
         "Test native extension host",
-        ["cargo", "test", "--locked", "-p", "extension-runtime", "--test", "native", "--", "--ignored"],
+        ["cargo", "test", "--locked", "-p", "host-extension-runtime", "--test", "native", "--", "--ignored"],
     ),
-    Step("Test local-process pty", ["cargo", "test", "--locked", "-p", "local-process", "pty::tests"]),
+    Step("Test local-process pty", ["cargo", "test", "--locked", "-p", "host-local-process", "pty::tests"]),
     Step(
         "Build extension host",
-        ["cargo", "build", "--locked", "-p", "extension-runtime", "--bin", "lapis-extension-host"],
+        ["cargo", "build", "--locked", "-p", "host-extension-runtime", "--bin", "lapis-extension-host"],
     ),
     Step(
         "Test signed native package in host",
-        ["cargo", "test", "--locked", "-p", "host", "signed_native_package_runs_in_extension_host", "--", "--ignored"],
+        ["cargo", "test", "--locked", "-p", "host-app", "signed_native_package_runs_in_extension_host", "--", "--ignored"],
     ),
     Step(
         "Build pty example extension",
@@ -50,19 +50,19 @@ STEPS = (
         paths=(
             "external-extensions/examples/pty-extension/",
             "protocol/extension-api/wit/pty-v1/",
-            "host/adapters/local-process/",
-            "host/adapters/extension-runtime/",
+            "host/local-process/",
+            "host/extension-runtime/",
             "Cargo.toml", "Cargo.lock", ".cargo/",
         ),
     ),
     Step(
         "Test approved wasm pty",
-        ["cargo", "test", "--locked", "-p", "host", "approved_wasm_uses_host_pty_and_shutdown_reclaims_it", "--", "--ignored"],
+        ["cargo", "test", "--locked", "-p", "host-app", "approved_wasm_uses_host_pty_and_shutdown_reclaims_it", "--", "--ignored"],
         paths=(
             "external-extensions/examples/pty-extension/",
             "protocol/extension-api/wit/pty-v1/",
-            "host/adapters/local-process/",
-            "host/adapters/extension-runtime/",
+            "host/local-process/",
+            "host/extension-runtime/",
             "Cargo.toml", "Cargo.lock", ".cargo/",
         ),
     ),
@@ -72,7 +72,7 @@ STEPS = (
     # （テストバイナリの作業ディレクトリは crate ディレクトリのため）。
     Step(
         "Build git extension native image",
-        ["cargo", "build", "--locked", "-p", "git-extension-native",
+        ["cargo", "build", "--locked", "-p", "ext-git-native",
          "--target-dir", "target/git-extension"],
         timeout_minutes=15,
         # route 内で常に実行する。消費側 step の paths は route 間で独立に評価されるため、
@@ -80,12 +80,12 @@ STEPS = (
     ),
     Step(
         "Test git extension native unit",
-        ["cargo", "test", "--locked", "-p", "git-extension-native"],
-        paths=("external-extensions/git/native/",),
+        ["cargo", "test", "--locked", "-p", "ext-git-native"],
+        paths=("external-extensions/git-native/",),
     ),
     Step(
         "Test git extension e2e (host)",
-        ["cargo", "test", "--locked", "-p", "host", "--test", "git_extension_e2e"],
+        ["cargo", "test", "--locked", "-p", "host-app", "--test", "git_extension_e2e"],
         timeout_minutes=20,
         env={
             "LAPIS_GIT_EXTENSION_DLL": "{root}/target/git-extension/debug/git_extension_native.dll",
@@ -96,15 +96,19 @@ STEPS = (
         paths=(
             "host/app/tests/git_extension_e2e.rs",
             "host/app/src/",
-            "external-extensions/git/",
-            "host/adapters/extension-runtime/",
-            "protocol/extension-api/native/",
+            "external-extensions/git-adapter/",
+            "external-extensions/git-contract/",
+            "external-extensions/git-native/",
+            "external-extensions/git-state/",
+            "external-extensions/git-ui/",
+            "host/extension-runtime/",
+            "protocol/extension-api/",
             "Cargo.toml", "Cargo.lock", ".cargo/",
         ),
     ),
     Step(
         "Test git extension worktree integration (desktop)",
-        ["cargo", "test", "--locked", "-p", "snowfairy", "--test", "git_extension_worktrees"],
+        ["cargo", "test", "--locked", "-p", "app-desktop", "--test", "git_extension_worktrees"],
         timeout_minutes=40,
         env={
             "LAPIS_GIT_EXTENSION_DLL": "{root}/target/git-extension/debug/git_extension_native.dll",
@@ -113,8 +117,12 @@ STEPS = (
             "LAPIS_REQUIRE_GIT_FIXTURE": "1",
         },
         paths=(
-            "apps/desktop/app/tests/git_extension_worktrees.rs",
-            "external-extensions/git/",
+            "apps/desktop/tests/git_extension_worktrees.rs",
+            "external-extensions/git-adapter/",
+            "external-extensions/git-contract/",
+            "external-extensions/git-native/",
+            "external-extensions/git-state/",
+            "external-extensions/git-ui/",
             "host/",
             "Cargo.toml", "Cargo.lock", ".cargo/",
         ),

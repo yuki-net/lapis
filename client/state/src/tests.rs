@@ -1,15 +1,17 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, atomic::Ordering};
 
-use terminal_state::{RestoredTerminal, TerminalSession};
-use types::document::{DocumentConnection, DocumentError, DocumentErrorKind, DocumentRepository};
-use types::editor_core::{DocumentId, WorkspaceId};
-use types::settings::{SettingsError, SettingsRepository, SettingsScope};
-use types::terminal::{
+use client_terminal_state::{RestoredTerminal, TerminalSession};
+use protocol_types::document::{
+    DocumentConnection, DocumentError, DocumentErrorKind, DocumentRepository,
+};
+use protocol_types::editor_core::{DocumentId, WorkspaceId};
+use protocol_types::settings::{SettingsError, SettingsRepository, SettingsScope};
+use protocol_types::terminal::{
     TerminalBackend, TerminalError, TerminalEvent, TerminalId, TerminalInput, TerminalScreen,
     TerminalSize, TerminalSnapshot, TerminalStatus,
 };
-use types::workspace::{FileEntry, WorkspaceError};
+use protocol_types::workspace::{FileEntry, WorkspaceError};
 
 use crate::*;
 

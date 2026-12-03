@@ -5,13 +5,13 @@
 
 use super::SettingsFeature;
 use crate::features::settings_coordinator::SettingsCoordinator;
+use client_ui_kit::theme;
 use gpui::AppContext;
-use std::sync::{Arc, Mutex};
-use types::extension_ui::ThemeId;
-use types::settings::{
+use protocol_types::extension_ui::ThemeId;
+use protocol_types::settings::{
     SettingValue, SettingsDocument, SettingsError, SettingsRepository, SettingsScope, UI_THEME,
 };
-use ui_kit::theme;
+use std::sync::{Arc, Mutex};
 
 #[derive(Default)]
 struct Repository {

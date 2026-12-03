@@ -13,7 +13,7 @@ type ClosedGroup = (
 type Decision = (
     DocumentId,
     DocumentCloseDisposition,
-    types::document::Revision,
+    protocol_types::document::Revision,
 );
 
 struct CloseRequest {

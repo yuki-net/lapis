@@ -2,7 +2,7 @@
 
 use std::cell::Cell;
 
-use types::document::DocumentError;
+use protocol_types::document::DocumentError;
 
 use super::session::{BACKEND, BackendState, SWITCHING};
 use crate::web_switch;

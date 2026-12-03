@@ -1,0 +1,58 @@
+[package]
+name = "app-desktop"
+version.workspace = true
+edition.workspace = true
+description.workspace = true
+license.workspace = true
+autobins = false
+
+[[bin]]
+name = "snowfairy"
+path = "src/main.rs"
+
+[features]
+hot-reload = ["client-ui/hot-reload"]
+
+[dependencies]
+protocol-wire = { path = "../../protocol/wire" }
+protocol-types = { path = "../../protocol/types" }
+host-app = { path = "../../host/app" }
+host-runtime = { path = "../../host/runtime" }
+zeroize.workspace = true
+client-state = { path = "../../client/state" }
+client-ui = { path = "../../client/ui" }
+client-shell = { path = "../../client/shell" }
+ext-git-state = { path = "../../external-extensions/git-state" }
+ext-git-contract = { path = "../../external-extensions/git-contract" }
+client-terminal-state = { path = "../../client/terminal-state" }
+futures-channel = "0.3"
+app-launcher = { path = "../launcher" }
+host-platform = { path = "../../host/platform" }
+host-local-process = { path = "../../host/local-process" }
+app-persistence = { path = "../persistence" }
+host-remote = { path = "../../host/remote" }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
+tempfile.workspace = true
+getrandom.workspace = true
+rfd.workspace = true
+sysinfo.workspace = true
+
+[dev-dependencies]
+protocol-types = { path = "../../protocol/types" }
+tempfile.workspace = true
+# git 拡張の e2e fixture（署名済み package の組み立て）を tests/git_extension_worktrees.rs が使う。
+base64 = "0.22"
+ed25519-dalek = "3"
+host-extension-runtime = { path = "../../host/extension-runtime", default-features = false }
+sha2.workspace = true
+serde_json.workspace = true
+zip = { version = "9.5.1", default-features = false, features = ["deflate-flate2"] }
+
+[build-dependencies]
+protocol-types = { path = "../../protocol/types" }
+winresource.workspace = true
+
+[target.'cfg(target_os = "windows")'.dependencies]
+gpui.workspace = true
+raw-window-handle = "0.6"
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi"] }

@@ -1,4 +1,4 @@
-use wire::{
+use protocol_wire::{
     AuthenticateRequest, CREDENTIAL_EXPIRED, CURRENT_PROTOCOL, CapabilityId, CapabilitySet,
     ClientId, ClientKind, ClientMessage, CredentialId, HOST_MISMATCH, HelloRequest, OidcRequest,
     PairRequest, ProtocolRange, ServerMessage, WORKSPACE_MISMATCH, WORKSPACE_UNAVAILABLE,

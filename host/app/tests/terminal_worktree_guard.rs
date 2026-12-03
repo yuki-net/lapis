@@ -1,4 +1,4 @@
-use host::BackendHost;
+use host_app::BackendHost;
 
 /// Host が所有する Terminal が作業ディレクトリで動いている間は、worktree を破棄できない。
 #[test]

@@ -124,7 +124,10 @@ impl DockLayout {
         if matches!(target, PanelDrop::Edge { .. }) {
             let sizes = candidate
                 .zone(target_position)
-                .allocations(target_zone_size, f32::from(ui_kit::tokens::spacing::GAP))
+                .allocations(
+                    target_zone_size,
+                    f32::from(client_ui_kit::tokens::spacing::GAP),
+                )
                 .ok_or(())?;
             let minimum = crate::zone_policy::PanelConstraints::COMMON.interactive_min_extent;
             if !sizes.contains_key(&destination)

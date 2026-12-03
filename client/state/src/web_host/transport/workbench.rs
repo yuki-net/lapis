@@ -2,9 +2,9 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use client_core::browser::BrowserConnection;
-use types::editor_core::DocumentId;
-use types::workbench::{WorkbenchUpdate, WorkbenchWritePlan};
-use wire::{
+use protocol_types::editor_core::DocumentId;
+use protocol_types::workbench::{WorkbenchUpdate, WorkbenchWritePlan};
+use protocol_wire::{
     DocumentInspectRequest, RequestBody, ResponseBody, WorkbenchPutRequest, WorkbenchPutResponse,
 };
 
@@ -26,7 +26,7 @@ pub(super) async fn write_workbench(
             WorkbenchWritePlan::Conflict(_) => return Err("Workbenchが競合しています".into()),
         }
     };
-    let encoded = wire::encode_workbench_view(&view).map_err(|error| error.to_string())?;
+    let encoded = protocol_wire::encode_workbench_view(&view).map_err(|error| error.to_string())?;
     let body = request(
         connection,
         RequestBody::WorkbenchPut(WorkbenchPutRequest {

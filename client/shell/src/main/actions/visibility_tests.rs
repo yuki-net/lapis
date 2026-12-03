@@ -8,7 +8,13 @@ impl Render for Empty {
 
 #[gpui::test]
 fn notification_open_reuses_and_activates_the_right_zone_tab(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| {
+        client_ui_kit::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        )
+    });
     let window = cx.add_window(|_, cx| {
         let document = cx.new(|_| Empty);
         Shell::new(
@@ -75,7 +81,13 @@ fn notification_open_reuses_and_activates_the_right_zone_tab(cx: &mut gpui::Test
 #[cfg(debug_assertions)]
 #[gpui::test]
 fn header_notification_button_opens_and_reuses_tab(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| {
+        client_ui_kit::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        )
+    });
     let (shell, visual) = cx.add_window_view(|_, cx| {
         let document = cx.new(|_| Empty);
         Shell::new(
@@ -119,7 +131,13 @@ fn header_notification_button_opens_and_reuses_tab(cx: &mut gpui::TestAppContext
 
 #[gpui::test]
 fn empty_side_zones_reopen_by_command_without_opening_picker(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| {
+        client_ui_kit::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        )
+    });
     let window = cx.add_window(|_, cx| {
         let document = cx.new(|_| Empty);
         Shell::new(
@@ -139,7 +157,7 @@ fn empty_side_zones_reopen_by_command_without_opening_picker(cx: &mut gpui::Test
                 let tab = PanelTab::tool(format!("fixture-{position:?}"));
                 let id = shell.shell.layout.open_tab(position, tab.clone()).unwrap();
                 let tabs = shell.shell.layout.panel(&id).unwrap().tabs.clone();
-                let now = ui_kit::time::Instant::now();
+                let now = client_ui_kit::time::Instant::now();
                 for tab in tabs {
                     assert!(shell.shell.layout.remove_tab(&id, &tab, now));
                 }
@@ -278,7 +296,7 @@ fn header_zone_and_view_menu_keep_individual_panels_recoverable(cx: &mut gpui::T
                         edge: PanelEdge::Right,
                     },
                     (600.0, 400.0),
-                    ui_kit::time::Instant::now(),
+                    client_ui_kit::time::Instant::now(),
                 )
                 .unwrap();
             let placements = shell.shell.layout.placements();

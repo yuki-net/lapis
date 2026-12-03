@@ -201,13 +201,13 @@ pub struct HostExtensionsListResponse {
 pub struct HostExtensionContributions {
     /// Host が署名済み manifest から付与した提供元 ID。
     pub extension_id: String,
-    pub declaration: types::extension_ui::StaticContributions,
+    pub declaration: protocol_types::extension_ui::StaticContributions,
     /// 独立した版付き表示契約。旧クライアントはこの項目を無視する。
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub views: Option<types::extension_ui::StaticViews>,
+    pub views: Option<protocol_types::extension_ui::StaticViews>,
     /// パネル外 UI の公開宣言。旧クライアントはこの項目を無視する。
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub chrome: Option<types::extension_ui::StaticChrome>,
+    pub chrome: Option<protocol_types::extension_ui::StaticChrome>,
 }
 
 #[cfg(test)]
@@ -220,7 +220,7 @@ mod tests {
         #[derive(serde::Deserialize)]
         struct LegacyContribution {
             extension_id: String,
-            declaration: types::extension_ui::StaticContributions,
+            declaration: protocol_types::extension_ui::StaticContributions,
         }
         let wire = serde_json::json!({
             "extension_id":"lapis.terminal",
@@ -392,12 +392,12 @@ mod tests {
                 extension_id: "dev.example.terminal".to_owned(),
                 views: None,
                 chrome: None,
-                declaration: types::extension_ui::StaticContributions {
+                declaration: protocol_types::extension_ui::StaticContributions {
                     schema: 1,
                     default_locale: "en-US".to_owned(),
                     settings: Vec::new(),
                     themes: Vec::new(),
-                    translations: vec![types::extension_ui::ContributedTranslation {
+                    translations: vec![protocol_types::extension_ui::ContributedTranslation {
                         target: "dev.example.terminal".to_owned(),
                         locale: "ja-JP".to_owned(),
                         messages: [("title".to_owned(), "端末".to_owned())]

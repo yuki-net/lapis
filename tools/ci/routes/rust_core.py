@@ -20,10 +20,10 @@ EXTENSION_STEPS = (
         ["cargo", "build", "--locked", "--manifest-path", "external-extensions/examples/native-extension/Cargo.toml",
          "--target-dir", "target/native-extension"],
     ),
-    Step("Test extension-runtime native", ["cargo", "test", "--locked", "-p", "extension-runtime", "--lib", "native::tests"]),
+    Step("Test extension-runtime native", ["cargo", "test", "--locked", "-p", "host-extension-runtime", "--lib", "native::tests"]),
     Step(
         "Test native extension host",
-        ["cargo", "test", "--locked", "-p", "extension-runtime", "--test", "native", "--", "--ignored"],
+        ["cargo", "test", "--locked", "-p", "host-extension-runtime", "--test", "native", "--", "--ignored"],
     ),
     Step(
         "Build external extension example",
@@ -32,7 +32,7 @@ EXTENSION_STEPS = (
     ),
     Step(
         "Build extension host",
-        ["cargo", "build", "--locked", "-p", "extension-runtime", "--bin", "lapis-extension-host"],
+        ["cargo", "build", "--locked", "-p", "host-extension-runtime", "--bin", "lapis-extension-host"],
     ),
     Step("Smoke extension host", py("-m", "tools.extensions.smoke")),
     Step("Smoke pty extension", py("-m", "tools.extensions.smoke_pty")),
@@ -44,7 +44,7 @@ EXTENSION_STEPS = (
     ),
     Step(
         "Test independent component packaging",
-        ["cargo", "test", "--locked", "-p", "extensions-entry", "--test", "package",
+        ["cargo", "test", "--locked", "-p", "host-extensions-entry", "--test", "package",
          "independent_component_is_packaged_installed_and_activated", "--", "--ignored"],
     ),
 )
@@ -52,12 +52,12 @@ EXTENSION_STEPS = (
 # Host 配下のうち、Host 専用の末端ではない領域。Host route より先に
 # 評価されるので、ここに載せた path は rust_core が主になる。
 HOST_SHARED_PATHS = (
-    "host/extensions/",
+    "host/extension-runtime/",
     "host/extensions-entry/",
+    "host/local-process/",
+    "host/local-terminal/",
+    "host/platform/",
     "host/runtime/",
-    "host/adapters/",
-    "host/transport/",
-    "host/application/",
 )
 
 ROUTE = Route(

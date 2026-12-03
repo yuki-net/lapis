@@ -27,22 +27,22 @@ PATH_RULES = [
     (["tools/check.py", "tools/test_check.py", "tools/ci/", ".github/workflows/"],
      set(ALL_JOBS)),
     # Desktop 関連。
-    # client/state と client/ui は Web の wasm ビルド（apps/web/wasm）でも
+    # client/state と client/ui は Web の wasm ビルド（apps/web-wasm）でも
     # コンパイルされる。clients/state と clients/ui は移設前の path で、削除差分として
     # 現れるため同じ面へ割り当てる。
     (["clients/state/"], {"desktop", "rust_core", "web"}),
-    (["apps/desktop/persistence/"], {"desktop", "rust_core"}),
+    (["apps/persistence/"], {"desktop", "rust_core"}),
     (["apps/launcher/"], {"desktop", "rust_core"}),
     # 実 git 拡張を使う worktree 統合テスト（#446 part 3）。desktop route と
     # extensions route の両方で実行する（fixture が無い環境では実 git を実行しない）。
-    (["apps/desktop/app/tests/git_extension_worktrees.rs"], {"desktop", "extensions"}),
+    (["apps/desktop/tests/git_extension_worktrees.rs"], {"desktop", "extensions"}),
     # Dioxus.toml の application.name / bundle.short_description は dx（Hot Reload）が
     # 独立に読む。表示名との一致は app-identity の test が検査するため、Dioxus.toml
     # だけの変更でも rust_core を起こす。apps/desktop/ の汎用規則より先に置く。
-    (["apps/desktop/app/Dioxus.toml"], {"desktop", "rust_core"}),
+    (["apps/desktop/Dioxus.toml"], {"desktop", "rust_core"}),
     # app-identity の test は Cargo manifest と Web の表示名の直書きも include して
     # 検査する。単独の変更でも rust_core を起こさないと、改名の drift が CI 緑のまま残る。
-    (["apps/desktop/app/Cargo.toml"], {"desktop", "rust_core"}),
+    (["apps/desktop/Cargo.toml"], {"desktop", "rust_core"}),
     (["apps/web/index.html"], {"web", "rust_core"}),
     (["apps/desktop/"], {"desktop"}),
     (["clients/ui/"], {"desktop", "web"}),
@@ -72,18 +72,15 @@ PATH_RULES = [
     (["host/app/"], {"host"}),
 
     # Backend 共通（Host 以外）。
-    (["host/extensions/"], {"rust_core", "host", "desktop"}),
     (["host/extensions-entry/"], {"rust_core", "host", "desktop"}),
     (["host/runtime/"], {"rust_core", "host", "desktop"}),
     # 拡張の native 実行と PTY は extensions route が持つため、その実装を
     # 含む adapter だけを先に拾う。
-    (["host/adapters/extension-runtime/", "host/adapters/local-process/"],
+    (["host/extension-runtime/", "host/local-process/"],
      {"rust_core", "host", "desktop", "extensions"}),
-    (["host/adapters/local-terminal/"], {"rust_core", "host", "desktop"}),
-    (["host/adapters/"], {"rust_core", "host", "desktop"}),
-    (["host/transport/snowfairy-web/"], {"rust_core", "host", "desktop", "web"}),
-    (["host/transport/"], {"rust_core", "host", "desktop"}),
-    (["host/application/"], {"rust_core", "host", "desktop"}),
+    (["host/local-terminal/"], {"rust_core", "host", "desktop"}),
+    (["host/platform/"], {"rust_core", "host", "desktop"}),
+    (["host/web/"], {"rust_core", "host", "desktop", "web"}),
     # バンドル拡張の同梱 package 宣言（#462 で host/bundled/ へ集約）。stage/package の
     # 検証に加え、Client の表示・設定宣言を読む test があるため広く検証する。
     (["host/bundled/"], {"repository", "rust_core", "host", "desktop", "web", "extensions"}),
@@ -94,9 +91,13 @@ PATH_RULES = [
     # Protocol / Client transport。
     # 領域の README はコード変更ではないため repository だけで検証する。
     (["protocol/README.md", "protocol/extension-api/README.md"], {"repository"}),
-    (["protocol/extension-api/native/"], {"rust_core", "host", "desktop", "extensions"}),
+    # native ABI の crate 本体は wasm ではビルドしない。WIT を含む領域全体は
+    # extensions / web の検証も必要なので、狭い規則を先に置く。
+    (["protocol/extension-api/src/", "protocol/extension-api/Cargo.toml"],
+     {"rust_core", "host", "desktop", "extensions"}),
     (["protocol/extension-api/"], {"rust_core", "host", "desktop", "web", "extensions"}),
     (["protocol/types/"], {"rust_core", "host", "desktop", "web"}),
+    (["protocol/terminal-renderer/"], {"rust_core", "host", "desktop", "web"}),
     (["protocol/wire/"], {"rust_core", "host", "desktop", "web"}),
     # 移設前の path は削除差分として現れるため、全 route を起こさず元の面へ割り当てる。
     (["contracts/extension-api/native/"], {"rust_core", "host", "desktop"}),
@@ -106,24 +107,24 @@ PATH_RULES = [
     # Extensions。
     # Terminal 拡張の契約は protocol/types/terminal、client 側 crate は
     # client/terminal-state/ と client/terminal-ui/、Host 側実装は
-    # host/adapters/local-terminal/ へ移した（#459-#461）。
+    # host/local-terminal/ へ移した（#459-#461）。
     # 同梱 package 宣言は host/bundled/ へ移した（#462）。それぞれの新 path の規則に当たる。
     # Git の Host 実装は adapter（infrastructure）として external-extensions 配下へ
     # 移した。契約と異なり Client の wasm ではビルドせず、#446 part 2 で
     # Host 側の依存もなくなったため host / desktop は起こさない。
     # 実 git を使う統合検証は extensions route 側へ移す（part 3）。
-    (["external-extensions/git/adapter/"],
+    (["external-extensions/git-adapter/"],
      {"rust_core", "extensions"}),
     # git 拡張の native package（実行コード・package 宣言・ビルド定義、#446 part 3）。
     # native image のビルドと e2e は extensions route が持つ。
-    (["external-extensions/git/native/", "external-extensions/git/native-build.json"],
+    (["external-extensions/git-native/", "external-extensions/git-native/native-build.json"],
      {"repository", "rust_core", "extensions"}),
     # 拡張の例は rust_core がビルドし、extensions route が native / PTY を
     # 実行する。fixture 自体は repository の検査対象でもある。外部拡張の
     # 実体と同じ領域に置き、generic の external-extensions/ より先に評価する。
     (["external-extensions/examples/"], {"repository", "rust_core", "extensions"}),
     # 領域の README はコード変更ではないため repository だけで検証する。
-    (["external-extensions/README.md"], {"repository"}),
+    (["external-extensions/README.md", "external-extensions/git.md"], {"repository"}),
     # 未登録の拡張・宣言・アセットも Client へ影響し得るため、既知の Host
     # 専用箇所以外は広く検証する。native / PTY は extensions route も見る。
     (["external-extensions/"], {"repository", "rust_core", "host", "desktop", "web", "extensions"}),
@@ -141,7 +142,7 @@ PATH_RULES = [
     (["clients/web/"], {"web"}),
     # main.ts と prototype.rs の表示名は app-identity の一致 test が読む。
     # Dioxus.toml と同じく、変更時は Web に加えて rust_core も起こす。
-    (["apps/web/src/main.ts", "apps/web/wasm/src/prototype.rs"], {"web", "rust_core"}),
+    (["apps/web/src/main.ts", "apps/web-wasm/src/prototype.rs"], {"web", "rust_core"}),
     (["apps/web/"], {"web"}),
 
     # 運用ツール（tools/）。狭い規則を汎用の tools/ より先に置く。

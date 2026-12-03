@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use crate::settings_resolve::ResolvedSettings;
-use types::settings::{
+use protocol_types::settings::{
     DefinitionCatalog, ExtensionSettingDefinition, ExtensionSettingsCatalog, SettingKey,
     SettingValue, SettingsContext, SettingsDocument, SettingsError, SettingsRepository,
     SettingsScope, catalog,

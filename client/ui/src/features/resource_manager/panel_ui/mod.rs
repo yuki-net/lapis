@@ -6,7 +6,7 @@
 
 use std::sync::OnceLock;
 
-use types::extension_ui::{
+use protocol_types::extension_ui::{
     CORE_OWNER, PanelUi, UiAction, UiBinding, UiBox, UiButton, UiFill, UiJustify, UiList, UiNode,
     UiNodeKind, UiText, UiTone, UiTree, UiWeight,
 };
