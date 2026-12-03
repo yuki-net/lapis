@@ -58,7 +58,7 @@ mod remote_namespace_tests {
     /// Remote の仮想 root の外に出る path は Host へ送られず拒否される。
     #[test]
     fn remote_namespace_rejects_paths_outside_the_virtual_root() {
-        let root = std::env::temp_dir().join("lapis-remote-namespace-test");
+        let root = std::env::temp_dir().join("snowfairy-remote-namespace-test");
         let outside = tempfile::tempdir().unwrap();
         let client = remote_client(root.clone());
 

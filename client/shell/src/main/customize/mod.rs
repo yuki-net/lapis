@@ -359,7 +359,7 @@ impl Shell {
                 let label = self.contribution_title(declaration);
                 // 拡張 View だけ作成時の解決結果を保持し、組み込み View はコアで解決する。
                 let resolved = (self.extension_view_titles.contains_key(view)
-                    || !view.as_str().starts_with("lapis.view."))
+                    || !view.as_str().starts_with("snowfairy.view."))
                 .then(|| label.clone());
                 candidates.push((
                     label,

@@ -104,7 +104,7 @@ fn forward_blocking(
     sender: channel::UnboundedSender<SyncEvent>,
 ) {
     std::thread::Builder::new()
-        .name("lapis-sync-notify".to_owned())
+        .name("snowfairy-sync-notify".to_owned())
         .spawn(move || {
             while receiver.recv().is_ok() {
                 if sender.unbounded_send(event).is_err() {

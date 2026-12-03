@@ -13,7 +13,7 @@ Desktop と同じ Rust/GPUI の UI を WebAssembly でブラウザーに表示�
 - 一覧の「このブラウザーから接続情報を削除」はローカルの credential と対応表を消します。Host 側の端末失効は Desktop の設定で行います。
 - Workspace の切替はアプリ内の Workspace メニューから行います。同じ接続のまま `workspace.close` → `workspace.connect` を実行し、ページ遷移・再接続はしません。URL も `history.replaceState` で `/<host>/<workspace>` に追従します。`workspace.switch` がない接続では切替メニューを表示しません。
 - ページの生存中は Workspace ごとの表示状態を保持します。一度開いた Workspace に戻ると、保持した状態を復元してから `snapshot.resync` と Workbench の再取得で差分を反映します。保持は接続中の Workspace 一覧数を上限とし、超えた分は古いものから破棄して次回は snapshot から復帰します。`localStorage` へは保存しません。
-- 招待リンクは `#/connect?host=<host:port>&name=<server name>&sha256=<cert hash>&token=<token>` の形式です。ホストは `https://<host:port>/lapis` へ WebTransport で直接接続し、Workspace は Host が決定します。token は fragment のみに置き、読み取り後にアドレスから消します。接続先と証明書ハッシュは Host URL ごとに `localStorage` へ保存し、再読み込み後の再接続に使います。
+- 招待リンクは `#/connect?host=<host:port>&name=<server name>&sha256=<cert hash>&token=<token>` の形式です。ホストは `https://<host:port>/snowfairy` へ WebTransport で直接接続し、Workspace は Host が決定します。token は fragment のみに置き、読み取り後にアドレスから消します。接続先と証明書ハッシュは Host URL ごとに `localStorage` へ保存し、再読み込み後の再接続に使います。
 - Host / Workspace の改名時にできる旧ラベル（alias）は `localStorage` 内の registry に保存しますが、解決に使うのは **7 日間**だけです。期限を過ぎた alias は保存時に破棄し、古いラベルから別物の接続先へ誤って開かないようにします。
 
 Host なしのデモ:
@@ -56,7 +56,7 @@ Workbench（タブ構成・パネルの開閉と配置）は Host を正本と�
 - Host 接続時、起動時に開くのは1ファイルだけです。他のファイルは開いた直後は空で、Host からの読み込みが終わると次の再取得で表示されます。
 - Workbench は Host へ保存し、接続時に開いていた文書・未保存下書き・パネル配置を復元します。
 - Terminal は Host へ接続して開始・入力・リサイズ・終了・出力の受信まで行います。ページ再読み込み後は Host の snapshot から既存 Terminal を再発見できます。
-- Git は Desktop と同じ Git 拡張（`lapis.git`）へ `host.extensions.dispatch` で接続します。ステータス・差分・ブランチ・履歴・Stash の表示は、拡張の `extension.event` で先読みした cache から返します。
+- Git は Desktop と同じ Git 拡張（`snowfairy.git`）へ `host.extensions.dispatch` で接続します。ステータス・差分・ブランチ・履歴・Stash の表示は、拡張の `extension.event` で先読みした cache から返します。
 - Git の変更操作（Stage、Commit、Branch 切替、Worktree 作成など）は同期 port に結果を載せられないため、Web ではまだ提供しません。UI には `GitErrorKind::Unavailable` の明示的なエラーを返します。
 - Search は Host の `workspace.search` へ接続します。検索結果は Workspace 相対 path で返り、既存の検索パネルへ表示します。Host は走査を runtime worker の外で実行し、Session の切断時は検索をキャンセルします。検索語の変更によるキャンセルは Client 側で結果を破棄します。
 - Host のイベント購読は Terminal・Document・Workspace view state・Git 拡張です。他の Client の文書変更は、イベントと操作時の再取得で反映されます。
@@ -92,4 +92,4 @@ WebGPU が使えない環境では `?backend=webgl` を付けてください。
 
 ## 結合検証
 
-ブラウザーは WebTransport で Host へ直接接続します。Host 側の受け入れとセッション処理は `host/remote` のテスト、別プロセスのページからの招待接続は `host/app/tests/managed_web_auth.rs` の ignored test（`LAPIS_TEST_WEB_EXECUTABLE`・`LAPIS_TEST_WEB_DIST` にビルド済み `snowfairy-web` と `dist`、`LAPIS_TEST_CHROME` に Chrome を指定）で検証します。ブラウザーからの手動確認手順は [開発時の起動](../../docs/dev.md) を参照してください。
+ブラウザーは WebTransport で Host へ直接接続します。Host 側の受け入れとセッション処理は `host/remote` のテスト、別プロセスのページからの招待接続は `host/app/tests/managed_web_auth.rs` の ignored test（`SNOWFAIRY_TEST_WEB_EXECUTABLE`・`SNOWFAIRY_TEST_WEB_DIST` にビルド済み `snowfairy-web` と `dist`、`SNOWFAIRY_TEST_CHROME` に Chrome を指定）で検証します。ブラウザーからの手動確認手順は [開発時の起動](../../docs/dev.md) を参照してください。

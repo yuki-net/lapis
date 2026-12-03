@@ -42,7 +42,7 @@
 - 候補や既定値が実行時の状態に依存する設定は、定義データで `OptionSource::Provided` と宣言し、その状態を所有する Feature が供給元として登録する。供給元を持つキーの登録・通知は `client/ui` の設定ソース置き場が担い、Settings 側にキー固有の直読みを置かない。
 - Host の招待発行や端末失効のような操作は永続設定値ではないため、設定画面内の独立した管理ページとして扱う。状態の正本は Host が持ち、UI は worker を介して取得・操作する。管理ページは `Provided { provider: PageProvider::WebControl }` と `on_open: RefreshWeb` を宣言し、開いたときの再取得も宣言から実行する。
 - 接続ページ（`connection.web`）は `Feature` ページで、別プロセスの `snowfairy-web` が配信するページ URL・Workspace ID と、コピー／ブラウザーで開く操作を出す。ページ URL は `web.page-url` の保存値で、未設定なら `http://localhost:4747/` を使う。Web 側では実際に開いているページ URL をそのまま表示し、https で配信している場合は `https` を保ち平文へ落とさない。供給元が接続情報を取得できない起動構成では、`Provided { provider: PageProvider::WebAccess }` の評価結果としてこのページをナビへ出さない。
-- 組み込み Terminal の設定ページは、拡張 `lapis.terminal` が `lapis.content.terminal-grid.v1` の View を稼働させている間だけ `UnlessFeatureViewActive` で非表示にする。拡張の稼働 View は UI の条件評価器へ渡し、ページ ID を名指しした非表示分岐を置かない。
+- 組み込み Terminal の設定ページは、拡張 `snowfairy.terminal` が `snowfairy.content.terminal-grid.v1` の View を稼働させている間だけ `UnlessFeatureViewActive` で非表示にする。拡張の稼働 View は UI の条件評価器へ渡し、ページ ID を名指しした非表示分岐を置かない。
 
 ## 追加手順
 

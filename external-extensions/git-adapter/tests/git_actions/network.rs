@@ -27,7 +27,10 @@ fn fetch_pull_and_push_use_the_selected_repository_and_configured_remote() {
         ],
     );
     git(&peer, &["config", "user.name", "Snowfairy Test"]);
-    git(&peer, &["config", "user.email", "lapis@example.invalid"]);
+    git(
+        &peer,
+        &["config", "user.email", "snowfairy@example.invalid"],
+    );
     git(&peer, &["config", "core.autocrlf", "false"]);
     git(
         &peer,

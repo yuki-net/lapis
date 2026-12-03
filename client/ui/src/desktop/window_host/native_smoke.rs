@@ -81,7 +81,7 @@ pub(crate) fn run_native_smoke(
         // 起動直後の描画とidleのCPUサンプルを分ける。
         crate::timer::Timer::after(std::time::Duration::from_millis(500)).await;
         #[cfg(debug_assertions)]
-        if std::env::var_os("LAPIS_INSPECTOR_SMOKE").is_some() {
+        if std::env::var_os("SNOWFAIRY_INSPECTOR_SMOKE").is_some() {
             crate::devtools::native_smoke::run(handle, cx).await;
         }
         verify_conversation_switch_routes(&this, handle, cx).await;
@@ -110,7 +110,7 @@ pub(crate) fn run_native_smoke(
         .unwrap();
         wait_for(&this, cx, None).await;
         #[cfg(debug_assertions)]
-        if std::env::var_os("LAPIS_INSPECTOR_SMOKE").is_some() {
+        if std::env::var_os("SNOWFAIRY_INSPECTOR_SMOKE").is_some() {
             let child = this
                 .update(cx, |root, cx| {
                     root.group

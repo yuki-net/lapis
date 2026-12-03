@@ -2,7 +2,7 @@
 
 wit_bindgen::generate!({ path: "wit", world: "extension", generate_all });
 
-use lapis::pty::sessions::{self, Size, SpawnRequest};
+use snowfairy::pty::sessions::{self, Size, SpawnRequest};
 
 struct Example;
 

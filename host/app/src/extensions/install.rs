@@ -20,7 +20,12 @@ impl HostExtensions {
         for entry in entries {
             let entry = entry.map_err(|error| error.to_string())?;
             let kind = entry.file_type().map_err(|error| error.to_string())?;
-            if kind.is_file() && entry.path().extension().is_some_and(|ext| ext == "lapis") {
+            if kind.is_file()
+                && entry
+                    .path()
+                    .extension()
+                    .is_some_and(|ext| ext == "snowfairy")
+            {
                 paths.push(entry.path());
                 if paths.len() > 64 {
                     return Err("同梱拡張が多すぎます".to_owned());

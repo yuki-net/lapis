@@ -45,8 +45,8 @@ UIの共通の意図は [Design](../../docs/DESIGN.md)、手動検証の扱い�
 
 Host が OIDC を設定している場合、Host の `invite-oidc` で作成した招待を `snowfairy --host <招待.json>` で開くと、システムブラウザーで IdP にログインします。Host は `AuthRequired.oidc` で issuer / client_id / scopes を提示し、Desktop は issuer の discovery で endpoint を解決します。
 
-- loopback redirect URI の既定は `http://127.0.0.1:53682/auth/callback`。`LAPIS_DESKTOP_OIDC_REDIRECT_URI` で変更できます。
-- IdP には `LAPIS_OIDC_CLIENT_ID` の public client と redirect URI を登録してください。
+- loopback redirect URI の既定は `http://127.0.0.1:53682/auth/callback`。`SNOWFAIRY_DESKTOP_OIDC_REDIRECT_URI` で変更できます。
+- IdP には `SNOWFAIRY_OIDC_CLIENT_ID` の public client と redirect URI を登録してください。
 - ID Token は Host が検証し、Desktop は検証済み `sub` ごとに DPAPI 保護プロファイルへ保存します。
 - Token を URL・ログ・Cookie へ出しません。
 
@@ -54,7 +54,7 @@ Host が OIDC を設定している場合、Host の `invite-oidc` で作成し�
 
 起動手順・ポート・保存先・Hot Reload の起動方法は [開発時の起動](../../docs/dev.md) を参照してください。
 
-Desktop と Web の Terminal は Host の `lapis.terminal` 拡張を使用する。Host に拡張を
+Desktop と Web の Terminal は Host の `snowfairy.terminal` 拡張を使用する。Host に拡張を
 導入・有効化し、`process.pty` を承認する必要がある。拡張の有効・無効は次回 Host 起動時に反映する。
 
 `.run` の入口は `Run Host`（Host）・`Run Desktop`（Desktop）・`Run Web`（ページ配信）の3つです。`Run Desktop (Hot Reload)` は `Run Desktop` の起動方法だけを変えたものです。Desktop と Web は同じ Host に同時に繋げます。`Run Desktop` は Host を起動しないため、「1つだけ起動して Local Host も自動」の経路は `cargo dev` です。`cargo dev` も `Run Desktop` も Desktop と Host の両方をビルドするため、2段階ビルドはありません。Snowfairy 内で作成した worktree の Terminal からも、その worktree ルートで同じコマンドを実行できます。単体の回帰テストは `cargo test -p <package> <filter>` で実行します。
@@ -83,7 +83,7 @@ Web ページは Host とは別プロセスの `snowfairy-web` が配信しま�
 
 ## Host接続
 
-通常起動は独立したLocal HostへQUICで接続します。「ファイル → Hostに接続…」は招待または保存済みprofileを選び、新しい接続画面を開きます。既存画面の未保存編集は保持します。起動時は `--host <file>`、検証用に状態を分離する場合は `--state-directory <directory>` を使用できます。`--host` は環境変数 `LAPIS_HOST_FILE` でも指定でき、`--host` を優先します。どちらも無ければ独立した Local Host を自動起動します。
+通常起動は独立したLocal HostへQUICで接続します。「ファイル → Hostに接続…」は招待または保存済みprofileを選び、新しい接続画面を開きます。既存画面の未保存編集は保持します。起動時は `--host <file>`、検証用に状態を分離する場合は `--state-directory <directory>` を使用できます。`--host` は環境変数 `SNOWFAIRY_HOST_FILE` でも指定でき、`--host` を優先します。どちらも無ければ独立した Local Host を自動起動します。
 
 既定の保存先を変更した環境でも、旧保存先にだけdraft・会話・設定がある場合は元の場所を継続使用します。新旧両方に状態がある場合は新しい保存先を使用し、旧保存先を標準エラーへ通知します。自動で混合・上書きせず、必要な保存先は `--state-directory` で選択できます。
 
@@ -114,7 +114,7 @@ Document タブは ↗ / ↩ ボタンで取り外し・Root へ再ドックで�
 
 ## Terminal
 
-Terminal の描画は `lapis_terminal::TerminalScreen` を直接読む。Desktop UI は
+Terminal の描画は `snowfairy_terminal::TerminalScreen` を直接読む。Desktop UI は
 VT/ANSI parser や PTY bytes を持たず、Host が配信した Model の rows、cell attributes、
 cursor、mode を GPUI へ変換する。入力も `TerminalInput` の semantic event として
 Client から Host へ渡し、key encoding は Host 側が現在の Terminal mode に基づいて行う。

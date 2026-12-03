@@ -26,7 +26,7 @@ pub enum ManifestSource {
 }
 
 impl ManifestSource {
-    pub const GITHUB_BASE: &'static str = "https://github.com/yuki-net/lapis/releases";
+    pub const GITHUB_BASE: &'static str = "https://github.com/yuki-net/snowfairy/releases";
 
     /// 設定値から取得元を組み立てる。location が無い取得元は既定を使う。
     pub fn from_setting(source: &str, location: Option<&str>) -> Result<Self, app_launcher::Error> {
@@ -256,10 +256,10 @@ mod tests {
             }
         );
         assert_eq!(
-            ManifestSource::from_setting("server", Some("https://example.invalid/lapis/"))
+            ManifestSource::from_setting("server", Some("https://example.invalid/snowfairy/"))
                 .expect("server"),
             ManifestSource::Http {
-                base: "https://example.invalid/lapis".to_owned()
+                base: "https://example.invalid/snowfairy".to_owned()
             }
         );
         // 必要な location が無い・形式が違う場合は、黙って既定へ落とさない。

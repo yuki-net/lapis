@@ -1,15 +1,15 @@
 param([string]$Binary = (Join-Path $PSScriptRoot '../target/debug/snowfairy.exe'))
 $ErrorActionPreference = 'Stop'
 $resolvedBinary = (Resolve-Path -LiteralPath $Binary).Path
-$fixture = Join-Path ([IO.Path]::GetTempPath()) ('lapis-inspector-' + [guid]::NewGuid().ToString('N'))
+$fixture = Join-Path ([IO.Path]::GetTempPath()) ('snowfairy-inspector-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $fixture | Out-Null
 Set-Content -LiteralPath (Join-Path $fixture 'one.md') -Encoding utf8 -Value '# Inspector fixture'
 $log = Join-Path $fixture 'smoke.log'
-$previousSmoke = $env:LAPIS_INSPECTOR_SMOKE
+$previousSmoke = $env:SNOWFAIRY_INSPECTOR_SMOKE
 $process = $null
 try {
     $stateDirectory = Join-Path $fixture 'state'
-    $env:LAPIS_INSPECTOR_SMOKE = '1'
+    $env:SNOWFAIRY_INSPECTOR_SMOKE = '1'
     $process = Start-Process -FilePath $resolvedBinary -ArgumentList @('--state-directory', ('"' + $stateDirectory + '"'), '--workspace', ('"' + $fixture + '"'), '--open-file', 'one.md', '--window-host-smoke') -WindowStyle Hidden -RedirectStandardError $log -PassThru
     $processHandle = $process.Handle
     foreach ($mode in @('normal', 'visible', 'picking')) {
@@ -34,5 +34,5 @@ try {
     Write-Output "Fixture: $fixture"
 } finally {
     if ($process -and -not $process.HasExited) { Stop-Process -Id $process.Id }
-    $env:LAPIS_INSPECTOR_SMOKE = $previousSmoke
+    $env:SNOWFAIRY_INSPECTOR_SMOKE = $previousSmoke
 }

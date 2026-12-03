@@ -40,9 +40,9 @@ package (zip) + manifest.json (+ Ed25519 署名)
 
 ## 拡張 package
 
-- `.lapis` package はリリース package と同じ「zip + manifest + Ed25519 署名」の形を取るが、manifest の schema と検証の順は別である。種別は manifest の `kind`（`extension` / `host`）だけで決め、拡張子や招待ファイル（`.lapis-host`）の名前では区別しない。field 一覧と読み込み順の正本は `host/extensions-entry/README.md`。
+- `.snowfairy` package はリリース package と同じ「zip + manifest + Ed25519 署名」の形を取るが、manifest の schema と検証の順は別である。種別は manifest の `kind`（`extension` / `host`）だけで決め、拡張子や招待ファイル（`.snowfairy-host`）の名前では区別しない。field 一覧と読み込み順の正本は `host/extensions-entry/README.md`。
 - 署名の規則はリリースと共通とする。信頼の起点には `tools/release/trusted-keys.json` と、Host 管理者が追加した `<state>/extensions/trusted-keys.json` を使う。恒等元・小位数点の鍵は拒否する。
-- リリース時は `external-extensions/` と `host/bundled/` 配下の宣言を発見し（バンドル拡張の宣言は `host/bundled/` に集約、#462）、リリース鍵で各 `.lapis` を署名して Host 実行ファイルに隣接する `bundled-extensions/` に収める。Host は外部 package と同じ検証を通して初回導入する。
+- リリース時は `external-extensions/` と `host/bundled/` 配下の宣言を発見し（バンドル拡張の宣言は `host/bundled/` に集約、#462）、リリース鍵で各 `.snowfairy` を署名して Host 実行ファイルに隣接する `bundled-extensions/` に収める。Host は外部 package と同じ検証を通して初回導入する。
 
 ## インストール layout
 
@@ -75,7 +75,7 @@ per-user 配置とし、管理者権限を要求しない。初回は package �
 1. `<install root>/staging/<version>/` を新しい順に見て、適用できる最初の 1 つを `versions/<version>/` へ入れる。署名・SHA-256・展開内容の照合は `install` と同じ規則で行い、一致しなければ pointer を変えない。
 2. `current.json` の version にある `snowfairy{,.exe}` を、受け取った引数で起動する。
 
-- install root は `--install-root`、環境変数 `LAPIS_INSTALL_ROOT`、`~/.snowfairy` の順に決める。`--install-root` は本体へ渡さない。
+- install root は `--install-root`、環境変数 `SNOWFAIRY_INSTALL_ROOT`、`~/.snowfairy` の順に決める。`--install-root` は本体へ渡さない。
 - 更新の失敗・staging の不在・staging の破損・`breaking: true` の候補は、起動を妨げない。適用しなかった staging は残し、pointer の version で起動する。
 - `breaking: true` の適用は同意を伴う操作であり、launcher では行わない。同意画面と data 世代の切替はアプリ側の範囲とする。
 - pointer の version と同じか古い候補は適用しない（semver 比較。解釈できない形式では一致しない限り適用する）。pointer が無い・壊れている・指す先の manifest が version と一致しない場合は、pointer を作り直さず起動を止める。復旧は `activate` か `install` の手順で行う。

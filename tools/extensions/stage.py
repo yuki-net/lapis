@@ -89,7 +89,7 @@ def stage(sources: Path | list[Path], output: Path, target: Path, *, release: bo
                     raise ValueError("native または component の定義がありません")
                 requires = definition.get("requires")
                 if (not isinstance(requires, list) or any(not isinstance(item, dict) for item in requires)
-                        or any(item.get("contract") == "lapis.extension.native-abi" for item in requires)
+                        or any(item.get("contract") == "snowfairy.extension.native-abi" for item in requires)
                         or files.count("extension.wasm") != 1 or "native/windows-x86_64.dll" in files):
                     raise ValueError("native の契約または file 定義が重複しています")
                 command = ["cargo", "build", "--locked", "--manifest-path", str(cargo_manifest),
@@ -109,7 +109,7 @@ def stage(sources: Path | list[Path], output: Path, target: Path, *, release: bo
                 native = artifacts[0]
                 files = ["native/windows-x86_64.dll" if name == "extension.wasm" else name for name in files]
                 definition["files"] = files
-                definition["requires"].append({"contract": "lapis.extension.native-abi", "minimum": "1.0.0", "maximum": "1.0.0"})
+                definition["requires"].append({"contract": "snowfairy.extension.native-abi", "minimum": "1.0.0", "maximum": "1.0.0"})
             (destination / "extension.json").write_text(json.dumps(definition, ensure_ascii=False), encoding="utf-8")
             if component_cargo is not None and not use_native:
                 if "extension.wasm" not in files:

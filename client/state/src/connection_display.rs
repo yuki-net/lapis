@@ -106,7 +106,7 @@ mod tests {
             "127.0.0.1:4757"
         );
         assert_eq!(
-            host_name_from_url("wss://user@example.com/lapis?workspace=1"),
+            host_name_from_url("wss://user@example.com/snowfairy?workspace=1"),
             "example.com"
         );
         assert_eq!(host_name_from_url("  localhost:4787  "), "localhost:4787");

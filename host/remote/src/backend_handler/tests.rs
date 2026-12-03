@@ -193,7 +193,7 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
         sender,
         can_read_git: false,
         can_read_view: true,
-        git_extensions: vec!["lapis.git".into(), "other.git".into()],
+        git_extensions: vec!["snowfairy.git".into(), "other.git".into()],
     };
     assert!(
         sink.try_send(EventEnvelope {

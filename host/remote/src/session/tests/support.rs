@@ -90,7 +90,7 @@ pub(super) fn hello() -> HelloRequest {
 pub(super) fn oidc_client() -> OidcClientConfig {
     OidcClientConfig {
         issuer: "https://idp.example".to_owned(),
-        client_id: "lapis".to_owned(),
+        client_id: "snowfairy".to_owned(),
         scopes: vec!["openid".to_owned(), "profile".to_owned()],
     }
 }

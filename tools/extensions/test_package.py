@@ -25,7 +25,7 @@ class PackageTests(unittest.TestCase):
             component.mkdir(parents=True)
             (component / "extension.json").write_text(json.dumps({
                 "id": "example.terminal", "version": "1.0.0",
-                "requires": [{"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
+                "requires": [{"contract": "snowfairy.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
                 "files": ["extension.wasm", "views.json"]
             }), encoding="utf-8")
             (component / "Cargo.toml").write_text("", encoding="utf-8")
@@ -46,7 +46,7 @@ class PackageTests(unittest.TestCase):
             definition = json.loads((output / "terminal" / "extension.json").read_text(encoding="utf-8"))
             self.assertIn("native/windows-x86_64.dll", definition["files"])
             self.assertNotIn("extension.wasm", definition["files"])
-            self.assertIn("lapis.extension.native-abi", [item["contract"] for item in definition["requires"]])
+            self.assertIn("snowfairy.extension.native-abi", [item["contract"] for item in definition["requires"]])
             self.assertEqual((output / "terminal" / "native/windows-x86_64.dll").read_bytes(), b"native")
             self.assertEqual((output / "terminal" / "views.json").read_text(), "{}")
 
@@ -59,8 +59,8 @@ class PackageTests(unittest.TestCase):
             native = source / "git-native"
             native.mkdir(parents=True)
             (native / "extension.json").write_text(json.dumps({
-                "id": "lapis.git", "version": "1.0.0",
-                "requires": [{"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
+                "id": "snowfairy.git", "version": "1.0.0",
+                "requires": [{"contract": "snowfairy.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
                 "capabilities": [{"id": "workspace.git.read", "version": "1.0.0"}],
                 "files": ["extension.wasm"]
             }), encoding="utf-8")
@@ -73,11 +73,11 @@ class PackageTests(unittest.TestCase):
                  patch("tools.extensions.stage.platform.machine", return_value="AMD64"), \
                  patch("tools.extensions.stage.subprocess.run") as build:
                 build.return_value.stdout = json.dumps({"reason": "compiler-artifact", "manifest_path": str(native / "Cargo.toml"), "target": {"kind": ["cdylib"]}, "filenames": [str(artifact)]})
-                self.assertEqual(stage(source, output, target, release=False), ["lapis.git"])
+                self.assertEqual(stage(source, output, target, release=False), ["snowfairy.git"])
             definition = json.loads((output / "git-native" / "extension.json").read_text(encoding="utf-8"))
-            self.assertEqual(definition["id"], "lapis.git")
+            self.assertEqual(definition["id"], "snowfairy.git")
             self.assertEqual(definition["files"], ["native/windows-x86_64.dll"])
-            self.assertIn("lapis.extension.native-abi", [item["contract"] for item in definition["requires"]])
+            self.assertIn("snowfairy.extension.native-abi", [item["contract"] for item in definition["requires"]])
             self.assertEqual(definition["capabilities"], [{"id": "workspace.git.read", "version": "1.0.0"}])
             self.assertEqual((output / "git-native" / "native" / "windows-x86_64.dll").read_bytes(), b"native")
 
@@ -88,8 +88,8 @@ class PackageTests(unittest.TestCase):
             native = source / "git-native"
             native.mkdir(parents=True)
             (native / "extension.json").write_text(json.dumps({
-                "id": "lapis.git", "version": "1.0.0",
-                "requires": [{"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
+                "id": "snowfairy.git", "version": "1.0.0",
+                "requires": [{"contract": "snowfairy.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
                 "files": ["extension.wasm"]
             }), encoding="utf-8")
             (native / "Cargo.toml").write_text("", encoding="utf-8")
@@ -98,7 +98,7 @@ class PackageTests(unittest.TestCase):
             data.mkdir()
             (data / "extension.json").write_text(json.dumps({
                 "id": "example.language", "version": "1.0.0",
-                "requires": [{"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
+                "requires": [{"contract": "snowfairy.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
                 "files": ["data.json"]
             }), encoding="utf-8")
             (data / "data.json").write_text("{}", encoding="utf-8")
@@ -114,7 +114,7 @@ class PackageTests(unittest.TestCase):
             data.mkdir(parents=True)
             (data / "extension.json").write_text(json.dumps({
                 "id": "example.language", "version": "1.0.0",
-                "requires": [{"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
+                "requires": [{"contract": "snowfairy.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
                 "files": ["data.json"]
             }), encoding="utf-8")
             (data / "data.json").write_text("{}", encoding="utf-8")
@@ -122,7 +122,7 @@ class PackageTests(unittest.TestCase):
             component.mkdir(parents=True)
             (component / "extension.json").write_text(json.dumps({
                 "id": "example.terminal", "version": "1.0.0",
-                "requires": [{"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
+                "requires": [{"contract": "snowfairy.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
                 "files": ["extension.wasm"]
             }), encoding="utf-8")
             (component / "Cargo.toml").write_text(
@@ -175,15 +175,15 @@ class PackageTests(unittest.TestCase):
             native = source / "git-native"
             native.mkdir(parents=True)
             (native / "extension.json").write_text(json.dumps({
-                "id": "lapis.git", "version": "1.0.0",
-                "requires": [{"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
+                "id": "snowfairy.git", "version": "1.0.0",
+                "requires": [{"contract": "snowfairy.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
                 "capabilities": [{"id": "workspace.git.read", "version": "1.0.0"}],
                 "files": ["extension.wasm"]
             }), encoding="utf-8")
             (native / "native-build.json").write_text(
                 json.dumps({"manifest": "Cargo.toml"}), encoding="utf-8"
             )
-            self.assertEqual(check(source), ["lapis.git"])
+            self.assertEqual(check(source), ["snowfairy.git"])
 
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
@@ -192,7 +192,7 @@ class PackageTests(unittest.TestCase):
         (self.root / "extension.wasm").write_bytes(b"component")
         self.metadata = {
             "id": "dev.example.hello", "version": "1.0.0",
-            "requires": [{"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
+            "requires": [{"contract": "snowfairy.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
             "files": ["extension.wasm"],
         }
         self.write_metadata()
@@ -202,7 +202,7 @@ class PackageTests(unittest.TestCase):
 
     def test_signed_package_has_verifiable_manifest_and_matching_file(self):
         seed = bytes(range(32))
-        output = self.root / "out.lapis"
+        output = self.root / "out.snowfairy"
         package(self.root, output, seed=seed, key_id="publisher")
         with zipfile.ZipFile(output) as archive:
             manifest = json.loads(archive.read("manifest.json"))
@@ -214,7 +214,7 @@ class PackageTests(unittest.TestCase):
         self.metadata["bundled"] = True
         self.write_metadata()
         seed = bytes(range(32))
-        output = self.root / "out.lapis"
+        output = self.root / "out.snowfairy"
         package(self.root, output, seed=seed, key_id="publisher")
         with zipfile.ZipFile(output) as archive:
             manifest = json.loads(archive.read("manifest.json"))
@@ -228,12 +228,12 @@ class PackageTests(unittest.TestCase):
             self.metadata["bundled"] = bad
             self.write_metadata()
             with self.assertRaises(ValueError):
-                package(self.root, self.root / "out.lapis", seed=None, key_id=None)
+                package(self.root, self.root / "out.snowfairy", seed=None, key_id=None)
         self.metadata["bundled"] = True
         self.metadata["extra"] = 1
         self.write_metadata()
         with self.assertRaises(ValueError):
-            package(self.root, self.root / "out.lapis", seed=None, key_id=None)
+            package(self.root, self.root / "out.snowfairy", seed=None, key_id=None)
 
     def test_repository_bundled_extensions_are_marked_bundled(self):
         root = Path(__file__).resolve().parents[2]
@@ -242,14 +242,14 @@ class PackageTests(unittest.TestCase):
         metadata = json.loads((root / "host/bundled/terminal/extension.json").read_text(encoding="utf-8"))
         self.assertIs(metadata.get("bundled"), True)
         self.assertIn(metadata["id"], discovered)
-        self.assertIn("lapis.language.ja", discovered)
-        self.assertIn("lapis.git", discovered)
+        self.assertIn("snowfairy.language.ja", discovered)
+        self.assertIn("snowfairy.git", discovered)
 
     def test_capabilities_are_signed_in_new_schema(self):
         self.metadata["capabilities"] = [{"id": "process.pty", "version": "1.0.0"}]
         self.write_metadata()
         seed = bytes(range(32))
-        output = self.root / "out.lapis"
+        output = self.root / "out.snowfairy"
         package(self.root, output, seed=seed, key_id="publisher")
         with zipfile.ZipFile(output) as archive:
             manifest = json.loads(archive.read("manifest.json"))
@@ -266,10 +266,10 @@ class PackageTests(unittest.TestCase):
             self.metadata["capabilities"] = items
             self.write_metadata()
             with self.assertRaises(ValueError):
-                package(self.root, self.root / "out.lapis", seed=None, key_id=None)
+                package(self.root, self.root / "out.snowfairy", seed=None, key_id=None)
 
     def test_unsigned_package_requires_development_choice_at_call_site(self):
-        output = self.root / "out.lapis"
+        output = self.root / "out.snowfairy"
         package(self.root, output, seed=None, key_id=None)
         with zipfile.ZipFile(output) as archive:
             manifest = json.loads(archive.read("manifest.json"))
@@ -278,7 +278,7 @@ class PackageTests(unittest.TestCase):
             package(self.root, output, seed=bytes(32), key_id=None)
 
     def test_rejects_unsafe_and_case_colliding_paths_without_replacing_output(self):
-        output = self.root / "out.lapis"
+        output = self.root / "out.snowfairy"
         output.write_bytes(b"existing")
         for paths in (["../outside"], ["manifest.json"], ["extension.wasm", "EXTENSION.WASM"]):
             self.metadata["files"] = paths
@@ -299,7 +299,7 @@ class PackageTests(unittest.TestCase):
         self.metadata["files"] = ["linked.wasm"]
         self.write_metadata()
         with self.assertRaises(ValueError):
-            package(self.root, self.root / "out.lapis", seed=None, key_id=None)
+            package(self.root, self.root / "out.snowfairy", seed=None, key_id=None)
 
     def test_check_discovers_extensions_and_rejects_duplicate_ids(self):
         extensions = self.root / "extensions"
@@ -327,14 +327,14 @@ class PackageTests(unittest.TestCase):
         output = self.root / "bundled"
         seed = bytes(range(32))
         bundle(extensions, output, key_id="publisher", seed=seed)
-        with zipfile.ZipFile(output / "0000.lapis") as archive:
+        with zipfile.ZipFile(output / "0000.snowfairy") as archive:
             manifest = json.loads(archive.read("manifest.json"))
             signature = base64.b64decode(manifest.pop("signature"))
             self.assertTrue(ed25519.verify(ed25519.public_key(seed), canonical_bytes(manifest), signature))
             self.assertEqual(manifest["id"], "dev.example.hello")
         second = self.root / "bundled-second"
         bundle(extensions, second, key_id="publisher", seed=seed)
-        self.assertEqual((output / "0000.lapis").read_bytes(), (second / "0000.lapis").read_bytes())
+        self.assertEqual((output / "0000.snowfairy").read_bytes(), (second / "0000.snowfairy").read_bytes())
         with self.assertRaises(ValueError):
             bundle(extensions, output, key_id="publisher", seed=seed)
 
@@ -350,9 +350,9 @@ class PackageTests(unittest.TestCase):
         registries = []
         for session in (first, second):
             registry = json.loads((session / "hosts/extensions/trusted-keys.json").read_text(encoding="utf-8"))
-            public = base64.b64decode(registry["keys"]["lapis-dev-session"])
+            public = base64.b64decode(registry["keys"]["snowfairy-dev-session"])
             registries.append(public)
-            with zipfile.ZipFile(session / "bin/bundled-extensions/0000.lapis") as archive:
+            with zipfile.ZipFile(session / "bin/bundled-extensions/0000.snowfairy") as archive:
                 manifest = json.loads(archive.read("manifest.json"))
             signature = base64.b64decode(manifest.pop("signature"))
             self.assertTrue(ed25519.verify(public, canonical_bytes(manifest), signature))

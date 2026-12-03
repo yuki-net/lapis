@@ -15,7 +15,7 @@ const group = section
 const entries = group?.type === 'group' ? group.entries : sidebar;
 ---
 
-<nav class="lapis-section-tabs" aria-label="セクション">
+<nav class="snowfairy-section-tabs" aria-label="セクション">
   <ul>
     {
       sections.map((item) => {
@@ -24,7 +24,7 @@ const entries = group?.type === 'group' ? group.entries : sidebar;
           <li>
             <a
               href={item.href}
-              class:list={['lapis-section-tab', { active }]}
+              class:list={['snowfairy-section-tab', { active }]}
               aria-current={active ? 'page' : undefined}
             >
               {item.label}

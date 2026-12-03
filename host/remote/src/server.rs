@@ -67,12 +67,12 @@ impl RemoteServer {
         let thread_handle = handle.clone();
         let (started_tx, started_rx) = mpsc::sync_channel(1);
         let thread = thread::Builder::new()
-            .name("lapis-remote".to_owned())
+            .name("snowfairy-remote".to_owned())
             .spawn(move || {
                 let runtime = tokio::runtime::Builder::new_multi_thread()
                     .worker_threads(2)
                     .enable_all()
-                    .thread_name("lapis-remote-worker")
+                    .thread_name("snowfairy-remote-worker")
                     .build()
                     .map_err(|error| error.to_string())?;
                 runtime.block_on(run_server(config, auth, handler, thread_handle, started_tx))

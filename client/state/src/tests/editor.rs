@@ -13,7 +13,7 @@ fn connected_workspace_name_comes_from_the_host_identity_without_switch_candidat
     )));
     let mut editor = identity_session(repository);
     // Remote の root は profile の label から作る仮想パスで、切替候補は空。
-    let root = PathBuf::from("remote/lapis-checkout");
+    let root = PathBuf::from("remote/snowfairy-checkout");
 
     editor.open_workspace(root).unwrap();
 
@@ -36,7 +36,7 @@ fn identity_failure_does_not_replace_the_workspace_name_with_the_root_name() {
     let mut editor = identity_session(repository);
 
     editor
-        .open_workspace(PathBuf::from("remote/lapis-checkout"))
+        .open_workspace(PathBuf::from("remote/snowfairy-checkout"))
         .unwrap();
 
     assert_eq!(editor.workspace_name(), "");
@@ -55,7 +55,7 @@ fn identity_failure_keeps_the_name_already_known_for_the_workspace() {
         "repo", "checkout",
     )));
     let mut editor = identity_session(repository.clone());
-    let root = PathBuf::from("remote/lapis-checkout");
+    let root = PathBuf::from("remote/snowfairy-checkout");
     editor.open_workspace(root.clone()).unwrap();
     repository.fail(true);
 

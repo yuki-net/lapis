@@ -9,8 +9,8 @@ use super::protected::protect;
 
 /// 保存形式の識別子。形式を変えたら末尾の版を上げる。
 /// v2 は `not_after`（有効期限）を含む。
-const MAGIC: &[u8] = b"lapis-host-identity\0\x02";
-const ENTROPY: &[u8] = b"lapis-host-identity";
+const MAGIC: &[u8] = b"snowfairy-host-identity\0\x02";
+const ENTROPY: &[u8] = b"snowfairy-host-identity";
 const FILE: &str = "identity";
 const MAX_SIZE: u64 = 64 * 1024;
 
@@ -70,7 +70,7 @@ impl HostIdentity {
     fn generate(now: OffsetDateTime) -> Result<Self, Error> {
         let key_pair = KeyPair::generate()?;
         let mut params =
-            CertificateParams::new(vec!["localhost".to_owned(), "lapis-host".to_owned()])?;
+            CertificateParams::new(vec!["localhost".to_owned(), "snowfairy-host".to_owned()])?;
         params.not_before = now - Duration::minutes(NOT_BEFORE_BACKDATE_MINUTES);
         params.not_after = params.not_before + certificate_lifetime();
         let certificate = params.self_signed(&key_pair)?;

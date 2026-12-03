@@ -16,8 +16,8 @@ use super::{
     UiTone, UiValue, UiWeight,
 };
 
-pub const DIALOG_ACTION_CONFIRM: &str = "lapis.core.dialog.confirm";
-pub const DIALOG_ACTION_CANCEL: &str = "lapis.core.dialog.cancel";
+pub const DIALOG_ACTION_CONFIRM: &str = "snowfairy.core.dialog.confirm";
+pub const DIALOG_ACTION_CANCEL: &str = "snowfairy.core.dialog.cancel";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -139,7 +139,7 @@ impl DialogRequest {
 
     /// ルートノードの ID。要求ごとに一意にする。
     pub fn node_id(&self) -> String {
-        format!("lapis.core.dialog.{}", self.id)
+        format!("snowfairy.core.dialog.{}", self.id)
     }
 
     pub fn field_node_id(&self, key: &str) -> String {
@@ -251,7 +251,7 @@ impl DialogRequest {
         ))
     }
 
-    /// 要求自身を PanelUi として検証する。組み込みの `lapis.core` 名前空間で作る。
+    /// 要求自身を PanelUi として検証する。組み込みの `snowfairy.core` 名前空間で作る。
     pub fn validate_ui(&self) -> Result<(), String> {
         self.validate()
     }

@@ -1,7 +1,7 @@
 ﻿param([string]$Binary = (Join-Path $PSScriptRoot '../target/debug/snowfairy.exe'))
 $ErrorActionPreference = 'Stop'
 $resolvedBinary = (Resolve-Path -LiteralPath $Binary).Path
-$fixture = Join-Path ([IO.Path]::GetTempPath()) ('lapis-window-host-' + [guid]::NewGuid().ToString('N'))
+$fixture = Join-Path ([IO.Path]::GetTempPath()) ('snowfairy-window-host-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $fixture | Out-Null
 Set-Content -LiteralPath (Join-Path $fixture 'one.md') -Encoding utf8 -Value '# Window Host fixture'
 $log = Join-Path $fixture 'smoke.log'

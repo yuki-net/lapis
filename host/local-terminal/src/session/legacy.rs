@@ -179,10 +179,10 @@ impl TerminalLogic {
         self.reap_closed();
         self.expire_owners();
         match operation {
-            "lapis.system.session-detached" | "lapis.system.release-claims" => {
+            "snowfairy.system.session-detached" | "snowfairy.system.release-claims" => {
                 let _: serde_json::Value = decode(payload)?;
                 for session in self.sessions.values_mut() {
-                    if operation == "lapis.system.release-claims"
+                    if operation == "snowfairy.system.release-claims"
                         || session.owner.as_deref() == Some(caller)
                     {
                         session.owner = None;

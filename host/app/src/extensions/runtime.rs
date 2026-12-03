@@ -22,7 +22,7 @@ impl HostExtensions {
     }
 
     /// 起動時に検証した package から Git 拡張の identity を返す。
-    /// worktree の path 解決には `lapis.git` を使い、イベント redaction は宣言した
+    /// worktree の path 解決には `snowfairy.git` を使い、イベント redaction は宣言した
     /// 全 package を対象にする。
     pub(crate) fn git_extensions(
         &self,

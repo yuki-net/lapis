@@ -3,7 +3,7 @@
   "default_locale": "en-US",
   "translations": [
     {
-      "target": "lapis.terminal",
+      "target": "snowfairy.terminal",
       "locale": "en-US",
       "messages": {
         "terminal.title": "Terminal",
@@ -15,7 +15,7 @@
       }
     },
     {
-      "target": "lapis.terminal",
+      "target": "snowfairy.terminal",
       "locale": "ja-JP",
       "messages": {
         "terminal.title": "ターミナル",

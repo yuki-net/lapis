@@ -35,7 +35,7 @@ def manifest_of(directory: Path) -> Path | None:
 def check(*roots: Path) -> list[str]:
     discovered = []
     ids = set()
-    with tempfile.TemporaryDirectory(prefix="lapis-extensions-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="snowfairy-extensions-") as temporary:
         output = Path(temporary)
         for root in roots:
             if not root.is_dir():
@@ -61,7 +61,7 @@ def check(*roots: Path) -> list[str]:
                 # 直下 manifest + native-build.json は native image を stage 時に
                 # ビルドするため、ここでは package を作らない。
                 if manifest.parent == directory and not (directory / "native-build.json").exists():
-                    package(directory, output / f"{len(discovered)}.lapis", seed=None, key_id=None)
+                    package(directory, output / f"{len(discovered)}.snowfairy", seed=None, key_id=None)
                 discovered.append(identifier)
     return discovered
 

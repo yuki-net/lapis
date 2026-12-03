@@ -9,7 +9,7 @@ fn removing_a_package_keeps_the_extension_data() {
         &[(EXTENSION_CONTRACT, &host_version(), &host_version())],
     );
     let files: &[(&str, &[u8])] = &[("extension.wasm", b"\0asm")];
-    let package = write_package(workspace.path(), "terminal.lapis", &manifest, files);
+    let package = write_package(workspace.path(), "terminal.snowfairy", &manifest, files);
     let loader = loader();
     loader.install(&mut catalog, &package, true).unwrap();
     std::fs::write(
@@ -78,9 +78,9 @@ fn contract_ids_and_ranges_are_validated() {
     let files: &[(&str, &[u8])] = &[("extension.wasm", b"\0asm")];
     let manifest = extension_manifest(
         "dev.example.reversed",
-        &[("lapis.extension", "2.0.0", "1.0.0")],
+        &[("snowfairy.extension", "2.0.0", "1.0.0")],
     );
-    let package = write_package(workspace.path(), "reversed.lapis", &manifest, files);
+    let package = write_package(workspace.path(), "reversed.snowfairy", &manifest, files);
     assert!(matches!(
         loader().install(&mut catalog, &package, true),
         Err(PackageError::Malformed(_))
@@ -96,7 +96,7 @@ fn declarations_are_aggregated_from_the_catalog() {
         &[(EXTENSION_CONTRACT, &host_version(), &host_version())],
     );
     let files: &[(&str, &[u8])] = &[("extension.wasm", b"\0asm")];
-    let package = write_package(workspace.path(), "terminal.lapis", &manifest, files);
+    let package = write_package(workspace.path(), "terminal.snowfairy", &manifest, files);
     loader().install(&mut catalog, &package, true).unwrap();
     catalog
         .register(ExtensionEntry::new(

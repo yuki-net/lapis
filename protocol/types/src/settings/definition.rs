@@ -154,9 +154,9 @@ pub enum FeaturePage {
 }
 
 /// ページの表示条件が参照してよい機能 ID。
-pub const PAGE_FEATURE_TERMINAL: &str = "lapis.terminal";
+pub const PAGE_FEATURE_TERMINAL: &str = "snowfairy.terminal";
 /// ページの表示条件が参照してよい View の content type。
-pub const PAGE_VIEW_TERMINAL_GRID: &str = "lapis.content.terminal-grid.v1";
+pub const PAGE_VIEW_TERMINAL_GRID: &str = "snowfairy.content.terminal-grid.v1";
 
 const KNOWN_PAGE_FEATURES: &[&str] = &[PAGE_FEATURE_TERMINAL];
 const KNOWN_PAGE_VIEWS: &[&str] = &[PAGE_VIEW_TERMINAL_GRID];

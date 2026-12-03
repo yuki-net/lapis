@@ -314,7 +314,7 @@ mod tests {
                 .iter()
                 .all(|contribution| {
                     contribution.command.as_ref().is_none_or(|command| {
-                        command.as_str() != "lapis.command.dev.toggle-devtool"
+                        command.as_str() != "snowfairy.command.dev.toggle-devtool"
                     })
                 })
         );

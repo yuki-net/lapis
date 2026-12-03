@@ -196,7 +196,7 @@ mod tests {
     fn setup(cx: &mut TestAppContext) -> (gpui::Entity<Shell>, &mut VisualTestContext) {
         cx.add_window_view(|_, cx| {
             theme::init(
-                &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+                &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
                 None,
                 cx,
             );

@@ -223,12 +223,12 @@ mod tests {
             declaration: protocol_types::extension_ui::StaticContributions,
         }
         let wire = serde_json::json!({
-            "extension_id":"lapis.terminal",
+            "extension_id":"snowfairy.terminal",
             "declaration":{"schema":1},
             "views":{"schema":1,"views":[]}
         });
         let old: LegacyContribution = serde_json::from_value(wire).unwrap();
-        assert_eq!(old.extension_id, "lapis.terminal");
+        assert_eq!(old.extension_id, "snowfairy.terminal");
         assert_eq!(old.declaration.schema, 1);
     }
 

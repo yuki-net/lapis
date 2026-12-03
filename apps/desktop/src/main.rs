@@ -146,7 +146,7 @@ fn main() {
     .unwrap_or_else(|error| {
         eprintln!("Global settings load failed: {error}");
         SettingsSession::load(Arc::new(LocalUserSettingsRepository::new(
-            std::env::temp_dir().join("lapis-settings-fallback.json"),
+            std::env::temp_dir().join("snowfairy-settings-fallback.json"),
         )))
         .expect("temporary global settings must be available")
     });
@@ -391,7 +391,7 @@ mod tests {
     #[test]
     fn repeated_workspace_options_use_the_last_value() {
         let arguments = [
-            "lapis",
+            "snowfairy",
             "--workspace",
             "default-workspace",
             "--workspace",

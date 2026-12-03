@@ -181,7 +181,7 @@ impl ExtensionState {
         Ok(format!("path:{}", relative_path(relative)))
     }
 
-    /// 監視通知（lapis.system.workspace_event）を受けて Workspace 全体を再計算する。
+    /// 監視通知（snowfairy.system.workspace_event）を受けて Workspace 全体を再計算する。
     pub(crate) fn refresh_workspace(&mut self, workspace_id: &str) -> Result<Value, String> {
         let Some(entry) = self.workspaces.get(workspace_id) else {
             return Ok(json!({}));

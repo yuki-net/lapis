@@ -8,7 +8,7 @@ fn terminal_view_draws_rows_reuses_shaped_lines_and_coalesces_notifies(
 
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         );

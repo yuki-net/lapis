@@ -142,7 +142,7 @@ fn bundled_detection_and_scope_byte_boundaries() {
     }
     // バンドルにない言語の対応をLanguageRegistryから推測しない。
     assert_eq!(
-        detect(Some(Path::new("a.unknown-lapis")), "").name,
+        detect(Some(Path::new("a.unknown-snowfairy")), "").name,
         "Plain Text"
     );
     for syntax in SYNTAXES.syntaxes() {

@@ -156,7 +156,7 @@ fn draw(visual: &mut gpui::VisualTestContext) {
 
 #[gpui::test]
 fn every_git_operation_stays_reachable_from_the_new_layout(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| client_ui_kit::theme::init(&ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| client_ui_kit::theme::init(&ThemeId::new("snowfairy.dark"), None, cx));
     let (feature, visual) = cx.add_window_view(|_, cx| feature(cx));
     visual.simulate_resize(gpui::size(px(1000.), px(1100.)));
     feature.update(visual, |feature, cx| {
@@ -220,7 +220,7 @@ fn every_git_operation_stays_reachable_from_the_new_layout(cx: &mut gpui::TestAp
 
 #[gpui::test]
 fn command_output_is_collapsed_by_default_and_opens_on_demand(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| client_ui_kit::theme::init(&ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| client_ui_kit::theme::init(&ThemeId::new("snowfairy.dark"), None, cx));
     let (feature, visual) = cx.add_window_view(|_, cx| {
         let mut feature = feature(cx);
         feature.snapshot.output = (0..120)
@@ -255,7 +255,7 @@ fn command_output_is_collapsed_by_default_and_opens_on_demand(cx: &mut gpui::Tes
 
 #[gpui::test]
 fn command_output_frame_is_absent_without_output(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| client_ui_kit::theme::init(&ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| client_ui_kit::theme::init(&ThemeId::new("snowfairy.dark"), None, cx));
     let (_, visual) = cx.add_window_view(|_, cx| feature(cx));
     visual.simulate_resize(gpui::size(px(1000.), px(1100.)));
     draw(visual);
@@ -267,7 +267,7 @@ fn command_output_frame_is_absent_without_output(cx: &mut gpui::TestAppContext) 
 
 #[gpui::test]
 fn status_bar_reports_context_branch_head_and_conflicts(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| client_ui_kit::theme::init(&ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| client_ui_kit::theme::init(&ThemeId::new("snowfairy.dark"), None, cx));
     let (_, visual) = cx.add_window_view(|_, cx| feature(cx));
     visual.simulate_resize(gpui::size(px(1000.), px(1100.)));
     draw(visual);
@@ -277,7 +277,7 @@ fn status_bar_reports_context_branch_head_and_conflicts(cx: &mut gpui::TestAppCo
 
 #[gpui::test]
 fn a_long_work_target_path_does_not_force_horizontal_overflow(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| client_ui_kit::theme::init(&ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| client_ui_kit::theme::init(&ThemeId::new("snowfairy.dark"), None, cx));
     let (feature, visual) = cx.add_window_view(|_, cx| {
         let mut feature = feature(cx);
         // context_label は root.rs が実パスから作る。長いパスでも横スクロールを強制しない。
@@ -308,7 +308,7 @@ fn view_relies_on_the_shared_panel_padding_without_adding_its_own(cx: &mut gpui:
         }
     }
 
-    cx.update(|cx| client_ui_kit::theme::init(&ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| client_ui_kit::theme::init(&ThemeId::new("snowfairy.dark"), None, cx));
     let (_, visual) = cx.add_window_view(|_, cx| PanelBody(cx.new(feature)));
     visual.simulate_resize(gpui::size(px(1000.), px(1100.)));
     draw(visual);
@@ -326,7 +326,7 @@ fn view_relies_on_the_shared_panel_padding_without_adding_its_own(cx: &mut gpui:
 
 #[gpui::test]
 fn commit_stays_the_first_operation_before_the_other_groups(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| client_ui_kit::theme::init(&ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| client_ui_kit::theme::init(&ThemeId::new("snowfairy.dark"), None, cx));
     let (_, visual) = cx.add_window_view(|_, cx| feature(cx));
     visual.simulate_resize(gpui::size(px(1000.), px(700.)));
     draw(visual);
@@ -341,7 +341,7 @@ fn commit_stays_the_first_operation_before_the_other_groups(cx: &mut gpui::TestA
 fn files_and_diff_panes_sit_side_by_side_when_wide_and_stack_when_narrow(
     cx: &mut gpui::TestAppContext,
 ) {
-    cx.update(|cx| client_ui_kit::theme::init(&ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| client_ui_kit::theme::init(&ThemeId::new("snowfairy.dark"), None, cx));
     let (_, visual) = cx.add_window_view(|_, cx| feature(cx));
     visual.simulate_resize(gpui::size(px(1100.), px(700.)));
     draw(visual);

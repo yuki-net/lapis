@@ -124,7 +124,7 @@ fn codec(limits: RemoteLimits) -> tokio_util::codec::length_delimited::Builder {
 /// 経路を選んだら、その接続ではもう一方の形式を扱わない。
 /// 1 接続の経路を ALPN で決める。
 ///
-/// Desktop は `lapis.v0`、ブラウザーの WebTransport は `h3` を交渉する。
+/// Desktop は `snowfairy.v0`、ブラウザーの WebTransport は `h3` を交渉する。
 /// ALPN が違えば同じ QUIC endpoint でも取り違えが起きない。
 /// 決定後は経路ごとに stream を消費するため、ここで Tls13ServerConfig に
 /// 両方の ALPN を提示しておく必要がある。

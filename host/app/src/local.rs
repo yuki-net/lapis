@@ -257,7 +257,7 @@ impl LocalHosts {
             .ok_or("Hostの起動情報を取得できません")?;
         let (sender, receiver) = std::sync::mpsc::sync_channel(1);
         std::thread::Builder::new()
-            .name("lapis-host-bootstrap".to_owned())
+            .name("snowfairy-host-bootstrap".to_owned())
             .spawn(move || {
                 let mut line = Zeroizing::new(String::new());
                 let result = std::io::BufReader::new(stdout)

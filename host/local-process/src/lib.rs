@@ -296,7 +296,7 @@ impl LocalProcessRegistry {
         let (stop, receiver) = mpsc::channel();
         let sampler_state = registry.inner.clone();
         let worker = thread::Builder::new()
-            .name("lapis-process-sampler".to_owned())
+            .name("snowfairy-process-sampler".to_owned())
             .spawn(move || {
                 let mut system = System::new();
                 while let Err(mpsc::RecvTimeoutError::Timeout) = receiver.recv_timeout(interval) {

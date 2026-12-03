@@ -197,7 +197,7 @@ pub(super) async fn verify_close_and_persistence(
         .unwrap();
     wait_client(restored).await.unwrap();
     #[cfg(debug_assertions)]
-    let closing_inspector = std::env::var_os("LAPIS_INSPECTOR_SMOKE")
+    let closing_inspector = std::env::var_os("SNOWFAIRY_INSPECTOR_SMOKE")
         .map(|_| crate::devtools::native_smoke::open_for_target(closing_child_handle, cx));
     closing_child_handle
         .update(cx, |_, window, cx| {
@@ -360,7 +360,7 @@ pub(super) async fn verify_close_and_persistence(
         .unwrap();
     }
     #[cfg(debug_assertions)]
-    let peer_inspector = if std::env::var_os("LAPIS_INSPECTOR_SMOKE").is_some() {
+    let peer_inspector = if std::env::var_os("SNOWFAIRY_INSPECTOR_SMOKE").is_some() {
         let targets = this
             .update(cx, |root, cx| {
                 root.group
@@ -483,7 +483,7 @@ pub(super) async fn verify_close_and_persistence(
         })
         .unwrap();
     #[cfg(all(target_os = "windows", debug_assertions))]
-    if std::env::var_os("LAPIS_INSPECTOR_SMOKE").is_some() {
+    if std::env::var_os("SNOWFAIRY_INSPECTOR_SMOKE").is_some() {
         crate::devtools::native_smoke::check_toolbar_hit_test_for_target(handle, cx).await;
     }
     handle

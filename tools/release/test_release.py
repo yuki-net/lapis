@@ -358,7 +358,7 @@ class PublishTests(TempDirTest):
         command = publish.publish_github_releases(
             artifacts,
             tag="v0.2.0",
-            repo="example/lapis",
+            repo="example/snowfairy",
             remote=self.FakeRemote(tag=False, release=False),
             runner=uploads.append,
         )
@@ -377,7 +377,7 @@ class PublishTests(TempDirTest):
                     publish.publish_github_releases(
                         artifacts,
                         tag="v0.2.0",
-                        repo="example/lapis",
+                        repo="example/snowfairy",
                         remote=remote,
                         execute=True,
                         runner=lambda command: None,
@@ -392,7 +392,7 @@ class PublishTests(TempDirTest):
             publish.publish_github_releases(
                 artifacts,
                 tag="v0.2.0",
-                repo="example/lapis",
+                repo="example/snowfairy",
                 remote=self.FakeRemote(tag=False, release=False),
                 execute=True,
                 allow_create=True,
@@ -405,7 +405,7 @@ class PublishTests(TempDirTest):
         publish.publish_github_releases(
             artifacts,
             tag="v0.2.0",
-            repo="example/lapis",
+            repo="example/snowfairy",
             remote=self.FakeRemote(tag=True, release=False),
             execute=True,
             allow_create=True,
@@ -422,7 +422,7 @@ class PublishTests(TempDirTest):
         publish.publish_github_releases(
             artifacts,
             tag="v0.2.0",
-            repo="example/lapis",
+            repo="example/snowfairy",
             remote=self.FakeRemote(),
             execute=True,
             runner=uploads.append,
@@ -439,7 +439,7 @@ class PublishTests(TempDirTest):
                     publish.publish_github_releases(
                         artifacts,
                         tag=tag,
-                        repo="example/lapis",
+                        repo="example/snowfairy",
                         remote=self.FakeRemote(),
                     )
 
@@ -452,7 +452,7 @@ class PublishTests(TempDirTest):
                     publish.publish_github_releases(
                         artifacts,
                         tag="v0.3.0",
-                        repo="example/lapis",
+                        repo="example/snowfairy",
                         remote=self.FakeRemote(),
                         execute=execute,
                         runner=uploads.append,
@@ -467,20 +467,20 @@ class PublishTests(TempDirTest):
             calls.append(command)
             return subprocess.CompletedProcess(command, 0, "abc\trefs/tags/v0.2.0\n", "")
 
-        remote = publish.GhRemote("example/lapis")
+        remote = publish.GhRemote("example/snowfairy")
         with patch.object(publish.subprocess, "run", side_effect=fake_run):
             self.assertTrue(remote.tag_exists("v0.2.0"))
             self.assertTrue(remote.release_exists("v0.2.0"))
         ls_remote = calls[0]
         self.assertEqual(ls_remote[:3], ["git", "ls-remote", "--tags"])
         # `owner/repo` の slug を Git にそのまま渡さない。
-        self.assertEqual(ls_remote[-2], "https://github.com/example/lapis")
+        self.assertEqual(ls_remote[-2], "https://github.com/example/snowfairy")
         self.assertEqual(ls_remote[-1], "refs/tags/v0.2.0")
         self.assertIn("--repo", calls[1])
-        self.assertEqual(calls[1][calls[1].index("--repo") + 1], "example/lapis")
+        self.assertEqual(calls[1][calls[1].index("--repo") + 1], "example/snowfairy")
 
     def test_github_remote_keeps_an_explicit_url(self):
-        for repo in ("https://github.com/example/lapis", "git@github.com:example/lapis"):
+        for repo in ("https://github.com/example/snowfairy", "git@github.com:example/snowfairy"):
             with self.subTest(repo=repo):
                 remote = publish.GhRemote(repo)
                 with patch.object(
@@ -1040,7 +1040,7 @@ class EndToEndTests(TempDirTest):
             publish.publish_local(artifacts, local_mirror / f"v{version}")
             # GitHub Releases 相当。asset を Release から取得した形を mirror に再現する。
             command = publish.publish_github_releases(
-                artifacts, tag=f"v{version}", repo="example/lapis",
+                artifacts, tag=f"v{version}", repo="example/snowfairy",
                 remote=PublishTests.FakeRemote(),
             )
             self.assertEqual(command[:3], ["gh", "release", "upload"])
@@ -1167,7 +1167,7 @@ class EndToEndTests(TempDirTest):
                 cli.main(
                     [
                         "publish", "--source", str(dist), "--github",
-                        "--tag", "v0.2.0", "--repo", "example/lapis",
+                        "--tag", "v0.2.0", "--repo", "example/snowfairy",
                         "--trusted-keys", str(trusted_path),
                     ]
                 ),

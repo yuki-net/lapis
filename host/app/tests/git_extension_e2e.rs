@@ -25,7 +25,7 @@ use serde_json::{Value, json};
 use sha2::Digest as _;
 
 /// テスト用の署名鍵。リポジトリの鍵ではない。
-const TEST_KEY_ID: &str = "lapis-git-e2e-test";
+const TEST_KEY_ID: &str = "snowfairy-git-e2e-test";
 
 /// 実行環境に fixture があるか。無ければ実 git を実行せず pass する。
 ///
@@ -64,13 +64,13 @@ fn write_git_package(directory: &Path, image: &[u8], key: &SigningKey) -> PathBu
     let manifest = serde_json::json!({
         "schema": 2,
         "kind": "extension",
-        "id": "lapis.git",
+        "id": "snowfairy.git",
         "version": "1.0.0",
         "requires": [
-            {"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"},
-            {"contract": "lapis.extension.lifecycle", "minimum": "1.0.0", "maximum": "1.0.0"},
-            {"contract": "lapis.extension.dispatch", "minimum": "1.0.0", "maximum": "1.0.0"},
-            {"contract": "lapis.extension.native-abi", "minimum": "1.0.0", "maximum": "1.0.0"},
+            {"contract": "snowfairy.extension", "minimum": "1.0.0", "maximum": "1.0.0"},
+            {"contract": "snowfairy.extension.lifecycle", "minimum": "1.0.0", "maximum": "1.0.0"},
+            {"contract": "snowfairy.extension.dispatch", "minimum": "1.0.0", "maximum": "1.0.0"},
+            {"contract": "snowfairy.extension.native-abi", "minimum": "1.0.0", "maximum": "1.0.0"},
         ],
         "capabilities": [
             {"id": "workspace.git.read", "version": "1.0.0"},
@@ -95,7 +95,7 @@ fn write_git_package(directory: &Path, image: &[u8], key: &SigningKey) -> PathBu
         "key_id": manifest["key_id"],
         "signature": STANDARD.encode(signature.to_bytes()),
     });
-    let path = directory.join("lapis-git.lapis");
+    let path = directory.join("snowfairy-git.snowfairy");
     let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
     let options = zip::write::SimpleFileOptions::default();
     zip.start_file("manifest.json", options).unwrap();
@@ -145,7 +145,7 @@ fn wait_for_git_extension(host: &BackendHost) {
             }) => {
                 assert!(failed.is_empty(), "git 拡張の起動に失敗: {failed:?}");
                 assert!(
-                    active.iter().any(|id| id == "lapis.git"),
+                    active.iter().any(|id| id == "snowfairy.git"),
                     "active: {active:?}"
                 );
                 return;
@@ -161,7 +161,7 @@ fn wait_for_git_extension(host: &BackendHost) {
 }
 
 fn approve(host: &BackendHost, capability: &str) {
-    let listed = host.extension_capabilities("lapis.git").unwrap();
+    let listed = host.extension_capabilities("snowfairy.git").unwrap();
     let capability_entry = listed
         .capabilities
         .iter()
@@ -172,7 +172,7 @@ fn approve(host: &BackendHost, capability: &str) {
         "git 能力はこの Host で提供される: {capability_entry:?}"
     );
     host.set_extension_capability(&protocol_wire::HostExtensionSetCapabilityRequest {
-        id: "lapis.git".to_owned(),
+        id: "snowfairy.git".to_owned(),
         manifest_digest: listed.manifest_digest.clone(),
         capability: capability.to_owned(),
         version: capability_entry.version.clone(),
@@ -237,7 +237,10 @@ fn host_runs_git_extension_and_delivers_generic_events() {
     let repo = repo_dir.path().join("repo");
     std::fs::create_dir_all(&repo).unwrap();
     git(&repo, &["init", "-q", "-b", "main"]);
-    git(&repo, &["config", "user.email", "lapis@example.invalid"]);
+    git(
+        &repo,
+        &["config", "user.email", "snowfairy@example.invalid"],
+    );
     git(&repo, &["config", "user.name", "Snowfairy Test"]);
     std::fs::write(repo.join("note.txt"), "base\n").unwrap();
     git(&repo, &["add", "note.txt"]);
@@ -255,7 +258,7 @@ fn host_runs_git_extension_and_delivers_generic_events() {
         backend.dispatch_extension(
             workspace.clone(),
             HostExtensionDispatchRequest {
-                id: "lapis.git".to_owned(),
+                id: "snowfairy.git".to_owned(),
                 operation: operation.to_owned(),
                 payload: payload.to_string(),
             },
@@ -294,7 +297,10 @@ fn host_runs_git_extension_and_delivers_generic_events() {
     let other = repo_dir.path().join("other");
     std::fs::create_dir_all(&other).unwrap();
     git(&other, &["init", "-q", "-b", "other"]);
-    git(&other, &["config", "user.email", "lapis@example.invalid"]);
+    git(
+        &other,
+        &["config", "user.email", "snowfairy@example.invalid"],
+    );
     git(&other, &["config", "user.name", "Snowfairy Test"]);
     std::fs::write(other.join("secret.txt"), "secret\n").unwrap();
     git(&other, &["add", "secret.txt"]);
@@ -323,7 +329,7 @@ fn host_runs_git_extension_and_delivers_generic_events() {
             payload,
             ..
         } = event.body
-            && extension_id == "lapis.git"
+            && extension_id == "snowfairy.git"
             && topic == "git.status_changed"
         {
             let repository = payload.as_value();
@@ -363,7 +369,7 @@ fn host_runs_git_extension_and_delivers_generic_events() {
             payload,
             ..
         } = event.body
-            && extension_id == "lapis.git"
+            && extension_id == "snowfairy.git"
             && topic == "git.status_changed"
             && payload.as_value()["status"]["files"]
                 .as_array()
@@ -393,7 +399,10 @@ fn discard_worktree_needs_only_write_capability() {
     let repo = directory.path().join("repo");
     std::fs::create_dir_all(&repo).unwrap();
     git(&repo, &["init", "-q", "-b", "main"]);
-    git(&repo, &["config", "user.email", "lapis@example.invalid"]);
+    git(
+        &repo,
+        &["config", "user.email", "snowfairy@example.invalid"],
+    );
     git(&repo, &["config", "user.name", "Snowfairy Test"]);
     std::fs::write(repo.join("note.txt"), "base\n").unwrap();
     git(&repo, &["add", "note.txt"]);
@@ -410,7 +419,7 @@ fn discard_worktree_needs_only_write_capability() {
         backend.dispatch_extension(
             workspace.clone(),
             HostExtensionDispatchRequest {
-                id: "lapis.git".to_owned(),
+                id: "snowfairy.git".to_owned(),
                 operation: operation.to_owned(),
                 payload: payload.to_string(),
             },

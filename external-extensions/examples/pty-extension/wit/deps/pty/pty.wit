@@ -1,4 +1,4 @@
-package lapis:pty@1.0.0;
+package snowfairy:pty@1.0.0;
 
 /// Host が所有する PTY。所有者と接続の識別は Host が認証済み呼び出し元から決める。
 interface sessions {

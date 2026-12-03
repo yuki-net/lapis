@@ -1,19 +1,19 @@
 {
-  "id": "lapis.git",
+  "id": "snowfairy.git",
   "version": "1.1.0",
   "requires": [
     {
-      "contract": "lapis.extension",
+      "contract": "snowfairy.extension",
       "minimum": "1.0.0",
       "maximum": "1.0.0"
     },
     {
-      "contract": "lapis.extension.lifecycle",
+      "contract": "snowfairy.extension.lifecycle",
       "minimum": "1.0.0",
       "maximum": "1.0.0"
     },
     {
-      "contract": "lapis.extension.dispatch",
+      "contract": "snowfairy.extension.dispatch",
       "minimum": "1.0.0",
       "maximum": "1.0.0"
     }

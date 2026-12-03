@@ -253,7 +253,7 @@ fn mock_provider_token_is_accepted_after_discovery_and_exchange() {
 
     let config = crate::oidc::OidcConfig::new(
         provider.base.clone(),
-        "lapis",
+        "snowfairy",
         vec![jsonwebtoken::Algorithm::RS256],
         60,
     )

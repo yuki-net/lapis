@@ -53,7 +53,7 @@ impl WorkspaceStateRepository for LocalWorkspaceStateRepository {
 }
 
 fn format_snapshot(snapshot: &WorkspaceViewState) -> String {
-    let mut lines = vec!["LAPIS_SESSION_V1".to_owned()];
+    let mut lines = vec!["SNOWFAIRY_SESSION_V1".to_owned()];
     if let Some(root) = &snapshot.root {
         lines.push(format!(
             "root\t{}",
@@ -98,7 +98,7 @@ fn format_snapshot(snapshot: &WorkspaceViewState) -> String {
 
 fn parse_snapshot(text: &str) -> Result<WorkspaceViewState, WorkspaceError> {
     let mut lines = text.lines();
-    if lines.next() != Some("LAPIS_SESSION_V1") {
+    if lines.next() != Some("SNOWFAIRY_SESSION_V1") {
         return Err(WorkspaceError::new("未対応のWorkspace復元形式です"));
     }
     let mut snapshot = WorkspaceViewState::default();
@@ -209,11 +209,11 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let state = LocalWorkspaceStateRepository::new(directory.path().join("session.txt"));
         let snapshot = WorkspaceViewState {
-            root: Some(PathBuf::from("C:/作業/lapis")),
-            active_path: Some(PathBuf::from("C:/作業/lapis/メモ.md")),
+            root: Some(PathBuf::from("C:/作業/snowfairy")),
+            active_path: Some(PathBuf::from("C:/作業/snowfairy/メモ.md")),
             active_document_id: None,
             open_documents: vec![DocumentViewState {
-                path: PathBuf::from("C:/作業/lapis/メモ.md"),
+                path: PathBuf::from("C:/作業/snowfairy/メモ.md"),
                 cursor_char: 4,
                 selection_start: 1,
                 selection_end: 4,
@@ -244,7 +244,7 @@ mod tests {
                 ..DocumentViewState::default()
             }],
         };
-        let stored = "LAPIS_SESSION_V1\nroot\t7265706f\nactive\t612e747874\ndoc\t612e747874\t4\t1\t4\t12.5\t33\t68690a\n";
+        let stored = "SNOWFAIRY_SESSION_V1\nroot\t7265706f\nactive\t612e747874\ndoc\t612e747874\t4\t1\t4\t12.5\t33\t68690a\n";
         assert_eq!(format_snapshot(&snapshot), stored);
         assert_eq!(parse_snapshot(stored).unwrap(), snapshot);
     }
@@ -301,14 +301,14 @@ mod tests {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         for invalid in [
             "",
-            "LAPIS_SESSION_V2\n",
-            "LAPIS_SESSION_V1\nunknown\t00\n",
-            "LAPIS_SESSION_V1\nroot\t0\n",
-            "LAPIS_SESSION_V1\nroot\tzz\n",
-            "LAPIS_SESSION_V1\nroot\tff\n",
-            "LAPIS_SESSION_V1\nactive_id\tzz\n",
-            "LAPIS_SESSION_V1\ndoc\t\t0\t0\t0\t0\t0\t-\tff\n",
-            "LAPIS_SESSION_V1\ndoc\t61\tbad\t0\t0\t0\t0\t-\n",
+            "SNOWFAIRY_SESSION_V2\n",
+            "SNOWFAIRY_SESSION_V1\nunknown\t00\n",
+            "SNOWFAIRY_SESSION_V1\nroot\t0\n",
+            "SNOWFAIRY_SESSION_V1\nroot\tzz\n",
+            "SNOWFAIRY_SESSION_V1\nroot\tff\n",
+            "SNOWFAIRY_SESSION_V1\nactive_id\tzz\n",
+            "SNOWFAIRY_SESSION_V1\ndoc\t\t0\t0\t0\t0\t0\t-\tff\n",
+            "SNOWFAIRY_SESSION_V1\ndoc\t61\tbad\t0\t0\t0\t0\t-\n",
         ] {
             std::fs::write(&path, invalid).unwrap();
             assert!(repository.load().is_err(), "拒否されなかった: {invalid:?}");

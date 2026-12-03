@@ -243,7 +243,7 @@ mod declaration_tests {
     ) {
         cx.update(|cx| {
             client_ui_kit::theme::init(
-                &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+                &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
                 None,
                 cx,
             )
@@ -276,7 +276,7 @@ mod declaration_tests {
             let new = menu
                 .items
                 .iter()
-                .find(|item| item.id == "lapis.core.terminal.menu.new")
+                .find(|item| item.id == "snowfairy.core.terminal.menu.new")
                 .expect("new tab item must be declared");
             assert!(new.enabled.matches(&feature.menu_context()));
             feature.terminals.push(snapshot("terminal-0"));
@@ -314,7 +314,7 @@ mod declaration_tests {
         });
         draw(visual);
         let item = visual
-            .debug_bounds("lapis.core.terminal.menu.new")
+            .debug_bounds("snowfairy.core.terminal.menu.new")
             .expect("declared menu item must be drawn");
         visual.simulate_click(item.center(), Modifiers::none());
         visual.run_until_parked();

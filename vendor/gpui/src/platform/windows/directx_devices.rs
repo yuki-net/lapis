@@ -96,7 +96,7 @@ fn check_debug_layer_available() -> bool {
         // The DirectX debug layer performs validation on the rendering path and
         // can make interactive development builds visibly stutter. Keep it
         // opt-in so a normal debug build has production-like frame pacing.
-        let enabled = std::env::var("LAPIS_GPUI_DX_DEBUG")
+        let enabled = std::env::var("SNOWFAIRY_GPUI_DX_DEBUG")
             .map(|value| matches!(value.as_str(), "1" | "true" | "TRUE"))
             .unwrap_or(false);
         if !enabled {

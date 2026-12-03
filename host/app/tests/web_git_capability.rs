@@ -22,7 +22,7 @@ fn web_session_without_git_read_cannot_dispatch_git_status() {
     let env = env();
     let rt = runtime();
     let dispatch = RequestBody::HostExtensionDispatch(HostExtensionDispatchRequest {
-        id: "lapis.git".into(),
+        id: "snowfairy.git".into(),
         operation: "git.v1.status".into(),
         payload: "{}".into(),
     });

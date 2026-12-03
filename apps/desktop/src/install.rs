@@ -18,7 +18,7 @@ pub(crate) struct InstallLayout {
 impl InstallLayout {
     /// `<install root>/versions/<version>/snowfairy.exe` の配置から layout を求める。
     ///
-    /// 環境変数 `LAPIS_INSTALL_ROOT` があればそれを優先する。version は実行 path の
+    /// 環境変数 `SNOWFAIRY_INSTALL_ROOT` があればそれを優先する。version は実行 path の
     /// 親 directory 名から決め、`current.json` とは独立に読む（旧版の起動でも正しい
     /// 世代を使うため）。
     pub(crate) fn detect() -> Option<Self> {
@@ -27,7 +27,7 @@ impl InstallLayout {
         if version_directory.parent()?.file_name()? != "versions" {
             return None;
         }
-        let root = std::env::var_os("LAPIS_INSTALL_ROOT")
+        let root = std::env::var_os("SNOWFAIRY_INSTALL_ROOT")
             .filter(|value| !value.is_empty())
             .map(PathBuf::from)
             .unwrap_or_else(|| {
@@ -134,7 +134,7 @@ mod tests {
     fn a_non_absolute_root_is_not_a_managed_install() {
         assert!(normalize(Path::new("relative/root")).is_none());
         assert!(normalize(Path::new("root/../escape")).is_none());
-        let absolute = std::env::temp_dir().join("lapis-install");
+        let absolute = std::env::temp_dir().join("snowfairy-install");
         assert!(normalize(&absolute).is_some());
     }
 

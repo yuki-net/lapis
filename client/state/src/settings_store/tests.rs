@@ -119,7 +119,7 @@ fn extension_settings_are_validated_saved_and_restored_after_disable() {
         .set(
             SettingsScope::User,
             UI_THEME,
-            SettingValue::text("lapis.white"),
+            SettingValue::text("snowfairy.white"),
         )
         .unwrap();
     assert_eq!(
@@ -138,7 +138,7 @@ fn extension_settings_are_validated_saved_and_restored_after_disable() {
         restarted.resolved().extension_setting(key).unwrap().value(),
         Some(&SettingValue::integer(16))
     );
-    assert_eq!(restarted.resolved().theme(), "lapis.white");
+    assert_eq!(restarted.resolved().theme(), "snowfairy.white");
 }
 
 #[test]
@@ -212,7 +212,7 @@ fn extension_save_failure_does_not_publish_or_change_state() {
 
 #[test]
 fn extension_scopes_override_without_leaking_other_projects() {
-    let context = SettingsContext::new().with_project(ProjectId::new("lapis"));
+    let context = SettingsContext::new().with_project(ProjectId::new("snowfairy"));
     let model = SettingsModel::new(context);
     let key = "extensions/dev.example.terminal/font-size";
     let mut definition = extension_definition();
@@ -224,7 +224,7 @@ fn extension_scopes_override_without_leaking_other_projects() {
         .unwrap();
     let user = Arc::new(MemoryRepository::new(SettingsScope::User));
     let local_scope = SettingsScope::ProjectLocal {
-        id: ProjectId::new("lapis"),
+        id: ProjectId::new("snowfairy"),
     };
     let local = Arc::new(MemoryRepository::new(local_scope.clone()));
     model.attach(SettingsScope::User, user).unwrap();
@@ -268,15 +268,15 @@ fn set_persists_and_notifies_subscribers() {
         .set(
             SettingsScope::User,
             UI_THEME,
-            SettingValue::text("lapis.white"),
+            SettingValue::text("snowfairy.white"),
         )
         .unwrap();
     let resolved = watch.recv_timeout(Duration::from_secs(1)).unwrap();
-    assert_eq!(resolved.theme(), "lapis.white");
+    assert_eq!(resolved.theme(), "snowfairy.white");
     assert_eq!(repository.saves.load(Ordering::SeqCst), 1);
     assert_eq!(
         repository.document.lock().unwrap().get(UI_THEME),
-        Some(&SettingValue::text("lapis.white"))
+        Some(&SettingValue::text("snowfairy.white"))
     );
 }
 
@@ -296,12 +296,12 @@ fn failed_save_keeps_the_previous_value() {
             .set(
                 SettingsScope::User,
                 UI_THEME,
-                SettingValue::text("lapis.white")
+                SettingValue::text("snowfairy.white")
             )
             .is_err()
     );
     assert!(watch.try_recv().is_err());
-    assert_eq!(model.resolved().theme(), "lapis.dark");
+    assert_eq!(model.resolved().theme(), "snowfairy.dark");
 }
 
 #[test]
@@ -326,7 +326,8 @@ fn saving_an_unchanged_value_skips_persistence() {
 
 #[test]
 fn definitions_restrict_which_scopes_can_store_a_key() {
-    let model = SettingsModel::new(SettingsContext::new().with_project(ProjectId::new("lapis")));
+    let model =
+        SettingsModel::new(SettingsContext::new().with_project(ProjectId::new("snowfairy")));
     model
         .attach(
             SettingsScope::User,
@@ -336,10 +337,10 @@ fn definitions_restrict_which_scopes_can_store_a_key() {
     model
         .attach(
             SettingsScope::ProjectLocal {
-                id: ProjectId::new("lapis"),
+                id: ProjectId::new("snowfairy"),
             },
             Arc::new(MemoryRepository::new(SettingsScope::ProjectLocal {
-                id: ProjectId::new("lapis"),
+                id: ProjectId::new("snowfairy"),
             })),
         )
         .unwrap();
@@ -347,10 +348,10 @@ fn definitions_restrict_which_scopes_can_store_a_key() {
         model
             .set(
                 SettingsScope::ProjectLocal {
-                    id: ProjectId::new("lapis")
+                    id: ProjectId::new("snowfairy")
                 },
                 UI_THEME,
-                SettingValue::text("lapis.white"),
+                SettingValue::text("snowfairy.white"),
             )
             .is_err()
     );
@@ -358,7 +359,7 @@ fn definitions_restrict_which_scopes_can_store_a_key() {
         model
             .set(
                 SettingsScope::ProjectLocal {
-                    id: ProjectId::new("lapis")
+                    id: ProjectId::new("snowfairy")
                 },
                 TERMINAL_FONT_SIZE,
                 SettingValue::integer(16),
@@ -426,12 +427,12 @@ fn reads_do_not_wait_for_a_slow_save() {
         writer_model.set(
             SettingsScope::User,
             UI_THEME,
-            SettingValue::text("lapis.white"),
+            SettingValue::text("snowfairy.white"),
         )
     });
     started_rx.recv_timeout(Duration::from_secs(2)).unwrap();
-    assert_eq!(model.resolved().theme(), "lapis.dark");
+    assert_eq!(model.resolved().theme(), "snowfairy.dark");
     release.send(()).unwrap();
     writer.join().unwrap().unwrap();
-    assert_eq!(model.resolved().theme(), "lapis.white");
+    assert_eq!(model.resolved().theme(), "snowfairy.white");
 }

@@ -211,7 +211,7 @@ impl Drop for Process {
 /// dispatch や session lock を保持したまま破棄せず、終了処理だけを分離する。
 fn drop_in_background<T: Send + 'static>(value: T) -> std::io::Result<thread::JoinHandle<()>> {
     thread::Builder::new()
-        .name("lapis-pty-master-close".into())
+        .name("snowfairy-pty-master-close".into())
         .spawn(move || drop(value))
 }
 

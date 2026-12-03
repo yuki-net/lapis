@@ -77,7 +77,7 @@ impl BackendService {
     pub fn start(state: BackendState) -> Result<Self, BackendServiceError> {
         let (sender, receiver) = mpsc::sync_channel(64);
         let thread = thread::Builder::new()
-            .name("lapis-runtime".to_owned())
+            .name("snowfairy-runtime".to_owned())
             .spawn(move || run_worker(state, receiver))
             .map_err(BackendServiceError::ThreadSpawn)?;
         Ok(Self {

@@ -10,11 +10,11 @@ use serde_json::Value;
 fn fixture_path() -> std::path::PathBuf {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let name = if cfg!(windows) {
-        "lapis_native_example.dll"
+        "snowfairy_native_example.dll"
     } else if cfg!(target_os = "macos") {
-        "liblapis_native_example.dylib"
+        "libsnowfairy_native_example.dylib"
     } else {
-        "liblapis_native_example.so"
+        "libsnowfairy_native_example.so"
     };
     root.join("target/native-extension/debug")
         .join(name)
@@ -137,7 +137,7 @@ fn native_and_wasm_share_the_runtime_lifecycle() {
 #[ignore = "cargo build --locked --manifest-path external-extensions/examples/native-extension/Cargo.toml --target-dir target/native-extension が必要"]
 fn verified_native_bytes_can_be_loaded_without_reopening_package_path() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/native-extension/debug/lapis_native_example.dll");
+        .join("../../target/native-extension/debug/snowfairy_native_example.dll");
     let bytes = std::fs::read(path).unwrap();
     let broker = Arc::new(
         |method: &str, payload: Value, _: Option<&InvocationContext>| match method {

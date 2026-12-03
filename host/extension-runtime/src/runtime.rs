@@ -149,12 +149,12 @@ impl ExtensionRuntime {
             .map_err(|error| error.to_string())?;
         let mut linker = Linker::<WorkerState>::new(&self.engine);
         wasmtime_wasi::p2::add_to_linker_sync(&mut linker).map_err(|error| error.to_string())?;
-        pty_bindings::lapis::pty::sessions::add_to_linker::<
+        pty_bindings::snowfairy::pty::sessions::add_to_linker::<
             WorkerState,
             wasmtime::component::HasSelf<WorkerState>,
         >(&mut linker, |state| state)
         .map_err(|error| error.to_string())?;
-        process_info_bindings::lapis::process_info::host::add_to_linker::<
+        process_info_bindings::snowfairy::process_info::host::add_to_linker::<
             WorkerState,
             wasmtime::component::HasSelf<WorkerState>,
         >(&mut linker, |state| state)

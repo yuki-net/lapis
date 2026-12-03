@@ -37,13 +37,16 @@ fn lookup(values: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
 fn env_values(token_endpoint: &str) -> Vec<(&'static str, String)> {
     vec![
         (
-            "LAPIS_WEB_OIDC_AUTHORIZATION_ENDPOINT",
+            "SNOWFAIRY_WEB_OIDC_AUTHORIZATION_ENDPOINT",
             "https://idp.example/authorize".to_owned(),
         ),
-        ("LAPIS_WEB_OIDC_TOKEN_ENDPOINT", token_endpoint.to_owned()),
-        ("LAPIS_WEB_OIDC_CLIENT_ID", "snowfairy-web".to_owned()),
         (
-            "LAPIS_WEB_OIDC_REDIRECT_URI",
+            "SNOWFAIRY_WEB_OIDC_TOKEN_ENDPOINT",
+            token_endpoint.to_owned(),
+        ),
+        ("SNOWFAIRY_WEB_OIDC_CLIENT_ID", "snowfairy-web".to_owned()),
+        (
+            "SNOWFAIRY_WEB_OIDC_REDIRECT_URI",
             "https://host.example/callback".to_owned(),
         ),
     ]
@@ -116,7 +119,7 @@ fn unset_oidc_is_disabled() {
 #[test]
 fn partial_config_is_rejected() {
     let error =
-        WebOidcConfig::from_values(lookup(&[("LAPIS_WEB_OIDC_CLIENT_ID", "snowfairy-web")]))
+        WebOidcConfig::from_values(lookup(&[("SNOWFAIRY_WEB_OIDC_CLIENT_ID", "snowfairy-web")]))
             .unwrap_err();
     assert!(matches!(error, WebOidcError::Missing(_)));
 }
@@ -125,12 +128,12 @@ fn partial_config_is_rejected() {
 fn missing_token_endpoint_is_rejected() {
     let error = WebOidcConfig::from_values(lookup(&[
         (
-            "LAPIS_WEB_OIDC_AUTHORIZATION_ENDPOINT",
+            "SNOWFAIRY_WEB_OIDC_AUTHORIZATION_ENDPOINT",
             "https://idp.example/authorize",
         ),
-        ("LAPIS_WEB_OIDC_CLIENT_ID", "snowfairy-web"),
+        ("SNOWFAIRY_WEB_OIDC_CLIENT_ID", "snowfairy-web"),
         (
-            "LAPIS_WEB_OIDC_REDIRECT_URI",
+            "SNOWFAIRY_WEB_OIDC_REDIRECT_URI",
             "https://host.example/callback",
         ),
     ]))
@@ -142,13 +145,16 @@ fn missing_token_endpoint_is_rejected() {
 fn http_endpoint_is_rejected() {
     let error = WebOidcConfig::from_values(lookup(&[
         (
-            "LAPIS_WEB_OIDC_AUTHORIZATION_ENDPOINT",
+            "SNOWFAIRY_WEB_OIDC_AUTHORIZATION_ENDPOINT",
             "http://idp.example/authorize",
         ),
-        ("LAPIS_WEB_OIDC_TOKEN_ENDPOINT", "https://idp.example/token"),
-        ("LAPIS_WEB_OIDC_CLIENT_ID", "snowfairy-web"),
         (
-            "LAPIS_WEB_OIDC_REDIRECT_URI",
+            "SNOWFAIRY_WEB_OIDC_TOKEN_ENDPOINT",
+            "https://idp.example/token",
+        ),
+        ("SNOWFAIRY_WEB_OIDC_CLIENT_ID", "snowfairy-web"),
+        (
+            "SNOWFAIRY_WEB_OIDC_REDIRECT_URI",
             "https://host.example/callback",
         ),
     ]))
@@ -160,13 +166,16 @@ fn http_endpoint_is_rejected() {
 fn http_token_endpoint_is_rejected() {
     let error = WebOidcConfig::from_values(lookup(&[
         (
-            "LAPIS_WEB_OIDC_AUTHORIZATION_ENDPOINT",
+            "SNOWFAIRY_WEB_OIDC_AUTHORIZATION_ENDPOINT",
             "https://idp.example/authorize",
         ),
-        ("LAPIS_WEB_OIDC_TOKEN_ENDPOINT", "http://idp.example/token"),
-        ("LAPIS_WEB_OIDC_CLIENT_ID", "snowfairy-web"),
         (
-            "LAPIS_WEB_OIDC_REDIRECT_URI",
+            "SNOWFAIRY_WEB_OIDC_TOKEN_ENDPOINT",
+            "http://idp.example/token",
+        ),
+        ("SNOWFAIRY_WEB_OIDC_CLIENT_ID", "snowfairy-web"),
+        (
+            "SNOWFAIRY_WEB_OIDC_REDIRECT_URI",
             "https://host.example/callback",
         ),
     ]))
@@ -178,16 +187,16 @@ fn http_token_endpoint_is_rejected() {
 fn empty_client_id_is_rejected() {
     let values = vec![
         (
-            "LAPIS_WEB_OIDC_AUTHORIZATION_ENDPOINT",
+            "SNOWFAIRY_WEB_OIDC_AUTHORIZATION_ENDPOINT",
             "https://idp.example/authorize".to_owned(),
         ),
         (
-            "LAPIS_WEB_OIDC_TOKEN_ENDPOINT",
+            "SNOWFAIRY_WEB_OIDC_TOKEN_ENDPOINT",
             "https://idp.example/token".to_owned(),
         ),
-        ("LAPIS_WEB_OIDC_CLIENT_ID", "  ".to_owned()),
+        ("SNOWFAIRY_WEB_OIDC_CLIENT_ID", "  ".to_owned()),
         (
-            "LAPIS_WEB_OIDC_REDIRECT_URI",
+            "SNOWFAIRY_WEB_OIDC_REDIRECT_URI",
             "https://host.example/callback".to_owned(),
         ),
     ];
@@ -198,7 +207,7 @@ fn empty_client_id_is_rejected() {
 #[test]
 fn empty_client_secret_is_rejected() {
     let mut values = env_values("https://idp.example/token");
-    values.push(("LAPIS_WEB_OIDC_CLIENT_SECRET", String::new()));
+    values.push(("SNOWFAIRY_WEB_OIDC_CLIENT_SECRET", String::new()));
     let error = WebOidcConfig::from_values(env_lookup(&values)).unwrap_err();
     assert!(matches!(error, WebOidcError::Missing("client secret")));
 }
@@ -207,13 +216,16 @@ fn empty_client_secret_is_rejected() {
 fn fragment_endpoint_is_rejected() {
     let error = WebOidcConfig::from_values(lookup(&[
         (
-            "LAPIS_WEB_OIDC_AUTHORIZATION_ENDPOINT",
+            "SNOWFAIRY_WEB_OIDC_AUTHORIZATION_ENDPOINT",
             "https://idp.example/authorize#fragment",
         ),
-        ("LAPIS_WEB_OIDC_TOKEN_ENDPOINT", "https://idp.example/token"),
-        ("LAPIS_WEB_OIDC_CLIENT_ID", "snowfairy-web"),
         (
-            "LAPIS_WEB_OIDC_REDIRECT_URI",
+            "SNOWFAIRY_WEB_OIDC_TOKEN_ENDPOINT",
+            "https://idp.example/token",
+        ),
+        ("SNOWFAIRY_WEB_OIDC_CLIENT_ID", "snowfairy-web"),
+        (
+            "SNOWFAIRY_WEB_OIDC_REDIRECT_URI",
             "https://host.example/callback",
         ),
     ]))
@@ -225,13 +237,16 @@ fn fragment_endpoint_is_rejected() {
 fn newline_endpoint_is_rejected() {
     let error = WebOidcConfig::from_values(lookup(&[
         (
-            "LAPIS_WEB_OIDC_AUTHORIZATION_ENDPOINT",
+            "SNOWFAIRY_WEB_OIDC_AUTHORIZATION_ENDPOINT",
             "https://idp.example/authorize\n",
         ),
-        ("LAPIS_WEB_OIDC_TOKEN_ENDPOINT", "https://idp.example/token"),
-        ("LAPIS_WEB_OIDC_CLIENT_ID", "snowfairy-web"),
         (
-            "LAPIS_WEB_OIDC_REDIRECT_URI",
+            "SNOWFAIRY_WEB_OIDC_TOKEN_ENDPOINT",
+            "https://idp.example/token",
+        ),
+        ("SNOWFAIRY_WEB_OIDC_CLIENT_ID", "snowfairy-web"),
+        (
+            "SNOWFAIRY_WEB_OIDC_REDIRECT_URI",
             "https://host.example/callback",
         ),
     ]))

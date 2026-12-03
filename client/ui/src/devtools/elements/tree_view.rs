@@ -236,7 +236,7 @@ mod tests {
         assert_eq!(short_type_name("gpui::elements::div::Div"), "div");
         assert_eq!(short_type_name("gpui::elements::svg::Svg"), "svg");
         assert_eq!(
-            short_type_name("gpui::element::Component<lapis::widgets::SearchBox>"),
+            short_type_name("gpui::element::Component<snowfairy::widgets::SearchBox>"),
             "SearchBox"
         );
     }

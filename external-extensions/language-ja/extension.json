@@ -1,14 +1,14 @@
 {
-  "id": "lapis.language.ja",
+  "id": "snowfairy.language.ja",
   "version": "1.0.0",
   "requires": [
     {
-      "contract": "lapis.extension",
+      "contract": "snowfairy.extension",
       "minimum": "1.0.0",
       "maximum": "1.0.0"
     },
     {
-      "contract": "lapis.extension.contributions",
+      "contract": "snowfairy.extension.contributions",
       "minimum": "1.0.0",
       "maximum": "1.0.0"
     }

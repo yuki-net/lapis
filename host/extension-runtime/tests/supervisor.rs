@@ -44,7 +44,7 @@ fn native_image_runs_in_worker_and_preserves_invocation_context() {
             payload: serde_json::Value,
             context: Option<&InvocationContext>,
         ) -> Result<serde_json::Value, String> {
-            assert_eq!(extension, "lapis.native-example");
+            assert_eq!(extension, "snowfairy.native-example");
             assert_eq!(method, "echo.v1.echo");
             let context = context.ok_or("context required")?;
             self.0
@@ -56,7 +56,8 @@ fn native_image_runs_in_worker_and_preserves_invocation_context() {
     }
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let bytes =
-        std::fs::read(root.join("target/native-extension/debug/lapis_native_example.dll")).unwrap();
+        std::fs::read(root.join("target/native-extension/debug/snowfairy_native_example.dll"))
+            .unwrap();
     let handler = Arc::new(Handler(Mutex::new(Vec::new())));
     // ローカルでビルドしたテスト用 image を使う。
     let supervisor = unsafe {
@@ -64,7 +65,7 @@ fn native_image_runs_in_worker_and_preserves_invocation_context() {
             PathBuf::from(env!("CARGO_BIN_EXE_lapis-extension-host")),
             vec![],
             vec![ComponentImage {
-                id: "lapis.native-example".into(),
+                id: "snowfairy.native-example".into(),
                 bytes,
                 require_dispatch: true,
             }],
@@ -78,7 +79,7 @@ fn native_image_runs_in_worker_and_preserves_invocation_context() {
         unreachable!()
     };
     assert!(failed.is_empty(), "{failed:?}");
-    assert_eq!(active, ["lapis.native-example"]);
+    assert_eq!(active, ["snowfairy.native-example"]);
     for workspace in ["first", "second"] {
         let context = InvocationContext {
             session: "session".into(),
@@ -86,7 +87,7 @@ fn native_image_runs_in_worker_and_preserves_invocation_context() {
         };
         let result = supervisor
             .dispatch_with_context(
-                "lapis.native-example",
+                "snowfairy.native-example",
                 "echo.v1.echo",
                 &format!(r#"{{"value":"{workspace}"}}"#),
                 &context,

@@ -36,7 +36,7 @@ impl Render for Target {
 fn setup(cx: &mut TestAppContext) -> WindowHandle<Target> {
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         )

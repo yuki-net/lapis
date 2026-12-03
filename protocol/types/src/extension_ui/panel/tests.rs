@@ -84,13 +84,13 @@ fn external_declarations_stay_in_their_owner_namespace() {
     let UiNodeKind::Button(button) = &mut container.children[1].kind else {
         panic!("second child must be a button");
     };
-    button.action = UiAction::new("lapis.core.run");
+    button.action = UiAction::new("snowfairy.core.run");
     assert!(foreign_action.validate("dev.example.one").is_err());
 }
 
 #[test]
 fn core_declarations_use_the_shared_schema_without_a_namespace_prefix() {
-    let panel = sample("lapis.core");
+    let panel = sample("snowfairy.core");
     assert!(panel.validate(CORE_OWNER).is_ok());
 }
 
@@ -361,11 +361,11 @@ fn dialog_request_builds_a_valid_panel_tree_and_returns_field_keys() {
         .iter()
         .map(|node| node.id.as_str())
         .collect::<Vec<_>>();
-    assert!(ids.contains(&"lapis.core.dialog.dev.example.dialog.row.name"));
+    assert!(ids.contains(&"snowfairy.core.dialog.dev.example.dialog.row.name"));
     let buttons = root
         .children
         .iter()
-        .find(|node| node.id.as_str() == "lapis.core.dialog.dev.example.dialog.buttons")
+        .find(|node| node.id.as_str() == "snowfairy.core.dialog.dev.example.dialog.buttons")
         .and_then(|row| match &row.kind {
             UiNodeKind::Row(row) => Some(&row.children),
             _ => None,
@@ -385,7 +385,7 @@ fn dialog_request_builds_a_valid_panel_tree_and_returns_field_keys() {
     let input = root
         .children
         .iter()
-        .find(|node| node.id.as_str() == "lapis.core.dialog.dev.example.dialog.row.name")
+        .find(|node| node.id.as_str() == "snowfairy.core.dialog.dev.example.dialog.row.name")
         .and_then(|row| match &row.kind {
             UiNodeKind::Row(row) => row
                 .children
@@ -437,11 +437,21 @@ fn dialog_rejects_empty_labels_and_duplicate_fields() {
 
 #[test]
 fn dialog_validation_accounts_for_the_node_prefix_and_suffixes() {
-    let max = "a".repeat(102);
-    assert!(DialogRequest::new(&max, "Title", "OK").validate().is_ok());
-    let too_long = "a".repeat(103);
+    // 検証は `id` 単体ではなく、接頭辞と接尾辞を足したノード ID の長さで行う。
+    // 上限は `valid_identifier` の 128 で、超過分は公開 accessor から求める。
+    let sample = DialogRequest::new("dev.example.dialog", "Title", "OK");
+    let prefix = sample.node_id().len() - sample.id.len();
+    let suffix = sample.confirm_node_id().len() - sample.node_id().len();
+    let budget = 128 - prefix - suffix;
+    let at_limit = "a".repeat(budget);
     assert!(
-        DialogRequest::new(&too_long, "Title", "OK")
+        DialogRequest::new(&at_limit, "Title", "OK")
+            .validate()
+            .is_ok()
+    );
+    let over_limit = "a".repeat(budget + 1);
+    assert!(
+        DialogRequest::new(&over_limit, "Title", "OK")
             .validate()
             .is_err()
     );

@@ -163,7 +163,7 @@ fn independent_host_keeps_running_after_client_disconnect_and_rejects_certificat
     runtime.block_on(async {
         let mut client = QuicClient::connect(
             address,
-            "lapis-host",
+            "snowfairy-host",
             std::fs::read(&certificate).unwrap().into(),
             RemoteLimits::default(),
         )
@@ -209,7 +209,7 @@ fn independent_host_keeps_running_after_client_disconnect_and_rejects_certificat
         drop(client);
         let mut reconnected = QuicClient::connect(
             address,
-            "lapis-host",
+            "snowfairy-host",
             std::fs::read(&certificate).unwrap().into(),
             RemoteLimits::default(),
         )
@@ -428,7 +428,7 @@ fn read_host_invitation(
     let value: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
     assert_eq!(value["version"], 1);
     assert_eq!(value["address"], address.to_string());
-    assert_eq!(value["server_name"], "lapis-host");
+    assert_eq!(value["server_name"], "snowfairy-host");
     assert_eq!(value["workspace_id"], workspace);
     let bytes = |field: &str| -> Vec<u8> {
         value[field]

@@ -434,7 +434,7 @@ mod tests {
             .add_custom_shortcut(
                 "command.save-document".into(),
                 None,
-                "lapis.command.save-document".into(),
+                "snowfairy.command.save-document".into(),
                 "save".into(),
                 ChromeSurface::TopBar,
             )
@@ -457,8 +457,8 @@ mod tests {
     fn legacy_top_items_order_is_migrated_on_restore() {
         let layout = protocol_types::extension_ui::ChromeLayout {
             legacy_top_items: vec![
-                "lapis.command.open-notifications".into(),
-                "lapis.command.open-quick-search".into(),
+                "snowfairy.command.open-notifications".into(),
+                "snowfairy.command.open-quick-search".into(),
             ],
             ..Default::default()
         };

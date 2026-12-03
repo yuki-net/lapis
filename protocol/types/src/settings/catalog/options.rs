@@ -28,7 +28,7 @@ pub(super) fn update_source_options() -> Vec<SettingOption> {
 
 pub(super) fn syntax_options() -> Vec<SettingOption> {
     [
-        (SyntaxTheme::Lapis, "Snowfairy"),
+        (SyntaxTheme::Snowfairy, "Snowfairy"),
         (SyntaxTheme::VsCode, "VS Code"),
         (SyntaxTheme::Zed, "Zed"),
         (SyntaxTheme::Intellij, "IntelliJ (New)"),

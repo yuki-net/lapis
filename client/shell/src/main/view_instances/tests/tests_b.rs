@@ -4,7 +4,7 @@ use super::*;
 fn persistence_can_read_owner_while_feature_is_read(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         )
@@ -68,7 +68,7 @@ fn extension_view_title_tracks_the_selected_language(cx: &mut gpui::TestAppConte
     let snapshot = contributions.snapshot().unwrap();
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         )
@@ -103,7 +103,7 @@ fn extension_view_title_tracks_the_selected_language(cx: &mut gpui::TestAppConte
 fn a_declared_tab_gets_its_instance_from_the_owning_feature(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         )
@@ -154,7 +154,7 @@ fn external_declaration_uses_the_shared_content_renderer_without_provider_bindin
 ) {
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         )
@@ -228,7 +228,7 @@ fn external_declaration_uses_the_shared_content_renderer_without_provider_bindin
 fn opening_the_same_declared_view_twice_creates_two_instances(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         )
@@ -271,7 +271,7 @@ fn opening_the_same_declared_view_twice_creates_two_instances(cx: &mut gpui::Tes
 fn closing_one_tab_only_deactivates_that_instance(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         )
@@ -319,7 +319,7 @@ fn closing_one_tab_only_deactivates_that_instance(cx: &mut gpui::TestAppContext)
 fn a_resource_request_rebinds_the_tab_without_changing_the_instance(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         )
@@ -364,7 +364,7 @@ fn a_resource_request_rebinds_the_tab_without_changing_the_instance(cx: &mut gpu
 fn a_disappearing_tab_is_released_without_terminating_the_session(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         )

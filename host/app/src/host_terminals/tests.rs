@@ -160,7 +160,7 @@ fn embedded_host_terminals_start_and_read_a_session_through_the_wire() {
         std::thread::sleep(Duration::from_millis(20));
     }
     for input in [
-        TerminalInput::Text("echo lapis-wire".to_owned()),
+        TerminalInput::Text("echo snowfairy-wire".to_owned()),
         TerminalInput::Key(TerminalKeyEvent {
             key: TerminalKey::Enter,
             modifiers: Default::default(),
@@ -182,7 +182,7 @@ fn embedded_host_terminals_start_and_read_a_session_through_the_wire() {
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
         let text = poll(&host, &session, &workspace, &id, &mut screen);
-        if text.contains("lapis-wire") {
+        if text.contains("snowfairy-wire") {
             break;
         }
         assert!(

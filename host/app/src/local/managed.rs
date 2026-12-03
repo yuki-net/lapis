@@ -21,7 +21,7 @@ pub fn run_managed_host(root: &Path, directory: &Path) -> Result<(), Error> {
     // Host自身が終了まで所有する。PIDが他ユーザーへ再利用されても、このleaseはOSが解放する。
     let _lease = super::process::HostLease::acquire(directory)?;
     let root = root.canonicalize()?;
-    let host = if std::env::var_os("LAPIS_DEV_BUNDLED_REFRESH").as_deref()
+    let host = if std::env::var_os("SNOWFAIRY_DEV_BUNDLED_REFRESH").as_deref()
         == Some(std::ffi::OsStr::new("1"))
     {
         BackendHost::start_with_development_bundles(directory.to_owned())?
@@ -102,7 +102,7 @@ pub fn run_managed_host(root: &Path, directory: &Path) -> Result<(), Error> {
                 started_at: process_started_at(std::process::id()).ok().flatten(),
                 managed_lease: true,
                 address: server.listening_address()?,
-                server_name: "lapis-host".to_owned(),
+                server_name: "snowfairy-host".to_owned(),
                 label: root
                     .file_name()
                     .unwrap_or_default()

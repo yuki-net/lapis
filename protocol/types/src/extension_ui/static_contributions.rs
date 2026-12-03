@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::settings::{ExtensionSettingDefinition, ExtensionSettingsCatalog};
 use serde::{Deserialize, Serialize};
 
-pub const STATIC_CONTRIBUTIONS_CONTRACT: &str = "lapis.extension.contributions";
+pub const STATIC_CONTRIBUTIONS_CONTRACT: &str = "snowfairy.extension.contributions";
 pub const STATIC_CONTRIBUTIONS_VERSION: &str = "1.0.0";
 
 /// 提供元 ID は Host が署名済み manifest から付ける。宣言内では指定できない。
@@ -65,7 +65,8 @@ fn valid_identifier(value: &str) -> bool {
 impl StaticContributions {
     /// 認証済みの提供元に設定を束縛し、表示に必要な既定文言も検証する。
     pub fn validate(&self, owner: &str) -> Result<(), String> {
-        if owner == "lapis.core" || self.schema != 1 || !valid_identifier(&self.default_locale) {
+        if owner == "snowfairy.core" || self.schema != 1 || !valid_identifier(&self.default_locale)
+        {
             return Err("未対応の宣言 schema または不正な既定言語".into());
         }
         let mut catalog = ExtensionSettingsCatalog::default();
@@ -99,7 +100,7 @@ impl StaticContributions {
         for translation in &self.translations {
             if !valid_identifier(&translation.target)
                 || !valid_identifier(&translation.locale)
-                || (translation.target == "lapis.core"
+                || (translation.target == "snowfairy.core"
                     && translation.locale.eq_ignore_ascii_case("en-US"))
                 || !languages.insert((&translation.target, &translation.locale))
                 || translation
@@ -158,12 +159,12 @@ mod tests {
 
     #[test]
     fn core_english_is_reserved_but_other_core_translations_are_allowed() {
-        let english = r#"{"schema":1,"translations":[{"target":"lapis.core","locale":"en-US","messages":{"title":"Title"}}]}"#;
+        let english = r#"{"schema":1,"translations":[{"target":"snowfairy.core","locale":"en-US","messages":{"title":"Title"}}]}"#;
         let mut declaration: StaticContributions = serde_json::from_str(english).unwrap();
         assert!(declaration.validate("dev.example.language").is_err());
         declaration.translations[0].locale = "ja-JP".to_owned();
         assert!(declaration.validate("dev.example.language").is_ok());
-        assert!(declaration.validate("lapis.core").is_err());
+        assert!(declaration.validate("snowfairy.core").is_err());
     }
 
     #[test]
@@ -172,7 +173,7 @@ mod tests {
         let mut declaration: StaticContributions = serde_json::from_str(source).unwrap();
         assert!(declaration.validate("dev.example").is_ok());
         assert!(declaration.validate("dev.other").is_err());
-        declaration.themes[0].definition["id"] = "lapis.dark".into();
+        declaration.themes[0].definition["id"] = "snowfairy.dark".into();
         assert!(declaration.validate("dev.example").is_err());
     }
 }

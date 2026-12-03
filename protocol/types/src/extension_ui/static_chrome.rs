@@ -1,6 +1,6 @@
 //! パネル外 UI の公開宣言。組み込み機能と外部拡張が同じ型・同じ検証を通る。
 //!
-//! `lapis.extension.chrome` は独立した版付き契約として配る。旧クライアントは
+//! `snowfairy.extension.chrome` は独立した版付き契約として配る。旧クライアントは
 //! この項目を知らないため無視でき、宣言の追加で既存の contributions / views
 //! 契約を壊さない。
 
@@ -13,11 +13,11 @@ use crate::extension_ui::{
     MenuItemDeclaration,
 };
 
-pub const STATIC_CHROME_CONTRACT: &str = "lapis.extension.chrome";
+pub const STATIC_CHROME_CONTRACT: &str = "snowfairy.extension.chrome";
 pub const STATIC_CHROME_VERSION: &str = "1.0.0";
-pub const CORE_OWNER: &str = "lapis.core";
+pub const CORE_OWNER: &str = "snowfairy.core";
 
-/// `lapis.core` が所有するメニュー。拡張はこの menu へ項目を追加できる。
+/// `snowfairy.core` が所有するメニュー。拡張はこの menu へ項目を追加できる。
 pub const CORE_MENUS: &[&str] = &["file", "edit", "view", "window", "help"];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -45,7 +45,7 @@ impl StaticChrome {
     /// 提供元 ID に束縛して検証する。
     ///
     /// 外部拡張の ID・メニューは提供元の名前空間に限定する。組み込み
-    /// （`lapis.core`）だけは既存の `lapis.command.*` を維持するため名前空間
+    /// （`snowfairy.core`）だけは既存の `snowfairy.command.*` を維持するため名前空間
     /// 制約を外し、代わりに検証側の重複検査で一意性を保証する。
     pub fn validate(&self, owner: &str) -> Result<(), String> {
         if self.schema != 1 {
@@ -177,9 +177,9 @@ mod tests {
         assert!(valid.validate("dev.example.one").is_ok());
         assert!(valid.validate("dev.example.two").is_err());
         let mut foreign = chrome();
-        foreign.commands[0].id = "lapis.command.save".into();
-        foreign.items[0].source = ChromeSlotSource::Command("lapis.command.save".into());
-        foreign.menu_items[0].command = Some("lapis.command.save".into());
+        foreign.commands[0].id = "snowfairy.command.save".into();
+        foreign.items[0].source = ChromeSlotSource::Command("snowfairy.command.save".into());
+        foreign.menu_items[0].command = Some("snowfairy.command.save".into());
         assert!(foreign.validate("dev.example.one").is_err());
     }
 
@@ -215,7 +215,7 @@ mod tests {
     fn core_declarations_keep_the_existing_command_namespace() {
         let core = StaticChrome {
             schema: 1,
-            commands: vec![command("lapis.command.save-document")],
+            commands: vec![command("snowfairy.command.save-document")],
             ..Default::default()
         };
         assert!(core.validate(CORE_OWNER).is_ok());

@@ -44,7 +44,7 @@ impl ManagedHost {
             serde_json::from_value(self.bootstrap["certificate"].clone()).unwrap();
         QuicClient::connect(
             address,
-            "lapis-host",
+            "snowfairy-host",
             certificate.into(),
             RemoteLimits::default(),
         )
@@ -98,10 +98,11 @@ pub(super) struct WebPage {
 impl WebPage {
     pub(super) fn start(bind: &str) -> Self {
         let executable = std::path::PathBuf::from(
-            std::env::var_os("LAPIS_TEST_WEB_EXECUTABLE").expect("snowfairy-web"),
+            std::env::var_os("SNOWFAIRY_TEST_WEB_EXECUTABLE").expect("snowfairy-web"),
         );
-        let dist =
-            std::path::PathBuf::from(std::env::var_os("LAPIS_TEST_WEB_DIST").expect("web dist"));
+        let dist = std::path::PathBuf::from(
+            std::env::var_os("SNOWFAIRY_TEST_WEB_DIST").expect("web dist"),
+        );
         // 空きポートを選び、ページサーバーを独立プロセスとして起動する。
         let probe = std::net::TcpListener::bind((bind, 0)).unwrap();
         let port = probe.local_addr().unwrap().port();

@@ -8,7 +8,7 @@ license = "MIT"
 publish = false
 
 [lib]
-name = "lapis_native_example"
+name = "snowfairy_native_example"
 crate-type = ["cdylib"]
 
 [dependencies]

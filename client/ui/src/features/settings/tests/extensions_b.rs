@@ -8,7 +8,7 @@ fn the_extensions_page_renders_a_badge_and_no_toggle_for_bundled_entries(
     cx: &mut gpui::TestAppContext,
 ) {
     let session = cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         let settings = client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap();
         let session = settings.extension_contributions();
         let generation = session.begin_reload();
@@ -16,7 +16,7 @@ fn the_extensions_page_renders_a_badge_and_no_toggle_for_bundled_entries(
             .apply(
                 generation,
                 serde_json::from_value(serde_json::json!({"extensions":[
-                    {"id":"lapis.terminal","version":"0.2.0","installed":true,"enabled":true,"active":true,"bundled":true},
+                    {"id":"snowfairy.terminal","version":"0.2.0","installed":true,"enabled":true,"active":true,"bundled":true},
                     {"id":"dev.example.plain","version":"1.0.0","installed":true,"enabled":true}
                 ], "contributions":[]}))
                 .unwrap(),
@@ -40,13 +40,13 @@ fn the_extensions_page_renders_a_badge_and_no_toggle_for_bundled_entries(
     // 同梱拡張にはバッジが出て、有効化トグルは出ない。
     assert!(
         visual
-            .debug_bounds("extension-bundled-lapis.terminal")
+            .debug_bounds("extension-bundled-snowfairy.terminal")
             .is_some(),
         "同梱拡張にはバッジを出す"
     );
     assert!(
         visual
-            .debug_bounds("extension-toggle-lapis.terminal")
+            .debug_bounds("extension-toggle-snowfairy.terminal")
             .is_none(),
         "同梱拡張には操作を出さない"
     );
@@ -63,7 +63,7 @@ fn the_extensions_page_renders_a_badge_and_no_toggle_for_bundled_entries(
 #[gpui::test]
 fn contributed_settings_are_searchable_and_saved(cx: &mut gpui::TestAppContext) {
     let (feature, session) = cx.update(|cx| {
-            theme::init(&ThemeId::new("lapis.dark"), None, cx);
+            theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
             let settings = client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap();
             let session = settings.extension_contributions();
             let generation = session.begin_reload();
@@ -121,7 +121,7 @@ fn contributed_settings_are_searchable_and_saved(cx: &mut gpui::TestAppContext) 
 #[gpui::test]
 fn extension_terminal_hides_legacy_settings_pages(cx: &mut gpui::TestAppContext) {
     let feature = cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         let settings = client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap();
         SettingsCoordinator::init(settings, cx);
         cx.new(SettingsFeature::new)
@@ -144,7 +144,7 @@ fn extension_terminal_hides_legacy_settings_pages(cx: &mut gpui::TestAppContext)
 #[gpui::test]
 fn search_filters_settings_and_restores_them_when_cleared(cx: &mut gpui::TestAppContext) {
     let feature = cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         let settings = client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap();
         SettingsCoordinator::init(settings, cx);
         cx.new(SettingsFeature::new)
@@ -191,7 +191,7 @@ fn search_filters_settings_and_restores_them_when_cleared(cx: &mut gpui::TestApp
 #[gpui::test]
 fn custom_choice_opens_and_saves_a_value(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         let settings = client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap();
         SettingsCoordinator::init(settings, cx);
     });
@@ -237,7 +237,7 @@ fn custom_choice_opens_and_saves_a_value(cx: &mut gpui::TestAppContext) {
 #[gpui::test]
 fn navigation_scrolls_to_sections_without_moving_navigation(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         let settings = client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap();
         SettingsCoordinator::init(settings, cx);
     });

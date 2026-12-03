@@ -3,7 +3,7 @@ use crate::invite::CERTIFICATE_SHA256_LEN;
 
 /// Web ページ配信（`snowfairy-web`）の既定ポート。待受の既定値と一致させる。
 pub const WEB_PAGE_PORT: u16 = 4747;
-pub const REMOTE_QUIC_PROTOCOL: &[u8] = b"lapis.v0";
+pub const REMOTE_QUIC_PROTOCOL: &[u8] = b"snowfairy.v0";
 
 /// ブラウザーが WebTransport の接続先を組み立てるための非機密情報。
 ///
@@ -13,7 +13,7 @@ pub const REMOTE_QUIC_PROTOCOL: &[u8] = b"lapis.v0";
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WebTransportEndpoint {
-    /// WebTransport の URL。`https://<host>:<port>/lapis` の形。
+    /// WebTransport の URL。`https://<host>:<port>/snowfairy` の形。
     pub url: String,
     /// 証明書 DER の SHA-256。
     pub certificate_sha256: Vec<u8>,
@@ -29,7 +29,7 @@ impl WebTransportEndpoint {
             return Err("証明書ハッシュの長さが不正です".into());
         }
         Ok(Self {
-            url: format!("https://{host}/lapis"),
+            url: format!("https://{host}/snowfairy"),
             certificate_sha256: certificate_sha256.to_vec(),
         })
     }

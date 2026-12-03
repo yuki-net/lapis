@@ -4,7 +4,7 @@ use super::*;
 #[gpui::test]
 fn update_settings_render_from_the_catalog_and_save_the_location(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         let settings = client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap();
         SettingsCoordinator::init(settings, cx);
     });
@@ -45,7 +45,7 @@ fn update_settings_render_from_the_catalog_and_save_the_location(cx: &mut gpui::
 #[gpui::test]
 fn changing_the_update_source_clears_the_previous_location(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         let settings = client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap();
         SettingsCoordinator::init(settings, cx);
     });
@@ -173,7 +173,7 @@ fn connection_page_shows_the_connected_workspace_id(cx: &mut gpui::TestAppContex
 #[gpui::test]
 fn connection_page_is_hidden_without_a_web_source(cx: &mut gpui::TestAppContext) {
     let feature = cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         let settings = client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap();
         SettingsCoordinator::init(settings, cx);
         cx.new(SettingsFeature::new)
@@ -194,7 +194,7 @@ fn connection_page_is_hidden_without_a_web_source(cx: &mut gpui::TestAppContext)
 #[gpui::test]
 fn connection_page_is_hidden_when_the_source_returns_none(cx: &mut gpui::TestAppContext) {
     let feature = cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         let settings = client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap();
         SettingsCoordinator::init(settings, cx);
         let source: crate::app::WebAccessSource = Arc::new(|| None);
@@ -215,7 +215,7 @@ fn connection_page_buttons_copy_and_open_the_page_url(cx: &mut gpui::TestAppCont
     use gpui::Modifiers;
 
     let (feature, visual) = cx.add_window_view(|_, cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         let settings = client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap();
         SettingsCoordinator::init(settings, cx);
         let source: crate::app::WebAccessSource = std::sync::Arc::new(|| {

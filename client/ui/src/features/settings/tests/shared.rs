@@ -3,7 +3,7 @@ use super::*;
 #[gpui::test]
 fn changes_from_different_windows_keep_the_other_theme_selection(cx: &mut gpui::TestAppContext) {
     let (first, second) = cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         let settings = client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap();
         SettingsCoordinator::init(settings, cx);
         (cx.new(SettingsFeature::new), cx.new(SettingsFeature::new))
@@ -13,7 +13,7 @@ fn changes_from_different_windows_keep_the_other_theme_selection(cx: &mut gpui::
         first.update(cx, |feature, cx| {
             feature.choose(
                 protocol_types::settings::UI_THEME,
-                SettingValue::text("lapis.white"),
+                SettingValue::text("snowfairy.white"),
                 cx,
             )
         });
@@ -27,7 +27,7 @@ fn changes_from_different_windows_keep_the_other_theme_selection(cx: &mut gpui::
     });
     wait_for_settings(cx);
     cx.update(|cx| {
-        assert_eq!(theme::active_id(cx).as_str(), "lapis.white");
+        assert_eq!(theme::active_id(cx).as_str(), "snowfairy.white");
         assert_eq!(theme::syntax::active_family(cx), SyntaxTheme::Zed);
     });
 }
@@ -35,7 +35,7 @@ fn changes_from_different_windows_keep_the_other_theme_selection(cx: &mut gpui::
 #[gpui::test]
 fn two_features_observe_shared_theme_syntax_and_locale(cx: &mut gpui::TestAppContext) {
     let (first, second) = cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         let settings = client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap();
         SettingsCoordinator::init(settings, cx);
         (cx.new(SettingsFeature::new), cx.new(SettingsFeature::new))
@@ -45,7 +45,7 @@ fn two_features_observe_shared_theme_syntax_and_locale(cx: &mut gpui::TestAppCon
         first.update(cx, |feature, cx| {
             feature.choose(
                 protocol_types::settings::UI_THEME,
-                SettingValue::text("lapis.white"),
+                SettingValue::text("snowfairy.white"),
                 cx,
             )
         });
@@ -68,7 +68,7 @@ fn two_features_observe_shared_theme_syntax_and_locale(cx: &mut gpui::TestAppCon
     cx.update(|cx| {
         for feature in [&first, &second] {
             let values = &feature.read(cx).values;
-            assert_eq!(values.theme(), "lapis.white");
+            assert_eq!(values.theme(), "snowfairy.white");
             assert_eq!(values.syntax_theme(), Some(SyntaxTheme::Zed));
             assert_eq!(values.locale().as_str(), "ja-JP");
         }
@@ -94,7 +94,7 @@ fn settings_navigation_renders_only_leaf_pages(cx: &mut gpui::TestAppContext) {
 #[gpui::test]
 fn default_terminal_profile_options_come_from_the_published_catalog(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         let settings = client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap();
         SettingsCoordinator::init(settings, cx);
         crate::features::settings_sources::SettingsSources::init(cx);

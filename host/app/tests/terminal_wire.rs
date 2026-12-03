@@ -81,7 +81,7 @@ fn embedded_backend_client_terminals_start_and_read_a_session() {
         std::thread::sleep(Duration::from_millis(20));
     }
     terminals
-        .input(&id, &TerminalInput::Text("echo lapis-wire".to_owned()))
+        .input(&id, &TerminalInput::Text("echo snowfairy-wire".to_owned()))
         .unwrap();
     terminals
         .input(
@@ -92,7 +92,7 @@ fn embedded_backend_client_terminals_start_and_read_a_session() {
             }),
         )
         .unwrap();
-    read_until(terminals.as_ref(), &id, &mut screen, "lapis-wire");
+    read_until(terminals.as_ref(), &id, &mut screen, "snowfairy-wire");
 
     terminals.terminate(&id).unwrap();
     assert!(terminals.list(&root).unwrap().is_empty());

@@ -249,7 +249,7 @@ mod tests {
     ) -> (Entity<Fixture>, &mut VisualTestContext) {
         cx.update(|cx| {
             crate::theme::init(
-                &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+                &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
                 None,
                 cx,
             )
@@ -298,7 +298,7 @@ mod tests {
         });
         draw(&mut *visual);
         let button = visual
-            .debug_bounds("lapis.core.dialog.dev.example.rename.confirm")
+            .debug_bounds("snowfairy.core.dialog.dev.example.rename.confirm")
             .expect("confirm button must be drawn");
         visual.simulate_click(button.center(), Modifiers::none());
         visual.run_until_parked();
@@ -321,7 +321,7 @@ mod tests {
         visual.simulate_input("ab");
         visual.run_until_parked();
         let button = visual
-            .debug_bounds("lapis.core.dialog.dev.example.typing.confirm")
+            .debug_bounds("snowfairy.core.dialog.dev.example.typing.confirm")
             .expect("confirm button must be drawn");
         visual.simulate_click(button.center(), Modifiers::none());
         visual.run_until_parked();
@@ -340,7 +340,7 @@ mod tests {
         let (fixture, visual) = open_dialog(cx, request);
         draw(&mut *visual);
         let overlay = visual
-            .debug_bounds("lapis.core.dialog.dev.example.backdrop.overlay")
+            .debug_bounds("snowfairy.core.dialog.dev.example.backdrop.overlay")
             .expect("overlay must be drawn");
         visual.simulate_click(
             overlay.origin + gpui::point(px(4.0), px(4.0)),
@@ -359,7 +359,7 @@ mod tests {
         let (fixture, visual) = open_dialog(cx, request);
         draw(&mut *visual);
         let button = visual
-            .debug_bounds("lapis.core.dialog.dev.example.delete.cancel")
+            .debug_bounds("snowfairy.core.dialog.dev.example.delete.cancel")
             .expect("cancel button must be drawn");
         visual.simulate_click(button.center(), Modifiers::none());
         visual.run_until_parked();
@@ -407,17 +407,17 @@ mod tests {
         draw(&mut *visual);
         assert!(
             visual
-                .debug_bounds("lapis.core.dialog.dev.example.render.title")
+                .debug_bounds("snowfairy.core.dialog.dev.example.render.title")
                 .is_some()
         );
         assert!(
             visual
-                .debug_bounds("lapis.core.dialog.dev.example.render.field.name")
+                .debug_bounds("snowfairy.core.dialog.dev.example.render.field.name")
                 .is_some()
         );
         assert!(
             visual
-                .debug_bounds("lapis.core.dialog.dev.example.render")
+                .debug_bounds("snowfairy.core.dialog.dev.example.render")
                 .is_some()
         );
     }

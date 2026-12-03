@@ -21,15 +21,15 @@ fn view_declarations_require_their_own_contract_and_are_published() {
         }))
         .unwrap();
         let views = serde_json::to_vec(&serde_json::json!({
-            "schema":1,"views":[{"id":format!("{id}.view"),"content_type":"lapis.content.example.v1",
+            "schema":1,"views":[{"id":format!("{id}.view"),"content_type":"snowfairy.content.example.v1",
             "title":"title","default_zone":"bottom"}]
         })).unwrap();
         let mut requires = vec![
-            serde_json::json!({"contract":"lapis.extension","minimum":"1.0.0","maximum":"1.0.0"}),
-            serde_json::json!({"contract":"lapis.extension.contributions","minimum":"1.0.0","maximum":"1.0.0"}),
+            serde_json::json!({"contract":"snowfairy.extension","minimum":"1.0.0","maximum":"1.0.0"}),
+            serde_json::json!({"contract":"snowfairy.extension.contributions","minimum":"1.0.0","maximum":"1.0.0"}),
         ];
         if declared {
-            requires.push(serde_json::json!({"contract":"lapis.extension.views","minimum":"1.0.0","maximum":"1.0.0"}));
+            requires.push(serde_json::json!({"contract":"snowfairy.extension.views","minimum":"1.0.0","maximum":"1.0.0"}));
         }
         let manifest = serde_json::json!({
             "schema":1,"kind":"extension","id":id,"version":"1.0.0","requires":requires,
@@ -93,8 +93,8 @@ fn chrome_declarations_require_their_own_contract_and_are_published() {
         let manifest = serde_json::json!({
             "schema":1,"kind":"extension","id":id,"version":"1.0.0",
             "requires":[
-                {"contract":"lapis.extension.contributions","minimum":"1.0.0","maximum":"1.0.0"},
-                {"contract":"lapis.extension.chrome","minimum":"1.0.0","maximum":"1.0.0"}
+                {"contract":"snowfairy.extension.contributions","minimum":"1.0.0","maximum":"1.0.0"},
+                {"contract":"snowfairy.extension.chrome","minimum":"1.0.0","maximum":"1.0.0"}
             ],
             "files":[
                 {"path":"contributions.json","sha256":format!("{:x}",sha2::Sha256::digest(&data))},
@@ -149,7 +149,7 @@ fn contributions_without_versioned_contract_or_over_the_limit_are_not_published(
         "dev.example.no-contract",
         br#"{"schema":1}"#,
         serde_json::json!([
-            {"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"}
+            {"contract": "snowfairy.extension", "minimum": "1.0.0", "maximum": "1.0.0"}
         ]),
     );
     host.install_extension(&package, true).unwrap();
@@ -158,7 +158,7 @@ fn contributions_without_versioned_contract_or_over_the_limit_are_not_published(
         "dev.example.oversized",
         &oversized,
         serde_json::json!([
-            {"contract": "lapis.extension.contributions", "minimum": "1.0.0", "maximum": "1.0.0"}
+            {"contract": "snowfairy.extension.contributions", "minimum": "1.0.0", "maximum": "1.0.0"}
         ]),
     );
     host.install_extension(&package, true).unwrap();
@@ -183,11 +183,11 @@ fn contributions_without_versioned_contract_or_over_the_limit_are_not_published(
 fn unsigned_development_package_translations_survive_a_restart() {
     use sha2::Digest as _;
     let state = tempfile::tempdir().unwrap();
-    let contents = r#"{"schema":1,"translations":[{"target":"dev.example.terminal","locale":"ja-JP","messages":{"title":"端末"}},{"target":"lapis.core","locale":"fr-FR","messages":{"command.save-document":"Enregistrer"}}]}"#
+    let contents = r#"{"schema":1,"translations":[{"target":"dev.example.terminal","locale":"ja-JP","messages":{"title":"端末"}},{"target":"snowfairy.core","locale":"fr-FR","messages":{"command.save-document":"Enregistrer"}}]}"#
         .as_bytes();
     let manifest = serde_json::json!({
         "schema": 1, "kind": "extension", "id": "dev.example.japanese", "version": "0.1.0",
-        "requires": [{"contract":"lapis.extension.contributions", "minimum":"1.0.0", "maximum":"1.0.0"}],
+        "requires": [{"contract":"snowfairy.extension.contributions", "minimum":"1.0.0", "maximum":"1.0.0"}],
         "files": [{"path":"contributions.json", "sha256":format!("{:x}", sha2::Sha256::digest(contents))}]
     });
     let package = write_package(state.path(), &[("contributions.json", contents)], &manifest);
@@ -216,7 +216,7 @@ fn unsigned_development_package_translations_survive_a_restart() {
     );
     assert_eq!(
         contributions[0].declaration.translations[1].target,
-        "lapis.core"
+        "snowfairy.core"
     );
     assert_eq!(
         contributions[0].declaration.translations[1].messages["command.save-document"],
@@ -232,7 +232,7 @@ fn a_bundled_extension_is_listed_but_cannot_be_removed() {
     let mut catalog = ExtensionCatalog::open(state.path().join("extensions")).unwrap();
     catalog
         .register(ExtensionEntry::bundled(
-            ExtensionPackageId::try_new("lapis.terminal").unwrap(),
+            ExtensionPackageId::try_new("snowfairy.terminal").unwrap(),
             ExtensionVersion::parse("0.2.0").unwrap(),
             ExtensionState::installed(true),
         ))
@@ -244,19 +244,19 @@ fn a_bundled_extension_is_listed_but_cannot_be_removed() {
     let listed = host.extensions().unwrap().extensions;
     let bundled = listed
         .iter()
-        .find(|extension| extension.id == "lapis.terminal")
+        .find(|extension| extension.id == "snowfairy.terminal")
         .unwrap();
     assert!(bundled.installed && bundled.enabled && bundled.bundled);
 
     // 取り外しは code 付きで拒否され、宣言は導入済みのまま変わらない。
     let error = host
-        .remove_extension("lapis.terminal")
+        .remove_extension("snowfairy.terminal")
         .expect_err("同梱拡張は取り除けない");
     assert!(error.contains("BUNDLED_EXTENSION"), "{error}");
     let after = host.extensions().unwrap().extensions;
     let bundled = after
         .iter()
-        .find(|extension| extension.id == "lapis.terminal")
+        .find(|extension| extension.id == "snowfairy.terminal")
         .unwrap();
     assert!(bundled.installed && bundled.bundled);
 
@@ -271,7 +271,7 @@ fn a_bundled_extension_is_listed_but_cannot_be_removed() {
 
     // 有効化・無効化は同梱拡張にも許す（トグルであり取り外しではない）。
     assert!(
-        host.set_extension_enabled("lapis.terminal", false)
+        host.set_extension_enabled("snowfairy.terminal", false)
             .unwrap()
             .is_some()
     );
@@ -281,7 +281,7 @@ fn a_bundled_extension_is_listed_but_cannot_be_removed() {
             .unwrap()
             .extensions
             .iter()
-            .find(|extension| extension.id == "lapis.terminal")
+            .find(|extension| extension.id == "snowfairy.terminal")
             .unwrap()
             .enabled
     );

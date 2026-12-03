@@ -76,7 +76,7 @@ async fn short_lived_clients_release_connections_and_feature_ports_keep_working(
     .unwrap();
     tokio::task::spawn_blocking(move || {
         let _client = BackendClient::remote(
-            std::env::temp_dir().join("lapis-lifetime-virtual"),
+            std::env::temp_dir().join("snowfairy-lifetime-virtual"),
             config.clone(),
         )
         .unwrap();

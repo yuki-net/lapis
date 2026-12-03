@@ -68,7 +68,7 @@ impl PtyService for LocalPtyService {
         let output = Arc::new((Mutex::new(Output::default()), Condvar::new()));
         let reader_output = Arc::clone(&output);
         thread::Builder::new()
-            .name("lapis-pty-reader".into())
+            .name("snowfairy-pty-reader".into())
             .spawn(move || {
                 let mut buffer = [0; 4096];
                 loop {
@@ -106,7 +106,7 @@ impl PtyService for LocalPtyService {
         let (input, receiver) = mpsc::sync_channel::<Vec<u8>>(16);
         let writer_output = Arc::clone(&output);
         thread::Builder::new()
-            .name("lapis-pty-writer".into())
+            .name("snowfairy-pty-writer".into())
             .spawn(move || {
                 for bytes in receiver {
                     if let Err(error) = writer.write_all(&bytes).and_then(|_| writer.flush()) {

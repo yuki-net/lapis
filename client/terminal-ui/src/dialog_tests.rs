@@ -55,7 +55,7 @@ fn snapshot() -> TerminalSnapshot {
 fn dialog_consumes_ctrl_c_before_the_terminal(cx: &mut TestAppContext) {
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         )
@@ -103,7 +103,7 @@ fn dialog_consumes_ctrl_c_before_the_terminal(cx: &mut TestAppContext) {
 fn right_click_outside_the_dialog_does_not_open_the_terminal_menu(cx: &mut TestAppContext) {
     cx.update(|cx| {
         client_ui_kit::theme::init(
-            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
             None,
             cx,
         )

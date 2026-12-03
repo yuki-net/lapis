@@ -38,7 +38,7 @@ fn setup(
     repository: Arc<Repository>,
 ) -> Entity<SettingsCoordinator> {
     cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         SettingsCoordinator::init(SettingsSession::load(repository).unwrap(), cx);
         SettingsCoordinator::shared(cx)
     })
@@ -68,15 +68,15 @@ fn reverse_and_repeated_changes_keep_request_order(cx: &mut gpui::TestAppContext
                 syntax_change(protocol_types::settings::SyntaxTheme::Zed),
                 cx,
             );
-            state.change(theme_change("lapis.white"), cx);
-            state.change(theme_change("lapis.dark"), cx);
-            state.change(theme_change("lapis.white"), cx);
+            state.change(theme_change("snowfairy.white"), cx);
+            state.change(theme_change("snowfairy.dark"), cx);
+            state.change(theme_change("snowfairy.white"), cx);
         })
     });
     drain(cx, &coordinator);
     cx.update(|cx| {
         let state = coordinator.read(cx);
-        assert_eq!(state.values.theme(), "lapis.white");
+        assert_eq!(state.values.theme(), "snowfairy.white");
         assert_eq!(
             state.values.syntax_theme(),
             Some(protocol_types::settings::SyntaxTheme::Zed)
@@ -84,7 +84,7 @@ fn reverse_and_repeated_changes_keep_request_order(cx: &mut gpui::TestAppContext
     });
     let saved = repository.saved.lock().unwrap();
     assert_eq!(saved.len(), 4);
-    assert_eq!(stored_theme(saved.last().unwrap()), Some("lapis.white"));
+    assert_eq!(stored_theme(saved.last().unwrap()), Some("snowfairy.white"));
 }
 
 #[gpui::test]
@@ -96,7 +96,7 @@ fn failure_replays_later_pending_changes(cx: &mut gpui::TestAppContext) {
     let coordinator = setup(cx, repository.clone());
     cx.update(|cx| {
         coordinator.update(cx, |state, cx| {
-            state.change(theme_change("lapis.white"), cx);
+            state.change(theme_change("snowfairy.white"), cx);
             state.change(
                 syntax_change(protocol_types::settings::SyntaxTheme::Zed),
                 cx,
@@ -106,7 +106,7 @@ fn failure_replays_later_pending_changes(cx: &mut gpui::TestAppContext) {
     drain(cx, &coordinator);
     cx.update(|cx| {
         let state = coordinator.read(cx);
-        assert_eq!(state.values.theme(), "lapis.dark");
+        assert_eq!(state.values.theme(), "snowfairy.dark");
         assert_eq!(
             state.values.syntax_theme(),
             Some(protocol_types::settings::SyntaxTheme::Zed)
@@ -126,8 +126,8 @@ fn full_queue_rejects_without_changing_optimistic_state(cx: &mut gpui::TestAppCo
                     cx,
                 );
             }
-            state.change(theme_change("lapis.white"), cx);
-            assert_eq!(state.values.theme(), "lapis.dark");
+            state.change(theme_change("snowfairy.white"), cx);
+            assert_eq!(state.values.theme(), "snowfairy.dark");
             assert!(!state.message.is_empty());
             assert_eq!(state.pending.len(), CAPACITY);
         })
@@ -141,7 +141,7 @@ fn last_window_quit_waits_for_accepted_saves(cx: &mut gpui::TestAppContext) {
     let coordinator = setup(cx, repository.clone());
     cx.update(|cx| {
         coordinator.update(cx, |state, cx| {
-            state.change(theme_change("lapis.white"), cx);
+            state.change(theme_change("snowfairy.white"), cx);
             state.change(
                 syntax_change(protocol_types::settings::SyntaxTheme::Zed),
                 cx,
@@ -155,7 +155,7 @@ fn last_window_quit_waits_for_accepted_saves(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
         let state = coordinator.read(cx);
         assert!(!state.quit_when_idle);
-        assert_eq!(state.confirmed.theme(), "lapis.white");
+        assert_eq!(state.confirmed.theme(), "snowfairy.white");
         assert_eq!(
             state.confirmed.syntax_theme(),
             Some(protocol_types::settings::SyntaxTheme::Zed)
@@ -197,13 +197,13 @@ fn application_quit_waits_for_in_flight_and_queued_saves(cx: &mut gpui::TestAppC
         release: Mutex::new(release_rx),
     });
     let coordinator = cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         SettingsCoordinator::init(SettingsSession::load(repository.clone()).unwrap(), cx);
         SettingsCoordinator::shared(cx)
     });
     let mut shutdown = Box::pin(cx.update(|cx| {
         coordinator.update(cx, |state, cx| {
-            state.change(theme_change("lapis.white"), cx);
+            state.change(theme_change("snowfairy.white"), cx);
             state.change(
                 syntax_change(protocol_types::settings::SyntaxTheme::Zed),
                 cx,
@@ -231,7 +231,7 @@ fn application_quit_waits_for_in_flight_and_queued_saves(cx: &mut gpui::TestAppC
     }
     let saved = repository.saved.lock().unwrap();
     assert_eq!(saved.len(), 2);
-    assert_eq!(stored_theme(saved.last().unwrap()), Some("lapis.white"));
+    assert_eq!(stored_theme(saved.last().unwrap()), Some("snowfairy.white"));
     assert_eq!(
         saved
             .last()
@@ -255,7 +255,7 @@ fn failed_change_does_not_undo_prior_success_or_newer_pending(cx: &mut gpui::Tes
                 syntax_change(protocol_types::settings::SyntaxTheme::Zed),
                 cx,
             );
-            state.change(theme_change("lapis.white"), cx);
+            state.change(theme_change("snowfairy.white"), cx);
             state.change(
                 Change::set(
                     protocol_types::settings::UI_LOCALE,
@@ -268,7 +268,7 @@ fn failed_change_does_not_undo_prior_success_or_newer_pending(cx: &mut gpui::Tes
     drain(cx, &coordinator);
     cx.update(|cx| {
         let values = &coordinator.read(cx).values;
-        assert_eq!(values.theme(), "lapis.dark");
+        assert_eq!(values.theme(), "snowfairy.dark");
         assert_eq!(
             values.syntax_theme(),
             Some(protocol_types::settings::SyntaxTheme::Zed)

@@ -1,4 +1,4 @@
-//! `.lapis` package の manifest 署名検証。
+//! `.snowfairy` package の manifest 署名検証。
 //!
 //! リリース署名（`tools/release/manifest.py`、`apps/launcher`）と
 //! 同じ規則を使う。Ed25519、`tools/release/trusted-keys.json` の信頼済み公開鍵、
@@ -214,7 +214,7 @@ mod tests {
             "kind": "extension",
             "id": "dev.example.terminal",
             "version": "0.2.0",
-            "requires": [{"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
+            "requires": [{"contract": "snowfairy.extension", "minimum": "1.0.0", "maximum": "1.0.0"}],
             "files": [{"path": "extension.wasm", "sha256": "00"}],
             "key_id": "k",
             "signature": "ignored",
@@ -223,7 +223,7 @@ mod tests {
         payload.as_object_mut().unwrap().remove("signature");
         assert_eq!(
             canonical_manifest_bytes(&payload).unwrap(),
-            br#"{"files":[{"path":"extension.wasm","sha256":"00"}],"id":"dev.example.terminal","key_id":"k","kind":"extension","requires":[{"contract":"lapis.extension","maximum":"1.0.0","minimum":"1.0.0"}],"schema":1,"version":"0.2.0"}"#
+            br#"{"files":[{"path":"extension.wasm","sha256":"00"}],"id":"dev.example.terminal","key_id":"k","kind":"extension","requires":[{"contract":"snowfairy.extension","maximum":"1.0.0","minimum":"1.0.0"}],"schema":1,"version":"0.2.0"}"#
                 .to_vec()
         );
     }

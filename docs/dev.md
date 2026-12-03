@@ -34,20 +34,20 @@ Windows で Desktop と Web を起動して確認する手順の正本です。�
 
 `Run Desktop` と `Run Desktop (Hot Reload)` は `--state-directory target/dev-desktop/state` を共有するため、profile・設定・復元状態は Run を跨いで残ります。同じ state を同時に使うと、設定とレイアウトは後から保存した側が残り、会話は保存時に競合を検出してエラーになります。
 
-Desktop の接続先は `--host`、環境変数 `LAPIS_HOST_FILE`、ローカル Host の自動起動の順に解決します。どれも無ければ従来どおり自分で Local Host を起動するため、製品の通常起動と Run で経路は分かれません。`--host` で Host に接続するときは Host 側の Workspace を開くため、`--workspace` は渡しません。
+Desktop の接続先は `--host`、環境変数 `SNOWFAIRY_HOST_FILE`、ローカル Host の自動起動の順に解決します。どれも無ければ従来どおり自分で Local Host を起動するため、製品の通常起動と Run で経路は分かれません。`--host` で Host に接続するときは Host 側の Workspace を開くため、`--workspace` は渡しません。
 
 ## Desktop
 
 | 操作 | 手段 |
 | --- | --- |
 | ローカル Host を自動起動して起動 | `cargo dev` |
-| `Run Host` に繋いで起動 | `Run Desktop`、または `LAPIS_HOST_FILE` を設定して `cargo dev` |
+| `Run Host` に繋いで起動 | `Run Desktop`、または `SNOWFAIRY_HOST_FILE` を設定して `cargo dev` |
 | ファイルを開いて起動 | `cargo dev --open-file README.md` |
 | Hot Reload で起動 | `Run Desktop (Hot Reload)` または `cargo dev-hot-reload` |
 
 ```powershell
 # Run Host に繋ぎたいとき（Run Desktop と同じ動き）
-$env:LAPIS_HOST_FILE = "target/dev-desktop/desktop.json"; cargo dev
+$env:SNOWFAIRY_HOST_FILE = "target/dev-desktop/desktop.json"; cargo dev
 ```
 
 `cargo dev` も `Run Desktop` も Desktop と Host の両方をビルドします。2段階ビルドはありません。`Run Host` だけは Desktop を起動しないため Host だけをビルドし、Desktop のビルドが壊れていても Host は起動できます。`Run Desktop (Hot Reload)` は Host を Cargo で、Desktop を修正版 `dx` でビルドします。

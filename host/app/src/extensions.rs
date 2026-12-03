@@ -3,7 +3,7 @@
 //! 目録は Host のデータ領域にだけ置き、Client へは現在値を宣言として返す。
 //! `host.extensions.list` は `extensions.read` を要求する読み取りで、状態を変えない。
 //!
-//! `.lapis` package の読み込みと有効化・無効化は Host の管理操作であり、標準入力から
+//! `.snowfairy` package の読み込みと有効化・無効化は Host の管理操作であり、標準入力から
 //! 行う（`host/README.md`）。反映は入口の再起動で行うため、読み込み・状態変更は目録の
 //! 宣言を書き換えるだけにする。
 
@@ -65,7 +65,7 @@ type StartupExtensions = (
 fn declares_pty_contract(package: &host_extensions_entry::VerifiedPackage) -> bool {
     let version = semver::Version::new(1, 0, 0);
     package.manifest.requires.iter().any(|requirement| {
-        requirement.contract.as_str() == "lapis.process.pty"
+        requirement.contract.as_str() == "snowfairy.process.pty"
             && requirement.minimum.cmp_precedence(&version).is_le()
             && requirement.maximum.cmp_precedence(&version).is_ge()
     })

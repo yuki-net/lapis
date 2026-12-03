@@ -25,7 +25,7 @@ impl ThemeRegistry {
             match ThemeDefinition::from_json(source) {
                 Ok(definition) => {
                     if definitions.contains_key(&definition.id) {
-                        tracing::warn!(target: "lapis::theme", "Duplicate bundled theme id");
+                        tracing::warn!(target: "snowfairy::theme", "Duplicate bundled theme id");
                         continue;
                     }
                     if fallback.is_none() {
@@ -34,7 +34,7 @@ impl ThemeRegistry {
                     definitions.insert(definition.id.clone(), definition);
                 }
                 Err(error) => {
-                    tracing::warn!(target: "lapis::theme", "Bundled theme ignored: {error}")
+                    tracing::warn!(target: "snowfairy::theme", "Bundled theme ignored: {error}")
                 }
             }
         }
@@ -193,7 +193,7 @@ mod tests {
     fn fallback_and_duplicate_registration_keep_active_theme(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
             init(&ThemeId::new("missing"), None, cx);
-            assert_eq!(active_id(cx).as_str(), "lapis.dark");
+            assert_eq!(active_id(cx).as_str(), "snowfairy.dark");
             let id = ThemeId::new("test.custom");
             let definition = ThemeDefinition::new(id.clone(), active_colors(cx));
             assert!(register(definition.clone(), cx).is_ok());
@@ -208,7 +208,7 @@ mod tests {
     fn bundled_themes_are_available(test_cx: &mut gpui::TestAppContext) {
         test_cx.update(|cx| {
             crate::theme::init(
-                &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+                &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
                 None,
                 cx,
             );
@@ -216,12 +216,12 @@ mod tests {
             assert!(
                 themes
                     .iter()
-                    .any(|(id, name)| { id.as_str() == "lapis.dark" && name == "Dark" })
+                    .any(|(id, name)| { id.as_str() == "snowfairy.dark" && name == "Dark" })
             );
             assert!(
                 themes
                     .iter()
-                    .any(|(id, name)| { id.as_str() == "lapis.white" && name == "White" })
+                    .any(|(id, name)| { id.as_str() == "snowfairy.white" && name == "White" })
             );
         });
     }
@@ -229,7 +229,7 @@ mod tests {
     #[gpui::test]
     fn connection_themes_are_atomic_and_removed_with_their_source(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
-            init(&ThemeId::new("lapis.dark"), None, cx);
+            init(&ThemeId::new("snowfairy.dark"), None, cx);
             let id = ThemeId::new("dev.example.night");
             let definition = ThemeDefinition::new(id.clone(), active_colors(cx));
             replace_source(1, vec![definition.clone()], &id, cx).unwrap();
@@ -242,7 +242,7 @@ mod tests {
             replace_source(1, Vec::new(), &id, cx).unwrap();
             assert_eq!(active_id(cx), id);
             replace_source(2, Vec::new(), &id, cx).unwrap();
-            assert_eq!(active_id(cx).as_str(), "lapis.dark");
+            assert_eq!(active_id(cx).as_str(), "snowfairy.dark");
             assert!(name(&id, cx).is_none());
         });
     }

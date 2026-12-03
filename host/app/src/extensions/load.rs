@@ -102,7 +102,7 @@ impl HostExtensions {
             #[cfg(windows)]
             if supports_pty {
                 contracts.add_version(
-                    ContractId::try_new("lapis.process.pty").expect("valid contract id"),
+                    ContractId::try_new("snowfairy.process.pty").expect("valid contract id"),
                     semver::Version::new(1, 0, 0),
                 );
             }

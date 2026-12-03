@@ -24,7 +24,7 @@ pub(super) fn settings() -> Vec<SettingDefinition> {
             control: SettingControl::Choice(OptionSource::Themes),
             value_kind: ValueKind::Text,
             scopes: USER_HOST_PROJECT_SHARED,
-            default: Some(SettingValue::text("lapis.dark")),
+            default: Some(SettingValue::text("snowfairy.dark")),
         },
         SettingDefinition {
             key: UI_SYNTAX_THEME,
@@ -34,7 +34,7 @@ pub(super) fn settings() -> Vec<SettingDefinition> {
             control: SettingControl::Choice(OptionSource::Values(syntax_options())),
             value_kind: ValueKind::Text,
             scopes: &[ScopeKind::User, ScopeKind::ProjectShared],
-            default: Some(SettingValue::text(SyntaxTheme::Lapis.as_id())),
+            default: Some(SettingValue::text(SyntaxTheme::Snowfairy.as_id())),
         },
         SettingDefinition {
             key: TERMINAL_FONT_FAMILY,

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::extension_ui::StaticContributions;
 
-pub const STATIC_VIEWS_CONTRACT: &str = "lapis.extension.views";
+pub const STATIC_VIEWS_CONTRACT: &str = "snowfairy.extension.views";
 pub const STATIC_VIEWS_VERSION: &str = "1.0.0";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -89,7 +89,7 @@ mod tests {
     fn views_require_owned_ids_and_localized_titles() {
         let text = r#"{"schema":1,"translations":[{"target":"example.extension","locale":"en-US","messages":{"terminal.title":"Terminal"}}]}"#;
         let contributions: StaticContributions = serde_json::from_str(text).unwrap();
-        let source = r#"{"schema":1,"views":[{"id":"example.extension.view","content_type":"lapis.content.terminal-grid.v1","title":"terminal.title","default_zone":"bottom","multiple_instances":true,"open_command":"example.extension.open"}]}"#;
+        let source = r#"{"schema":1,"views":[{"id":"example.extension.view","content_type":"snowfairy.content.terminal-grid.v1","title":"terminal.title","default_zone":"bottom","multiple_instances":true,"open_command":"example.extension.open"}]}"#;
         let mut declaration: StaticViews = serde_json::from_str(source).unwrap();
         assert!(
             declaration
@@ -129,10 +129,10 @@ mod tests {
                 .unwrap();
         let views: StaticViews =
             serde_json::from_slice(&std::fs::read(root.join("views.json")).unwrap()).unwrap();
-        assert!(views.validate("lapis.terminal", &contributions).is_ok());
+        assert!(views.validate("snowfairy.terminal", &contributions).is_ok());
         assert_eq!(
             views.views[0].content_type,
-            "lapis.content.terminal-grid.v1"
+            "snowfairy.content.terminal-grid.v1"
         );
     }
 }

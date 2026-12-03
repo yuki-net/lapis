@@ -327,7 +327,7 @@ mod tests {
         cx: &mut TestAppContext,
     ) {
         cx.update(|cx| {
-            for id in ["lapis.dark", "lapis.white"] {
+            for id in ["snowfairy.dark", "snowfairy.white"] {
                 theme::init(&protocol_types::extension_ui::ThemeId::new(id), None, cx);
                 let colors = theme::colors(cx);
                 let mut spec = MenuItemSpec {
@@ -371,7 +371,7 @@ mod tests {
     fn width_tracks_longest_entry_trailing_content_padding_and_viewport(cx: &mut TestAppContext) {
         let (fixture, visual) = cx.add_window_view(|_, cx| {
             theme::init(
-                &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+                &protocol_types::extension_ui::ThemeId::new("snowfairy.dark"),
                 None,
                 cx,
             );

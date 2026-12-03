@@ -37,7 +37,7 @@ fn stored_theme(document: &SettingsDocument) -> Option<&str> {
 fn pending_save_survives_feature_release(cx: &mut gpui::TestAppContext) {
     let repository = Arc::new(Repository::default());
     let coordinator = cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         SettingsCoordinator::init(
             client_state::SettingsSession::load(repository.clone()).unwrap(),
             cx,
@@ -47,7 +47,7 @@ fn pending_save_survives_feature_release(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
         let feature = cx.new(SettingsFeature::new);
         feature.update(cx, |feature, cx| {
-            feature.choose(UI_THEME, SettingValue::text("lapis.white"), cx);
+            feature.choose(UI_THEME, SettingValue::text("snowfairy.white"), cx);
         });
         drop(feature);
     });
@@ -64,8 +64,8 @@ fn pending_save_survives_feature_release(cx: &mut gpui::TestAppContext) {
     }
     assert_eq!(
         stored_theme(repository.saved.lock().unwrap().last().unwrap()),
-        Some("lapis.white")
+        Some("snowfairy.white")
     );
     // drain 後は pending が無いため、values は保存済みの実効値と一致する。
-    cx.update(|cx| assert_eq!(coordinator.read(cx).values.theme(), "lapis.white"));
+    cx.update(|cx| assert_eq!(coordinator.read(cx).values.theme(), "snowfairy.white"));
 }

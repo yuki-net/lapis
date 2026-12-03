@@ -1,6 +1,6 @@
 # extensions-entry（拡張の入口）
 
-導入済み拡張の目録・状態、`.lapis` package の読み込み、package・拡張データの置き場所を
+導入済み拡張の目録・状態、`.snowfairy` package の読み込み、package・拡張データの置き場所を
 持つ crate。配布や販売を意味する `store` ではなく、拡張の入口としての最小実装。
 
 Wasm component の実行はこの crate の対象外で、別プロセスの `host-extension-runtime` が担う。
@@ -38,10 +38,10 @@ schema として読み込みを拒否させる。これにより、新旧の入�
 保存済みの ID が現在の規則に合わない場合、その項目だけを捨てずに目録全体の読み込み
 エラーとする。file は上書きしないため、規則に合う形へ直すか退避するまで元の値が残る。
 
-## `.lapis` package の読み込み
+## `.snowfairy` package の読み込み
 
 package の種別は manifest の `kind`（`extension` / `host`）が決める。拡張子や招待
-ファイル（`.lapis-host`）の名前では区別しない。
+ファイル（`.snowfairy-host`）の名前では区別しない。
 
 読み込みは次の順に行い、途中で失敗したら配置を変えない。
 
@@ -70,7 +70,7 @@ manifest の形は次のとおり。
   "id": "dev.example.terminal",
   "version": "0.2.0",
   "requires": [
-    { "contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0" }
+    { "contract": "snowfairy.extension", "minimum": "1.0.0", "maximum": "1.0.0" }
   ],
   "files": [
     { "path": "extension.wasm", "sha256": "<小文字 16 進 64 桁>" }
@@ -110,7 +110,7 @@ Host 管理者は `<host state>/extensions/trusted-keys.json` に、リリース
 
 ## 静的な設定・表示文言
 
-`lapis.extension.contributions` 1.0.0 を要求する package は、署名対象の `files` に
+`snowfairy.extension.contributions` 1.0.0 を要求する package は、署名対象の `files` に
 `contributions.json` を含められる。設定名とスコープ・値の定義、翻訳メッセージ ID、
 翻訳対象の拡張 ID・ロケール・文言を記載する。宣言の提供元 ID は manifest から決まり、
 ファイル内では指定できない。`default_locale` を省略した場合は `en-US` となる。
@@ -132,7 +132,7 @@ Host 管理者は `<host state>/extensions/trusted-keys.json` に、リリース
 Host は起動時に検証済み bytes から宣言を固定し、`host.extensions.list` に載せる。
 設定変更・拡張の更新は次回起動までその固定値を変えない。コードを伴う拡張はその component
 が起動に成功した間だけ宣言を公開する。全拡張の宣言は合計 256 KiB を上限とする。
-Client は宣言を設定画面と翻訳へ適用する。`lapis.core` を翻訳対象にするとアプリの
+Client は宣言を設定画面と翻訳へ適用する。`snowfairy.core` を翻訳対象にするとアプリの
 表示言語を追加できる。英語（`en-US`）は本体の基準言語として予約する。
 `themes` には提供元 ID を接頭辞とするテーマ ID と JSON 定義を含められ、Client は
 定義を検証して設定画面のテーマ候補に加える。
@@ -178,7 +178,7 @@ Client は宣言を設定画面と翻訳へ適用する。`lapis.core` を翻訳
   無効化しても再起動で同梱 package が消えるわけではないことが理由。
 - それ以外の拡張は切り離し可能であり、通常の package として導入・無効化・取り除きができる。
   Git は #446 により Host 非依存へ切り離され、part 3 で `external-extensions/git-native/` の native package
-  （id `lapis.git`。能力 `workspace.git.read` / `workspace.git.write` を宣言）として導入する。
+  （id `snowfairy.git`。能力 `workspace.git.read` / `workspace.git.write` を宣言）として導入する。
 - バンドル拡張の `extension.json` / `views.json` / `contributions.json` は、他の拡張と
   同じスキーマ・同じ登録経路で扱う。宣言は Host 側の `host/bundled/<name>/` に置き（#462）、
   `host/bundled/terminal/extension.json` は `"bundled": true` を持ち、

@@ -117,9 +117,9 @@ fn terminal_pty_accepts_input_and_returns_output() {
     let mut screen = TerminalScreen::empty(resize.size);
     screen.apply_delta(&resize).unwrap();
     let command = if cfg!(windows) {
-        "Write-Output ('lapis-terminal-' + 'smoke')\r"
+        "Write-Output ('snowfairy-terminal-' + 'smoke')\r"
     } else {
-        "printf 'lapis-terminal-%s\\n' smoke\n"
+        "printf 'snowfairy-terminal-%s\\n' smoke\n"
     };
     backend
         .input(&id, &TerminalInput::Text(command.to_owned()))
@@ -135,7 +135,7 @@ fn terminal_pty_accepts_input_and_returns_output() {
                 output = screen.plain_text();
             }
         }
-        if output.contains("lapis-terminal-smoke") {
+        if output.contains("snowfairy-terminal-smoke") {
             break;
         }
         thread::sleep(Duration::from_millis(50));
@@ -155,7 +155,7 @@ fn terminal_pty_accepts_input_and_returns_output() {
     }
     backend.terminate(&id).unwrap();
     assert!(
-        output.contains("lapis-terminal-smoke"),
+        output.contains("snowfairy-terminal-smoke"),
         "output: {output:?}"
     );
     assert!(

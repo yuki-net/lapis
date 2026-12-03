@@ -20,7 +20,7 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 | `protocol/types/` | アプリ共通の Transport 非依存の値・ドメイン規則・port。crate `protocol-types` のモジュール（`app_identity` / `document` / `workspace` / `workbench` / `settings` / `terminal` など）として持つ | GPUI、通信、外部プロセスの具体実装 |
 | `protocol/types/src/extension_ui/` | 拡張が公開する UI 宣言の語彙（配置・表示名・アイコン・表示条件、`UiContribution` / `FeatureDescriptor`） | GPUI の View・Entity 生成、表示状態の解決、Feature の実装 |
 | `protocol/wire/` | request/response/event、revision、認可可能な操作契約と transport 固有 DTO。crate `protocol-wire` のモジュールとして持つ | OS 実装、Client の画面構成 |
-| `external-extensions/git-contract/`（crate `ext-git-contract`）・`git-adapter/`（`ext-git-adapter`）・`git-native/`（`ext-git-native`、package id `lapis.git`）・`git-ui/`（`ext-git-ui`）・`git-state/`（`ext-git-state`） | Git 拡張の契約（値・操作・状態 DTO と `GitConnection` port）、git CLI 実装、native 拡張プロセスの実行コードと package 宣言、Client UI（`client-ui` は内部で `features::git` として参照する）、Client 状態（拡張ディスパッチの client adapter と `GitSession`） | 拡張の実装判断、Client の画面構成 |
+| `external-extensions/git-contract/`（crate `ext-git-contract`）・`git-adapter/`（`ext-git-adapter`）・`git-native/`（`ext-git-native`、package id `snowfairy.git`）・`git-ui/`（`ext-git-ui`）・`git-state/`（`ext-git-state`） | Git 拡張の契約（値・操作・状態 DTO と `GitConnection` port）、git CLI 実装、native 拡張プロセスの実行コードと package 宣言、Client UI（`client-ui` は内部で `features::git` として参照する）、Client 状態（拡張ディスパッチの client adapter と `GitSession`） | 拡張の実装判断、Client の画面構成 |
 | `protocol/types/src/terminal/` | Terminal の値・wire DTO（状態・delta・入力・snapshot）と `TerminalBackend` port の正本 | PTY 実装、Client の Window・Panel・Tab の正規状態 |
 | `protocol/terminal-renderer/` | Host と Client が共有する画面モデル（crate `protocol-terminal-renderer`）。PTY bytes を画面へ反映するネイティブエンジンと、wasm でもビルドできる portable エンジンを cfg で分ける。PTY・セッションは所有しない | PTY 実装、Host のセッション判断、Client の画面構成 |
 | `protocol/types/src/terminal_session_api.rs` | Terminal 拡張が公開するセッション操作の v1 DTO（`terminal.v1.*` の操作名と要求・応答。#462 で `extensions/terminal/api` から移動） | Host 内部型、PTY 実装、Client の画面モデル |
@@ -31,7 +31,7 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 | `host/local-process/`（crate `host-local-process`） | OS プロセスの spawn・計測・終了と PTY の実行境界 | 画面の判断、Terminal のセッション判断 |
 | `host/local-terminal/`（crate `host-local-terminal`） | Terminal の Host 実装。セッション判断・Workspace ごとの状態・PTY port 配線をモジュールで持つ | Client の画面モデル、Client の Window / Panel / Tab の正規状態 |
 | `host/extension-runtime/`（crate `host-extension-runtime`） | 別バイナリ `lapis-extension-host` と wasm / native 拡張の実行 | Host の正規状態、画面の判断 |
-| `host/extensions-entry/`（crate `host-extensions-entry`） | 拡張の入口（導入済み拡張の目録・状態、`.lapis` package の読み込み・互換照合・署名検証、package と拡張データの置き場所） | Wasm ランタイム上での実行、画面の判断 |
+| `host/extensions-entry/`（crate `host-extensions-entry`） | 拡張の入口（導入済み拡張の目録・状態、`.snowfairy` package の読み込み・互換照合・署名検証、package と拡張データの置き場所） | Wasm ランタイム上での実行、画面の判断 |
 | `host/remote/`（crate `host-remote`）・`host/web/`（crate `host-web`） | 認証・wire・接続と共通 Runtime への配送、Web ページ配信 | 独立した Workspace/Document 正本 |
 | `host/app/`（crate `host-app`） | Runtime と具体実装の組み立て、開始・終了 | UI |
 
@@ -42,8 +42,8 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 - バンドル拡張（現時点では Terminal）は Host と一緒にコンパイルされ、Host 内部に配置される。物理ディレクトリ `extensions/terminal/` は #462 で廃止済み。最終的な配置は #492 で確定した: 契約は `protocol/types`（#459）、共有する画面モデルは `protocol/terminal-renderer`、Host 実装は `host/local-terminal/`（crate `host-local-terminal`、#460/#492、ディレクトリ名は #494 で統一）、Client 実装は `client/terminal-state/`（crate `client-terminal-state`）と `client/terminal-ui/`（crate `client-terminal-ui`）（#461）、同梱 package 宣言は `host/bundled/terminal/` とセッション操作 DTO は `protocol/types/src/terminal_session_api.rs`（#462）。Shell は Terminal の内部型を参照せず、保存する Resource は `protocol_types::extension_ui::PersistedResource` として所有機能が種別と payload を決める。
 - バンドル拡張は拡張ストア（目録）に表示されるが、取り外し（uninstall）はできない。更新は同梱 package の規則（`InstallPolicy::BundledUpgrade` による版の更新のみ）に限る。
 - バンドル拡張の UI 宣言（`extension.json` / `views.json` / `contributions.json`）は `host/bundled/<name>/` に置き、他の拡張と同じ拡張スキーマ・同じ登録経路で扱う。スキーマは変えない。
-- 対して Git のような切り離し可能な拡張は Host 非依存であり、Host はその拡張なしでも成立する（#446）。同梱（bundled）にはせず、`external-extensions/git-native/` の package（id `lapis.git`）として導入する。
-- #446 part 1 の暫定だった `host/git-host/`（crate `local-git-host`）と `host::git_port` の glue は part 2 で削除済み。さらに #491 で Host の橋渡し層と Host 側の Git 状態を削除した。Host は Git の型・状態・実行を持たず、Git UI の client 実装が `host.extensions.dispatch` と `extension.event` だけを使って Git 拡張（id `lapis.git`）と通信する（`docs/specs/remote.md` 参照）。`protocol/wire` に `git.*` の操作・DTO・event は無い。Host が知るのは、dispatch の capability 対応と、互換の `host.worktree_path` が使う worktree 応答の形だけである。
+- 対して Git のような切り離し可能な拡張は Host 非依存であり、Host はその拡張なしでも成立する（#446）。同梱（bundled）にはせず、`external-extensions/git-native/` の package（id `snowfairy.git`）として導入する。
+- #446 part 1 の暫定だった `host/git-host/`（crate `local-git-host`）と `host::git_port` の glue は part 2 で削除済み。さらに #491 で Host の橋渡し層と Host 側の Git 状態を削除した。Host は Git の型・状態・実行を持たず、Git UI の client 実装が `host.extensions.dispatch` と `extension.event` だけを使って Git 拡張（id `snowfairy.git`）と通信する（`docs/specs/remote.md` 参照）。`protocol/wire` に `git.*` の操作・DTO・event は無い。Host が知るのは、dispatch の capability 対応と、互換の `host.worktree_path` が使う worktree 応答の形だけである。
 - #446 part 3 で git 拡張は native 拡張として package 化された（`external-extensions/git-native/`。git は fs / process を要するため wasm ではなく native とし、platform ごとの image をビルドする）。#491 で `workspace.git.read` / `workspace.git.write` は拡張 package の能力承認と Session の capability の両方で確認し、`host-app` の `dispatch_extension` が `git.v1.*` 操作ごとに承認を確認する。`git.v1.action` は payload の action が read-only かで read / write を分ける。実 git を使う統合テストは extensions route に置き、Host / Desktop の CI では実 git を実行しない。
 - 理由: リモート接続において Terminal のセッション・PTY の寿命は Host の責務であるため、Terminal はコア機能として Host 内部に残す（#456）。
 
@@ -153,7 +153,7 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 
 ## 拡張の入口
 
-- `host/extensions-entry/`（crate `host-extensions-entry`）は拡張の入口として、導入済み拡張の目録と状態、`.lapis` package の読み込み・互換照合・署名検証、package と拡張データの置き場所を持つ。「配布・販売」を意味する `store` は使わない。Wasm component の実行は別プロセスの `host-extension-runtime` が担当する。
+- `host/extensions-entry/`（crate `host-extensions-entry`）は拡張の入口として、導入済み拡張の目録と状態、`.snowfairy` package の読み込み・互換照合・署名検証、package と拡張データの置き場所を持つ。「配布・販売」を意味する `store` は使わない。Wasm component の実行は別プロセスの `host-extension-runtime` が担当する。
 - 目録（`<state>/extensions/catalog.json`）・package・journal による中断復旧の詳細な契約は `host/extensions-entry/README.md` を正本とする。署名検証はリリース署名（[配布と更新の内部契約](release.md)）と同じ Ed25519 の規則を使い、信頼鍵は Host の `<state>/extensions/trusted-keys.json` で管理する。明示的なローカル開発モード以外では未署名 package を許可しない。
 
 ## 依存の検査

@@ -15,7 +15,7 @@ fn user_settings_repository_round_trips_values() {
     );
     document.insert(
         protocol_types::settings::UI_THEME,
-        protocol_types::settings::SettingValue::text("lapis.white"),
+        protocol_types::settings::SettingValue::text("snowfairy.white"),
     );
     document.insert(
         protocol_types::settings::UI_SYNTAX_THEME,
@@ -39,7 +39,7 @@ fn legacy_settings_file_is_read_and_rewritten_in_the_new_format() {
     let directory = tempfile::tempdir().unwrap();
     fs::write(
             directory.path().join("settings-v1.json"),
-            r#"{"version":1,"locale":"ja-JP","theme":"lapis.dark","syntax_theme":"zed.one-dark","terminal_font_size":15}"#,
+            r#"{"version":1,"locale":"ja-JP","theme":"snowfairy.dark","syntax_theme":"zed.one-dark","terminal_font_size":15}"#,
         )
         .unwrap();
     let repository =
@@ -50,9 +50,9 @@ fn legacy_settings_file_is_read_and_rewritten_in_the_new_format() {
     assert_eq!(session.settings().locale().as_str(), "ja-JP");
     assert_eq!(session.settings().terminal_font_size(), Some(15));
 
-    session.set_theme("lapis.white".into()).unwrap();
+    session.set_theme("snowfairy.white".into()).unwrap();
     let restarted = SettingsSession::load(repository()).unwrap();
-    assert_eq!(restarted.settings().theme(), "lapis.white");
+    assert_eq!(restarted.settings().theme(), "snowfairy.white");
     assert_eq!(restarted.settings().syntax_theme(), Some(SyntaxTheme::Zed));
 
     let stored: serde_json::Value =

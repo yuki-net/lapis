@@ -19,11 +19,11 @@ fn conversation_repository_round_trips_active_view_draft_and_terminal_summary() 
         id: active.clone(),
         title: "調査 😀".to_owned(),
         workspace: WorkspaceViewState {
-            root: Some(PathBuf::from("C:/作業/lapis")),
-            active_path: Some(PathBuf::from("C:/作業/lapis/メモ.md")),
+            root: Some(PathBuf::from("C:/作業/snowfairy")),
+            active_path: Some(PathBuf::from("C:/作業/snowfairy/メモ.md")),
             active_document_id: None,
             open_documents: vec![DocumentViewState {
-                path: PathBuf::from("C:/作業/lapis/メモ.md"),
+                path: PathBuf::from("C:/作業/snowfairy/メモ.md"),
                 cursor_char: 7,
                 draft_content: Some("未保存の内容😀".to_owned()),
                 ..DocumentViewState::default()
@@ -35,7 +35,7 @@ fn conversation_repository_round_trips_active_view_draft_and_terminal_summary() 
         },
         terminals: vec![RestoredTerminal {
             id: None,
-            cwd: PathBuf::from("C:/作業/lapis"),
+            cwd: PathBuf::from("C:/作業/snowfairy"),
             status: TerminalStatus::Running,
             columns: 132,
             rows: 40,

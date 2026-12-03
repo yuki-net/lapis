@@ -9,31 +9,31 @@ use super::options::Options;
 fn ext_install_keeps_spaces_in_the_package_path() {
     // 空白を含むパスを分割しない。
     assert_eq!(
-        parse_ext_install("/tmp/Snowfairy Packages/a.lapis"),
-        Some(("/tmp/Snowfairy Packages/a.lapis".to_owned(), true))
+        parse_ext_install("/tmp/Snowfairy Packages/a.snowfairy"),
+        Some(("/tmp/Snowfairy Packages/a.snowfairy".to_owned(), true))
     );
     assert_eq!(
-        parse_ext_install("/tmp/Snowfairy Packages/a.lapis --disabled"),
-        Some(("/tmp/Snowfairy Packages/a.lapis".to_owned(), false))
+        parse_ext_install("/tmp/Snowfairy Packages/a.snowfairy --disabled"),
+        Some(("/tmp/Snowfairy Packages/a.snowfairy".to_owned(), false))
     );
     // 引用符付きでも同じ。
     assert_eq!(
-        parse_ext_install("\"/tmp/Snowfairy Packages/a.lapis\""),
-        Some(("/tmp/Snowfairy Packages/a.lapis".to_owned(), true))
+        parse_ext_install("\"/tmp/Snowfairy Packages/a.snowfairy\""),
+        Some(("/tmp/Snowfairy Packages/a.snowfairy".to_owned(), true))
     );
     assert_eq!(
-        parse_ext_install("\"/tmp/Snowfairy Packages/a.lapis\" --disabled"),
-        Some(("/tmp/Snowfairy Packages/a.lapis".to_owned(), false))
+        parse_ext_install("\"/tmp/Snowfairy Packages/a.snowfairy\" --disabled"),
+        Some(("/tmp/Snowfairy Packages/a.snowfairy".to_owned(), false))
     );
     // `--disabled` を語の一部に含むパスは option とみなさない。
     assert_eq!(
-        parse_ext_install("/tmp/a--disabled.lapis"),
-        Some(("/tmp/a--disabled.lapis".to_owned(), true))
+        parse_ext_install("/tmp/a--disabled.snowfairy"),
+        Some(("/tmp/a--disabled.snowfairy".to_owned(), true))
     );
     // Windows のパスもそのまま。
     assert_eq!(
-        parse_ext_install(r"C:\Users\me\Snowfairy Ext\a.lapis --disabled"),
-        Some((r"C:\Users\me\Snowfairy Ext\a.lapis".to_owned(), false))
+        parse_ext_install(r"C:\Users\me\Snowfairy Ext\a.snowfairy --disabled"),
+        Some((r"C:\Users\me\Snowfairy Ext\a.snowfairy".to_owned(), false))
     );
     // パスが無ければ usage。
     assert_eq!(parse_ext_install("   "), None);

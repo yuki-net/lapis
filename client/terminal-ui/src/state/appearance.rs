@@ -5,7 +5,7 @@ fn extension_setting<'a>(
     name: &str,
 ) -> Option<&'a protocol_types::settings::SettingValue> {
     values
-        .extension_setting(&format!("extensions/lapis.terminal/{name}"))
+        .extension_setting(&format!("extensions/snowfairy.terminal/{name}"))
         .and_then(|setting| setting.value())
 }
 

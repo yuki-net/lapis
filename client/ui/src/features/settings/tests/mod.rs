@@ -46,7 +46,7 @@ impl WebAccessControl for TestWeb {
     ) -> Result<zeroize::Zeroizing<String>, String> {
         self.0.lock().unwrap().push(page_url.to_owned());
         Ok(zeroize::Zeroizing::new(format!(
-            "{page_url}#/connect?host=127.0.0.1:4787&name=lapis-host&sha256={}&token={}",
+            "{page_url}#/connect?host=127.0.0.1:4787&name=snowfairy-host&sha256={}&token={}",
             "0".repeat(64),
             "ab".repeat(32)
         )))
@@ -63,7 +63,7 @@ fn web_feature(
     workspace_id: Option<String>,
 ) -> gpui::Entity<SettingsFeature> {
     cx.update(|cx| {
-        theme::init(&ThemeId::new("lapis.dark"), None, cx);
+        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
         let settings = client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap();
         SettingsCoordinator::init(settings, cx);
         let source: crate::app::WebAccessSource = Arc::new(move || {

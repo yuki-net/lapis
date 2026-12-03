@@ -12,7 +12,7 @@ fn bundled_first_install_never_overwrites_disabled_or_removed_catalog_entries() 
     );
     let package = write_package(
         workspace.path(),
-        "bundled.lapis",
+        "bundled.snowfairy",
         &manifest,
         &[("extension.wasm", b"\0asm")],
     );
@@ -55,7 +55,7 @@ fn bundled_upgrade_preserves_user_state_and_requires_same_signer_and_newer_versi
     let old = signed_manifest("extension", "dev.example.update", &refs, files, |m| {
         m["version"] = json!("0.1.0")
     });
-    let old_path = write_package(root.path(), "old.lapis", &old, files);
+    let old_path = write_package(root.path(), "old.snowfairy", &old, files);
     let loader = loader();
     loader
         .install_or_upgrade_bundled(&mut catalog, &old_path, true)
@@ -66,7 +66,7 @@ fn bundled_upgrade_preserves_user_state_and_requires_same_signer_and_newer_versi
     let new = signed_manifest("extension", "dev.example.update", &refs, new_files, |m| {
         m["version"] = json!("0.2.0")
     });
-    let new_path = write_package(root.path(), "new.lapis", &new, new_files);
+    let new_path = write_package(root.path(), "new.snowfairy", &new, new_files);
     assert!(
         loader
             .install_or_upgrade_bundled(&mut catalog, &new_path, true)
@@ -97,7 +97,7 @@ fn bundled_upgrade_preserves_user_state_and_requires_same_signer_and_newer_versi
     let latest = signed_manifest("extension", "dev.example.update", &refs, new_files, |m| {
         m["version"] = json!("0.3.0")
     });
-    let latest_path = write_package(root.path(), "latest.lapis", &latest, new_files);
+    let latest_path = write_package(root.path(), "latest.snowfairy", &latest, new_files);
     assert!(
         loader
             .install_or_upgrade_bundled(&mut catalog, &latest_path, true)
@@ -129,8 +129,8 @@ fn development_refresh_replaces_same_version_only_for_the_same_signer() {
         new_files,
         |_| {},
     );
-    let old = write_package(root.path(), "old.lapis", &old, old_files);
-    let new = write_package(root.path(), "new.lapis", &new, new_files);
+    let old = write_package(root.path(), "old.snowfairy", &old, old_files);
+    let new = write_package(root.path(), "new.snowfairy", &new, new_files);
     let loader = loader();
     let id = id("dev.example.refresh");
     loader
@@ -189,7 +189,7 @@ fn bundled_upgrade_does_not_replace_another_signer_or_incompatible_package() {
     let old = signed_manifest("extension", "dev.example.update", requires, files, |m| {
         m["version"] = json!("0.1.0")
     });
-    let path = write_package(root.path(), "old.lapis", &old, files);
+    let path = write_package(root.path(), "old.snowfairy", &old, files);
     loader
         .install_or_upgrade_bundled(&mut catalog, &path, true)
         .unwrap();
@@ -197,7 +197,7 @@ fn bundled_upgrade_does_not_replace_another_signer_or_incompatible_package() {
         m["version"] = json!("0.2.0");
         m["key_id"] = json!("other");
     });
-    let path = write_package(root.path(), "other.lapis", &other, files);
+    let path = write_package(root.path(), "other.snowfairy", &other, files);
     assert!(
         loader
             .install_or_upgrade_bundled(&mut catalog, &path, true)
@@ -217,7 +217,7 @@ fn bundled_upgrade_does_not_replace_another_signer_or_incompatible_package() {
         files,
         |m| m["version"] = json!("0.2.0"),
     );
-    let path = write_package(root.path(), "incompatible.lapis", &incompatible, files);
+    let path = write_package(root.path(), "incompatible.snowfairy", &incompatible, files);
     assert!(matches!(
         loader
             .install_or_upgrade_bundled(&mut catalog, &path, true)
@@ -247,7 +247,7 @@ fn a_bundled_manifest_marks_bundled_policy_installs_only() {
     let manifest = signed_manifest("extension", "dev.example.bundled", requires, files, |m| {
         m["bundled"] = json!(true);
     });
-    let package = write_package(root.path(), "bundled.lapis", &manifest, files);
+    let package = write_package(root.path(), "bundled.snowfairy", &manifest, files);
     let loader = loader();
     let id = id("dev.example.bundled");
 
@@ -316,9 +316,9 @@ fn removing_a_bundled_extension_is_refused_while_a_normal_extension_still_remove
         signed_manifest("extension", "dev.example.bundled", requires, files, |m| {
             m["bundled"] = json!(true);
         });
-    let bundled_package = write_package(root.path(), "bundled.lapis", &bundled_manifest, files);
+    let bundled_package = write_package(root.path(), "bundled.snowfairy", &bundled_manifest, files);
     let plain_manifest = signed_manifest("extension", "dev.example.plain", requires, files, |_| {});
-    let plain_package = write_package(root.path(), "plain.lapis", &plain_manifest, files);
+    let plain_package = write_package(root.path(), "plain.snowfairy", &plain_manifest, files);
     let loader = loader();
     assert!(
         loader
@@ -379,7 +379,7 @@ fn a_manifest_without_bundled_defaults_to_false_and_a_non_bool_bundled_is_reject
 
     // bundled を宣言しない manifest は false として読む。
     let manifest = signed_manifest("extension", "dev.example.plain", requires, files, |_| {});
-    let package = write_package(root.path(), "plain.lapis", &manifest, files);
+    let package = write_package(root.path(), "plain.snowfairy", &manifest, files);
     assert!(
         loader
             .install_or_upgrade_bundled(&mut catalog, &package, true)
@@ -400,7 +400,7 @@ fn a_manifest_without_bundled_defaults_to_false_and_a_non_bool_bundled_is_reject
     let bad = signed_manifest("extension", "dev.example.bad", requires, files, |m| {
         m["bundled"] = json!("yes");
     });
-    let bad_path = write_package(root.path(), "bad.lapis", &bad, files);
+    let bad_path = write_package(root.path(), "bad.snowfairy", &bad, files);
     assert!(loader.install(&mut catalog, &bad_path, true).is_err());
     assert!(catalog.get(&id("dev.example.bad")).is_none());
 }

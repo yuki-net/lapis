@@ -237,8 +237,8 @@ mod tests {
 
     #[test]
     fn shared_workspace_restores_under_a_different_client_root_without_losing_drafts() {
-        let first_root = std::env::temp_dir().join("lapis-client-one");
-        let second_root = std::env::temp_dir().join("lapis-client-two");
+        let first_root = std::env::temp_dir().join("snowfairy-client-one");
+        let second_root = std::env::temp_dir().join("snowfairy-client-two");
         let workspace = WorkspaceId::new("workspace-1");
         let file = first_root.join("src").join("画面.rs");
         let snapshot = WorkspaceViewState {
@@ -291,7 +291,7 @@ mod tests {
 
     #[test]
     fn shared_tabs_omit_local_ids_and_positions_but_keep_order_and_active_path() {
-        let root = std::env::temp_dir().join("lapis-tabs-root");
+        let root = std::env::temp_dir().join("snowfairy-tabs-root");
         let file = root.join("src").join("main.rs");
         let snapshot = WorkspaceViewState {
             root: Some(root),
@@ -346,7 +346,7 @@ mod tests {
 
     #[test]
     fn shared_workspace_rejects_foreign_paths_and_ids_without_changing_original() {
-        let root = std::env::temp_dir().join("lapis-shared-root");
+        let root = std::env::temp_dir().join("snowfairy-shared-root");
         let snapshot = WorkspaceViewState {
             root: Some(root),
             open_documents: vec![DocumentViewState {
