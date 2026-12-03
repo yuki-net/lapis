@@ -104,13 +104,17 @@ jobs:
         with:
           tool: wasm-bindgen@${{ matrix.route.wasm_bindgen }}
 
-      # rust-cache は OS ごとに共有し、古い成果物を剪定して 10GB 枠を
-      # 圧迫しない。target 配下（--target-dir で分けたものも含む）は
-      # すべて target/ の内側なので、これだけで足りる。
+      # rust-cache のキーは OS ではなく route 単位で分ける。同じキーを複数の
+      # route が共有すると、先に終わった 1 本の target/ だけが保存され、最後に
+      # 走る Desktop は自分のビルド成果物を一度もキャッシュに持てない（毎回
+      # 600 クレート以上をコンパイルし直す）。全 route を分けると容量が増える
+      # ため、まず Desktop だけ `-desktop` を足して軽い route と分ける。
+      # target 配下（--target-dir で分けたものも含む）はすべて target/ の
+      # 内側なので、これだけで足りる。
       - uses: Swatinem/rust-cache@v2
         if: matrix.route.cache
         with:
-          shared-key: rust-${{ matrix.route.os }}
+          shared-key: rust-${{ matrix.route.os }}${{ matrix.route.job == 'desktop' && '-desktop' || '' }}
           # PR では保存しない。develop / main のキャッシュを全 PR が読む。
           save-if: ${{ github.event_name != 'pull_request' }}
 
