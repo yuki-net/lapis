@@ -8,13 +8,13 @@ Windows で Desktop と Web を起動して確認する手順の正本です。�
 | --- | --- |
 | `Run Host` | Host だけ。Desktop と Web の両方がここへ繋がる |
 | `Run Desktop` | Desktop だけ。Host の招待を待って接続する |
-| `Run Web` | 別起動 Host の Web ページ（TCP `4747`）。ログの Web のビルドが必要 |
+| `Run Web` | ページ配信だけ。TCP `4747`。`apps/web` の `npm run build` が先に必要 |
 
 通常の Web 接続は `cargo dev` の Local Host と Desktop の設定から利用します。別起動 Host の招待発行は Desktop 設定では扱いません。
 
 `Run Desktop (Hot Reload)` は `Run Desktop` の起動方法だけを変えたもので、Host の招待待ちと `target/dev-desktop/state` は共通です。
 
-`.run` のその他は、`Run Web`、デモ用の `Run Web (Page)`、`Build Web`、ドキュメントサイト用の `Run Docs Site` と `Build Docs Site` です。`Run Web (Page)` を単独起動して `http://127.0.0.1:4747/?demo=1` を開くと、Host なしで UI だけを確認できます。
+`.run` のその他は、`Build Web` と、ドキュメントサイト用の `Run Docs Site`・`Build Docs Site` です。Host なしで UI だけを確認するときは `Run Web` を起動して `http://127.0.0.1:4747/?demo=1` を開きます。
 
 ## ドキュメントサイト
 
@@ -24,14 +24,9 @@ Windows で Desktop と Web を起動して確認する手順の正本です。�
 
 ## Host と Desktop の接続
 
-`Run Host` は待受を始めた後に2つのファイルを書きます。
+`Run Host` は待受を始めた後に、Desktop 用の招待を `target/dev-desktop/desktop.json` へ書きます。中身は待受アドレス・サーバー名・Workspace ID・公開証明書と、1時間・1回限りの token です。Host を正常終了すると自分が書いたファイルを削除します。
 
-| ファイル | 中身 | 読む側 |
-| --- | --- | --- |
-| `target/dev-web/connection.json` | 待受アドレス・サーバー名・Workspace ID・公開証明書 | `snowfairy-web` が接続先として配信 |
-| `target/dev-desktop/desktop.json` | 上記に加えて1時間・1回限りの token | Desktop |
-
-どちらも token の扱いが違うだけで、指す Host は同じです。Host を正常終了すると自分が書いたファイルを削除します。
+ページ配信は接続情報ファイルを使いません。接続先と証明書ハッシュは Desktop が発行する invite v2 の招待リンクが持ちます（[Web](#web) を参照）。
 
 `Run Desktop` は `--host target/dev-desktop/desktop.json` で起動し、招待が無ければ最大15秒待ちます。一度ペアリングすると `<state>/hosts/` に profile が残り、同じ Host へは profile で再接続するため、2回目以降は使用済みの token を使いません。
 
@@ -130,7 +125,7 @@ loopback で待ち受けているときは `open` の 1 行だけです。
 
 ## Web の UI を確認する
 
-デモ用の `Run Web (Page)`（`snowfairy-web --dev --dist apps/web/dist`）では変更時に Web が再ビルドされ、ブラウザーが再読み込みします。Host に接続する場合は `npm run build` を実行し、`snowfairy-web` を別プロセスで起動してから、Desktop の設定でページ URL を確認して招待リンクをコピーします。
+変更のたびに Web を再ビルドするときは、`Run Web` の代わりに `cargo run -p host-web -- --dev --dist apps/web/dist` で起動します（`--dev` は起動時にも `npm run build` を実行します）。Host に接続する場合は `npm run build` を実行し、`snowfairy-web` を別プロセスで起動してから、Desktop の設定でページ URL を確認して招待リンクをコピーします。
 
 - 反映は再読み込みで行います。Desktop の Hot Reload のように State を保ったまま差し替えるものではありません。
 - 初回と依存 crate を変えたときは数十秒かかります。2回目以降は cargo の増分ビルドで数秒です。
