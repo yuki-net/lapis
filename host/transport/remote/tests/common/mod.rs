@@ -1,4 +1,4 @@
-//! 実接続テスト（quic_live.rs / websocket_live.rs）で共有する fixture。
+//! 実接続テスト（quic_live.rs）で共有する fixture。
 //!
 //! 実際の QUIC server と証明書を必要とするテストだけがこれを使う。
 //! 認可・失効・セッション境界などの純粋ロジックは socket も証明書も要らない

@@ -1,7 +1,7 @@
-//! 実 QUIC 接続が必要な transport 検証。
+﻿//! 実 QUIC 接続が必要な transport 検証。
 //!
 //! 認可・失効・セッション境界などの純粋ロジックは socket も
-//! 証明書も要らない `src/` の単体テストが持つ。WebSocket 経路は `websocket_live.rs` が持つ。
+//! 証明書も要らない `src/` の単体テストが持つ。
 
 mod common;
 
@@ -51,6 +51,44 @@ async fn untrusted_certificate_or_wrong_server_name_is_rejected() {
         .await
         .is_ok()
     );
+    server.shutdown().await;
+}
+
+/// 購読イベントは制御 stream ではなくイベント用 stream へ届く。
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn subscription_events_arrive_on_the_event_stream() {
+    let live = live_setup();
+    let server = live.bind_quic().await;
+    let address = server.listening_address().unwrap();
+    let (mut client, _) = pair(&live, address, "event-stream").await;
+    connect_workspace(&mut client, &live.workspace).await;
+
+    assert!(matches!(
+        request(
+            &mut client,
+            2,
+            RequestBody::DocumentCreate(DocumentCreateRequest {
+                workspace_id: live.workspace.clone(),
+                path: WorkspaceRelativePath::parse("event-stream.ts").unwrap(),
+                encoding: DocumentEncoding::Utf8,
+                content: "streamed".to_owned(),
+            }),
+        )
+        .await,
+        ResponseBody::DocumentCreate(_)
+    ));
+
+    let message = tokio::time::timeout(Duration::from_secs(5), client.recv_bulk())
+        .await
+        .expect("event stream timed out")
+        .expect("event stream closed");
+    assert!(matches!(
+        message,
+        ServerMessage::Event(EventEnvelope {
+            body: EventBody::DocumentReplaced { .. },
+            ..
+        })
+    ));
     server.shutdown().await;
 }
 

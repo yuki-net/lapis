@@ -81,21 +81,6 @@ impl BackendState {
         .map_err(|_| BackendStateError::CounterOverflow)
     }
 
-    pub(crate) fn poll_document_owners(
-        &mut self,
-    ) -> Result<Vec<PublishedEvent>, BackendStateError> {
-        let mut published = Vec::new();
-        for workspace in self.workspaces.values_mut() {
-            for document_id in workspace.documents.poll_owners() {
-                published.push(workspace.publish(EventBody::DocumentOwner {
-                    document_id,
-                    owner: None,
-                })?);
-            }
-        }
-        Ok(published)
-    }
-
     /// Adapter が監視したファイルの変化を event へ変換する。
     /// 変化は1回の Runtime loop でまとめて1 event にする。
     pub(crate) fn poll_external_changes(

@@ -1,10 +1,8 @@
 //! ClientとHostが共用する接続識別子。
 use crate::invite::CERTIFICATE_SHA256_LEN;
-pub const REMOTE_WEBSOCKET_PATH: &str = "/remote";
 
 /// Web ページ配信（`snowfairy-web`）の既定ポート。待受の既定値と一致させる。
 pub const WEB_PAGE_PORT: u16 = 4747;
-pub const REMOTE_WEBSOCKET_PROTOCOL: &str = "lapis.v0";
 pub const REMOTE_QUIC_PROTOCOL: &[u8] = b"lapis.v0";
 
 /// Hostが待受開始後に書き出す接続情報の版。

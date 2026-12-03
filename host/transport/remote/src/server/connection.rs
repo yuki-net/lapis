@@ -23,9 +23,7 @@ pub(super) async fn run_server(
             config.limits.authentication_rate_limit(),
         ),
     };
-    let app = Router::new()
-        .route(REMOTE_WEBSOCKET_PATH, any(upgrade_websocket))
-        .with_state(state);
+    let app = Router::new().with_state(state);
     let rustls = RustlsConfig::from_config(config.tls.into_inner());
     let listening_handle = handle.clone();
     let mut server = Box::pin(
@@ -48,35 +46,6 @@ pub(super) async fn run_server(
     }
 }
 
-async fn upgrade_websocket(
-    State(state): State<EndpointState>,
-    ConnectInfo(peer): ConnectInfo<SocketAddr>,
-    websocket: WebSocketUpgrade,
-) -> Response {
-    if !state
-        .authentication_attempts
-        .allows(peer.ip(), StdInstant::now())
-    {
-        return (
-            StatusCode::TOO_MANY_REQUESTS,
-            "authentication temporarily blocked",
-        )
-            .into_response();
-    }
-    let websocket = websocket.protocols([REMOTE_WEBSOCKET_PROTOCOL]);
-    if websocket.selected_protocol().is_none() {
-        return (
-            StatusCode::BAD_REQUEST,
-            "missing Snowfairy WebSocket protocol",
-        )
-            .into_response();
-    }
-    websocket
-        .max_frame_size(state.limits.max_frame_size().bytes())
-        .max_message_size(state.limits.max_message_size().bytes())
-        .on_upgrade(move |socket| handle_socket(RemoteSocket::WebSocket(socket), state, peer))
-}
-
 pub(crate) async fn handle_socket(
     mut socket: RemoteSocket,
     state: EndpointState,
@@ -94,8 +63,7 @@ pub(crate) async fn handle_socket(
 
     loop {
         // 購読中の QUIC/WebTransport は transport 層の idle timeout に任せる。
-        // WebSocket は transport 側の監視がないため、従来どおりアプリ側で切る。
-        let transport_managed_idle = events.is_some() && !socket.is_websocket();
+        let transport_managed_idle = events.is_some();
         let deadline = if !connection.session.is_authenticated() {
             Some(authentication_deadline)
         } else if transport_managed_idle {
@@ -158,17 +126,13 @@ pub(crate) async fn handle_socket(
                     .await;
                     break;
                 }
-                if send_message(
-                    &mut socket,
-                    ServerMessage::Event(event),
-                    state.limits.request_timeout().duration(),
-                )
-                .await
-                .is_err()
-                {
+                // イベントは高頻度データ用 stream に集約し、応答との追い越しで
+                // event 連番が欠落しないようにする。制御 stream は要求応答だけを運ぶ。
+                let message = ServerMessage::Event(event);
+                if socket.send_bulk(&message).await.is_err() {
                     break;
                 }
-                // event 送信も活動とみなす。WebSocket 経路では idle を延ばす。
+                // event 送信も活動とみなす。
                 idle_deadline = TokioInstant::now() + state.limits.idle_timeout().duration();
                 continue;
             }
@@ -204,33 +168,9 @@ pub(crate) async fn handle_socket(
             }
         };
 
-        let client_message = match message {
-            Message::Text(text) => match serde_json::from_str::<ClientMessage>(text.as_str()) {
-                Ok(message) => message,
-                Err(_) => {
-                    if !connection.session.is_authenticated() {
-                        state
-                            .authentication_attempts
-                            .record_failure(peer.ip(), StdInstant::now());
-                    }
-                    let _ = send_message(
-                        &mut socket,
-                        protocol_error(PROTOCOL_ERROR),
-                        state.limits.request_timeout().duration(),
-                    )
-                    .await;
-                    let _ = close_socket(
-                        &mut socket,
-                        "invalid protocol message",
-                        state.limits.request_timeout().duration(),
-                    )
-                    .await;
-                    break;
-                }
-            },
-            Message::Ping(_) | Message::Pong(_) => continue,
-            Message::Close(_) => break,
-            Message::Binary(_) => {
+        let client_message = match serde_json::from_str::<ClientMessage>(&message) {
+            Ok(message) => message,
+            Err(_) => {
                 if !connection.session.is_authenticated() {
                     state
                         .authentication_attempts
@@ -244,7 +184,7 @@ pub(crate) async fn handle_socket(
                 .await;
                 let _ = close_socket(
                     &mut socket,
-                    "binary messages are not supported",
+                    "invalid protocol message",
                     state.limits.request_timeout().duration(),
                 )
                 .await;
@@ -331,7 +271,7 @@ pub(crate) async fn handle_socket(
 }
 
 enum ConnectionInput {
-    Message(Message),
+    Message(String),
     Event(EventEnvelope),
     SocketClosed,
     EventsClosed,
@@ -357,7 +297,7 @@ async fn send_message(
     send_timeout: Duration,
 ) -> Result<(), ()> {
     let json = serde_json::to_string(&message).map_err(|_| ())?;
-    timeout(send_timeout, socket.send(Message::Text(json.into())))
+    timeout(send_timeout, socket.send(Outgoing::Text(json)))
         .await
         .map_err(|_| ())?
         .map_err(|_| ())
@@ -365,19 +305,13 @@ async fn send_message(
 
 async fn close_socket(
     socket: &mut RemoteSocket,
-    reason: &'static str,
+    _reason: &'static str,
     send_timeout: Duration,
 ) -> Result<(), ()> {
-    timeout(
-        send_timeout,
-        socket.send(Message::Close(Some(CloseFrame {
-            code: close_code::POLICY,
-            reason: reason.into(),
-        }))),
-    )
-    .await
-    .map_err(|_| ())?
-    .map_err(|_| ())
+    timeout(send_timeout, socket.send(Outgoing::Close))
+        .await
+        .map_err(|_| ())?
+        .map_err(|_| ())
 }
 
 struct ConnectionGuard {

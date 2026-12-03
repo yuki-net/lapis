@@ -1,6 +1,6 @@
 //! Workspace切替中に送る Command の判定と、失敗時に元へ戻す attachment の順序。
 //!
-//! wasm とホスト側のテストの両方から使う。WebSocket の送信自体はここでは行わない。
+//! wasm とホスト側のテストの両方から使う。送信自体はここでは行わない。
 //! 切替中かどうかの状態（SWITCHING / DRAINING）は Web transport の送信待ち行列に
 //! 依存するため Web 側に置き、ここで共有するのは「変更系かどうか」の判定だけ。
 #![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]

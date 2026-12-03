@@ -50,7 +50,7 @@ inherits = "dev"
 debug = 0
 
 [workspace.dependencies]
-axum = { version = "0.8", features = ["ws"] }
+axum = { version = "0.8" }
 axum-server = { version = "0.8", features = ["tls-rustls"] }
 gpui = { version = "0.2.2", path = "vendor/gpui" }
 rfd = "0.15"
@@ -67,7 +67,7 @@ wasmtime-wasi = { version = "48.0.7", default-features = false, features = ["p2"
 tokio-util = { version = "0.7", features = ["codec"] }
 futures-util = { version = "0.3", features = ["sink"] }
 futures = "0.3"
-getrandom = "0.3"
+getrandom = { version = "0.3", features = ["std"] }
 sha2 = "0.10"
 subtle = "2.6"
 tempfile = "3"

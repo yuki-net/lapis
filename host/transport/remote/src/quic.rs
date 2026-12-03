@@ -1,21 +1,11 @@
-use std::{
-    net::SocketAddr,
-    sync::Arc,
-    time::{Duration, Instant},
-};
+use std::{net::SocketAddr, sync::Arc, time::Instant};
 
-use futures_util::{SinkExt, StreamExt};
-use quinn::crypto::rustls::{QuicClientConfig, QuicServerConfig};
-use rustls::pki_types::CertificateDer;
-use tokio::{
-    task::{JoinHandle, JoinSet},
-    time::timeout,
-};
-use tokio_util::codec::{FramedRead, FramedWrite, LengthDelimitedCodec};
+use quinn::crypto::rustls::QuicServerConfig;
+use tokio::task::{JoinHandle, JoinSet};
+use tokio_util::codec::LengthDelimitedCodec;
 
 use crate::{
-    ClientMessage, RemoteLimits, RemoteRequestHandler, ServerMessage, SharedRemoteAuth,
-    Tls13ServerConfig,
+    RemoteLimits, RemoteRequestHandler, SharedRemoteAuth, Tls13ServerConfig,
     rate_limit::AuthenticationAttemptLimiter,
     server::{EndpointState, handle_socket},
     socket::RemoteSocket,
@@ -161,20 +151,33 @@ async fn accept_connection(incoming: quinn::Incoming, state: EndpointState, peer
         }
         return;
     }
-    if let Ok((send, recv)) = connection.accept_bi().await {
-        let reader = codec(state.limits).new_read(recv);
-        let writer = codec(state.limits).new_write(send);
-        handle_socket(
-            RemoteSocket::Quic {
-                connection,
-                reader,
-                writer,
-            },
-            state,
-            peer,
-        )
-        .await;
-    }
+    let streams = tokio::time::timeout(setup, async {
+        let (control_send, control_recv) = connection.accept_bi().await?;
+        let (bulk_send, bulk_recv) = connection.accept_bi().await?;
+        Ok::<_, quinn::ConnectionError>((control_send, control_recv, bulk_send, bulk_recv))
+    })
+    .await;
+    let Ok(Ok((control_send, control_recv, bulk_send, bulk_recv))) = streams else {
+        state
+            .authentication_attempts
+            .record_failure(peer.ip(), Instant::now());
+        return;
+    };
+    // 高頻度 stream はサーバーから Client への一方向にだけ使う。受信側は
+    // Client が閉じたことを検出するために保持する。
+    let _ = bulk_recv;
+    let bulk = crate::socket::bulk_writer(codec(state.limits).new_write(bulk_send));
+    handle_socket(
+        RemoteSocket::Quic {
+            connection,
+            reader: Box::new(codec(state.limits).new_read(control_recv)),
+            writer: Box::new(codec(state.limits).new_write(control_send)),
+            bulk,
+        },
+        state,
+        peer,
+    )
+    .await;
 }
 
 /// ブラウザーの WebTransport 接続を、1 セッション = 1 Session として処理する。
@@ -197,123 +200,3 @@ async fn serve_webtransport(
     .await;
     Ok(())
 }
-
-/// Client 側の QUIC transport に設定する idle 関連の値。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct ClientIdleConfig {
-    idle: quinn::IdleTimeout,
-    keepalive: Duration,
-}
-
-/// limits から Client の idle timeout と keep-alive 間隔を決める。
-///
-/// keep-alive は idle の 1/3 を 1〜20 秒に収めた間隔とし、idle より確実に短くする。
-fn client_idle_config(limits: RemoteLimits) -> Result<ClientIdleConfig, Error> {
-    let idle = limits.idle_timeout().duration();
-    Ok(ClientIdleConfig {
-        idle: idle.try_into()?,
-        keepalive: (idle / 3).clamp(Duration::from_secs(1), Duration::from_secs(20)),
-    })
-}
-
-/// Client 側の QUIC transport を limits から構成する。
-///
-/// quinn の既定 `max_idle_timeout` は 30 秒で、QUIC の実効 idle timeout は両端の
-/// 最小値になる。Server の設定だけでは Client の既定が先に切れるため、Client にも
-/// 同じ limits を反映する。keep-alive は購読中の無通信でも接続を維持する。
-fn client_transport_config(limits: RemoteLimits) -> Result<quinn::TransportConfig, Error> {
-    let idle = client_idle_config(limits)?;
-    let mut transport = quinn::TransportConfig::default();
-    transport.max_idle_timeout(Some(idle.idle));
-    transport.keep_alive_interval(Some(idle.keepalive));
-    Ok(transport)
-}
-
-/// 証明書検証を省略しないQUIC接続。LocalもRemoteも同じ接続経路を使う。
-pub struct QuicClient {
-    endpoint: quinn::Endpoint,
-    connection: quinn::Connection,
-    reader: FramedRead<quinn::RecvStream, LengthDelimitedCodec>,
-    writer: FramedWrite<quinn::SendStream, LengthDelimitedCodec>,
-    request_timeout: Duration,
-}
-
-impl QuicClient {
-    pub async fn connect(
-        address: SocketAddr,
-        server_name: &str,
-        certificate: CertificateDer<'static>,
-        limits: RemoteLimits,
-    ) -> Result<Self, Error> {
-        let mut roots = rustls::RootCertStore::empty();
-        roots.add(certificate)?;
-        let mut tls = rustls::ClientConfig::builder_with_provider(Arc::new(
-            rustls::crypto::aws_lc_rs::default_provider(),
-        ))
-        .with_protocol_versions(&[&rustls::version::TLS13])?
-        .with_root_certificates(roots)
-        .with_no_client_auth();
-        tls.alpn_protocols = vec![QUIC_PROTOCOL.to_vec()];
-        tls.enable_early_data = false;
-        let mut config = quinn::ClientConfig::new(Arc::new(QuicClientConfig::try_from(tls)?));
-        config.transport_config(Arc::new(client_transport_config(limits)?));
-        let bind = if address.is_ipv4() {
-            "0.0.0.0:0"
-        } else {
-            "[::]:0"
-        };
-        let mut endpoint = quinn::Endpoint::client(bind.parse()?)?;
-        endpoint.set_default_client_config(config);
-        let connection = timeout(
-            limits.authentication_timeout().duration(),
-            endpoint.connect(address, server_name)?,
-        )
-        .await??;
-        let (send, recv) = connection.open_bi().await?;
-        Ok(Self {
-            endpoint,
-            connection,
-            reader: codec(limits).new_read(recv),
-            writer: codec(limits).new_write(send),
-            request_timeout: limits.request_timeout().duration(),
-        })
-    }
-
-    pub async fn send(&mut self, message: &ClientMessage) -> Result<(), Error> {
-        let bytes = serde_json::to_vec(message)?;
-        // 書込途中のtimeout後は同じstreamを再利用しない。
-        match timeout(self.request_timeout, self.writer.send(bytes.into())).await {
-            Ok(Ok(())) => Ok(()),
-            result => {
-                self.connection.close(1u32.into(), b"send failed");
-                match result {
-                    Ok(Err(error)) => Err(error.into()),
-                    _ => Err("send timeout".into()),
-                }
-            }
-        }
-    }
-
-    /// イベントも応答も順序どおり返す。取消しても部分フレームは保持する。
-    pub async fn recv(&mut self) -> Result<ServerMessage, Error> {
-        let bytes = self.reader.next().await.ok_or("connection closed")??;
-        Ok(serde_json::from_slice(&bytes)?)
-    }
-
-    pub async fn shutdown(self) {
-        self.connection.close(0u32.into(), b"client disconnected");
-        self.endpoint.close(0u32.into(), b"client disconnected");
-        // 独立runtimeを破棄する前にclose packetを送る時間を確保する。
-        let _ = timeout(Duration::from_secs(1), self.endpoint.wait_idle()).await;
-    }
-}
-
-impl Drop for QuicClient {
-    fn drop(&mut self) {
-        self.connection.close(0u32.into(), b"client disconnected");
-        self.endpoint.close(0u32.into(), b"client disconnected");
-    }
-}
-
-#[cfg(test)]
-mod tests;

@@ -23,7 +23,7 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 | `protocol/types/terminal-renderer/` | Host と Client が共有する画面モデル（crate `terminal-renderer`）。PTY bytes を画面へ反映するネイティブエンジンと、wasm でもビルドできる portable エンジンを cfg で分ける。PTY・セッションは所有しない | PTY 実装、Host のセッション判断、Client の画面構成 |
 | `protocol/types/src/terminal_session_api.rs` | Terminal 拡張が公開するセッション操作の v1 DTO（`terminal.v1.*` の操作名と要求・応答。#462 で `extensions/terminal/api` から移動） | Host 内部型、PTY 実装、Client の画面モデル |
 | `host/bundled/` | バンドル拡張の同梱 package 宣言（`terminal/` の `extension.json` / `contributions.json` / `views.json`。設定・翻訳・表示。#462 で `extensions/terminal/` から移動し、ディレクトリごと廃止した） | 実行時の挙動（Host の組み込みが持つ）、Client の画面モデル・状態、PTY 実装 |
-| `client/core/` | Client 共通の非同期要求・応答照合と接続世代（crate `client-core`）。#493 で protocol から移した | UI、具体的な通信経路 |
+| `client/core/` | Client 共通の非同期要求・応答照合と接続世代、Host への QUIC 接続・自動再接続・購読配布（crate `client-core`）。#493 で protocol から移し、#549 で Host 側 transport にあったクライアント接続処理を移した | UI、具体的な Host の server 実行 |
 | `host/application/` | 操作と判断、port による外部連携 | GPUI、OS 固有 API |
 | `host/runtime/` | 正規状態、操作の直列化、購読・revision・実行資源の寿命。Workbench / Document / Workspace / Auth の値・検証・port は `src/domain/` のモジュールとして持つ（#494） | Window、Panel、focus |
 | `host/adapters/platform/` | FS、検索、Workspace / Workbench の永続化、credential、Host 同一性（証明書・DPAPI）のローカル実装。独立したプロセスを持たないため 1 crate のモジュールとして持つ（#494） | 画面の判断、正規状態の所有 |

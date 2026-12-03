@@ -1,22 +1,56 @@
-use crate::{
-    AuthenticateRequest, ClientMessage, CredentialHandle, PairRequest, QuicClient, RemoteLimits,
-    ServerMessage,
-};
-use runtime::{BackendEventReceiver, BackendServiceError};
-use rustls::pki_types::CertificateDer;
+//! Host へ接続する Client 側の処理。
+//!
+//! 要求の照合は [`crate::ClientCore`] が持ち、この module は QUIC transport の寿命・
+//! 再接続・購読配布を受け持つ。Host の runtime 型には依存しない。
+
+mod credential;
+mod quic;
+mod session;
+#[cfg(test)]
+mod tests;
+
+pub use credential::{CredentialHandle, SECRET_BYTES};
+pub use quic::{ClientLimits, QuicClient};
+
 use std::{
+    fmt,
     net::SocketAddr,
     sync::{Arc, Mutex, mpsc},
     thread,
     time::Duration,
 };
-use tokio::time::timeout;
-use wire::*;
+
+use rustls::pki_types::CertificateDer;
+use wire::{
+    AuthenticateRequest, CURRENT_PROTOCOL, ClientMessage, EventEnvelope, HelloRequest,
+    HelloResponse, OidcRequest, PairRequest, RequestBody, ResponseBody, ServerMessage, SessionId,
+    WorkspaceId,
+};
 use zeroize::Zeroizing;
 
-type Error = Box<dyn std::error::Error + Send + Sync>;
+/// Client 側の接続処理が返す失敗。Host の runtime の error 型とは分離する。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ConnectionError {
+    /// 接続が無い、または要求の待ち時間を過ぎた。
+    Unavailable,
+    /// transport の失敗。再接続で回復し得る。
+    Connection(String),
+    /// 認証拒否。一時切断として自動再接続しない。
+    Rejected(String),
+}
 
-/// Hostへ提示する認証材料。
+impl fmt::Display for ConnectionError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unavailable => formatter.write_str("Hostに接続されていません"),
+            Self::Connection(detail) | Self::Rejected(detail) => formatter.write_str(detail),
+        }
+    }
+}
+
+impl std::error::Error for ConnectionError {}
+
+/// Host へ提示する認証材料。
 #[derive(Clone)]
 pub enum QuicAuth {
     Credential(Arc<CredentialHandle>),
@@ -37,26 +71,26 @@ pub struct QuicConnectionConfig {
 }
 
 impl QuicConnectionConfig {
-    /// 招待はこの一回だけ交換し、再接続には発行済みcredentialを使う。
+    /// 招待はこの一回だけ交換し、再接続には発行済み credential を使う。
     pub async fn pair(
         address: SocketAddr,
         server_name: String,
         certificate: CertificateDer<'static>,
         hello: HelloRequest,
         workspace_id: Option<WorkspaceId>,
-        token: &[u8; 32],
-    ) -> Result<Self, Error> {
+        token: &[u8; SECRET_BYTES],
+    ) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
         let mut client = QuicClient::connect(
             address,
             &server_name,
             certificate.clone(),
-            RemoteLimits::default(),
+            ClientLimits::default(),
         )
         .await?;
         client
             .send(&ClientMessage::Pair(PairRequest::new(hello.clone(), token)))
             .await?;
-        let message = timeout(Duration::from_secs(10), client.recv()).await??;
+        let message = tokio::time::timeout(Duration::from_secs(10), client.recv()).await??;
         let ServerMessage::Paired(mut paired) = message else {
             return Err("ペアリングが拒否されました".into());
         };
@@ -116,21 +150,22 @@ impl QuicConnectionConfig {
     }
 
     /// 指定された認証材料で Host に接続し、検証済みの HelloResponse を返す。
-    /// 接続は close packet を送ってから破棄する。
-    pub async fn verify(&self) -> Result<HelloResponse, Error> {
+    pub async fn verify(&self) -> Result<HelloResponse, ConnectionError> {
         let (client, hello) = self.authenticate().await?;
         client.shutdown().await;
         Ok(hello)
     }
 
-    async fn authenticate(&self) -> Result<(QuicClient, HelloResponse), Error> {
+    /// 認証済みの transport を返す。再接続でも同じ credential を使う。
+    pub async fn authenticate(&self) -> Result<(QuicClient, HelloResponse), ConnectionError> {
         let mut client = QuicClient::connect(
             self.address,
             &self.server_name,
             self.certificate.clone(),
-            RemoteLimits::default(),
+            ClientLimits::default(),
         )
-        .await?;
+        .await
+        .map_err(|error| ConnectionError::Connection(error.to_string()))?;
         let message = match &self.auth {
             QuicAuth::Credential(credential) => {
                 ClientMessage::Authenticate(match &self.workspace_id {
@@ -156,14 +191,24 @@ impl QuicConnectionConfig {
                 None => OidcRequest::new_auto(self.hello.clone(), id_token.to_string()),
             }),
         };
-        client.send(&message).await?;
-        let message = timeout(Duration::from_secs(10), client.recv()).await??;
+        client
+            .send(&message)
+            .await
+            .map_err(|error| ConnectionError::Connection(error.to_string()))?;
+        let message = tokio::time::timeout(Duration::from_secs(10), client.recv())
+            .await
+            .map_err(|_| ConnectionError::Connection("認証がtimeoutしました".to_owned()))?
+            .map_err(|error| ConnectionError::Connection(error.to_string()))?;
         match message {
             ServerMessage::Authenticated(hello) if hello.protocol == CURRENT_PROTOCOL => {
                 Ok((client, hello))
             }
-            ServerMessage::Error(error) => Err(authentication_error(error.code.as_str()).into()),
-            _ => Err("Hostの認証が拒否されました".into()),
+            ServerMessage::Error(error) => Err(ConnectionError::Rejected(authentication_error(
+                error.code.as_str(),
+            ))),
+            _ => Err(ConnectionError::Rejected(
+                "Hostの認証が拒否されました".to_owned(),
+            )),
         }
     }
 }
@@ -182,27 +227,29 @@ fn authentication_error(code: &str) -> String {
     }
 }
 
-/// 同期portの呼出元はDesktopの機能worker。UI threadから呼ばない。
-/// socket・購読の寿命はこのworkerだけが所有し、DropでPTYを終了しない。
+/// 同期 port の呼出元は Desktop の機能 worker。UI thread から呼ばない。
+/// socket・購読の寿命はこの worker だけが所有し、Drop で PTY を終了しない。
 #[derive(Clone)]
 pub struct QuicConnection {
     inner: Arc<ConnectionInner>,
 }
+
 struct ConnectionInner {
     workspace: WorkspaceId,
     /// 認証済み Session。再接続のたびに Host が新しい ID を返す。
     session: Arc<Mutex<Option<SessionId>>>,
     sender: tokio::sync::mpsc::Sender<Command>,
 }
+
 enum Command {
     Request(RequestBody, std::time::Instant, RequestReply),
-    Subscribe(mpsc::SyncSender<BackendEventReceiver>),
+    Subscribe(mpsc::SyncSender<mpsc::Receiver<EventEnvelope>>),
     Disconnect(mpsc::SyncSender<()>),
 }
 
 enum RequestReply {
-    Sync(mpsc::SyncSender<Result<ResponseBody, BackendServiceError>>),
-    Async(tokio::sync::oneshot::Sender<Result<ResponseBody, BackendServiceError>>),
+    Sync(mpsc::SyncSender<Result<ResponseBody, ConnectionError>>),
+    Async(tokio::sync::oneshot::Sender<Result<ResponseBody, ConnectionError>>),
 }
 
 impl RequestReply {
@@ -213,7 +260,7 @@ impl RequestReply {
         }
     }
 
-    fn send(self, result: Result<ResponseBody, BackendServiceError>) {
+    fn send(self, result: Result<ResponseBody, ConnectionError>) {
         match self {
             Self::Sync(sender) => {
                 let _ = sender.send(result);
@@ -226,7 +273,7 @@ impl RequestReply {
 }
 
 impl QuicConnection {
-    pub fn connect(config: QuicConnectionConfig) -> Result<Self, BackendServiceError> {
+    pub fn connect(config: QuicConnectionConfig) -> Result<Self, ConnectionError> {
         let (sender, receiver) = tokio::sync::mpsc::channel(32);
         let (started_tx, started_rx) = mpsc::sync_channel(1);
         let session = Arc::new(Mutex::new(None));
@@ -239,14 +286,15 @@ impl QuicConnection {
                     .build()
                 {
                     Ok(runtime) => runtime,
-                    Err(_) => {
-                        let _ = started_tx.send(Err(BackendServiceError::Unavailable));
+                    Err(error) => {
+                        let _ =
+                            started_tx.send(Err(ConnectionError::Connection(error.to_string())));
                         return;
                     }
                 };
-                runtime.block_on(run(config, receiver, started_tx, run_session));
+                runtime.block_on(session::run(config, receiver, started_tx, run_session));
             })
-            .map_err(BackendServiceError::ThreadSpawn)?;
+            .map_err(|error| ConnectionError::Connection(error.to_string()))?;
         match started_rx.recv_timeout(Duration::from_secs(45)) {
             Ok(Ok(workspace)) => Ok(Self {
                 inner: Arc::new(ConnectionInner {
@@ -256,14 +304,16 @@ impl QuicConnection {
                 }),
             }),
             Ok(Err(error)) => Err(error),
-            _ => Err(BackendServiceError::Connection(
+            _ => Err(ConnectionError::Connection(
                 "接続開始がtimeoutしました".to_owned(),
             )),
         }
     }
+
     pub fn workspace_id(&self) -> &WorkspaceId {
         &self.inner.workspace
     }
+
     /// 現在の接続で認証済みの Session ID。再接続後は新しい ID になる。
     pub fn session_id(&self) -> Option<SessionId> {
         self.inner
@@ -272,7 +322,8 @@ impl QuicConnection {
             .ok()
             .and_then(|session| session.clone())
     }
-    pub fn request(&self, body: RequestBody) -> Result<ResponseBody, BackendServiceError> {
+
+    pub fn request(&self, body: RequestBody) -> Result<ResponseBody, ConnectionError> {
         let (sender, receiver) = mpsc::sync_channel(1);
         self.inner
             .sender
@@ -281,35 +332,38 @@ impl QuicConnection {
                 std::time::Instant::now() + Duration::from_secs(70),
                 RequestReply::Sync(sender),
             ))
-            .map_err(|_| BackendServiceError::Unavailable)?;
+            .map_err(|_| ConnectionError::Unavailable)?;
         receiver
             .recv_timeout(Duration::from_secs(75))
-            .map_err(|_| BackendServiceError::Unavailable)?
+            .map_err(|_| ConnectionError::Unavailable)?
     }
-    pub fn subscribe(&self) -> Result<BackendEventReceiver, BackendServiceError> {
+
+    /// 接続ごとの購読を作る。同じ接続の全購読へイベントを一斉に配る。
+    pub fn subscribe(&self) -> Result<mpsc::Receiver<EventEnvelope>, ConnectionError> {
         let (sender, receiver) = mpsc::sync_channel(1);
         self.inner
             .sender
             .try_send(Command::Subscribe(sender))
-            .map_err(|_| BackendServiceError::Unavailable)?;
+            .map_err(|_| ConnectionError::Unavailable)?;
         receiver
             .recv_timeout(Duration::from_secs(75))
-            .map_err(|_| BackendServiceError::Unavailable)
+            .map_err(|_| ConnectionError::Unavailable)
     }
-    /// 接続だけを落とす。次の操作で同じcredentialを使って再認証する。
-    pub fn disconnect(&self) -> Result<(), BackendServiceError> {
+
+    /// 接続だけを落とす。次の操作で同じ credential を使って再認証する。
+    pub fn disconnect(&self) -> Result<(), ConnectionError> {
         let (sender, receiver) = mpsc::sync_channel(1);
         self.inner
             .sender
             .try_send(Command::Disconnect(sender))
-            .map_err(|_| BackendServiceError::Unavailable)?;
+            .map_err(|_| ConnectionError::Unavailable)?;
         receiver
             .recv_timeout(Duration::from_secs(75))
-            .map_err(|_| BackendServiceError::Unavailable)
+            .map_err(|_| ConnectionError::Unavailable)
     }
 }
 
-impl client_core::AsyncHostConnection for QuicConnection {
+impl crate::AsyncHostConnection for QuicConnection {
     async fn request(&self, body: RequestBody) -> Result<ResponseBody, String> {
         let (sender, receiver) = tokio::sync::oneshot::channel();
         self.inner
@@ -326,9 +380,3 @@ impl client_core::AsyncHostConnection for QuicConnection {
             .map_err(|error| error.to_string())
     }
 }
-
-mod session;
-#[cfg(test)]
-mod tests;
-
-use session::run;

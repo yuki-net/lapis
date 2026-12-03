@@ -130,9 +130,12 @@ impl BackendClient {
                     .by_id(&workspace)
                     .map_err(|error| BackendServiceError::Connection(error.to_string()))?,
             )
+            .map_err(super::connection_error)
             .map(Client::Quic),
             Source::Quic { config, .. } if config.workspace_id.as_ref() == Some(&workspace) => {
-                QuicConnection::connect(config.as_ref().clone()).map(Client::Quic)
+                QuicConnection::connect(config.as_ref().clone())
+                    .map_err(super::connection_error)
+                    .map(Client::Quic)
             }
             _ => Err(BackendServiceError::Unavailable),
         }

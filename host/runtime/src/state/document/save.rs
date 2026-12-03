@@ -120,7 +120,6 @@ impl BackendState {
             request.base_revision,
             resource.revision(),
         )?;
-        resource.touch();
         let previous_path = resource.document.path().map(ToOwned::to_owned);
         let saved_path = resource
             .document

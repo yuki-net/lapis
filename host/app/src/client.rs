@@ -126,17 +126,26 @@ impl Client {
     pub(crate) fn request(&self, body: RequestBody) -> Result<ResponseBody, BackendServiceError> {
         match self {
             Self::Embedded(client) => client.request(body),
-            Self::Quic(client) => client.request(body),
+            Self::Quic(client) => client.request(body).map_err(connection_error),
         }
     }
     pub(crate) fn subscribe(&self) -> Result<BackendEventReceiver, BackendServiceError> {
         let receiver = match self {
             Self::Embedded(client) => client.subscribe()?,
-            Self::Quic(client) => client.subscribe()?,
+            Self::Quic(client) => {
+                BackendEventReceiver::from_receiver(client.subscribe().map_err(connection_error)?)
+            }
         };
         // 購読を作った接続を receiver と一緒に保持する。Embedded の Client は Drop で
         // Session を切断するため、ここで手放すと receiver が最初から切断済みになる。
         Ok(receiver.keep_alive(self.clone()))
+    }
+}
+
+fn connection_error(error: remote::ClientConnectionError) -> BackendServiceError {
+    match error {
+        remote::ClientConnectionError::Unavailable => BackendServiceError::Unavailable,
+        other => BackendServiceError::Connection(other.to_string()),
     }
 }
 
@@ -209,7 +218,7 @@ impl BackendClient {
         if config.workspace_id.is_none() {
             // Workspace 未指定の profile は接続時に Host が選ぶ。以後の経路を単純にするため、
             // ここで一度だけ解決して具体的な ID を保持する。
-            let connection = QuicConnection::connect(config.clone())?;
+            let connection = QuicConnection::connect(config.clone()).map_err(connection_error)?;
             config.workspace_id = Some(connection.workspace_id().clone());
             drop(connection);
         }

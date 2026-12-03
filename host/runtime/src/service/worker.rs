@@ -203,9 +203,6 @@ pub(super) fn run_worker(mut state: BackendState, receiver: mpsc::Receiver<Comma
             Ok(Command::Shutdown) | Err(mpsc::RecvTimeoutError::Disconnected) => break,
             Err(mpsc::RecvTimeoutError::Timeout) => {}
         }
-        if let Ok(events) = state.poll_document_owners() {
-            publish_events(&mut subscribers, &mut watchers, events);
-        }
         if let Ok(events) = state.poll_external_changes() {
             publish_events(&mut subscribers, &mut watchers, events);
         }

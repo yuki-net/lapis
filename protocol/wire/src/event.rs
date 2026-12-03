@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     DocumentId, DocumentSnapshot, DocumentTransaction, ExtensionEventPayload, Revision,
-    SnapshotReason, WorkspaceId,
+    SnapshotReason, TerminalEvent, TerminalId, WorkspaceId,
 };
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -67,6 +67,23 @@ pub enum EventBody {
         topic: String,
         payload: ExtensionEventPayload,
     },
+    /// Terminal の画面差分など、量の多い出力。
+    ///
+    /// Desktop の QUIC では要求応答と分離したイベント用 stream へ流し、WebTransport は
+    /// 単一 stream のため同じ stream へ流す。`is_high_frequency` で高頻度イベントを識別する。
+    #[serde(rename = "terminal.output")]
+    TerminalOutput {
+        workspace_id: WorkspaceId,
+        terminal_id: TerminalId,
+        event: TerminalEvent,
+    },
+}
+
+impl EventBody {
+    /// 制御通信を詰まらせたくない高頻度イベントか。
+    pub fn is_high_frequency(&self) -> bool {
+        matches!(self, Self::TerminalOutput { .. })
+    }
 }
 
 #[cfg(test)]
@@ -116,5 +133,37 @@ mod tests {
         );
         let within = serde_json::json!({"blob": "x".repeat(1024)});
         assert!(ExtensionEventPayload::try_new(within).is_ok());
+    }
+
+    #[test]
+    fn terminal_output_is_classified_as_high_frequency_and_round_trips() {
+        use crate::{TerminalEvent, TerminalId, TerminalScreen, TerminalSize, TerminalStatus};
+        use types::terminal::TerminalSnapshot;
+
+        let terminal_id = TerminalId::new("terminal-1");
+        let event = EventEnvelope {
+            event_sequence: EventSequence::new(5),
+            body: EventBody::TerminalOutput {
+                workspace_id: WorkspaceId::try_new("workspace-1").unwrap(),
+                terminal_id: terminal_id.clone(),
+                event: TerminalEvent::Snapshot(TerminalSnapshot {
+                    id: terminal_id,
+                    cwd: std::path::PathBuf::from("."),
+                    status: TerminalStatus::Running,
+                    revision: 1,
+                    screen: TerminalScreen::empty(TerminalSize::new(80, 24)),
+                }),
+            },
+        };
+        assert!(event.body.is_high_frequency());
+        assert!(
+            !EventBody::WorkspaceChanged {
+                workspace_id: WorkspaceId::try_new("workspace-1").unwrap()
+            }
+            .is_high_frequency()
+        );
+        let json = serde_json::to_string(&event).unwrap();
+        assert!(json.contains(r#""type":"terminal.output""#));
+        assert_eq!(serde_json::from_str::<EventEnvelope>(&json).unwrap(), event);
     }
 }

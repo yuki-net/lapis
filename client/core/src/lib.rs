@@ -12,6 +12,9 @@ pub mod pkce;
 pub mod web_capabilities;
 pub mod workbench;
 
+#[cfg(not(target_arch = "wasm32"))]
+pub mod connection;
+
 #[cfg(target_arch = "wasm32")]
 pub mod browser;
 #[cfg(target_arch = "wasm32")]
@@ -125,6 +128,11 @@ impl ClientCore {
             self.event_sequence
                 .map_or(watermark, |current| current.max(watermark)),
         );
+    }
+
+    /// 現在適用済みのイベント watermark。未接続・未受信なら `None`。
+    pub fn watermark(&self) -> Option<EventSequence> {
+        self.event_sequence
     }
 
     /// Workspace へ接続したらイベント連番の系列が変わるため、基準を取り直す。

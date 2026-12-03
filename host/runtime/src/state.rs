@@ -61,8 +61,6 @@ pub struct WorkspaceRegistration {
     /// Host が spawn したプロセスのレジストリ。
     pub processes: Option<Arc<dyn types::process::ProcessRegistry>>,
     pub workbench_persistence: Option<Arc<dyn crate::WorkbenchPersistence>>,
-    /// Document の編集権を無操作で解放するまでの時間。`None` は既定値。
-    pub document_owner_idle_timeout: Option<std::time::Duration>,
     pub(crate) workbench_initial: types::workbench::VersionedViewState,
 }
 
@@ -80,15 +78,8 @@ impl WorkspaceRegistration {
             files,
             processes: None,
             workbench_persistence: None,
-            document_owner_idle_timeout: None,
             workbench_initial: types::workbench::VersionedViewState::default(),
         }
-    }
-
-    /// Document の編集権を無操作で解放するまでの時間を変更する（テスト・設定用）。
-    pub fn with_document_owner_idle_timeout(mut self, timeout: std::time::Duration) -> Self {
-        self.document_owner_idle_timeout = Some(timeout);
-        self
     }
 
     pub fn with_processes(mut self, processes: Arc<dyn types::process::ProcessRegistry>) -> Self {
@@ -203,10 +194,7 @@ impl WorkspaceState {
         }
         // 監視は状態の正本ではなく、変更のきっかけだけを Runtime へ渡す。
         let file_changes = registration.files.changes();
-        let documents = match registration.document_owner_idle_timeout {
-            Some(timeout) => DocumentRegistry::new().with_owner_idle_timeout(timeout),
-            None => DocumentRegistry::new(),
-        };
+        let documents = DocumentRegistry::new();
         let identity = WorkspaceIdentitySnapshot {
             workspace_id: registration.workspace_id.clone(),
             name: registration.name.clone(),
