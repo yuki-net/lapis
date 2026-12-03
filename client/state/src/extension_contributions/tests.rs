@@ -126,18 +126,21 @@ fn core_translation_reaches_localizer_and_falls_back_after_disconnect() {
             "declaration":{"schema":1,"translations":[{"target":"lapis.core","locale":"fr-FR","messages":{"command.save-document":"Enregistrer"}}]}
         }]})).unwrap();
     assert!(session.apply(generation, response).unwrap());
-    let mut localizer = protocol_types::localization::Localizer::bundled();
-    localizer
-        .replace_external(session.snapshot().unwrap().core_locales())
-        .unwrap();
-    assert!(localizer.set_active(&LocaleId::new("fr-FR")));
+    // 本体の同梱データは client-ui-kit が持つ。ここでは接続が渡した
+    // 外部言語パックだけを検証し、解決と既定言語へのfallbackは本体側の
+    // Localizer テストが担う。
+    let snapshot = session.snapshot().unwrap();
+    let french = snapshot
+        .core_locales()
+        .iter()
+        .find(|pack| pack.manifest.id == LocaleId::new("fr-FR"))
+        .expect("french locale pack");
     assert_eq!(
-        localizer.resolve(&MessageId::new("command.save-document")),
-        "Enregistrer"
+        french.resolve(&MessageId::new("command.save-document")),
+        Some("Enregistrer")
     );
     session.disconnect();
-    localizer.replace_external(&[]).unwrap();
-    assert_eq!(localizer.active(), &LocaleId::new("en-US"));
+    assert!(session.snapshot().is_none());
 }
 
 #[test]

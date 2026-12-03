@@ -1,8 +1,14 @@
+//! 本体の文言を解決する Localizer。同梱データと接続先の追加パックを保持する。
+
 use std::collections::BTreeMap;
 
-use crate::localization::{LocaleId, LocalePack, LocalePackError, MessageId, bundled};
+use protocol_types::localization::{
+    ActiveLocale, LocaleId, LocalePack, LocalePackError, MessageId, resolve_with_fallback,
+};
 
-/// 選択中ロケールと英語フォールバックから文言を解決する。
+use crate::localization::bundled;
+
+/// 選択中ロケールと既定言語フォールバックから文言を解決する。
 pub struct Localizer {
     fallback: LocaleId,
     active: LocaleId,
@@ -11,8 +17,9 @@ pub struct Localizer {
 }
 
 impl Localizer {
+    /// アプリ同梱の言語データで初期化する。
     pub fn bundled() -> Self {
-        let mut localizer = Self::new(LocaleId::new("en-US"));
+        let mut localizer = Self::new(LocaleId::new(protocol_types::localization::FALLBACK_LOCALE));
         for pack in bundled::packs() {
             localizer
                 .register(pack)
@@ -83,32 +90,35 @@ impl Localizer {
     }
 
     pub fn resolve(&self, message: &MessageId) -> String {
-        self.external
-            .get(&self.active)
-            .and_then(|pack| pack.resolve(message))
-            .or_else(|| {
-                self.packs
-                    .get(&self.active)
-                    .and_then(|pack| pack.resolve(message))
-            })
-            .or_else(|| {
-                self.packs
-                    .get(&self.fallback)
-                    .and_then(|pack| pack.resolve(message))
-            })
-            .unwrap_or_else(|| message.as_str())
-            .to_owned()
+        resolve_with_fallback(self.active(), &self.fallback, message, |locale, message| {
+            self.external
+                .get(locale)
+                .and_then(|pack| pack.resolve(message))
+                .or_else(|| {
+                    self.packs
+                        .get(locale)
+                        .and_then(|pack| pack.resolve(message))
+                })
+        })
+    }
+}
+
+impl ActiveLocale for Localizer {
+    fn active_locale(&self) -> &LocaleId {
+        self.active()
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::localization::{LocaleId, Localizer, MessageId};
+    use crate::localization::{ActiveLocale, LocaleId, LocalePack, Localizer, MessageId};
 
     #[test]
     fn bundled_locale_falls_back_per_message() {
         let mut localizer = Localizer::bundled();
+        assert_eq!(localizer.active_locale(), &LocaleId::new("en-US"));
         assert!(localizer.set_active(&LocaleId::new("ja-JP")));
+        assert_eq!(localizer.active_locale(), &LocaleId::new("ja-JP"));
         assert_eq!(
             localizer.resolve(&MessageId::new("command.save-document")),
             "保存"
@@ -122,7 +132,7 @@ mod tests {
     #[test]
     fn external_language_is_selectable_and_removal_restores_english() {
         let mut localizer = Localizer::bundled();
-        let pack = crate::localization::LocalePack::from_json(
+        let pack = LocalePack::from_json(
             r#"{"id":"fr-FR","name":"Français","version":"1","fallback":"en-US"}"#,
             &[r#"{"command.save-document":"Enregistrer"}"#],
         )
@@ -133,9 +143,10 @@ mod tests {
             localizer.resolve(&MessageId::new("command.save-document")),
             "Enregistrer"
         );
+        // 外部パックに無いキーは本体の既定言語へ落ちる。
         assert_eq!(
             localizer.resolve(&MessageId::new("settings.page.appearance.theme")),
-            Localizer::bundled().resolve(&MessageId::new("settings.page.appearance.theme"))
+            "App theme"
         );
         localizer.replace_external(&[]).unwrap();
         assert_eq!(localizer.active(), &LocaleId::new("en-US"));

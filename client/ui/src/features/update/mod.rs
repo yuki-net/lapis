@@ -10,8 +10,8 @@ use client_state::{UpdateController, UpdateStatus, UpdateWatch};
 use gpui::{Context, FocusHandle, Focusable, Render, Window, div, prelude::*, px};
 
 use crate::app::UpdaterHandle;
+use client_ui_kit::localization::Localizer;
 use client_ui_kit::{theme, tokens};
-use protocol_types::localization::Localizer;
 
 /// 更新の表示状態。Root が 1 つだけ持つ。
 pub(crate) struct UpdateFeature {

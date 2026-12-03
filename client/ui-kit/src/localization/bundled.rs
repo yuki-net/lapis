@@ -1,3 +1,6 @@
+//! アプリ本体が同梱する表示言語データ。
+//! プロトコル層には置かず、画面表示に使うこのクレートだけが埋め込む。
+
 use crate::localization::LocalePack;
 
 pub(crate) fn packs() -> [LocalePack; 2] {

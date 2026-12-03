@@ -1,6 +1,6 @@
 use crate::extension_ui::FeatureRegistry;
+use client_ui_kit::localization::Localizer;
 use protocol_types::extension_ui::{CommandId, UiContribution, UiSlot};
-use protocol_types::localization::Localizer;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SearchItem {

@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, btree_map::Entry};
 
-use crate::localization::{LocaleId, LocalePack, MessageId};
+use crate::localization::{ActiveLocale, LocaleId, LocalePack, MessageId, resolve_with_fallback};
 
 /// 拡張ごとの表示言語を所有する。各拡張は自分の文言だけを解決する。
 #[derive(Default)]
@@ -120,32 +120,31 @@ impl ExtensionLocalizations {
 
     /// 選択言語、拡張の既定言語の順に探し、無い場合はメッセージ ID を返す。
     pub fn resolve(&self, extension_id: &str, active: &LocaleId, message: &MessageId) -> String {
-        self.extensions
-            .get(extension_id)
-            .and_then(|extension| {
-                extension
-                    .packs
-                    .get(active)
-                    .and_then(|pack| pack.resolve(message))
-                    .or_else(|| {
-                        self.translations
-                            .get(&(extension_id.to_owned(), active.clone()))
-                            .and_then(|translation| translation.pack.resolve(message))
-                    })
-                    .or_else(|| {
-                        extension
-                            .packs
-                            .get(&extension.fallback)
-                            .and_then(|pack| pack.resolve(message))
-                            .or_else(|| {
-                                self.translations
-                                    .get(&(extension_id.to_owned(), extension.fallback.clone()))
-                                    .and_then(|translation| translation.pack.resolve(message))
-                            })
-                    })
-            })
-            .unwrap_or_else(|| message.as_str())
-            .to_owned()
+        let Some(extension) = self.extensions.get(extension_id) else {
+            return message.as_str().to_owned();
+        };
+        resolve_with_fallback(active, &extension.fallback, message, |locale, message| {
+            extension
+                .packs
+                .get(locale)
+                .and_then(|pack| pack.resolve(message))
+                .or_else(|| {
+                    self.translations
+                        .get(&(extension_id.to_owned(), locale.clone()))
+                        .and_then(|translation| translation.pack.resolve(message))
+                })
+        })
+    }
+
+    /// アプリが公開する現在言語の契約を通して解決する。
+    /// 拡張の文言データは拡張側が保持し、現在言語と規則だけをアプリから受け取る。
+    pub fn resolve_for(
+        &self,
+        extension_id: &str,
+        context: &impl ActiveLocale,
+        message: &MessageId,
+    ) -> String {
+        self.resolve(extension_id, context.active_locale(), message)
     }
 }
 
@@ -312,6 +311,56 @@ mod tests {
                 &MessageId::new("title")
             ),
             "Terminal FR"
+        );
+    }
+
+    #[test]
+    fn active_locale_contract_resolves_extension_text() {
+        struct Context(LocaleId);
+        impl ActiveLocale for Context {
+            fn active_locale(&self) -> &LocaleId {
+                &self.0
+            }
+        }
+
+        let mut translations = ExtensionLocalizations::default();
+        translations
+            .register(
+                "terminal",
+                None,
+                [
+                    pack("en-US", &[("title", "Terminal"), ("close", "Close")]),
+                    pack("ja-JP", &[("title", "端末")]),
+                ],
+            )
+            .unwrap();
+
+        // アプリの現在言語は契約だけを渡し、文言は拡張が保持する。
+        assert_eq!(
+            translations.resolve_for(
+                "terminal",
+                &Context(LocaleId::new("ja-JP")),
+                &MessageId::new("title")
+            ),
+            "端末"
+        );
+        // 未訳キーは拡張の既定言語へ落ちる。
+        assert_eq!(
+            translations.resolve_for(
+                "terminal",
+                &Context(LocaleId::new("ja-JP")),
+                &MessageId::new("close")
+            ),
+            "Close"
+        );
+        // 未選択言語も既定言語へ落ちる。
+        assert_eq!(
+            translations.resolve_for(
+                "terminal",
+                &Context(LocaleId::new("fr-FR")),
+                &MessageId::new("title")
+            ),
+            "Terminal"
         );
     }
 }

@@ -10,6 +10,7 @@ use crate::{
     extension_ui::{ActivationEvent, FeatureRegistry},
     ids as id,
 };
+use client_ui_kit::localization::Localizer;
 use client_ui_kit::timer::Timer;
 pub use client_ui_kit::tokens;
 use client_ui_kit::{
@@ -25,7 +26,6 @@ use gpui::{
     Window, div, point, prelude::*, px, relative,
 };
 use protocol_types::extension_ui::{PanelScrollPolicy, UiSlot, ViewId, ZonePosition};
-use protocol_types::localization::Localizer;
 use protocol_types::workspace::FileEntryKind;
 use std::{cell::RefCell, collections::HashMap, time::Duration};
 

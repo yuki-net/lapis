@@ -4,7 +4,9 @@ use std::{
     sync::{Arc, Mutex, Weak, mpsc},
 };
 
-use protocol_types::localization::{ExtensionLocalizations, LocaleId, LocalePack, MessageId};
+use protocol_types::localization::{
+    ActiveLocale, ExtensionLocalizations, LocaleId, LocalePack, MessageId,
+};
 use protocol_types::settings::{
     ExtensionSettingsCatalog, SettingValue, SettingsError, SettingsScope,
 };
@@ -95,6 +97,16 @@ impl ExtensionContributionSnapshot {
 
     pub fn resolve_text(&self, owner: &str, locale: &LocaleId, message: &MessageId) -> String {
         self.0.translations.resolve(owner, locale, message)
+    }
+
+    /// アプリが公開する現在言語の契約を使って拡張の文言を解決する。
+    pub fn resolve_text_for(
+        &self,
+        owner: &str,
+        context: &impl ActiveLocale,
+        message: &MessageId,
+    ) -> String {
+        self.0.translations.resolve_for(owner, context, message)
     }
 }
 
