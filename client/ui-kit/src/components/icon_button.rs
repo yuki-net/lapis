@@ -57,7 +57,21 @@ pub fn action_button(
     cx: &gpui::App,
 ) -> gpui::Stateful<gpui::Div> {
     let label = label.into();
-    button(label.clone(), label, ButtonSize::Sm, cx)
+    action_button_with_id(label.clone(), label, primary, cx)
+}
+
+/// 表示ラベルと要素 ID を分けられる `action_button`。
+///
+/// 宣言ツリーのように同じラベルのボタンを複数並べる画面では、ノード ID を
+/// 要素 ID に使い、クリック対象を一意にする。
+pub fn action_button_with_id(
+    id: impl Into<gpui::ElementId>,
+    label: impl Into<gpui::SharedString>,
+    primary: bool,
+    cx: &gpui::App,
+) -> gpui::Stateful<gpui::Div> {
+    let label = label.into();
+    button(id, label, ButtonSize::Sm, cx)
         .px_2()
         .rounded(px(5.0))
         .border_1()

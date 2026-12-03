@@ -9,6 +9,7 @@ mod chrome;
 mod contribution;
 mod feature;
 mod ids;
+mod panel;
 mod persistence;
 mod static_chrome;
 mod static_contributions;
@@ -29,6 +30,12 @@ pub use feature::{FeatureDescriptor, FeatureKind};
 pub use ids::{
     CommandId, FeatureId, IconId, IconThemeId, KeymapId, ThemeId, ViewId, ViewInstanceId,
     WorkspaceCapabilityId,
+};
+pub use panel::{
+    MAX_PANEL_UI_DEPTH, MAX_PANEL_UI_NODES, MAX_PANEL_UI_ROWS, PANEL_UI_CONTRACT, PANEL_UI_SCHEMA,
+    PANEL_UI_VERSION, PanelUi, PanelUiId, UiAction, UiActionEvent, UiAxis, UiBinding, UiBox,
+    UiButton, UiFill, UiForm, UiInput, UiItem, UiItemKey, UiJustify, UiList, UiNode, UiNodeId,
+    UiNodeKind, UiScroll, UiSeparator, UiSplit, UiState, UiText, UiTone, UiTree, UiValue, UiWeight,
 };
 pub use persistence::PersistedResource;
 pub use static_chrome::{
