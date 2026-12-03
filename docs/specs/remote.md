@@ -246,6 +246,31 @@ Host は git を実行せず、Git の型・状態・UI を知らない。Git �
 - 先読みするのは repository・status・worktree・差分・Branch・履歴・Stash の読み取りだけとする。Stage・Commit・Branch 切替・Worktree 作成などの変更操作は同期 port に結果を載せられないため、`GitErrorKind::Unavailable` を返す。`GitErrorKind` は `Unavailable` を持ち、汎用の「未接続」文字列へ潰さない。
 - 既存の credential は `workspace.git.read` を持たないため、Web で Git を表示するには招待を発行し直す。Host 側の Git package の `workspace.git.read` 承認も従来どおり必要とする。
 
+### Workspace 検索
+
+- Client は `workspace.search`（`WorkspaceSearchRequest { workspace_id, query }`）で Host の
+  検索実装を呼び、`WorkspaceSearchResponse { workspace_id, hits }` を受け取る。`hits` の
+  `path` は Workspace 相対 path、`line` / `utf8_column` は 1 始まり、`preview` は backend が
+  切り詰めた表示用の行である。
+- 要求には `workspace.files.read` を要求し、Session の接続先 Workspace と `workspace_id` が
+  一致することを Runtime が確認する。検索語は 4 KiB を上限とし、超過は `invalid_request`。
+- Host は Workspace 登録時に渡された `WorkspaceSearchBackend` を使う。backend が無い Host は
+  `unsupported` を返し、検索処理の失敗は `internal`、権限不足は `forbidden` として区別する。
+  件数とファイルサイズの上限は既存 backend（`LocalWorkspaceSearchBackend` の 2,000 件、
+  2 MiB）に従う。
+- Web は同期で WebTransport の応答を待てないため、`WorkspaceSearchBackend::start_search` が
+  検索を開始して結果の receiver を返し、UI の既存 `WorkspaceSearchSession` が既存の
+  worker 待機で結果を受け取る。検索ごとに新しい thread やビジーループは作らない。
+- Host は検索の準備（Session・Workspace・backend の確定）だけを runtime worker で行い、
+  実際の走査は要求元の blocking thread（Remote では `spawn_blocking`）で実行する。
+  走査中も runtime worker は他の Session の要求や workbench 保存を処理する。
+- キャンセルは Session の切断時に Host が検索語ごとの `AtomicBool` を立てて走査を止める。
+  Web の検索語変更によるキャンセルは Client 側で送信前・受信後に結果を破棄する。
+  1 回の検索は Host の 1 要求として完結し、途中で別の取消要求は送らない。
+- Web の `WebBackend::search`（同期 API）は非同期実装の入口ではないため `unsupported` を返し、
+  UI 経路は `start_search` を使う。オフライン・未接続・権限不足・キャンセル・未対応は
+  `SearchErrorKind` で区別し、汎用の「未接続」文字列へ潰さない。
+
 ### capability の対応
 
 - Git 拡張の package（`external-extensions/git/native/extension.json`、id `lapis.git`）は能力

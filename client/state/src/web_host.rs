@@ -12,6 +12,7 @@ mod extension_events;
 mod extension_terminal;
 mod extensions;
 mod repository;
+mod search;
 mod session;
 mod switch;
 mod transport;

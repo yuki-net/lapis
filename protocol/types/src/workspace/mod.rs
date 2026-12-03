@@ -2,7 +2,7 @@ use std::{
     error::Error,
     fmt,
     path::{Path, PathBuf},
-    sync::atomic::AtomicBool,
+    sync::{Arc, atomic::AtomicBool, mpsc},
 };
 
 use crate::editor_core::{ProjectId, WorkspaceId};
@@ -97,18 +97,69 @@ pub struct SearchHit {
     pub preview: String,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 検索失敗の分類。UI と送信元の接続状態を区別する。
+pub enum SearchErrorKind {
+    /// 検索処理そのものが失敗した。
+    Failed,
+    /// 接続先が検索を提供していない。
+    Unsupported,
+    /// Host に接続していない、または接続が切れた。
+    Disconnected,
+    /// ブラウザーがオフライン。
+    Offline,
+    /// Workspace の読み取り権限が無い。
+    PermissionDenied,
+    /// Client 側で検索をキャンセルした。
+    Cancelled,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SearchError(String);
+pub struct SearchError {
+    kind: SearchErrorKind,
+    message: String,
+}
 
 impl SearchError {
     pub fn new(message: impl Into<String>) -> Self {
-        Self(message.into())
+        Self::with_kind(SearchErrorKind::Failed, message)
+    }
+
+    pub fn with_kind(kind: SearchErrorKind, message: impl Into<String>) -> Self {
+        Self {
+            kind,
+            message: message.into(),
+        }
+    }
+
+    pub fn disconnected(message: impl Into<String>) -> Self {
+        Self::with_kind(SearchErrorKind::Disconnected, message)
+    }
+
+    pub fn offline(message: impl Into<String>) -> Self {
+        Self::with_kind(SearchErrorKind::Offline, message)
+    }
+
+    pub fn permission_denied(message: impl Into<String>) -> Self {
+        Self::with_kind(SearchErrorKind::PermissionDenied, message)
+    }
+
+    pub fn cancelled(message: impl Into<String>) -> Self {
+        Self::with_kind(SearchErrorKind::Cancelled, message)
+    }
+
+    pub fn unsupported(message: impl Into<String>) -> Self {
+        Self::with_kind(SearchErrorKind::Unsupported, message)
+    }
+
+    pub fn kind(&self) -> SearchErrorKind {
+        self.kind
     }
 }
 
 impl fmt::Display for SearchError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
+        formatter.write_str(&self.message)
     }
 }
 
@@ -121,6 +172,19 @@ pub trait WorkspaceSearchBackend: Send + Sync {
         query: &str,
         cancelled: &AtomicBool,
     ) -> Result<Vec<SearchHit>, SearchError>;
+
+    /// 同期で Host を待てない実装が、検索を開始して結果の receiver を返す。
+    ///
+    /// `Some` を返した実装では `search` は UI の実行経路に使われない。`None` を
+    /// 返した場合は呼び出し側が `search` を worker thread で実行する。
+    fn start_search(
+        self: Arc<Self>,
+        _root: PathBuf,
+        _query: String,
+        _cancelled: Arc<AtomicBool>,
+    ) -> Option<mpsc::Receiver<Result<Vec<SearchHit>, SearchError>>> {
+        None
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -179,6 +243,24 @@ mod tests {
             workspace.location,
             WorkspaceLocation::Worktree { .. }
         ));
+    }
+
+    #[test]
+    fn search_errors_keep_their_classification() {
+        assert_eq!(
+            SearchError::disconnected("offline").kind(),
+            SearchErrorKind::Disconnected
+        );
+        assert_eq!(
+            SearchError::permission_denied("denied").kind(),
+            SearchErrorKind::PermissionDenied
+        );
+        assert_eq!(
+            SearchError::cancelled("cancelled").kind(),
+            SearchErrorKind::Cancelled
+        );
+        assert_eq!(SearchError::new("failed").kind(), SearchErrorKind::Failed);
+        assert_eq!(SearchError::new("failed").to_string(), "failed");
     }
 
     #[test]

@@ -12,6 +12,8 @@ use wire::{
 
 use super::*;
 
+mod search;
+
 struct EmptyFiles;
 
 impl DocumentRepository for EmptyFiles {
