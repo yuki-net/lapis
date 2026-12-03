@@ -145,7 +145,7 @@ pub async fn dispatch_extension(
             Ok(state.connection.clone())
         })
         .map_err(str::to_owned)?;
-    let response = request(
+    let response = super::transport::request_dispatch(
         &connection,
         RequestBody::HostExtensionDispatch(input.clone()),
     )

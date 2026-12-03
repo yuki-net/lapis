@@ -129,6 +129,11 @@ pub async fn connect(config: HostConfig) -> Result<Option<String>, String> {
     };
     let fresh_credential = connected.credential.clone();
     let workspaces = workspace_list.workspaces;
+    // 前の接続の購読が新しい接続の event を受け取らないようにする。
+    super::extension_events::clear();
+    super::session::CONNECTION.with(|connection| {
+        connection.set(connection.get().wrapping_add(1));
+    });
     // 保持の上限は、接続先が持つ Workspace の数とする。active は含めない。
     CACHE.with(|cache| *cache.borrow_mut() = WorkspaceCache::new(workspaces.len()));
     let workspace = WorkspaceId::new(api_workspace.as_str());

@@ -16,8 +16,9 @@ impl git_state::GitHost for TestGitHost {
         workspace: &types::editor_core::WorkspaceId,
         operation: &str,
         payload: String,
-    ) -> Result<String, String> {
-        let workspace = wire::WorkspaceId::try_from(workspace).map_err(|e| e.to_string())?;
+    ) -> Result<String, git::GitError> {
+        let workspace = wire::WorkspaceId::try_from(workspace)
+            .map_err(|e| git::GitError::new(git::GitErrorKind::Io, e.to_string()))?;
         self.client
             .dispatch_extension(
                 workspace,
@@ -28,7 +29,7 @@ impl git_state::GitHost for TestGitHost {
                 },
             )
             .map(|response| response.result)
-            .map_err(|error| error.to_string())
+            .map_err(|error| git::GitError::new(git::GitErrorKind::Io, error.to_string()))
     }
 
     fn subscribe(

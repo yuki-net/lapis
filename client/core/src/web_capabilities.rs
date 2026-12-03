@@ -5,8 +5,8 @@
 
 use wire::capability::{
     DOCUMENTS_READ, DOCUMENTS_WRITE, EXTENSIONS_EXECUTE, EXTENSIONS_MANAGE, EXTENSIONS_READ,
-    FILES_READ, FILES_WRITE, WORKBENCH_WRITE, WORKSPACE_SYNC, WORKSPACE_TERMINAL, WORKSPACES,
-    WORKSPACES_CONNECT, WORKSPACES_SWITCH,
+    FILES_READ, FILES_WRITE, WORKBENCH_WRITE, WORKSPACE_GIT_READ, WORKSPACE_SYNC,
+    WORKSPACE_TERMINAL, WORKSPACES, WORKSPACES_CONNECT, WORKSPACES_SWITCH,
 };
 
 /// Web Client が Host へ要求する capability。
@@ -16,6 +16,7 @@ pub const CAPABILITIES: &[&str] = &[
     WORKSPACES_SWITCH,
     WORKSPACE_SYNC,
     WORKSPACE_TERMINAL,
+    WORKSPACE_GIT_READ,
     WORKBENCH_WRITE,
     DOCUMENTS_READ,
     DOCUMENTS_WRITE,
@@ -54,5 +55,11 @@ mod tests {
         assert!(CAPABILITIES.contains(&EXTENSIONS_MANAGE));
         assert!(CAPABILITIES.contains(&EXTENSIONS_EXECUTE));
         assert!(!CAPABILITIES.contains(&wire::capability::HOST_MANAGE));
+    }
+
+    #[test]
+    fn git_events_and_reads_are_requested_without_git_writes() {
+        assert!(CAPABILITIES.contains(&WORKSPACE_GIT_READ));
+        assert!(!CAPABILITIES.contains(&wire::capability::WORKSPACE_GIT_WRITE));
     }
 }

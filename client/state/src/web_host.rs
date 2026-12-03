@@ -8,6 +8,7 @@ mod cache;
 mod config;
 mod conversation;
 mod documents;
+mod extension_events;
 mod extension_terminal;
 mod extensions;
 mod repository;
@@ -18,6 +19,7 @@ mod transport;
 pub use backend::WebBackend;
 pub use config::{ConnectionInfo, HostConfig, WorkspaceChoice, connect};
 pub use conversation::{restore_snapshot, restore_view};
+pub use extension_events::extension_events;
 pub use extension_terminal::ExtensionTerminalBackend;
 pub use extensions::{
     bind_extension_contributions, can_manage_extensions, dispatch_extension,
@@ -25,8 +27,8 @@ pub use extensions::{
     set_extension_enabled,
 };
 pub use session::{
-    begin_local_session_view, bind_workbench_watch, close_session_view, connection_info,
-    document_changes, initial_path, publish_session_view, resync_session_view,
+    begin_local_session_view, bind_workbench_watch, close_session_view, connection_generation,
+    connection_info, document_changes, initial_path, publish_session_view, resync_session_view,
     session_view_changes, session_view_watch, workbench_changes,
 };
 pub use switch::{finish_workspace_switch, rollback_workspace_switch, switch_workspace};

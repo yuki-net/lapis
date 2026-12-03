@@ -239,6 +239,13 @@ Host は git を実行せず、Git の型・状態・UI を知らない。Git �
   grant で到達できる。持っている Session には内容をそのまま配る。他の拡張イベントは
   現行どおり capability で内容を絞り込まない。
 
+### Web Client の接続
+
+- Web は Desktop と同じ `lapis.git` の `host.extensions.dispatch` と `extension.event` を使う。Web の capability には `workspace.git.read` を含め、`workspace.git.write` は要求しない。
+- ブラウザーには同期で WebTransport を待つ手段が無いため、Web の Composition Root（`apps/web/wasm/src/git_host.rs`）が同じ event stream から読み取り結果を先に cache へ取り込み、同期 `GitConnection` は cache から返す。拡張の event 連番は保ったまま購読し、初期 cache の完了だけを Host 連番と独立した resync として UI へ伝える。
+- 先読みするのは repository・status・worktree・差分・Branch・履歴・Stash の読み取りだけとする。Stage・Commit・Branch 切替・Worktree 作成などの変更操作は同期 port に結果を載せられないため、`GitErrorKind::Unavailable` を返す。`GitErrorKind` は `Unavailable` を持ち、汎用の「未接続」文字列へ潰さない。
+- 既存の credential は `workspace.git.read` を持たないため、Web で Git を表示するには招待を発行し直す。Host 側の Git package の `workspace.git.read` 承認も従来どおり必要とする。
+
 ### capability の対応
 
 - Git 拡張の package（`external-extensions/git/native/extension.json`、id `lapis.git`）は能力

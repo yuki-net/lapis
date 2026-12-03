@@ -32,6 +32,20 @@ pub(super) async fn request(
     }
 }
 
+/// 拡張 dispatch のエラーは Host が公開用の固定文言を detail に載せる。
+/// Git の権限不足などを UI でそのまま示せるよう、dispatch だけ detail を優先する。
+pub(super) async fn request_dispatch(
+    connection: &BrowserConnection,
+    body: RequestBody,
+) -> Result<ResponseBody, String> {
+    match AsyncHostConnection::request(connection, body).await? {
+        ResponseBody::Error(error) => Err(error
+            .detail
+            .unwrap_or_else(|| error.code.as_str().to_owned())),
+        body => Ok(body),
+    }
+}
+
 /// 実接続から directory 一覧を取り出す `TreeLister`。
 struct HostTree<'a> {
     connection: &'a BrowserConnection,

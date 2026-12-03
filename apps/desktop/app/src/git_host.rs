@@ -3,6 +3,7 @@
 
 use std::time::Duration;
 
+use git::{GitError, GitErrorKind};
 use git_state::{GitEventStream, GitHost};
 use host::BackendClient;
 use wire::{HostExtensionDispatchRequest, WorkspaceId};
@@ -28,14 +29,18 @@ fn api_workspace(workspace: &types::editor_core::WorkspaceId) -> Result<Workspac
     WorkspaceId::try_from(workspace).map_err(|error| error.to_string())
 }
 
+fn io_error(message: impl Into<String>) -> GitError {
+    GitError::new(GitErrorKind::Io, message)
+}
+
 impl GitHost for DesktopGitHost {
     fn dispatch(
         &self,
         workspace: &types::editor_core::WorkspaceId,
         operation: &str,
         payload: String,
-    ) -> Result<String, String> {
-        let workspace = api_workspace(workspace)?;
+    ) -> Result<String, GitError> {
+        let workspace = api_workspace(workspace).map_err(io_error)?;
         self.client
             .dispatch_extension(
                 workspace,
@@ -46,7 +51,7 @@ impl GitHost for DesktopGitHost {
                 },
             )
             .map(|response| response.result)
-            .map_err(|error| error.to_string())
+            .map_err(|error| io_error(error.to_string()))
     }
 
     fn subscribe(

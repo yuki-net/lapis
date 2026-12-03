@@ -31,6 +31,8 @@ thread_local! {
     /// Workspace の view state 共有。UI と同じ watch を共有する。
     pub(super) static SESSION_VIEW: RefCell<SessionViewReplica> =
         RefCell::new(SessionViewReplica::new(SessionViewWatch::new()));
+    /// 接続をやり直した回数。接続をまたいで cache を再利用しないための識別子。
+    pub(super) static CONNECTION: Cell<u64> = const { Cell::new(0) };
     /// Host から適用が確定した Workbench を UI へ渡す共有スロット。
     pub(super) static WORKBENCH_WATCH: RefCell<Option<WorkbenchWatch>> = const { RefCell::new(None) };
 }
@@ -75,6 +77,11 @@ impl Drop for BackendState {
 
 pub(super) fn api_workspace(id: &WorkspaceId) -> ApiWorkspaceId {
     ApiWorkspaceId::try_from(id).expect("workspace id is valid")
+}
+
+/// 現在の接続の識別子。同じページで接続し直した場合に値が変わる。
+pub fn connection_generation() -> u64 {
+    CONNECTION.with(Cell::get)
 }
 
 /// 接続中の Host/Workspace 識別子と切り替え候補を返す。

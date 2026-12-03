@@ -130,6 +130,8 @@ pub enum GitErrorKind {
     NotRepository,
     Conflict,
     InvalidOutput,
+    /// Client の接続方式では同期 port に載せられない操作。表示は message を使う。
+    Unavailable,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
