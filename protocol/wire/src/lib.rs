@@ -118,8 +118,6 @@ pub use workspace::{
 };
 
 pub use transport::{
-    HOST_CONNECTION_VERSION, HostConnection, REMOTE_QUIC_PROTOCOL, REMOTE_WEBSOCKET_PATH,
-    REMOTE_WEBSOCKET_PROTOCOL, WEB_PAGE_PORT, WebTransportEndpoint, sha256,
+    REMOTE_QUIC_PROTOCOL, REMOTE_WEBSOCKET_PATH, REMOTE_WEBSOCKET_PROTOCOL, WEB_PAGE_PORT,
+    WebTransportEndpoint, sha256,
 };
-#[cfg(not(target_arch = "wasm32"))]
-pub use transport::{read_connection, write_connection};
