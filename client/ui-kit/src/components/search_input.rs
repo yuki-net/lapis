@@ -54,6 +54,9 @@ impl SearchInput {
             bounds: None,
         }
     }
+    pub fn text(&self) -> &str {
+        &self.text
+    }
     pub fn set_text(&mut self, text: String, cx: &mut Context<Self>) {
         self.text = text;
         self.selection = self.text.len()..self.text.len();

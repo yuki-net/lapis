@@ -18,6 +18,9 @@ mod lifecycle;
 mod state;
 mod view;
 
+#[cfg(test)]
+mod dialog_tests;
+
 pub use lifecycle::{TerminalContext, TerminalLifecycle, TerminalTabSource, terminal_lifecycle};
 pub use state::{TerminalFeature, TerminalFeatureEvent};
 

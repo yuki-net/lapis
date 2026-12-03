@@ -14,10 +14,18 @@ use serde::{Deserialize, Serialize};
 
 use crate::extension_ui::ScrollAxis;
 
+mod dialog;
+mod menu;
 mod validate;
 
 #[cfg(test)]
 mod tests;
+
+pub use dialog::{
+    DIALOG_ACTION_CANCEL, DIALOG_ACTION_CONFIRM, DialogField, DialogOutcome, DialogRequest,
+    DialogResult, DialogTone, DialogValues,
+};
+pub use menu::{MenuCondition, MenuContext, PanelMenu};
 
 pub const PANEL_UI_CONTRACT: &str = "lapis.extension.panel";
 pub const PANEL_UI_VERSION: &str = "1.0.0";
@@ -316,6 +324,10 @@ pub enum UiBinding {
 }
 
 impl UiBinding {
+    pub fn literal(value: UiValue) -> Self {
+        Self::Literal { value }
+    }
+
     pub fn text(value: impl Into<String>) -> Self {
         Self::Literal {
             value: UiValue::Text(value.into()),

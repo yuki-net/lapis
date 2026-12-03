@@ -94,6 +94,11 @@ impl BuiltinMenuItem {
                 MenuShortcut::Hint(hint) => Some(hint.into()),
                 MenuShortcut::Keymap | MenuShortcut::None => None,
             },
+            icon: None,
+            indent: 0,
+            selected: false,
+            visibility: Default::default(),
+            enabled: Default::default(),
         }
     }
 }

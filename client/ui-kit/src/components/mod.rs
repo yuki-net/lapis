@@ -18,7 +18,9 @@ pub use icon_button::{
     ButtonSize, action_button, action_button_with_id, button, header_button, icon_button,
 };
 pub use menu::{Menu, MenuEntry, MenuItemSpec, TreeItem};
-pub use panel_ui::panel_ui;
+pub use panel_ui::{
+    PanelDialog, PanelUiInputs, panel_menu_entries, panel_ui, panel_ui_with_inputs,
+};
 pub use popup::{Popup, PopupPlacement, PopupScope};
 pub use row::{hover_row, selectable_row};
 #[cfg(all(debug_assertions, not(target_family = "wasm")))]
