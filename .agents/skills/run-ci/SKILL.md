@@ -19,10 +19,10 @@ Snowfairy の CI は `tools/ci/` が正本。`.github/workflows/ci.yml` は rout
 
 ```powershell
 git status --short
-python -m tools.ci.plan --selected --reason
+python -m tools.ci.plan --selected --reason --base origin/develop
 ```
 
-- 既定は `origin/develop...HEAD` と未コミット変更の和。PR 全体を見る。
+- 正本は `develop`。`--base` の既定も `origin/develop` で、PR 全体を `origin/develop...HEAD` と未コミット変更の和で見る。
 - 作業中の未コミット分だけを見るときは `--worktree`。
 - stacked PR では `--base <依存元ブランチ>` を明示する。
 - `--reason` は選択理由を stderr に出す。route が想定と違うときは、先に `tools/ci/paths.py` の path 規則を確認する。
@@ -86,7 +86,7 @@ python -m tools.ci.watch --worktree
 - 未知の path は安全側に倒して全 route が選ばれる。恒久的に追加した path なら `tools/ci/paths.py` に規則を足す。
 - 前提が無くて route が skip された場合、`run.py` は終了コード 0 を返すことがある。これは「検証済み」ではない。未実行の route と不足している前提を報告する。
 - macOS など CI に無い OS の挙動は、ローカルで代替できない。確認していない OS を「確認済み」と書かない。
-- `main` 向け PR は CI 側で全 route・全 OS になる。それ以外の PR でも、`tools/ci/` や `.github/workflows/` の変更は全 route が選ばれる（OS は `--prefer-os linux` の対象）。ローカルで全 OS を再現した扱いにしない。
+- `tools/ci/`、`tools/check*.py`、`.github/workflows/` の変更は、どの route が壊れたか分からないため全 route が選ばれる（OS は `--prefer-os linux` の対象）。ローカルで全 OS を再現した扱いにしない。
 
 ## 禁止事項
 
