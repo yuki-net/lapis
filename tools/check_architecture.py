@@ -18,6 +18,55 @@ EXTENSION_ROLES = {
     "adapter": "infrastructure", "native": "infrastructure",
     "ui": "ui", "state": "client_state",
 }
+# 領域と crate 名プレフィックスの対応（docs/specs/architecture.md の配置・命名規則）。
+AREA_PREFIXES = {
+    "apps": "app",
+    "client": "client",
+    "host": "host",
+    "protocol": "protocol",
+    "external-extensions": "ext",
+    "tools": "tool",
+}
+# クレートの層。キーは `<領域>/<フォルダ名>`（領域直下 1 階層）。
+# 未登録のクレートは層を持たないものとして扱い、暗黙の既定層へは倒さない。
+CRATE_LAYERS = {
+    "apps": {
+        "desktop": "desktop_entry",
+        "launcher": "desktop_launcher",
+        "persistence": "desktop_persistence",
+        "web-wasm": "web_entry",
+    },
+    "client": {
+        "core": "client_core",
+        "runtime": "client_runtime",
+        "shell": "client_shell",
+        "state": "client_state",
+        "terminal-state": "client_state",
+        "terminal-ui": "ui",
+        "ui": "ui",
+        "ui-kit": "ui_kit",
+    },
+    # Host の正規状態は runtime、拡張の実行と OS に触れる実装は infrastructure、
+    # 認証・wire・ページ配信は transport。
+    "host": {
+        "app": "host",
+        "extension-runtime": "infrastructure",
+        "extensions-entry": "infrastructure",
+        "local-process": "infrastructure",
+        "local-terminal": "infrastructure",
+        "platform": "infrastructure",
+        "remote": "transport",
+        "runtime": "runtime",
+        "web": "transport",
+    },
+    # アプリ共通の値・規則・port と拡張の公開契約は models、transport 契約は protocol。
+    "protocol": {
+        "extension-api": "models",
+        "terminal-renderer": "models",
+        "types": "models",
+        "wire": "protocol",
+    },
+}
 OLD_DESKTOP_LAYOUT = {
     "TabGroup", "TabGroupId", "PanelPosition", "LayoutNode", "SplitDirection",
     "DropZone", "has_variable_splits", "group_for_tab", "leaf_group_ids",
@@ -62,9 +111,8 @@ def is_feature_path(path, root=ROOT):
 
 def check_desktop_layout(root=ROOT):
     errors = []
-    client_root = root / "clients"
     # Desktop の entry は apps/ 側にもあるため、Layout の旧識別子は両方から検査する。
-    sources = [client_root, root / "apps", root / "client", root / "tools", root / "external-extensions"]
+    sources = [root / "apps", root / "client", root / "tools", root / "external-extensions"]
     for path in (path for source in sources if source.exists() for path in source.rglob("*.rs")):
         text = path.read_text(encoding="utf-8")
         identifiers = set(rust_identifiers(text))
@@ -125,12 +173,10 @@ ALLOWED = {
     "desktop_entry": {"desktop_entry", "ui", "client_state", "client_runtime", "client_shell", "ui_kit", "desktop_persistence", "desktop_launcher", "host", "runtime", "application", "infrastructure", "transport", "models", "protocol", "extension_contract"},
     "desktop_launcher": {"desktop_launcher"},
     "web_entry": {"web_entry", "ui", "client_state", "models", "protocol", "client_core", "extension_contract"},
-    "client": {"client", "models", "protocol", "client_core"},
     "client_core": {"client_core", "models", "protocol"},
     "ui_kit": {"ui_kit", "models", "protocol"},
     "client_runtime": {"client_runtime", "client_state", "ui_kit", "models", "protocol", "extension_contract"},
     "client_shell": {"client_shell", "ui_kit", "client_state", "models", "protocol", "extension_contract"},
-    "tools": {"tools", "client_state", "models", "protocol"},
 }
 
 # OS API を直接持たない Client 共通層。ネイティブ window 操作は Desktop entry
@@ -139,53 +185,69 @@ CLIENT_OS_FREE_LAYERS = {"client_shell", "client_runtime", "client_state", "clie
 CLIENT_OS_DEPENDENCIES = {"windows", "raw-window-handle"}
 
 
-def layer(manifest, root):
-    relative = Path(manifest).resolve().relative_to(root.resolve()).as_posix()
-    # 拡張は `<機能>-<役割>` のディレクトリ名で構成する。
-    # Host 状態サービスは runtime、OS に触れる実装は infrastructure として扱い、
-    # 拡張の中にあっても層の意味を変えない。
+def crate_directory(manifest, root):
+    """crate のディレクトリ（root からの相対 posix path）。"""
+    return Path(manifest).resolve().parent.relative_to(root.resolve()).as_posix()
+
+
+def crate_location(relative):
+    """`<領域>/<フォルダ名>` を返す。領域直下 1 階層でない crate は `(None, None)`。"""
     parts = relative.split("/")
-    if parts[0] == "external-extensions":
-        name = parts[1] if len(parts) >= 2 else ""
+    return (parts[0], parts[1]) if len(parts) == 2 else (None, None)
+
+
+def layer(manifest, root):
+    relative = crate_directory(manifest, root)
+    area, folder = crate_location(relative)
+    if area == "external-extensions":
+        # 拡張は `<拡張名>-<役割>` のフォルダ名で層を決める。
+        # Host 状態サービスは runtime、OS に触れる実装は infrastructure として扱い、
+        # 拡張の中にあっても層の意味を変えない。
         for role, layer_name in EXTENSION_ROLES.items():
-            if name == role or name.endswith("-" + role):
+            if folder == role or folder.endswith("-" + role):
                 return layer_name
         raise ValueError(f"未登録の拡張ディレクトリ: {relative}（EXTENSION_ROLES に登録するか crate を置かない）")
-    for prefix, value in [
-        ("protocol/extension-api/", "models"),
-        ("protocol/types/", "models"),
-        ("protocol/terminal-renderer/", "models"),
-        ("protocol/wire/", "protocol"),
-        ("client/core/", "client_core"),
-        ("host/runtime/", "runtime"),
-        ("host/extension-runtime/", "infrastructure"),
-        ("host/local-process/", "infrastructure"),
-        ("host/local-terminal/", "infrastructure"),
-        ("host/platform/", "infrastructure"),
-        ("host/extensions-entry/", "infrastructure"),
-        ("host/remote/", "transport"),
-        ("host/web/", "transport"),
-        ("host/app/", "host"), ("client/ui/", "ui"),
-        ("client/runtime/", "client_runtime"),
-        ("client/ui-kit/", "ui_kit"),
-        ("client/shell/", "client_shell"),
-        # バンドル拡張 Terminal の client 側 crate（#461）。移設前の役割ディレクトリと
-        # 同じ層に対応させる（state は client_state、ui は ui）。
-        ("client/terminal-state/", "client_state"),
-        ("client/terminal-ui/", "ui"),
-        ("tools/", "tools"),
-        ("apps/web-wasm/", "web_entry"),
-        ("client/state/", "client_state"),
-        ("apps/persistence/", "desktop_persistence"),
-        ("apps/launcher/", "desktop_launcher"),
-        ("apps/desktop/", "desktop_entry"),
-        ("apps/", "client"), ("clients/", "client"),
-    ]:
-        if relative.startswith(prefix):
-            return value
-    raise ValueError(f"未分類の workspace crate: {relative}")
+    layer_name = CRATE_LAYERS.get(area, {}).get(folder)
+    if layer_name is None:
+        raise ValueError(f"未分類の workspace crate: {relative}")
+    return layer_name
 
 
+def check_crate_layout(metadata, exceptions=None, root=ROOT):
+    """クレートの入れ子・中間階層と、領域プレフィックス命名を一括で検査する。
+
+    例外はキーを crate のディレクトリ（`<領域>/<フォルダ名>`）とする登録で、package 名の
+    規約だけを緩める。入れ子と未登録領域は層を決められないため例外にできない。
+    使われなくなった登録が残っていれば、ルールが形骸化するためエラーにする。
+    """
+    exceptions = exceptions or {}
+    members = set(metadata["workspace_members"])
+    errors = []
+    used = set()
+    for package in metadata["packages"]:
+        if package["id"] not in members:
+            continue
+        relative = crate_directory(package["manifest_path"], root)
+        area, folder = crate_location(relative)
+        prefix = AREA_PREFIXES.get(area)
+        if area is None:
+            errors.append(f"{relative}: クレートは領域直下 1 階層に置く（入れ子・中間階層は禁止）")
+            continue
+        if prefix is None:
+            errors.append(
+                f"{relative}: 未登録の領域 {area}（AREA_PREFIXES に crate 名プレフィックスを登録する）"
+            )
+            continue
+        expected = f"{prefix}-{folder}"
+        if package["name"] == expected:
+            continue
+        if exceptions.get(relative, "").strip():
+            used.add(relative)
+            continue
+        errors.append(f"{relative}: crate 名 {package['name']} が規約（{expected}）と一致しない")
+    for key in sorted(set(exceptions) - used):
+        errors.append(f"不要または無効な例外: {key}")
+    return errors
 
 # インデントされた mod 内の定義も検査する（行頭の pub だけでなく）。
 PUBLIC_TYPE = re.compile(r"^[ \t]*pub[ \t]+(?:struct|enum|trait)[ \t]+([A-Za-z_][A-Za-z0-9_]*)", re.M)
@@ -236,7 +298,7 @@ def definition_scope(path, root):
 
 def check_duplicate_type_names(root=ROOT):
     """crate、および統合 crate 内のモジュールをまたいだ同名の公開型を検出する。"""
-    source = root / "apps", root / "clients", root / "host", root / "protocol", root / "external-extensions", root / "client", root / "tools"
+    source = root / "apps", root / "host", root / "protocol", root / "external-extensions", root / "client", root / "tools"
     found = {}
     for base in source:
         if not base.exists():
@@ -301,11 +363,59 @@ def module_reference_errors(name, target, module, packages, root=ROOT):
     return errors
 
 
+# 共通型領域（protocol/）は表示言語データを所有しない（#521）。
+# 文言の所有者は `client-ui-kit` で、外部拡張は自分の pack を持つ。
+COMMON_TYPE_AREA = "protocol"
+# 言語リソース（`assets/locales`）への path リテラル。ディレクトリごと列挙する
+# `read_dir("assets/locales")` も同じ経路なので、`locales` の直後が区切りか終端なら拾う。
+LANGUAGE_RESOURCE = re.compile(r'"[^"\n]*locales(?:/|")')
+# 言語パックの埋め込み。文言は private なので `LocalePack::from_json` が唯一の入口になる。
+# 引数が埋め込みデータ（リテラル・`include_str!` / `include_bytes!`・それらを束ねた
+# ローカル定義）なら埋め込みとみなし、呼び出し側から受け取った値の検証は許す。
+LANGUAGE_PACK_CALL = re.compile(
+    r'\bLocalePack\s*::\s*from_json\s*\(\s*&?\s*'
+    r'(?:(?P<literal>r?#{0,2}")|(?P<name>[A-Za-z_][A-Za-z0-9_]*))'
+)
+INCLUDED_DATA = re.compile(
+    r'\b(?:const|static|let)\s+(?:mut\s+)?([A-Za-z_][A-Za-z0-9_]*)[^=;\n]*='
+    r'\s*include_(?:str|bytes)!'
+)
+
+
+def embeds_language_pack(text):
+    """ローカルの埋め込みデータを `LocalePack::from_json` に渡していないか。"""
+    embedded = {"include_str", "include_bytes"} | set(INCLUDED_DATA.findall(text))
+    return any(
+        match.group("literal") or match.group("name") in embedded
+        for match in LANGUAGE_PACK_CALL.finditer(text)
+    )
+
+
+def language_data_errors(name, directory, root):
+    """共通型領域の crate が表示言語データを読み込み・埋め込んでいないか検査する。"""
+    errors = []
+    for path in directory.rglob("*.rs"):
+        text = strip_rust_comments(path.read_text(encoding="utf-8"))
+        source = path.relative_to(root)
+        if LANGUAGE_RESOURCE.search(text):
+            errors.append(
+                f"{source}: {name} は言語リソースを直接読み込めない"
+                "（文言は client-ui-kit が所有する）"
+            )
+        if embeds_language_pack(text):
+            errors.append(
+                f"{source}: {name} は言語パックのデータを埋め込めない"
+                "（文言は client-ui-kit が所有する）"
+            )
+    return errors
+
+
 def check(metadata, exceptions, root=ROOT):
     members = set(metadata["workspace_members"])
     packages = {item["name"]: item for item in metadata["packages"] if item["id"] in members}
     errors = []
     layers = {}
+    locations = {}
     used = set()
     module_exceptions = {}
     for key in exceptions:
@@ -316,6 +426,7 @@ def check(metadata, exceptions, root=ROOT):
             )
     for name, package in packages.items():
         try:
+            locations[name] = crate_directory(package["manifest_path"], root)
             layers[name] = layer(package["manifest_path"], root)
         except ValueError as error:
             errors.append(str(error))
@@ -344,6 +455,15 @@ def check(metadata, exceptions, root=ROOT):
                         used.add(key)
                 else:
                     errors.append(f"{edge}: {layers[name]} から {layers[target]} への禁止依存")
+    # 共通型領域の翻訳データ分離（#521）を、層の禁止依存と同じ並びで検査する。
+    for name, relative in locations.items():
+        area, _ = crate_location(relative)
+        if area == COMMON_TYPE_AREA:
+            errors.extend(
+                language_data_errors(
+                    name, Path(packages[name]["manifest_path"]).parent, root
+                )
+            )
     for edge in set(exceptions) - used:
         errors.append(f"不要または無効な例外: {edge}")
     return errors
@@ -432,7 +552,7 @@ def check_direct_path_modules(root=ROOT):
     他 crate のソースを `#[path]` で読み込む参照は、crate として接続する。
     """
     errors = []
-    for base in (root / "apps", root / "clients", root / "host", root / "protocol",
+    for base in (root / "apps", root / "host", root / "protocol",
                  root / "external-extensions", root / "client", root / "tools"):
         if not base.exists():
             continue
@@ -453,13 +573,27 @@ def check_direct_path_modules(root=ROOT):
     return errors
 
 
+def split_exceptions(exceptions):
+    """依存例外（`A -> B`）と、配置・命名例外（crate のディレクトリ）に分ける。"""
+    dependency = {}
+    layout = {}
+    for key, reason in exceptions.items():
+        if " -> " in key:
+            dependency[key] = reason
+        else:
+            layout[key] = reason
+    return dependency, layout
+
+
 def main():
     metadata = json.loads(subprocess.check_output([
         "cargo", "metadata", "--locked", "--no-deps", "--format-version", "1",
     ], cwd=ROOT))
     exceptions = json.loads((ROOT / "tools/architecture-exceptions.json").read_text(encoding="utf-8"))
+    dependency_exceptions, layout_exceptions = split_exceptions(exceptions)
     errors = (
-        check(metadata, exceptions)
+        check(metadata, dependency_exceptions)
+        + check_crate_layout(metadata, layout_exceptions)
         + check_desktop_layout()
         + check_duplicate_type_names()
         + check_direct_path_modules()

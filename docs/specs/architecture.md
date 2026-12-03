@@ -2,7 +2,7 @@
 
 機能を追加・移行する開発者が、状態の所有者と配置先を判断するための正本。
 
-tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layout の旧識別子、Feature からの viewport / user-agent / file_dialog 参照、Feature のスクロール直書き、crate をまたぐ同名の公開型、crate 外への `#[path]` 直接参照、未登録の拡張ディレクトリを検査する。同名型を新たに増やす場合は重複として拒否される。
+tools/check_architecture.py は crate 間の依存方向に加え、クレートの配置（領域直下 1 階層）と package 名の規約、共通型領域（`protocol/`）での表示言語データの読み込み・埋め込み、Desktop Layout の旧識別子、Feature からの viewport / user-agent / file_dialog 参照、Feature のスクロール直書き、crate をまたぐ同名の公開型、crate 外への `#[path]` 直接参照、未登録の拡張ディレクトリを検査する。同名型を新たに増やす場合は重複として拒否される。
 
 | 領域 | 所有するもの | 所有しないもの |
 | --- | --- | --- |
@@ -61,7 +61,7 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 - package 名は `<領域プレフィックス>-<フォルダ名>` に統一する。接頭辞はアプリ本体 `app-`、Client `client-`、Host `host-`、共通型・通信 `protocol-`、外部拡張 `ext-`、ツール `tool-`。アプリ本体の crate 名にブランド名を含めず、実行ファイル名だけブランド名を保つ。
 - `apps/web/`・`apps/mobile/`・`host/bundled/`・`external-extensions/examples/`・`external-extensions/language-ja/` は Cargo package ではないため、これらを含む領域は glob にせずクレートを明示列挙する（`client/*` と `protocol/*` は全ディレクトリがクレートなので glob のまま）。
 - 外部拡張は拡張単位の中間フォルダを作らず、`external-extensions/<拡張名>-<役割>/` にフラット化する（Git は `git-contract` / `git-adapter` / `git-native` / `git-ui` / `git-state`）。native package は `git-native/extension.json` と `git-native/native-build.json` を同じディレクトリに置く。workspace 解決を 1 階層に保ち、Dependabot の glob 制約にも依存しないため。
-- クレートの入れ子・命名規則の再発防止 lint は #523 で追加する。この変更では `tools/check_architecture.py` のパス分類だけを新配置へ追随させる。
+- クレートの入れ子・命名規則は `tools/check_architecture.py` が検査する（#523）。例外は `tools/architecture-exceptions.json` への明示的な登録だけを認め、package 名の規約にだけ適用する（入れ子と未登録領域は層を決められないため例外にできない）。使われない登録が残っていれば検査は失敗する。
 
 ### protocol のクレートとモジュール境界（#493）
 
@@ -82,7 +82,7 @@ tools/check_architecture.py は crate 間の依存方向に加え、Desktop Layo
 ### `protocol/types` の集約方針
 
 - ID は `protocol/types` に集約する（`ProjectId` / `WorkspaceId` / `ConversationId` / `DocumentId` / `TaskId` / `ExecutionId`）。複数機能が同じ ID を参照するため、機能別 crate へ分散させない。（`TaskId` / `ExecutionId` は現状 Git Worktree の ID として残る。Task 機能は #443/#444 で削除済み）
-- 表示言語の責務は分離する。`protocol/types` の `localization` は言語コード（`LocaleId`）・メッセージキー（`MessageId`）・現在言語の取得とフォールバック解決の公開契約（`ActiveLocale` / `resolve_with_fallback`）・言語パックの検証型だけを持ち、アプリ本体の翻訳文言データは埋め込まない。本体の同梱文言（`assets/locales/*`）と `Localizer` は `client/ui-kit/src/localization` が所有する。外部拡張は自分の locale pack を `ExtensionLocalizations` に登録して保持し、解決時はアプリが公開する現在言語コードと既定言語へのフォールバック規則を使う。未訳は選択言語→拡張/本体の既定言語→メッセージ ID の順で解決する。
+- 表示言語の責務は分離する。`protocol/types` の `localization` は言語コード（`LocaleId`）・メッセージキー（`MessageId`）・現在言語の取得とフォールバック解決の公開契約（`ActiveLocale` / `resolve_with_fallback`）・言語パックの検証型だけを持ち、アプリ本体の翻訳文言データは埋め込まない。本体の同梱文言（`assets/locales/*`）と `Localizer` は `client/ui-kit/src/localization` が所有する。外部拡張は自分の locale pack を `ExtensionLocalizations` に登録して保持し、解決時はアプリが公開する現在言語コードと既定言語へのフォールバック規則を使う。未訳は選択言語→拡張/本体の既定言語→メッセージ ID の順で解決する。この分担は `tools/check_architecture.py` が検査し、共通型領域での言語リソースの読み込みと言語パックのデータ埋め込みは失敗する（#523）。
 - アプリの表示名・実行ファイル名・package 名・保存先・クライアント名は `protocol/types` を正本とする。Desktop と Host は別アプリとして別の定数を持つ。拡張コントラクト ID・環境変数名・テーマ ID・プロトコル識別子は固定の内部識別子であり、アプリ名変更に追従させない（[アプリの同一性と名称定義](app-identity.md)）。
 - 状態・値・エラーは各機能の domain crate（`document` / `workspace` / `workbench` / `settings` など）が所有する。Git は `external-extensions/git-contract` が正本を持つ。機能をまたぐ移動は、複数 crate が同じ型を必要とする場合だけ行う。
 - 拡張へ自己完結させる機能は、型・port を自分の contract crate が正本として持つ。Terminal は値・wire DTO と `TerminalBackend` port を `protocol/types` が正本として持つ。正本が二重にならないよう、移動は正本の移送と同じ PR で完結させる。
