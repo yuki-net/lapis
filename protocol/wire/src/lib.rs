@@ -82,9 +82,7 @@ pub use host::{
     HostDeviceRevokeResponse, HostInviteRequest, HostInviteResponse,
 };
 pub use ids::{ClientId, DocumentId, InvalidResourceId, RequestId, SessionId, WorkspaceId};
-pub use invite::{
-    CERTIFICATE_SHA256_LEN, INVITE_FRAGMENT_PREFIX, INVITE_TOKEN_HEX_LEN, InviteFragment,
-};
+pub use invite::{INVITE_FRAGMENT_PREFIX, INVITE_TOKEN_HEX_LEN, InviteFragment};
 pub use operations::{WorkspaceOperation, WorkspaceOperationRequest, WorkspaceOperationResponse};
 pub use protocol_types::terminal::{
     TerminalDelta, TerminalEvent, TerminalId, TerminalInput, TerminalProfile, TerminalProfileId,
@@ -117,4 +115,4 @@ pub use workspace::{
     WorkspaceListResponse, WorkspaceSummary,
 };
 
-pub use transport::{REMOTE_QUIC_PROTOCOL, WEB_PAGE_PORT, WebTransportEndpoint, sha256};
+pub use transport::{REMOTE_QUIC_PROTOCOL, WEB_PAGE_PORT, WebEndpoint};

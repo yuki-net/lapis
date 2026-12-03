@@ -1,7 +1,7 @@
 /**
  * 同じ公開入口にある Host の識別子を返す。
  *
- * 接続先は invite の fragment が持つ QUIC の host:port と証明書ハッシュで決まり、
+ * 接続先は invite の fragment が持つ WebSocket の host:port で決まり、
  * ここで返す値は credential の保存キーと表示に使うだけ。
  */
 export function hostIdentity(pageUrl: string): string {
@@ -17,8 +17,6 @@ export function hostIdentity(pageUrl: string): string {
 
 export type InviteFragment = {
   host: string;
-  name: string;
-  sha256: string;
   token: string;
   valid: boolean;
 };
@@ -31,17 +29,13 @@ export function parseInviteFragment(hash: string): InviteFragment | null {
   const params = new URLSearchParams(hash.slice(INVITE_PREFIX.length).replace(/^\?/, ""));
   const keys = [...params.keys()];
   const host = (params.get("host") ?? "").trim();
-  const name = (params.get("name") ?? "").trim();
-  const sha256 = (params.get("sha256") ?? "").trim();
   const token = (params.get("token") ?? "").trim();
   const valid =
-    keys.length === 4 &&
-    ["host", "name", "sha256", "token"].every((key) => params.getAll(key).length === 1) &&
+    keys.length === 2 &&
+    ["host", "token"].every((key) => params.getAll(key).length === 1) &&
     validHostPort(host) &&
-    validServerName(name) &&
-    /^[0-9a-f]{64}$/i.test(sha256) &&
     /^[0-9a-f]{64}$/i.test(token);
-  return { host, name, sha256, token, valid };
+  return { host, token, valid };
 }
 
 function validHostPort(value: string): boolean {

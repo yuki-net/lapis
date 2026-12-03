@@ -9,7 +9,7 @@ use std::{
 use crate::BackendHost;
 use host_remote::{
     AuthConfig, AuthPolicy, CredentialLifetime, PairingLifetime, QuicServer, RemoteAuth,
-    RemoteLimits, tls13_server_config,
+    RemoteLimits, WebSocketServer, tls13_server_config,
 };
 use protocol_wire::{CapabilityId, CapabilitySet, ClientId, capability};
 
@@ -87,14 +87,22 @@ pub fn run_managed_host(root: &Path, directory: &Path) -> Result<(), Error> {
         .enable_all()
         .build()?
         .block_on(async {
+            let limits = RemoteLimits::default();
+            let handler =
+                Arc::new(crate::HostRemoteHandler::new(host.clone()).with_auth(auth.clone()));
             let server = QuicServer::bind(
                 "127.0.0.1:0".parse()?,
                 tls,
                 auth.clone(),
-                Arc::new(crate::HostRemoteHandler::new(host.clone()).with_auth(auth.clone())),
-                RemoteLimits::default(),
+                handler.clone(),
+                limits,
             )
             .await?;
+            // Web も loopback の同じ port を TCP で待ち受ける。loopback 以外へ公開する
+            // 場合は Host を独立起動し、`--listen` で待受アドレスを指定する。
+            let web =
+                WebSocketServer::bind(server.listening_address()?, auth.clone(), handler, limits)
+                    .await?;
             let record = Record {
                 version: 1,
                 key: LOCAL_KEY.to_owned(),
@@ -121,6 +129,7 @@ pub fn run_managed_host(root: &Path, directory: &Path) -> Result<(), Error> {
             io::stdout().flush()?;
             drop(record);
             tokio::signal::ctrl_c().await?;
+            web.shutdown().await;
             server.shutdown().await;
             Ok::<_, Error>(())
         })

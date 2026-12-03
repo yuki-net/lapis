@@ -2,7 +2,7 @@ use host_app::BackendHost;
 use host_platform::CredentialStore;
 use host_remote::{
     AuthConfig, AuthPolicy, CredentialLifetime, PairingLifetime, QuicServer, RemoteAuth,
-    RemoteLimits, tls13_server_config,
+    RemoteLimits, WebSocketServer, tls13_server_config,
 };
 use std::{
     io::{BufRead, Write},
@@ -143,8 +143,12 @@ fn run() -> Result<(), Error> {
             }
         })?;
     runtime.block_on(async {
-        let server = QuicServer::bind(options.listen, tls, auth.clone(),
-            Arc::new(host_app::HostRemoteHandler::new(host.clone())), RemoteLimits::default()).await?;
+        let limits = RemoteLimits::default();
+        let handler = Arc::new(host_app::HostRemoteHandler::new(host.clone()));
+        let server = QuicServer::bind(options.listen, tls, auth.clone(), handler.clone(), limits).await?;
+        // ブラウザーは同じアドレスの TCP へ WebSocket で直結する。QUIC が port 0 で
+        // 決めた port をそのまま使うため、招待の host:port は 1 つで足りる。
+        let web = WebSocketServer::bind(server.listening_address()?, auth.clone(), handler, limits).await?;
         // listenに失敗した起動が稼働中Hostの証明書を置き換えない。
         write_public_certificate(&options.certificate, identity.certificate.as_ref(), options.replace_certificate)?;
         let address = resolve_advertise(server.listening_address()?, options.advertise)?;
@@ -208,6 +212,7 @@ fn run() -> Result<(), Error> {
             &auth,
             &mut saved_credentials,
         )?;
+        web.shutdown().await;
         server.shutdown().await;
         // 期限切れのtokenを残すと次回の接続先と誤認するため、正常終了で消す。
         if let Some(path) = &options.invitation {

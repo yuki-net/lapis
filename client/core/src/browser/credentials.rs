@@ -28,10 +28,10 @@ pub struct WebConnection {
     pub capabilities: CapabilitySet,
 }
 
-/// WebTransport 経由の Client 接続設定。
+/// WebSocket 経由の Client 接続設定。
 pub struct WebClientConnectOptions<'a> {
-    /// WebTransport の接続先と、信頼する証明書ハッシュ。
-    pub endpoint: &'a crate::browser_endpoint::WebTransportEndpoint,
+    /// Host の WebSocket の接続先。
+    pub endpoint: &'a crate::browser_endpoint::WebEndpoint,
     pub workspace: Option<WorkspaceId>,
     pub client_id: &'a str,
     pub client_name: &'a str,
@@ -42,7 +42,7 @@ pub struct WebClientConnectOptions<'a> {
     pub capabilities: &'a [&'a str],
 }
 
-/// WebTransport 経由で Host へ接続し、OIDC / credential / pairing のいずれかで認証を完了する。
+/// WebSocket 経由で Host へ接続し、OIDC / credential / pairing のいずれかで認証を完了する。
 ///
 /// OIDC Token が指定された場合は他の方式へ暗黙にフォールバックしない。
 /// `credential` が失敗し `token` もある場合はpairingへフォールバックする。

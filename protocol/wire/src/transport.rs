@@ -1,44 +1,32 @@
 //! ClientとHostが共用する接続識別子。
-use crate::invite::CERTIFICATE_SHA256_LEN;
 
 /// Web ページ配信（`snowfairy-web`）の既定ポート。待受の既定値と一致させる。
 pub const WEB_PAGE_PORT: u16 = 4747;
 pub const REMOTE_QUIC_PROTOCOL: &[u8] = b"snowfairy.v0";
 
-/// ブラウザーが WebTransport の接続先を組み立てるための非機密情報。
+/// Web の接続先の scheme と path。Host は TLS 終端を持たないため `ws` を使う。
+pub const WEB_SOCKET_SCHEME: &str = "ws";
+pub const WEB_SOCKET_PATH: &str = "/snowfairy";
+
+/// ブラウザーが WebSocket の接続先を組み立てるための非機密情報。
 ///
-/// 接続先は invite v2 の fragment が持ち、ページはそれをここへ渡す。証明書は DER ではなく
-/// SHA-256 ハッシュだけを扱う（`serverCertificateHashes` が要求する形式）。
-/// token や Workspace ID は含めない。認証は pairing / credential が担う。
+/// 接続先は invite v2 の fragment が持ち、ページはそれをここへ渡す。token や
+/// Workspace ID は含めない。認証は pairing / credential が担う。
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct WebTransportEndpoint {
-    /// WebTransport の URL。`https://<host>:<port>/snowfairy` の形。
+pub struct WebEndpoint {
+    /// Host の WebSocket の URL。`ws://<host>:<port>/snowfairy` の形。
     pub url: String,
-    /// 証明書 DER の SHA-256。
-    pub certificate_sha256: Vec<u8>,
 }
 
-impl WebTransportEndpoint {
-    /// invite v2 の `host:port` と証明書ハッシュから組み立てる。
-    pub fn from_host(host: &str, certificate_sha256: &[u8]) -> Result<Self, String> {
+impl WebEndpoint {
+    /// invite v2 の `host:port` から組み立てる。
+    pub fn from_host(host: &str) -> Result<Self, String> {
         if !crate::invite::valid_host_port(host) {
             return Err("接続先の host:port が不正です".into());
         }
-        if certificate_sha256.len() != CERTIFICATE_SHA256_LEN {
-            return Err("証明書ハッシュの長さが不正です".into());
-        }
         Ok(Self {
-            url: format!("https://{host}/snowfairy"),
-            certificate_sha256: certificate_sha256.to_vec(),
+            url: format!("{WEB_SOCKET_SCHEME}://{host}{WEB_SOCKET_PATH}"),
         })
     }
-}
-
-/// 証明書ハッシュの計算。wire が使うのは SHA-256 だけ。
-pub fn sha256(bytes: &[u8]) -> Vec<u8> {
-    use sha2::{Digest, Sha256};
-    let mut hasher = Sha256::new();
-    hasher.update(bytes);
-    hasher.finalize().to_vec()
 }

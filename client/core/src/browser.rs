@@ -5,14 +5,15 @@ use std::{
 
 use crate::ClientCore;
 use futures_channel::{mpsc, oneshot};
+use futures_util::StreamExt;
 use futures_util::future::{Either, select};
 use gloo_timers::future::TimeoutFuture;
 use protocol_wire::{
     CURRENT_PROTOCOL, ClientMessage, EventEnvelope, HelloRequest, RequestBody, ResponseBody,
     ServerMessage,
 };
-use std::pin::pin;
-use web_transport_wasm::{RecvStream, SendStream, Session};
+use wasm_bindgen::{JsCast, prelude::*};
+use web_sys::{BinaryType, CloseEvent, MessageEvent, WebSocket};
 
 mod credentials;
 
@@ -26,6 +27,9 @@ type Reply<T> = oneshot::Sender<Result<T, String>>;
 
 /// フレームの長さ（4 byte big-endian）+ UTF-8 JSON。Host の QUIC 経路と同じ。
 type Frame = Vec<u8>;
+
+/// 受信した WebSocket メッセージの待ち行列。読み出しは接続と同じ task で回す。
+const RECEIVE_QUEUE_CAPACITY: usize = 16;
 
 fn encode_frame(bytes: &[u8]) -> Frame {
     let mut frame = Vec::with_capacity(4 + bytes.len());
@@ -77,12 +81,22 @@ impl Shared {
     }
 }
 
-/// WebTransport セッションと共通 Client の寿命を一緒に管理する。
+/// JS のイベントハンドラー。接続より長生きさせないため、所有して保持する。
+struct Handlers {
+    _open: Closure<dyn FnMut(JsValue)>,
+    _message: Closure<dyn FnMut(MessageEvent)>,
+    _close: Closure<dyn FnMut(CloseEvent)>,
+    _error: Closure<dyn FnMut(JsValue)>,
+}
+
+/// WebSocket と共通 Client の寿命を一緒に管理する。
 ///
-/// Desktop と同じ長さ付きフレームで `ClientMessage` / `ServerMessage` を運ぶ。
+/// Desktop と同じ長さ付きフレームで `ClientMessage` / `ServerMessage` を運ぶ。Host は
+/// 大きなフレームを WebSocket メッセージへ分割して送るため、受信はフレーム長で組み立てる。
 pub struct BrowserConnection {
-    session: Session,
-    writer: Rc<RefCell<SendStream>>,
+    socket: WebSocket,
+    /// ハンドラーは socket が参照する。drop 時に外してから解放する。
+    handlers: RefCell<Option<Handlers>>,
     shared: Rc<RefCell<Shared>>,
     events: Option<mpsc::Receiver<EventEnvelope>>,
 }
@@ -103,8 +117,8 @@ impl Drop for RequestGuard {
 impl BrowserConnection {
     /// 保持中の購読を解除し、接続を明示的に終了する。
     pub fn disconnect(&self) {
-        self.shared.borrow_mut().fail("WebTransportが終了しました");
-        self.session.close(0, "client disconnected");
+        self.shared.borrow_mut().fail("WebSocketが終了しました");
+        self.close_socket();
     }
 
     /// 認証応答で Host が割り当てた Session。認証前は `None`。
@@ -114,10 +128,9 @@ impl BrowserConnection {
 
     /// 保存済み credential または pairing token で認証する。
     ///
-    /// `endpoint` は `https://<host>:<port>/snowfairy` と、Host の証明書 DER の SHA-256。
-    /// ブラウザーはこのハッシュと一致する自己署名証明書だけを受け付ける。
+    /// `endpoint` が持つ `ws://<host>:<port>/snowfairy` へ直接接続する。
     pub async fn connect(
-        endpoint: &crate::browser_endpoint::WebTransportEndpoint,
+        endpoint: &crate::browser_endpoint::WebEndpoint,
         auth: ClientMessage,
     ) -> Result<(Self, ServerMessage), String> {
         Self::connect_inner(endpoint, None, auth).await
@@ -125,7 +138,7 @@ impl BrowserConnection {
 
     /// Hello で認証方式を問い合わせてから認証する。
     pub async fn connect_with_hello(
-        endpoint: &crate::browser_endpoint::WebTransportEndpoint,
+        endpoint: &crate::browser_endpoint::WebEndpoint,
         hello: HelloRequest,
         auth: ClientMessage,
     ) -> Result<(Self, ServerMessage), String> {
@@ -133,7 +146,7 @@ impl BrowserConnection {
     }
 
     async fn connect_inner(
-        endpoint: &crate::browser_endpoint::WebTransportEndpoint,
+        endpoint: &crate::browser_endpoint::WebEndpoint,
         hello: Option<HelloRequest>,
         auth: ClientMessage,
     ) -> Result<(Self, ServerMessage), String> {
@@ -142,25 +155,9 @@ impl BrowserConnection {
             ClientMessage::Authenticate(_) | ClientMessage::Oidc(_) => false,
             _ => return Err("認証要求が必要です".into()),
         };
-        let url = endpoint
-            .url
-            .parse::<url::Url>()
-            .map_err(|_| "WebTransportのURLが不正です")?;
-        // 証明書は配布された DER のハッシュだけを信頼する。ルート CA は使わない。
-        let client = web_transport_wasm::ClientBuilder::new()
-            .with_pooling(false)
-            .with_server_certificate_hashes(vec![endpoint.certificate_sha256.clone()]);
-        // `Client::connect` の future は Unpin ではないため固定してから待つ。
-        let connect = pin!(client.connect(url));
-        let session = match select(connect, TimeoutFuture::new(20_000)).await {
-            Either::Left((Ok(session), _)) => session,
-            Either::Left((Err(_), _)) => return Err("WebTransportに接続できません".into()),
-            Either::Right(_) => return Err("WebTransportの接続がtimeoutしました".into()),
-        };
-        let (send, recv) = session
-            .open_bi()
-            .await
-            .map_err(|_| "WebTransportのstreamを開始できません")?;
+        let socket = WebSocket::new(&endpoint.url).map_err(|_| "WebSocketのURLが不正です")?;
+        // フレームは ArrayBuffer で受け取る。文字列として解釈させない。
+        socket.set_binary_type(BinaryType::Arraybuffer);
 
         let (opened, wait_open) = oneshot::channel();
         let (auth_required, wait_auth_required) = oneshot::channel();
@@ -176,25 +173,22 @@ impl BrowserConnection {
             pairing,
             session_id: None,
         }));
-        if let Some(reply) = shared.borrow_mut().opened.take() {
-            let _ = reply.send(Ok(()));
-        }
 
-        // 受信は接続の寿命と同じ task で回し、切断を購読の失敗として通知する。
+        let (chunks_tx, chunks) = mpsc::channel::<Vec<u8>>(RECEIVE_QUEUE_CAPACITY);
         {
             let shared = Rc::downgrade(&shared);
             wasm_bindgen_futures::spawn_local(async move {
-                receive_loop(recv, shared).await;
+                receive_loop(chunks, shared).await;
             });
         }
-
+        let handlers = install_handlers(&socket, Rc::downgrade(&shared), chunks_tx);
         let connection = Self {
-            session,
-            writer: Rc::new(RefCell::new(send)),
+            socket,
+            handlers: RefCell::new(Some(handlers)),
             shared,
             events: Some(events),
         };
-        wait(wait_open, 20_000, "WebTransportの開始がtimeoutしました").await?;
+        wait(wait_open, 20_000, "WebSocketの接続がtimeoutしました").await?;
         if let Some(hello) = hello {
             connection
                 .send_message(ClientMessage::Hello(hello))
@@ -223,11 +217,10 @@ impl BrowserConnection {
     }
 
     async fn send_bytes(&self, bytes: &[u8]) -> Result<(), String> {
-        let frame = encode_frame(bytes);
-        let mut writer = self.writer.borrow_mut();
-        writer
-            .write(&frame)
-            .await
+        // WebSocket.send は同期で、ブラウザーのバッファへ積むだけで待たない。
+        let frame = js_sys::Uint8Array::from(encode_frame(bytes).as_slice());
+        self.socket
+            .send_with_array_buffer(&frame.buffer())
             .map_err(|_| "要求を送信できません".to_owned())
     }
 
@@ -240,7 +233,7 @@ impl BrowserConnection {
             .map_err(|error| error.to_string())?;
         if let Err(error) = self.send_message(message).await {
             self.shared.borrow_mut().fail(&error);
-            self.session.close(0, "send failed");
+            self.close_socket();
             return Err(error);
         }
         // 送信済み要求のfutureが破棄されたら結果不明の接続を再利用しない。
@@ -254,7 +247,7 @@ impl BrowserConnection {
                 self.shared
                     .borrow_mut()
                     .fail("要求が失敗またはtimeoutしました");
-                self.session.close(0, "request failed");
+                self.close_socket();
                 return Err("要求が失敗またはtimeoutしました".into());
             }
         };
@@ -266,17 +259,79 @@ impl BrowserConnection {
     pub fn take_events(&mut self) -> Option<mpsc::Receiver<EventEnvelope>> {
         self.events.take()
     }
+
+    /// ハンドラーを外してから閉じる。切断の通知は `Shared::fail` が担う。
+    fn close_socket(&self) {
+        self.socket.set_onopen(None);
+        self.socket.set_onmessage(None);
+        self.socket.set_onerror(None);
+        self.socket.set_onclose(None);
+        self.handlers.borrow_mut().take();
+        let _ = self.socket.close();
+    }
+}
+
+fn install_handlers(
+    socket: &WebSocket,
+    shared: Weak<RefCell<Shared>>,
+    mut chunks: mpsc::Sender<Vec<u8>>,
+) -> Handlers {
+    let open = Closure::<dyn FnMut(JsValue)>::new({
+        let shared = shared.clone();
+        move |_| {
+            if let Some(shared) = shared.upgrade() {
+                if let Some(reply) = shared.borrow_mut().opened.take() {
+                    let _ = reply.send(Ok(()));
+                }
+            }
+        }
+    });
+    let message = Closure::<dyn FnMut(MessageEvent)>::new({
+        let shared = shared.clone();
+        move |event: MessageEvent| {
+            let Some(shared) = shared.upgrade() else {
+                return;
+            };
+            // ArrayBuffer 以外（text）は wire の形式ではないため切断する。
+            let Ok(chunk) = event.data().dyn_into::<js_sys::ArrayBuffer>() else {
+                shared.borrow_mut().fail("Host応答の形式が不正です");
+                return;
+            };
+            let bytes = js_sys::Uint8Array::new(&chunk).to_vec();
+            if chunks.try_send(bytes).is_err() {
+                shared.borrow_mut().fail("イベントが蓄積上限を超えました");
+            }
+        }
+    });
+    let close = Closure::<dyn FnMut(CloseEvent)>::new({
+        let shared = shared.clone();
+        move |_| {
+            if let Some(shared) = shared.upgrade() {
+                shared.borrow_mut().fail("WebSocketが切断されました");
+            }
+        }
+    });
+    let error = Closure::<dyn FnMut(JsValue)>::new(move |_| {
+        if let Some(shared) = shared.upgrade() {
+            shared.borrow_mut().fail("WebSocketが失敗しました");
+        }
+    });
+    socket.set_onopen(Some(open.as_ref().unchecked_ref()));
+    socket.set_onmessage(Some(message.as_ref().unchecked_ref()));
+    socket.set_onclose(Some(close.as_ref().unchecked_ref()));
+    socket.set_onerror(Some(error.as_ref().unchecked_ref()));
+    Handlers {
+        _open: open,
+        _message: message,
+        _close: close,
+        _error: error,
+    }
 }
 
 /// 受信ループ。フレーム単位で `ServerMessage` を取り出し、共通 Client へ渡す。
-async fn receive_loop(mut recv: RecvStream, shared: Weak<RefCell<Shared>>) {
+async fn receive_loop(mut chunks: mpsc::Receiver<Vec<u8>>, shared: Weak<RefCell<Shared>>) {
     let mut buffer = Vec::new();
-    loop {
-        let chunk = match recv.read(64 * 1024).await {
-            Ok(Some(chunk)) => chunk,
-            Ok(None) => break,
-            Err(_) => break,
-        };
+    while let Some(chunk) = chunks.next().await {
         buffer.extend_from_slice(&chunk);
         while let Some(frame) = take_frame(&mut buffer) {
             let Some(shared) = shared.upgrade() else {
@@ -296,7 +351,7 @@ async fn receive_loop(mut recv: RecvStream, shared: Weak<RefCell<Shared>>) {
         }
     }
     if let Some(shared) = shared.upgrade() {
-        shared.borrow_mut().fail("WebTransportが切断されました");
+        shared.borrow_mut().fail("WebSocketが切断されました");
     }
 }
 
@@ -363,8 +418,8 @@ fn handle_message(shared: &mut Shared, message: ServerMessage) -> Result<(), Str
 
 impl Drop for BrowserConnection {
     fn drop(&mut self) {
-        self.shared.borrow_mut().fail("WebTransportが終了しました");
-        self.session.close(0, "client disconnected");
+        self.shared.borrow_mut().fail("WebSocketが終了しました");
+        self.close_socket();
     }
 }
 
