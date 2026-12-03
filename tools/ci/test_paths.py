@@ -394,6 +394,15 @@ class TestPathRouting(unittest.TestCase):
     def test_docs_specs_do_not_build_the_site(self):
         self.assertEqual(jobs_for_paths(["docs/specs/architecture.md"]), {"repository"})
 
+    def test_agent_skills_run_only_repository(self):
+        """エージェント向けスキルは手順書なので、Python・構成の検査だけを回す。"""
+        for path in (
+            ".agents/skills/run-ci/SKILL.md",
+            ".agents/skills/deslop/SKILL.md",
+            ".agents/skills/verify-snowfairy/SKILL.md",
+        ):
+            self.assertEqual(jobs_for_paths([path]), {"repository"}, path)
+
     def test_cargo_toml_runs_all_rust(self):
         jobs = jobs_for_paths(["Cargo.toml"])
         self.assertIn("repository", jobs)

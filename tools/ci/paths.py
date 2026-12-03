@@ -165,6 +165,8 @@ PATH_RULES = [
 
     # ドキュメント。
     (["docs/"], {"repository"}),
+    # エージェント向けスキルは手順書なので、Python・構成の検査だけを行う。
+    ([".agents/"], {"repository"}),
     (["assets/locales/"], {"repository", "rust_core", "desktop"}),
 ]
 
