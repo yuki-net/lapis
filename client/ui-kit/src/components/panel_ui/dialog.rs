@@ -113,10 +113,12 @@ impl PanelDialog {
             match event.keystroke.key.as_str() {
                 "escape" => self.cancel(cx),
                 "enter" => self.confirm(cx),
-                _ => return,
+                _ => {}
             }
-            cx.stop_propagation();
         }
+        // モーダルなので、ダイアログ自身が処理しないキーも背後の Terminal 等へ
+        // 渡さない。
+        cx.stop_propagation();
     }
 
     fn input_nodes(&self) -> PanelUiInputs {

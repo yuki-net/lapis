@@ -132,7 +132,9 @@ impl DialogRequest {
                 ));
             }
         }
-        Ok(())
+        // 接頭辞と行・ラベルの接尾辞を含めた最終ノード ID の長さと一意性を、
+        // 実際に組み立てたツリーで検査する。
+        self.panel_ui().validate(CORE_OWNER)
     }
 
     /// ルートノードの ID。要求ごとに一意にする。
@@ -193,7 +195,7 @@ impl DialogRequest {
                 }),
             );
             let label = UiNode::new(
-                format!("{base}.field.{}.label", field.key),
+                format!("{base}.label.{}", field.key),
                 UiNodeKind::Text(UiText {
                     value: UiBinding::text(field.label.clone()),
                     tone: UiTone::Secondary,
@@ -203,7 +205,7 @@ impl DialogRequest {
                 }),
             );
             children.push(UiNode::new(
-                format!("{base}.field.{}.row", field.key),
+                format!("{base}.row.{}", field.key),
                 UiNodeKind::Row(UiBox {
                     gap: 8.0,
                     children: vec![label, input],
@@ -251,8 +253,7 @@ impl DialogRequest {
 
     /// 要求自身を PanelUi として検証する。組み込みの `lapis.core` 名前空間で作る。
     pub fn validate_ui(&self) -> Result<(), String> {
-        self.validate()?;
-        self.panel_ui().validate(CORE_OWNER)
+        self.validate()
     }
 }
 

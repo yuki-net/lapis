@@ -1,0 +1,94 @@
+//! パネル内モーダルダイアログのキー隔離を検証する。
+
+use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use gpui::{Focusable, TestAppContext};
+use terminal_state::TerminalSession;
+use types::editor_core::ConversationId;
+use types::terminal::{
+    TerminalBackend, TerminalError, TerminalEvent, TerminalId, TerminalInput, TerminalSize,
+    TerminalSnapshot, TerminalStatus,
+};
+
+use crate::TerminalFeature;
+
+#[derive(Default)]
+struct StubBackend {
+    inputs: AtomicUsize,
+}
+
+impl TerminalBackend for StubBackend {
+    fn start(&self, _: &Path, _: u16, _: u16) -> Result<TerminalId, TerminalError> {
+        Ok(TerminalId::new("terminal-0"))
+    }
+
+    fn input(&self, _: &TerminalId, _: &TerminalInput) -> Result<(), TerminalError> {
+        self.inputs.fetch_add(1, Ordering::Relaxed);
+        Ok(())
+    }
+
+    fn resize(&self, _: &TerminalId, _: u16, _: u16) -> Result<(), TerminalError> {
+        Ok(())
+    }
+
+    fn poll(&self, _: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
+        Ok(Vec::new())
+    }
+
+    fn terminate(&self, _: &TerminalId) -> Result<(), TerminalError> {
+        Ok(())
+    }
+}
+
+fn snapshot() -> TerminalSnapshot {
+    TerminalSnapshot::empty(
+        TerminalId::new("terminal-0"),
+        "workspace".into(),
+        TerminalStatus::Running,
+        TerminalSize::new(80, 24),
+    )
+}
+
+#[gpui::test]
+fn dialog_consumes_ctrl_c_before_the_terminal(cx: &mut TestAppContext) {
+    cx.update(|cx| ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
+    let backend = Arc::new(StubBackend::default());
+    let (feature, visual) = cx.add_window_view(|_, cx| {
+        TerminalFeature::test_new(
+            TerminalSession::new(backend.clone()),
+            Some("workspace".into()),
+            ConversationId::new("task-a"),
+            cx,
+        )
+    });
+    feature.update(visual, |feature, cx| {
+        feature.terminals.push(snapshot());
+        feature.selected = Some(TerminalId::new("terminal-0"));
+        feature.confirm_terminate(cx);
+        cx.notify();
+    });
+    visual.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear();
+        let dialog = feature
+            .read(cx)
+            .dialog
+            .clone()
+            .expect("dialog must be open");
+        let focus = dialog.read(cx).focus_handle(cx);
+        ui_kit::gpui_compat::focus(window, &focus, cx);
+    });
+    visual.simulate_keystrokes("ctrl-c");
+    visual.run_until_parked();
+
+    assert_eq!(
+        backend.inputs.load(Ordering::Relaxed),
+        0,
+        "Ctrl+C must not reach the terminal while the dialog is open"
+    );
+    feature.read_with(visual, |feature, _| {
+        assert!(feature.dialog.is_some(), "Ctrl+C must not close the dialog");
+    });
+}

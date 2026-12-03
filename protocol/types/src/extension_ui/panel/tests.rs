@@ -361,7 +361,7 @@ fn dialog_request_builds_a_valid_panel_tree_and_returns_field_keys() {
         .iter()
         .map(|node| node.id.as_str())
         .collect::<Vec<_>>();
-    assert!(ids.contains(&"lapis.core.dialog.dev.example.dialog.field.name.row"));
+    assert!(ids.contains(&"lapis.core.dialog.dev.example.dialog.row.name"));
     let buttons = root
         .children
         .iter()
@@ -385,7 +385,7 @@ fn dialog_request_builds_a_valid_panel_tree_and_returns_field_keys() {
     let input = root
         .children
         .iter()
-        .find(|node| node.id.as_str() == "lapis.core.dialog.dev.example.dialog.field.name.row")
+        .find(|node| node.id.as_str() == "lapis.core.dialog.dev.example.dialog.row.name")
         .and_then(|row| match &row.kind {
             UiNodeKind::Row(row) => row
                 .children
@@ -433,4 +433,29 @@ fn dialog_rejects_empty_labels_and_duplicate_fields() {
         .field(DialogField::new("name", "Name"))
         .field(DialogField::new("name", "Other"));
     assert!(duplicate.validate().is_err());
+}
+
+#[test]
+fn dialog_validation_accounts_for_the_node_prefix_and_suffixes() {
+    let max = "a".repeat(102);
+    assert!(DialogRequest::new(&max, "Title", "OK").validate().is_ok());
+    let too_long = "a".repeat(103);
+    assert!(
+        DialogRequest::new(&too_long, "Title", "OK")
+            .validate()
+            .is_err()
+    );
+
+    let field_key = "k".repeat(110);
+    let request = DialogRequest::new("dev.example.dialog", "Title", "OK")
+        .field(DialogField::new(&field_key, "Name"));
+    assert!(request.validate().is_err());
+}
+
+#[test]
+fn dialog_field_and_row_namespaces_do_not_collide() {
+    let request = DialogRequest::new("dev.example.dialog", "Title", "OK")
+        .field(DialogField::new("x", "X"))
+        .field(DialogField::new("x.row", "X row"));
+    assert!(request.validate().is_ok());
 }

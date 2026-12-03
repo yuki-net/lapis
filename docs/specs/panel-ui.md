@@ -81,6 +81,7 @@
 - ボタンのアクションは `lapis.core.dialog.confirm` と `lapis.core.dialog.cancel` に固定する。入力欄のノード ID は `field_node_id(key)` で取得でき、入力値は `SearchInput` が所有する。
 - 呼び出し元は要求 ID を付け、結果を後から受ける。`DialogResult { request_id, outcome }` の `outcome` は `Confirmed(DialogValues)` または `Cancelled`。呼び出し元は `request_id` を照合し、古い結果や別ダイアログの結果を捨てる。
 - 確認は確定ボタン・Enter、キャンセルはキャンセルボタン・Escape・背景クリックで行う。結果は 1 回だけ返し、閉じた後は再送しない。
+- モーダルである間はすべてのキーをダイアログが消費し、背後の Terminal や Editor へ流さない。入力欄が処理しないキーも同様に止める。
 - 組み込みは同じ API を直接使う。外部拡張は同じ `DialogRequest` / `DialogResult` を宣言できるが、Stage 3b では Host からのダイアログ配信・結果返却をまだ接続していない。拡張側の表示は未対応で、契約だけを先行して固定する。
 
 現在は Terminal の終了確認を移行済み。Resource Manager の行内確認は、対象行の文脈を保ったまま同じパネル内で完結する操作として専用の PanelUi 表示を残す（モーダルではないため共通ダイアログの対象外）。
