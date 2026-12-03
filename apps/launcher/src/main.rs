@@ -8,7 +8,7 @@
 //!
 //! 更新の失敗・staging の不在・manifest の不整合のいずれでも、更新は行わずに現行版を
 //! 起動する。manifest の取得や解釈、download はアプリ側の責務であり、launcher は staging
-//! と pointer の契約だけを使う（`docs/specs/release.md`）。実装は `snowfairy_launcher` が持つ。
+//! と pointer の契約だけを使う（`docs/specs/release.md`）。実装は `app_launcher` が持つ。
 
 fn main() -> std::process::ExitCode {
     let arguments: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();

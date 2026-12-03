@@ -2,7 +2,7 @@
 //!
 //! launcher は `versions/<version>/snowfairy.exe` を起動する。Desktop は自分の実行 path から
 //! install root を求め、`data/<generation>/` と `credentials/` を使う。layout の契約は
-//! [`snowfairy_launcher`] と `docs/specs/release.md` を正とする。
+//! [`app_launcher`] と `docs/specs/release.md` を正とする。
 //!
 //! install root を検出できない場合（開発用の `target/debug/snowfairy.exe` など）は `None` を
 //! 返し、従来の state directory をそのまま使う。
