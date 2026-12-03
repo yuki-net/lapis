@@ -603,7 +603,7 @@ class FileLengthTests(unittest.TestCase):
     def test_limit_is_read_from_baseline(self):
         limit, files = read_file_length_baseline()
         self.assertEqual(limit, 500)
-        self.assertTrue(files)
+        # baseline は 0 件でもよい。記録がある場合はすべて上限超過であること。
         self.assertTrue(all(lines > 500 for lines in files.values()))
 
     def test_read_file_length_baseline_rejects_invalid_limit_and_files(self):
@@ -634,11 +634,14 @@ class FileLengthTests(unittest.TestCase):
 
     def test_limit_501_flags_exactly_the_files_over_500_lines(self):
         """上限 501 なら 500 行超のファイルだけがエラーになることの確認。"""
+        synthetic = {"over.rs": 502, "edge.rs": 501}
+        errors = file_length_errors(synthetic, {}, 501)
+        self.assertEqual({error.split(":")[0] for error in errors}, {"over.rs"})
+
         sizes = rust_line_counts(ROOT)
         expected = {name for name, lines in sizes.items() if lines > 500}
         errors = file_length_errors(sizes, {}, 501)
         self.assertEqual({error.split(":")[0] for error in errors}, expected)
-        self.assertTrue(expected)
 
     def test_current_tree_passes_with_the_committed_baseline(self):
         self.assertEqual(check_file_length(), [])
