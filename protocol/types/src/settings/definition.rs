@@ -107,6 +107,60 @@ pub struct SettingGroup {
     pub pages: &'static [&'static str],
 }
 
+/// ページを表示できる条件。UI はこの宣言だけを評価する。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PageAvailability {
+    /// 常に表示する。
+    Always,
+    /// 指定した機能の View が稼働している間は表示しない。組み込みの代替ページがある場合に使う。
+    UnlessFeatureViewActive {
+        owner: &'static str,
+        content_type: &'static str,
+    },
+    /// 指定した供給元が実行時に利用できるときだけ表示する。
+    Provided { provider: PageProvider },
+}
+
+/// ページの表示条件が参照する供給元。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum PageProvider {
+    WebAccess,
+    WebControl,
+    ExtensionSettings,
+}
+
+impl PageProvider {
+    /// 宣言と評価器が扱う全供給元。追加時は評価器の網羅 match も更新する。
+    pub const ALL: &'static [PageProvider] =
+        &[Self::WebAccess, Self::WebControl, Self::ExtensionSettings];
+}
+
+/// ページを開いたときの動作。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PageAction {
+    /// Web 接続情報を取り直す。
+    RefreshWeb,
+}
+
+/// 機能が所有するページ本文の種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FeaturePage {
+    /// 現在の Web 接続情報。
+    WebConnection,
+    /// Web の招待と端末管理。
+    WebDevices,
+    /// 拡張が提供する設定。
+    Extensions,
+}
+
+/// ページの表示条件が参照してよい機能 ID。
+pub const PAGE_FEATURE_TERMINAL: &str = "lapis.terminal";
+/// ページの表示条件が参照してよい View の content type。
+pub const PAGE_VIEW_TERMINAL_GRID: &str = "lapis.content.terminal-grid.v1";
+
+const KNOWN_PAGE_FEATURES: &[&str] = &[PAGE_FEATURE_TERMINAL];
+const KNOWN_PAGE_VIEWS: &[&str] = &[PAGE_VIEW_TERMINAL_GRID];
+
 /// 実際に設定項目を並べるページ。1ページに1つ以上の項目を持つ。
 ///
 /// 例外として、保存値を持たない接続情報のようなページは
@@ -114,11 +168,14 @@ pub struct SettingGroup {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SettingPage {
     pub id: &'static str,
-    pub category: &'static str,
-    pub group: &'static str,
+    /// 分類ツリーに属するページだけ分類と中間層を持つ。持たないページはナビ末尾へ宣言順で並ぶ。
+    pub category: Option<&'static str>,
+    pub group: Option<&'static str>,
     pub label: &'static str,
     pub description: Option<&'static str>,
     pub content: SettingPageContent,
+    pub availability: PageAvailability,
+    pub on_open: Option<PageAction>,
 }
 
 /// ページ本文の供給元。
@@ -127,7 +184,7 @@ pub enum SettingPageContent {
     /// 定義データの設定項目から組み立てる。
     Settings,
     /// 機能が所有する実行時の状態を表示する。保存値を持たない。
-    Feature,
+    Feature(FeaturePage),
 }
 
 /// 定義データ一式。
@@ -157,6 +214,11 @@ impl DefinitionCatalog {
 
     pub fn pages(&self) -> &[SettingPage] {
         &self.pages
+    }
+
+    /// 分類ツリーを持たず、ナビ末尾へ宣言順で並ぶページ。
+    pub fn appended_pages(&self) -> impl Iterator<Item = &SettingPage> {
+        self.pages.iter().filter(|page| page.category.is_none())
     }
 
     pub fn settings(&self) -> &[SettingDefinition] {
@@ -213,15 +275,56 @@ impl DefinitionCatalog {
             if self.pages.iter().filter(|p| p.id == page.id).count() > 1 {
                 return Err(format!("ページIDが重複しています: {}", page.id));
             }
-            let owned = self.categories.iter().any(|category| {
-                category.id == page.category
-                    && category
-                        .groups
-                        .iter()
-                        .any(|group| group.id == page.group && group.pages.contains(&page.id))
-            });
-            if !owned {
-                return Err(format!("ページが分類ツリーに属していません: {}", page.id));
+            match (page.category, page.group) {
+                (Some(category_id), Some(group_id)) => {
+                    let owned = self.categories.iter().any(|category| {
+                        category.id == category_id
+                            && category
+                                .groups
+                                .iter()
+                                .any(|group| group.id == group_id && group.pages.contains(&page.id))
+                    });
+                    if !owned {
+                        return Err(format!("ページが分類ツリーに属していません: {}", page.id));
+                    }
+                }
+                (None, None) => {
+                    if self.categories.iter().any(|category| {
+                        category
+                            .groups
+                            .iter()
+                            .any(|group| group.pages.contains(&page.id))
+                    }) {
+                        return Err(format!(
+                            "分類を持たないページが分類ツリーに含まれています: {}",
+                            page.id
+                        ));
+                    }
+                }
+                _ => {
+                    return Err(format!("ページの分類と中間層が揃っていません: {}", page.id));
+                }
+            }
+            match page.availability {
+                PageAvailability::Always => {}
+                PageAvailability::UnlessFeatureViewActive {
+                    owner,
+                    content_type,
+                } => {
+                    if !KNOWN_PAGE_FEATURES.contains(&owner) {
+                        return Err(format!(
+                            "未知の機能を参照しています: {} -> {}",
+                            page.id, owner
+                        ));
+                    }
+                    if !KNOWN_PAGE_VIEWS.contains(&content_type) {
+                        return Err(format!(
+                            "未知の View を参照しています: {} -> {}",
+                            page.id, content_type
+                        ));
+                    }
+                }
+                PageAvailability::Provided { .. } => {} // 型で網羅されている。
             }
             // 機能が所有するページは保存値を持たないため、項目を要求しない。
             if page.content == SettingPageContent::Settings

@@ -5,28 +5,6 @@ use types::settings::{OptionSource, SettingControl, SettingDefinition};
 use ui_kit::theme;
 
 impl SettingsFeature {
-    /// そのページをこの起動構成で表示できるか。
-    ///
-    /// 接続ページは供給元の有無ではなく取得結果で決める。供給元が `None` を返す
-    /// 起動構成では、空のページをナビへ出さない。
-    pub(super) fn page_available(&self, page: &types::settings::SettingPage) -> bool {
-        if self.extension_terminal && matches!(page.id, "terminal.font" | "terminal.startup") {
-            return false;
-        }
-        match page.content {
-            types::settings::SettingPageContent::Feature => {
-                page.id != types::settings::catalog::CONNECTION_WEB_PAGE
-                    || self.web_access().is_some()
-            }
-            types::settings::SettingPageContent::Settings => true,
-        }
-    }
-
-    /// 組み込み設定ページを隠すのは、そのページを所有する拡張が公開中の場合だけ。
-    pub(crate) fn set_legacy_terminal_settings_hidden(&mut self, hidden: bool) {
-        self.extension_terminal = hidden;
-    }
-
     pub(super) fn select_page(&mut self, page: &'static str, cx: &mut Context<Self>) {
         if let Some(index) = self
             .visible_pages()
@@ -36,14 +14,25 @@ impl SettingsFeature {
             self.content_scroll.handle().scroll_to_top_of_item(index);
             self.pending_scroll = true;
         }
-        if self.page != page {
-            self.page = page;
-            self.web_message.clear();
-            if page == "host.web" {
-                self.web_request(WebOperation::Refresh, cx);
-            }
-        }
+        self.activate_page(page, cx);
         cx.notify();
+    }
+
+    /// ページの選択状態と on_open を一箇所で処理する。同じページなら何もしない。
+    pub(super) fn activate_page(&mut self, page: &'static str, cx: &mut Context<Self>) -> bool {
+        if self.page == page {
+            return false;
+        }
+        self.page = page;
+        self.web_message.clear();
+        if types::settings::catalog()
+            .page(page)
+            .and_then(|page| page.on_open)
+            == Some(types::settings::PageAction::RefreshWeb)
+        {
+            self.web_request(WebOperation::Refresh, cx);
+        }
+        true
     }
 
     pub(super) fn visible_pages(&self) -> Vec<&'static str> {
@@ -52,30 +41,51 @@ impl SettingsFeature {
         for category in catalog.categories() {
             for group in category.groups {
                 for id in group.pages {
-                    if let Some(page) = catalog.page(id).filter(|page| self.page_available(page))
-                        && (self.matches_search(&[
-                            self.t(category.label),
-                            self.t(group.label),
-                            self.t(page.label),
-                            page.description.map(|key| self.t(key)).unwrap_or_default(),
-                        ]) || catalog
-                            .settings_of(page.id)
-                            .any(|field| self.field_matches_search(field)))
+                    if let Some(page) = catalog
+                        .page(id)
+                        .filter(|page| self.page_available(page) && self.page_matches_search(page))
                     {
                         pages.push(page.id);
                     }
                 }
             }
         }
-        if self.web.is_some()
-            && self.matches_search(&[
+        for page in catalog.appended_pages() {
+            if self.page_available(page) && self.page_matches_search(page) {
+                pages.push(page.id);
+            }
+        }
+        pages
+    }
+
+    fn page_matches_search(&self, page: &types::settings::SettingPage) -> bool {
+        if matches!(
+            page.content,
+            types::settings::SettingPageContent::Feature(types::settings::FeaturePage::WebDevices)
+        ) {
+            return self.matches_search(&[
                 self.t("settings.web.title"),
+                page.description.map(|key| self.t(key)).unwrap_or_default(),
                 self.t("settings.web.devices"),
                 self.t("settings.web.invite"),
-            ])
-        {
-            pages.push("host.web");
+            ]);
         }
+        if self.page_heading_matches_search(page)
+            || types::settings::catalog()
+                .settings_of(page.id)
+                .any(|field| self.field_matches_search(field))
+        {
+            return true;
+        }
+        match page.content {
+            types::settings::SettingPageContent::Feature(
+                types::settings::FeaturePage::Extensions,
+            ) => self.extension_page_matches_search(),
+            _ => false,
+        }
+    }
+
+    fn extension_page_matches_search(&self) -> bool {
         let catalog_matches = self
             .extension
             .as_ref()
@@ -89,15 +99,11 @@ impl SettingsFeature {
                     ])
                 })
             });
-        if catalog_matches
+        catalog_matches
             || self
                 .extension_rows()
                 .iter()
                 .any(|row| self.matches_search(&[row.1.clone(), row.2.clone(), row.0.clone()]))
-        {
-            pages.push("extensions.settings");
-        }
-        pages
     }
 
     pub(super) fn matches_search(&self, fields: &[String]) -> bool {
@@ -111,14 +117,17 @@ impl SettingsFeature {
         let catalog = types::settings::catalog();
         let page = catalog.page(definition.page);
         let category = page.and_then(|page| {
-            catalog
-                .categories()
-                .iter()
-                .find(|category| category.id == page.category)
+            page.category.and_then(|id| {
+                catalog
+                    .categories()
+                    .iter()
+                    .find(|category| category.id == id)
+            })
         });
         let group = page.and_then(|page| {
-            category
-                .and_then(|category| category.groups.iter().find(|group| group.id == page.group))
+            page.group.and_then(|id| {
+                category.and_then(|category| category.groups.iter().find(|group| group.id == id))
+            })
         });
         let mut fields = vec![
             category
@@ -141,12 +150,15 @@ impl SettingsFeature {
 
     fn page_heading_matches_search(&self, page: &types::settings::SettingPage) -> bool {
         let catalog = types::settings::catalog();
-        let category = catalog
-            .categories()
-            .iter()
-            .find(|category| category.id == page.category);
-        let group = category
-            .and_then(|category| category.groups.iter().find(|group| group.id == page.group));
+        let category = page.category.and_then(|id| {
+            catalog
+                .categories()
+                .iter()
+                .find(|category| category.id == id)
+        });
+        let group = page.group.and_then(|id| {
+            category.and_then(|category| category.groups.iter().find(|group| group.id == id))
+        });
         self.matches_search(&[
             category
                 .map(|value| self.t(value.label))
@@ -297,88 +309,69 @@ impl SettingsFeature {
                                                     .iter()
                                                     .filter_map(|id| catalog.page(id))
                                                     .filter(|page| visible.contains(&page.id))
-                                                    .map(|page| {
-                                                        let selected = page.id == self.page;
-                                                        div()
-                                                            .id(page.id)
-                                                            .px_5()
-                                                            .py_2()
-                                                            .rounded(px(6.0))
-                                                            .when(selected, |row| {
-                                                                row.bg(theme::colors(cx)
-                                                                    .button_background_selected)
-                                                            })
-                                                            .hover(|style| {
-                                                                style.bg(theme::colors(cx)
-                                                                    .button_background_hover)
-                                                            })
-                                                            .text_size(px(12.0))
-                                                            .text_color(
-                                                                theme::colors(cx).text_primary,
-                                                            )
-                                                            .child(self.t(page.label))
-                                                            .on_click(cx.listener(
-                                                                move |this, _, _, cx| {
-                                                                    this.select_page(page.id, cx)
-                                                                },
-                                                            ))
-                                                    }),
+                                                    .map(|page| self.render_nav_page(page, cx)),
                                             )
                                     }),
                             )
                     }),
             )
-            .when(visible.contains(&"host.web"), |nav| {
-                let selected = self.page == "host.web";
-                nav.child(
-                    div()
-                        .id("settings-host-web")
-                        .debug_selector(|| "settings-host-web".into())
-                        .px_5()
-                        .py_2()
-                        .rounded(px(6.0))
-                        .when(selected, |row| {
-                            row.bg(theme::colors(cx).button_background_selected)
-                        })
-                        .hover(|style| style.bg(theme::colors(cx).button_background_hover))
-                        .text_size(px(12.0))
-                        .text_color(theme::colors(cx).text_primary)
-                        .child(self.t("settings.web.title"))
-                        .focusable()
-                        .on_click(cx.listener(|this, _, _, cx| this.select_page("host.web", cx))),
-                )
+            .children(
+                catalog
+                    .appended_pages()
+                    .filter(|page| visible.contains(&page.id))
+                    .map(|page| self.render_nav_page(page, cx)),
+            )
+    }
+
+    /// ページ行は宣言の ID と表示名だけから作る。分類ツリーの有無で変わらない。
+    fn render_nav_page(
+        &self,
+        page: &types::settings::SettingPage,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        let selected = page.id == self.page;
+        let id = page.id;
+        let debug = match page.content {
+            types::settings::SettingPageContent::Feature(
+                types::settings::FeaturePage::WebDevices,
+            ) => Some("settings-host-web"),
+            types::settings::SettingPageContent::Feature(
+                types::settings::FeaturePage::Extensions,
+            ) => Some("settings-extensions"),
+            _ => None,
+        };
+        div()
+            .id(id)
+            .when_some(debug, |row, debug| row.debug_selector(move || debug.into()))
+            .px_5()
+            .py_2()
+            .rounded(px(6.0))
+            .when(page.on_open.is_some(), |row| row.focusable())
+            .when(selected, |row| {
+                row.bg(theme::colors(cx).button_background_selected)
             })
-            .when(visible.contains(&"extensions.settings"), |nav| {
-                nav.child(
-                    div()
-                        .id("settings-extensions")
-                        .px_5()
-                        .py_2()
-                        .rounded(px(6.0))
-                        .when(self.page == "extensions.settings", |row| {
-                            row.bg(theme::colors(cx).button_background_selected)
-                        })
-                        .hover(|style| style.bg(theme::colors(cx).button_background_hover))
-                        .text_size(px(12.0))
-                        .text_color(theme::colors(cx).text_primary)
-                        .child(self.t("settings.extensions.title"))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.select_page("extensions.settings", cx)
-                        })),
-                )
-            })
+            .hover(|style| style.bg(theme::colors(cx).button_background_hover))
+            .text_size(px(12.0))
+            .text_color(theme::colors(cx).text_primary)
+            .child(self.t(page.label))
+            .on_click(cx.listener(move |this, _, _, cx| this.select_page(id, cx)))
     }
 
     fn render_page(&self, page_id: &'static str, cx: &mut Context<Self>) -> gpui::Div {
-        if page_id == "extensions.settings" {
-            return self.render_extensions_page(cx);
-        }
-        if page_id == "host.web" {
-            return self.render_web_page(cx);
-        }
         let catalog = types::settings::catalog();
-        if page_id == types::settings::catalog::CONNECTION_WEB_PAGE && self.web_access().is_some() {
-            return self.render_web_connection_page(cx);
+        if let Some(page) = catalog.page(page_id) {
+            match page.content {
+                types::settings::SettingPageContent::Feature(
+                    types::settings::FeaturePage::WebConnection,
+                ) if self.web_access().is_some() => return self.render_web_connection_page(cx),
+                types::settings::SettingPageContent::Feature(
+                    types::settings::FeaturePage::WebDevices,
+                ) => return self.render_web_page(cx),
+                types::settings::SettingPageContent::Feature(
+                    types::settings::FeaturePage::Extensions,
+                ) => return self.render_extensions_page(cx),
+                _ => {}
+            }
         }
         let page = catalog.page(page_id).or_else(|| catalog.first_page());
         let mut container = div().w_full().min_w(px(0.0)).flex().flex_col().gap_4();

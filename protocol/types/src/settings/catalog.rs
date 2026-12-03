@@ -3,15 +3,15 @@
 use std::sync::OnceLock;
 
 use crate::settings::definition::{
-    DefinitionCatalog, OptionSource, SettingCategory, SettingControl, SettingDefinition,
-    SettingGroup, SettingPage, SettingPageContent, TERMINAL_CARET_SHAPE, TERMINAL_DEFAULT_PROFILE,
-    TERMINAL_FONT_FAMILY, TERMINAL_FONT_SIZE, TERMINAL_LINE_HEIGHT, UI_LOCALE, UI_SYNTAX_THEME,
-    UI_THEME, UPDATE_MODE, UPDATE_SOURCE, UPDATE_SOURCE_LOCATION, WEB_PAGE_URL,
+    DefinitionCatalog, FeaturePage, PAGE_FEATURE_TERMINAL, PAGE_VIEW_TERMINAL_GRID, PageAction,
+    PageAvailability, PageProvider, SettingCategory, SettingGroup, SettingPage, SettingPageContent,
 };
 use crate::settings::scope::ScopeKind;
 use crate::settings::syntax::{SyntaxTheme, TerminalCaretShape};
 use crate::settings::update::{UpdateMode, UpdateSource};
-use crate::settings::value::{Label, SettingOption, SettingValue, ValueKind};
+use crate::settings::value::{Label, SettingOption, SettingValue};
+
+mod definitions;
 
 const USER: &[ScopeKind] = &[ScopeKind::User];
 const USER_HOST_PROJECT_SHARED: &[ScopeKind] =
@@ -34,7 +34,7 @@ pub fn catalog() -> &'static DefinitionCatalog {
 }
 
 fn build() -> DefinitionCatalog {
-    let catalog = DefinitionCatalog::new(categories(), pages(), settings());
+    let catalog = DefinitionCatalog::new(categories(), pages(), definitions::settings());
     catalog
         .validate()
         .expect("設定定義データの整合性が保たれていません");
@@ -103,184 +103,106 @@ fn pages() -> Vec<SettingPage> {
     vec![
         SettingPage {
             id: "appearance.theme",
-            category: "appearance",
-            group: "appearance.colors",
+            category: Some("appearance"),
+            group: Some("appearance.colors"),
             label: "settings.page.appearance.theme",
             description: Some("settings.page.appearance.theme.description"),
             content: SettingPageContent::Settings,
+            availability: PageAvailability::Always,
+            on_open: None,
         },
         SettingPage {
             id: "appearance.syntax",
-            category: "appearance",
-            group: "appearance.colors",
+            category: Some("appearance"),
+            group: Some("appearance.colors"),
             label: "settings.page.appearance.syntax",
             description: Some("settings.page.appearance.syntax.description"),
             content: SettingPageContent::Settings,
+            availability: PageAvailability::Always,
+            on_open: None,
         },
         SettingPage {
             id: "terminal.font",
-            category: "terminal",
-            group: "terminal.presentation",
+            category: Some("terminal"),
+            group: Some("terminal.presentation"),
             label: "settings.page.terminal.font",
             description: None,
             content: SettingPageContent::Settings,
+            availability: PageAvailability::UnlessFeatureViewActive {
+                owner: PAGE_FEATURE_TERMINAL,
+                content_type: PAGE_VIEW_TERMINAL_GRID,
+            },
+            on_open: None,
         },
         SettingPage {
             id: "terminal.startup",
-            category: "terminal",
-            group: "terminal.launch",
+            category: Some("terminal"),
+            group: Some("terminal.launch"),
             label: "settings.page.terminal.startup",
             description: Some("settings.page.terminal.startup.description"),
             content: SettingPageContent::Settings,
+            availability: PageAvailability::UnlessFeatureViewActive {
+                owner: PAGE_FEATURE_TERMINAL,
+                content_type: PAGE_VIEW_TERMINAL_GRID,
+            },
+            on_open: None,
         },
         SettingPage {
             id: "language.locale",
-            category: "language",
-            group: "language.display",
+            category: Some("language"),
+            group: Some("language.display"),
             label: "settings.page.language.locale",
             description: None,
             content: SettingPageContent::Settings,
+            availability: PageAvailability::Always,
+            on_open: None,
         },
         SettingPage {
             id: "connection.web",
-            category: "connection",
-            group: "connection.local",
+            category: Some("connection"),
+            group: Some("connection.local"),
             label: "settings.page.connection.web",
             description: Some("settings.page.connection.web.description"),
-            content: SettingPageContent::Feature,
+            content: SettingPageContent::Feature(FeaturePage::WebConnection),
+            availability: PageAvailability::Provided {
+                provider: PageProvider::WebAccess,
+            },
+            on_open: None,
         },
         SettingPage {
             id: "update.channel",
-            category: "update",
-            group: "update.install",
+            category: Some("update"),
+            group: Some("update.install"),
             label: "settings.page.update.channel",
             description: Some("settings.page.update.channel.description"),
             content: SettingPageContent::Settings,
+            availability: PageAvailability::Always,
+            on_open: None,
         },
-    ]
-}
-
-fn settings() -> Vec<SettingDefinition> {
-    vec![
-        SettingDefinition {
-            key: UI_THEME,
-            page: "appearance.theme",
-            label: "settings.field.ui-theme",
+        // 分類ツリーを持たない機能ページは、宣言順でナビ末尾へ並べる。
+        SettingPage {
+            id: "host.web",
+            category: None,
+            group: None,
+            label: "settings.web.title",
+            description: Some("settings.web.description"),
+            content: SettingPageContent::Feature(FeaturePage::WebDevices),
+            availability: PageAvailability::Provided {
+                provider: PageProvider::WebControl,
+            },
+            on_open: Some(PageAction::RefreshWeb),
+        },
+        SettingPage {
+            id: "extensions.settings",
+            category: None,
+            group: None,
+            label: "settings.extensions.title",
             description: None,
-            control: SettingControl::Choice(OptionSource::Themes),
-            value_kind: ValueKind::Text,
-            scopes: USER_HOST_PROJECT_SHARED,
-            default: Some(SettingValue::text("lapis.dark")),
-        },
-        SettingDefinition {
-            key: UI_SYNTAX_THEME,
-            page: "appearance.syntax",
-            label: "settings.field.ui-syntax-theme",
-            description: Some("settings.field.ui-syntax-theme.description"),
-            control: SettingControl::Choice(OptionSource::Values(syntax_options())),
-            value_kind: ValueKind::Text,
-            scopes: &[ScopeKind::User, ScopeKind::ProjectShared],
-            default: Some(SettingValue::text(SyntaxTheme::Lapis.as_id())),
-        },
-        SettingDefinition {
-            key: TERMINAL_FONT_FAMILY,
-            page: "terminal.font",
-            label: "settings.field.terminal-font",
-            description: None,
-            control: SettingControl::Choice(OptionSource::Provided),
-            value_kind: ValueKind::Text,
-            scopes: ALL_SCOPES,
-            default: None,
-        },
-        SettingDefinition {
-            key: TERMINAL_FONT_SIZE,
-            page: "terminal.font",
-            label: "settings.field.terminal-size",
-            description: None,
-            control: SettingControl::Choice(OptionSource::Provided),
-            value_kind: ValueKind::Integer,
-            scopes: ALL_SCOPES,
-            default: None,
-        },
-        SettingDefinition {
-            key: TERMINAL_LINE_HEIGHT,
-            page: "terminal.font",
-            label: "settings.field.terminal-line-height",
-            description: None,
-            control: SettingControl::Choice(OptionSource::Provided),
-            value_kind: ValueKind::Integer,
-            scopes: ALL_SCOPES,
-            default: None,
-        },
-        SettingDefinition {
-            key: TERMINAL_CARET_SHAPE,
-            page: "terminal.font",
-            label: "settings.field.terminal-caret",
-            description: None,
-            control: SettingControl::Choice(OptionSource::Values(caret_options())),
-            value_kind: ValueKind::Text,
-            scopes: ALL_SCOPES,
-            default: None,
-        },
-        SettingDefinition {
-            key: TERMINAL_DEFAULT_PROFILE,
-            page: "terminal.startup",
-            label: "settings.field.terminal-default-profile",
-            description: Some("settings.field.terminal-default-profile.description"),
-            control: SettingControl::Choice(OptionSource::Provided),
-            value_kind: ValueKind::Text,
-            scopes: ALL_SCOPES,
-            default: None,
-        },
-        SettingDefinition {
-            key: UI_LOCALE,
-            page: "language.locale",
-            label: "settings.field.ui-locale",
-            description: None,
-            control: SettingControl::Choice(OptionSource::Locales),
-            value_kind: ValueKind::Text,
-            scopes: USER,
-            default: Some(SettingValue::text("en-US")),
-        },
-        SettingDefinition {
-            key: UPDATE_MODE,
-            page: "update.channel",
-            label: "settings.field.update-mode",
-            description: Some("settings.field.update-mode.description"),
-            control: SettingControl::Choice(OptionSource::Values(update_mode_options())),
-            value_kind: ValueKind::Text,
-            scopes: USER,
-            default: Some(SettingValue::text(UpdateMode::Auto.as_id())),
-        },
-        SettingDefinition {
-            key: UPDATE_SOURCE,
-            page: "update.channel",
-            label: "settings.field.update-source",
-            description: Some("settings.field.update-source.description"),
-            control: SettingControl::Choice(OptionSource::Values(update_source_options())),
-            value_kind: ValueKind::Text,
-            scopes: USER,
-            default: Some(SettingValue::text(UpdateSource::Github.as_id())),
-        },
-        SettingDefinition {
-            key: UPDATE_SOURCE_LOCATION,
-            page: "update.channel",
-            label: "settings.field.update-source-location",
-            description: Some("settings.field.update-source-location.description"),
-            control: SettingControl::Text,
-            value_kind: ValueKind::Text,
-            scopes: USER,
-            default: None,
-        },
-        SettingDefinition {
-            key: WEB_PAGE_URL,
-            page: CONNECTION_WEB_PAGE,
-            label: "settings.field.web-page-url",
-            description: Some("settings.field.web-page-url.description"),
-            control: SettingControl::Text,
-            value_kind: ValueKind::Text,
-            scopes: USER,
-            default: None,
+            content: SettingPageContent::Feature(FeaturePage::Extensions),
+            availability: PageAvailability::Provided {
+                provider: PageProvider::ExtensionSettings,
+            },
+            on_open: None,
         },
     ]
 }
@@ -343,6 +265,12 @@ fn caret_options() -> Vec<SettingOption> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::settings::definition::{
+        OptionSource, SettingControl, TERMINAL_CARET_SHAPE, TERMINAL_DEFAULT_PROFILE,
+        TERMINAL_FONT_FAMILY, TERMINAL_FONT_SIZE, TERMINAL_LINE_HEIGHT, UI_LOCALE, UI_SYNTAX_THEME,
+        UI_THEME, UPDATE_MODE, UPDATE_SOURCE, UPDATE_SOURCE_LOCATION, WEB_PAGE_URL,
+    };
+    use crate::settings::value::ValueKind;
 
     #[test]
     fn catalog_is_consistent() {
@@ -350,7 +278,7 @@ mod tests {
     }
 
     #[test]
-    fn every_leaf_page_is_reachable_from_the_navigation() {
+    fn every_page_is_reachable_from_the_navigation_or_declared_as_appended() {
         let catalog = catalog();
         let mut reachable = catalog
             .categories()
@@ -358,6 +286,7 @@ mod tests {
             .flat_map(|category| category.groups.iter())
             .flat_map(|group| group.pages.iter())
             .copied()
+            .chain(catalog.appended_pages().map(|page| page.id))
             .collect::<Vec<_>>();
         reachable.sort_unstable();
         let mut pages = catalog
@@ -393,7 +322,7 @@ mod tests {
                     assert!(
                         catalog
                             .page(page)
-                            .is_some_and(|entry| entry.group == group.id),
+                            .is_some_and(|entry| entry.group == Some(group.id)),
                         "中間層 {} のページ {} が一致しない",
                         group.id,
                         page
@@ -444,7 +373,7 @@ mod tests {
         assert_eq!(definition.page, "terminal.startup");
         assert_eq!(
             catalog().page("terminal.startup").map(|page| page.category),
-            Some("terminal")
+            Some(Some("terminal"))
         );
     }
 
@@ -498,10 +427,13 @@ mod tests {
     fn connection_page_is_a_feature_leaf_with_only_the_page_url_setting() {
         let catalog = catalog();
         let page = catalog.page(CONNECTION_WEB_PAGE).expect("接続ページがある");
-        assert_eq!(page.content, SettingPageContent::Feature);
+        assert_eq!(
+            page.content,
+            SettingPageContent::Feature(FeaturePage::WebConnection)
+        );
         assert_eq!(
             (page.category, page.group),
-            ("connection", "connection.local")
+            (Some("connection"), Some("connection.local"))
         );
         assert_eq!(
             catalog
@@ -522,5 +454,73 @@ mod tests {
                 .any(|group| group.pages.contains(&CONNECTION_WEB_PAGE)),
             "接続ページは分類ツリーの葉として並ぶ"
         );
+    }
+
+    #[test]
+    fn feature_pages_declare_their_availability_and_open_action() {
+        let catalog = catalog();
+        let terminal = catalog
+            .page("terminal.font")
+            .expect("terminal ページがある");
+        assert_eq!(
+            terminal.availability,
+            PageAvailability::UnlessFeatureViewActive {
+                owner: PAGE_FEATURE_TERMINAL,
+                content_type: PAGE_VIEW_TERMINAL_GRID,
+            }
+        );
+        let web = catalog.page("host.web").expect("Web 管理ページがある");
+        assert_eq!(
+            web.availability,
+            PageAvailability::Provided {
+                provider: PageProvider::WebControl
+            }
+        );
+        assert_eq!(web.on_open, Some(PageAction::RefreshWeb));
+        assert_eq!(web.category, None);
+        assert_eq!(web.group, None);
+    }
+
+    #[test]
+    fn validate_rejects_unknown_availability_references() {
+        let page = SettingPage {
+            id: "test.page",
+            availability: PageAvailability::UnlessFeatureViewActive {
+                owner: "unknown.feature",
+                content_type: PAGE_VIEW_TERMINAL_GRID,
+            },
+            ..catalog_appended_page()
+        };
+        let catalog = DefinitionCatalog::new(Vec::new(), vec![page], Vec::new());
+        assert_eq!(
+            catalog.validate(),
+            Err("未知の機能を参照しています: test.page -> unknown.feature".to_owned())
+        );
+
+        let page = SettingPage {
+            availability: PageAvailability::UnlessFeatureViewActive {
+                owner: PAGE_FEATURE_TERMINAL,
+                content_type: "unknown.view",
+            },
+            ..catalog_appended_page()
+        };
+        let catalog = DefinitionCatalog::new(Vec::new(), vec![page], Vec::new());
+        assert_eq!(
+            catalog.validate(),
+            Err("未知の View を参照しています: test.page -> unknown.view".to_owned())
+        );
+    }
+
+    fn catalog_appended_page() -> SettingPage {
+        SettingPage {
+            id: "test.page",
+            category: None,
+            group: None,
+            label: "test.page",
+            description: None,
+            content: SettingPageContent::Feature(FeaturePage::Extensions),
+            availability: PageAvailability::Always,
+            on_open: None,
+        }
     }
 }

@@ -81,11 +81,13 @@ pub(super) fn start_background(
                                     });
                                 }
                                 if extension_terminal {
-                                    let terminal_active = snapshot
-                                        .as_ref()
-                                        .is_some_and(|snapshot| snapshot.has_active_view("lapis.terminal", "lapis.content.terminal-grid.v1"));
+                                    // 稼働中の View を設定画面へ渡す。ページの表示条件は
+                                    // 宣言の (owner, content_type) をこの集合で引くだけにする。
+                                    let active_views = crate::features::settings::active_extension_views(
+                                        snapshot.as_ref(),
+                                    );
                                     root.settings.update(cx, |settings, _| {
-                                        settings.set_legacy_terminal_settings_hidden(terminal_active)
+                                        settings.set_active_extension_views(active_views)
                                     });
                                     let available = extension_view_available(snapshot.as_ref(), "lapis.terminal", "lapis.content.terminal-grid.v1");
                                     let hidden = extension_view_hidden(snapshot.as_ref(), "lapis.terminal", "lapis.content.terminal-grid.v1");

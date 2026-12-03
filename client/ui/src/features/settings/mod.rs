@@ -1,6 +1,8 @@
 use gpui::prelude::*;
 use web::{WebOperation, WebState};
 
+mod availability;
+pub(crate) use availability::active_extension_views;
 #[cfg(test)]
 mod coordinator_tests;
 mod extensions;
@@ -15,6 +17,7 @@ use crate::client_adapter::ClientWorker;
 use crate::components::ScrollState;
 use client_state::{ResolvedSettings, WebAccessControl};
 use gpui::{Context, Render, Window, div, px};
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 use types::settings::{SettingKey, SettingValue, SettingsScope};
@@ -27,7 +30,8 @@ pub(crate) struct SettingsFeature {
     _subscription: gpui::Subscription,
     _catalogs: Vec<gpui::Subscription>,
     values: ResolvedSettings,
-    extension_terminal: bool,
+    /// 稼働中の拡張 View。ページの表示条件はこの (owner, content_type) 集合を参照する。
+    active_extension_views: BTreeSet<(String, String)>,
     root: Option<PathBuf>,
     locale: Localizer,
     message: String,
@@ -127,8 +131,8 @@ impl SettingsFeature {
             this.content_scroll
                 .handle()
                 .set_offset(gpui::point(px(0.0), px(0.0)));
-            if let Some(page) = this.visible_pages().first() {
-                this.page = page;
+            if let Some(page) = this.visible_pages().first().copied() {
+                this.activate_page(page, cx);
             }
             cx.notify();
         });
@@ -161,7 +165,7 @@ impl SettingsFeature {
             _subscription: subscription,
             _catalogs: catalogs,
             values,
-            extension_terminal: false,
+            active_extension_views: BTreeSet::new(),
             root: None,
             locale,
             message: String::new(),
@@ -275,9 +279,11 @@ impl SettingsFeature {
 }
 
 fn default_page() -> &'static str {
-    types::settings::catalog()
+    let catalog = types::settings::catalog();
+    catalog
         .first_page()
-        .map_or("appearance.theme", |page| page.id)
+        .or_else(|| catalog.appended_pages().next())
+        .map_or("", |page| page.id)
 }
 
 fn scope_label(scope: &SettingsScope) -> &'static str {
