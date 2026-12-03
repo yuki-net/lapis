@@ -8,7 +8,7 @@ use host_extension_runtime::{
 use serde_json::Value;
 
 fn fixture_path() -> std::path::PathBuf {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let name = if cfg!(windows) {
         "lapis_native_example.dll"
     } else if cfg!(target_os = "macos") {

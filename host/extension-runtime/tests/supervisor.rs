@@ -54,7 +54,7 @@ fn native_image_runs_in_worker_and_preserves_invocation_context() {
             Ok(payload)
         }
     }
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let bytes =
         std::fs::read(root.join("target/native-extension/debug/lapis_native_example.dll")).unwrap();
     let handler = Arc::new(Handler(Mutex::new(Vec::new())));
