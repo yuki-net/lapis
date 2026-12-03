@@ -24,6 +24,7 @@ impl BackendState {
             workspaces,
             connected_sessions: HashMap::new(),
             extension_publishers: HashSet::new(),
+            terminal_outputs: None,
             next_document_id: 1,
             document_epoch: std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -41,6 +42,16 @@ impl BackendState {
     ) -> Self {
         self.set_extension_publishers(publishers);
         self
+    }
+
+    /// Host の Terminal が観測した状態変化の受信口を設定する。
+    ///
+    /// Host の起動時に 1 度だけ渡す。受信口が無い Host は Terminal を持たない。
+    pub fn set_terminal_outputs(
+        &mut self,
+        outputs: std::sync::mpsc::Receiver<protocol_types::terminal::TerminalOutput>,
+    ) {
+        self.terminal_outputs = Some(outputs);
     }
 
     /// 拡張の extension.event を Workspace の event として publish する拡張 ID を登録する。

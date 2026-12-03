@@ -128,7 +128,7 @@ fn terminal_pty_accepts_input_and_returns_output() {
     let mut output = String::new();
     let mut sequences = Vec::new();
     while Instant::now() < deadline {
-        for event in backend.poll(&id).unwrap() {
+        for event in backend.drain(&id).unwrap() {
             if let TerminalEvent::Delta(delta) = event {
                 sequences.push(delta.revision);
                 screen.apply_delta(&delta).unwrap();

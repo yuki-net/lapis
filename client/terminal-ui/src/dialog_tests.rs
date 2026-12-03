@@ -33,7 +33,7 @@ impl TerminalBackend for StubBackend {
         Ok(())
     }
 
-    fn poll(&self, _: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
+    fn drain(&self, _: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
         Ok(Vec::new())
     }
 

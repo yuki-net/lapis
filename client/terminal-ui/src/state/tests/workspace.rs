@@ -21,7 +21,7 @@ fn workspace_switch_isolates_terminal_operations_without_terminating_previous_co
             "inactive output",
         ))],
     );
-    assert!(sessions.refresh().unwrap());
+    assert!(sessions.drain().unwrap());
     assert!(sessions.session.terminals().is_empty());
     let current = sessions.session.start(Path::new("other"), 80, 24).unwrap();
     let (result, terminals) = sessions.action(|session| {
@@ -50,7 +50,7 @@ fn workspace_switch_isolates_terminal_operations_without_terminating_previous_co
             )
             .is_empty()
     );
-    assert!(!sessions.refresh().unwrap());
+    assert!(!sessions.drain().unwrap());
     let original_snapshot =
         sessions.switch_context(Some("workspace".into()), conversation.clone(), &[]);
     assert_eq!(original_snapshot.len(), 1);
@@ -68,7 +68,7 @@ fn workspace_switch_isolates_terminal_operations_without_terminating_previous_co
 }
 
 #[test]
-fn workspace_change_rejects_previous_poll_and_switch_results() {
+fn workspace_change_rejects_previous_drain_and_switch_results() {
     let (mut sessions, backend) = feature();
     sessions
         .session
@@ -76,7 +76,7 @@ fn workspace_change_rejects_previous_poll_and_switch_results() {
         .unwrap();
     let worker = client_runtime::client_adapter::ClientWorker::new(sessions);
     let mut requests = TerminalRequests::default();
-    let poll = requests.begin_poll().unwrap();
+    let drain = requests.begin_drain().unwrap();
     let old_snapshot = worker
         .try_request(|sessions| Ok(sessions.session.terminals().to_vec()))
         .unwrap();
@@ -95,11 +95,11 @@ fn workspace_change_rejects_previous_poll_and_switch_results() {
             .len(),
         1
     );
-    assert!(!requests.finish_poll(poll));
-    let next_poll = requests
-        .begin_poll()
-        .expect("polling does not wait for the switch action");
-    assert!(requests.finish_poll(next_poll));
+    assert!(!requests.finish_drain(drain));
+    let next_drain = requests
+        .begin_drain()
+        .expect("drain does not wait for the switch action");
+    assert!(requests.finish_drain(next_drain));
     assert!(
         next_snapshot
             .recv_timeout(std::time::Duration::from_secs(2))
@@ -123,7 +123,7 @@ fn workspace_change_rejects_previous_poll_and_switch_results() {
             .is_empty()
     );
     assert!(requests.finish_action(closed));
-    assert!(requests.begin_poll().is_some());
+    assert!(requests.begin_drain().is_some());
     assert_eq!(backend.terminated.load(Ordering::Relaxed), 0);
 }
 
@@ -146,13 +146,13 @@ fn conversation_switch_returns_idle_and_restored_terminals_without_new_events() 
         ConversationId::new("second"),
         &summaries,
     );
-    assert!(!sessions.refresh().unwrap());
+    assert!(!sessions.drain().unwrap());
     assert_eq!(restored.len(), 1);
     assert_eq!(restored[0].cwd, Path::new("saved"));
     assert_eq!(restored[0].status, TerminalStatus::Exited);
     let resumed =
         sessions.switch_context(Some("workspace".into()), ConversationId::new("first"), &[]);
-    assert!(!sessions.refresh().unwrap());
+    assert!(!sessions.drain().unwrap());
     assert_eq!(resumed.len(), 1);
     assert_eq!(resumed[0].id, terminal);
     assert_eq!(resumed[0].status, TerminalStatus::Running);
@@ -191,10 +191,10 @@ fn rapid_conversation_switches_only_project_the_latest_snapshot() {
                 ))
             })
             .unwrap();
-    let poll = requests
-        .begin_poll()
-        .expect("polling does not wait for pending switches");
-    assert!(requests.finish_poll(poll));
+    let drain = requests
+        .begin_drain()
+        .expect("drain does not wait for pending switches");
+    assert!(requests.finish_drain(drain));
     assert!(
         first_response
             .recv_timeout(std::time::Duration::from_secs(2))
@@ -203,10 +203,10 @@ fn rapid_conversation_switches_only_project_the_latest_snapshot() {
             .is_empty()
     );
     assert!(!requests.finish_action(first));
-    let poll = requests
-        .begin_poll()
-        .expect("polling does not wait for pending switches");
-    assert!(requests.finish_poll(poll));
+    let drain = requests
+        .begin_drain()
+        .expect("drain does not wait for pending switches");
+    assert!(requests.finish_drain(drain));
     let terminals = second_response
         .recv_timeout(std::time::Duration::from_secs(2))
         .unwrap()
@@ -215,7 +215,7 @@ fn rapid_conversation_switches_only_project_the_latest_snapshot() {
     assert_eq!(terminals.len(), 1);
     assert_eq!(terminals[0].id, terminal);
     assert_eq!(terminals[0].status, TerminalStatus::Running);
-    assert!(requests.begin_poll().is_some());
+    assert!(requests.begin_drain().is_some());
     assert_eq!(backend.terminated.load(Ordering::Relaxed), 0);
 }
 
@@ -254,7 +254,7 @@ fn inactive_terminal_output_and_exit_are_consumed() {
             TerminalEvent::Exited { code: Some(0) },
         ],
     );
-    assert!(feature.refresh().unwrap());
+    assert!(feature.drain().unwrap());
     assert!(!feature.live_sessions.load(Ordering::Acquire));
     feature.switch_context(Some("workspace".into()), ConversationId::new("first"), &[]);
     assert!(

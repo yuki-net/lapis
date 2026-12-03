@@ -71,7 +71,7 @@ Web のブラウザーは Host の QUIC endpoint へ WebTransport (HTTP/3) で�
 - 接続が失われても、実行Host上のTerminalやAgentが終了したとは推測しません。
 - 再接続では権限と実行状態を再確認し、古いClient cacheを最新のsnapshotに整合させます。
 - Documentの変更・保存はrevision等を使って競合を検出し、古い内容で黙って上書きしません。未送信の編集とHostの変更が競合した場合は、Hostの本文でローカル編集を置き換えず、外部変更として記録して復旧できる状態を保ちます。
-- Terminal は Host の汎用 PTY から出力 byte 列を受け取り、Host が画面モデルへ反映して snapshot と差分を配信します。Client は出力の offset と欠落を確認し、受け取った画面を表示状態へ適用します。端末問い合わせへの応答は Host の描画モデルが扱います。
+- Terminal は Host の汎用 PTY から出力 byte 列を受け取り、Host が画面モデルへ反映して snapshot と差分を `terminal.output` として配信します。Client は差分の連続性を確認し、欠落していれば `terminal.attach` の snapshot で置き換えます。端末問い合わせへの応答は Host の描画モデルが扱います。
 - Messageサイズ、request数、session数、timeoutなど、必要な資源上限を設けます。
 
 ## 最低限の確認項目
@@ -82,7 +82,7 @@ Web のブラウザーは Host の QUIC endpoint へ WebTransport (HTTP/3) で�
 
 Client は定期ポーリングで状態を取りに行かず、Host のイベントを契機に更新する。
 
-- Workbench は `workbench.changed`、Document は `document.*` を購読する。Terminal は拡張操作で出力を取得する。
+- Workbench は `workbench.changed`、Document は `document.*` を購読する。Terminal は `terminal.output` を購読する。
 - 外部ファイル変更は Host の Workspace 監視から `files.changed` として publish する。変化の通知だけを運び、状態の正本は snapshot とする。Task の `task.changed` と `workspace.execute` の Task 操作（`tasks` / `start_task` / `control_task`）・`workspace.tasks.*` capability は #443 part 2 と #444 で Host / Client の両側から削除済み（再設計待ち）。
 - 購読は `DocumentConnection::subscribe` のように Adapter が通知 channel を返す。購読できない接続では初回取得だけを行う。
 - 通知の欠落・購読の切断時は Snapshot と revision で再同期し、購読を張り直す。再接続待ちの短い backoff はタイマーで持ってよいが、通常時の定期 refresh は行わない。
@@ -305,9 +305,15 @@ Host は git を実行せず、Git の型・状態・UI を知らない。Git �
 
 Terminal はオプションの拡張ではなく、Host に組み込まれたバンドル拡張（コア機能）である（#456）。リモート接続でもセッションと PTY の寿命は Host が所有し、Client からは取り外せない。
 
-Terminal のセッション操作は専用の `terminal` request（`TerminalRequest` / `TerminalResponse`）で Host へ送る。PTY と画面差分は Host の Terminal サービスが所有し、Client は snapshot と差分を受け取る。Desktop は in-process のサービス、Web は認証済み接続の wire を使う。
+Terminal のセッション操作は専用の `terminal` request（`TerminalRequest` / `TerminalResponse`）で Host へ送る。PTY と画面差分は Host の Terminal サービスが所有する。Desktop は in-process のサービス、Web は認証済み接続の wire を使う。
 
-接続断はセッションの終了を意味しない。再接続時は `terminal.list` と `terminal.attach` で復帰し、タブの明示的な終了では `terminal.terminate` を送る。詳細な操作と DTO は `protocol/types` を参照する。
+画面の出力は要求への応答では返さない。Host が PTY を読み取りスレッドで読み続け、変換した差分を `terminal.output`（`EventBody::TerminalOutput`）として Workspace の購読者全員へ配る。Client は要求を出すことなくその event を受け取り、`revision` の連続性だけを検証する（#550）。
+
+- 文字入力は接続中の全 Session が行える。最後にその Terminal へフォーカスまたは入力した Session が、PTY の画面サイズ（`terminal.resize`）を決める優先権を得る。
+- 優先権を持たない Session は `terminal.resize` を送らず、受け取った画面を全体フィットで表示する。拡大は表示だけに適用する。
+- 優先権は無操作時間で失効しない。切断した Session の優先権だけを Host が解放する。
+
+接続断はセッションの終了を意味しない。再接続時は `terminal.list` と `terminal.attach` で復帰し、タブの明示的な終了では `terminal.terminate` を送る。`attach` は現在の画面を返すため、切断中の出力はこの snapshot で置き換える（差分は重ねない）。詳細な操作と DTO は `protocol/types` を参照する。
 
 ## Document の編集権
 

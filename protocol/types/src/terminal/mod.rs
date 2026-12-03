@@ -21,3 +21,14 @@ pub use screen::{
     MAX_SCROLLBACK_LINES, TerminalCell, TerminalColor, TerminalCursor, TerminalModes, TerminalRow,
     TerminalScreen, TerminalScrollbackDelta, TerminalSize,
 };
+
+/// Host が接続中の全 Client へ配信する Terminal の状態変化。
+///
+/// 出力は要求への応答ではなく、Workspace の event として全 Session へ流す。
+/// 購読側は Workspace ID と Terminal ID で自分の表示と照合する。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TerminalOutput {
+    pub workspace: String,
+    pub terminal_id: TerminalId,
+    pub event: TerminalEvent,
+}

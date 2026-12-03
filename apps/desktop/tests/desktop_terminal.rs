@@ -45,7 +45,7 @@ fn read_until(
 ) {
     let deadline = Instant::now() + Duration::from_secs(20);
     loop {
-        screen.apply(terminals.poll(id).unwrap());
+        screen.apply(terminals.drain(id).unwrap());
         if check(&screen.model) {
             return;
         }
@@ -108,5 +108,7 @@ fn desktop_terminal_runs_internal_pty() {
 
     terminals.terminate(&id).unwrap();
     assert!(terminals.list(&root).unwrap().is_empty());
-    assert!(terminals.poll(&id).is_err());
+    // 終了した Terminal は Host から消えるため、attach し直せない。
+    assert!(terminals.attach(&root, &id).is_err());
+    assert!(terminals.drain(&id).unwrap().is_empty());
 }

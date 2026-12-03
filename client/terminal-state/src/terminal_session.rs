@@ -200,7 +200,11 @@ impl TerminalSession {
         self.backend.release(id)
     }
 
-    pub fn refresh(&mut self) -> Result<bool, TerminalError> {
+    /// Host が push した状態変化を取り込み、切断中の Terminal を再アタッチする。
+    ///
+    /// 通信はせず、接続の購読に届いた分だけを適用する。版が飛んだ場合は
+    /// `attach` の snapshot で画面を作り直す。
+    pub fn drain(&mut self) -> Result<bool, TerminalError> {
         let mut changed = false;
         let mut attach_error = None;
         let mut owner_updates = Vec::new();
@@ -221,7 +225,7 @@ impl TerminalSession {
                 continue;
             }
             let mut resync = false;
-            let events = match self.backend.poll(&terminal.id) {
+            let events = match self.backend.drain(&terminal.id) {
                 Ok(events) => events,
                 Err(error) => {
                     attach_error.get_or_insert_with(|| error.to_string());

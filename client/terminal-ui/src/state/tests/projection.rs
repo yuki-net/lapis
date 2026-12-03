@@ -1,7 +1,7 @@
 use super::*;
 
 #[gpui::test]
-fn older_action_or_poll_responses_do_not_restore_terminal_list_or_owner(
+fn older_action_or_drain_responses_do_not_restore_terminal_list_or_owner(
     cx: &mut gpui::TestAppContext,
 ) {
     use gpui::AppContext;
@@ -34,13 +34,13 @@ fn older_action_or_poll_responses_do_not_restore_terminal_list_or_owner(
             let older_owners =
                 HashMap::from([("older".to_owned(), Some("owner-older".to_owned()))]);
 
-            // 新しい応答の後に古い poll が届いても、一覧と owner を戻さない。
+            // 新しい応答の後に古い取り込みが届いても、一覧と owner を戻さない。
             feature.apply_projection(2, vec![newer.clone()], newer_owners.clone());
             feature.apply_projection(1, vec![older.clone()], older_owners.clone());
             assert_eq!(feature.terminals[0].id, newer.id);
             assert_eq!(feature.owners, newer_owners);
 
-            // 新しい poll の後に古い action が届いても同じ。
+            // 新しい取り込みの後に古い action が届いても同じ。
             feature.apply_projection(4, vec![newer.clone()], newer_owners.clone());
             feature.apply_projection(3, vec![older], older_owners);
             assert_eq!(feature.terminals[0].id, newer.id);
@@ -67,7 +67,7 @@ fn resync_attach_error_keeps_prior_owner_projection() {
         ],
     );
 
-    assert!(sessions.refresh().is_err());
+    assert!(sessions.drain().is_err());
     assert_eq!(sessions.session.owner(&id), Some("session-a"));
 }
 
@@ -85,7 +85,7 @@ fn refresh_errors_project_the_owner_to_the_feature(cx: &mut gpui::TestAppContext
             )
         });
 
-        // poll エラー: 別 Terminal の poll が失敗しても、先の owner を UI に投影する。
+        // 取り込みの失敗: 別 Terminal の取得が失敗しても、先の owner を UI に投影する。
         let (mut sessions, backend) = feature();
         let first = sessions
             .session
@@ -98,16 +98,11 @@ fn refresh_errors_project_the_owner_to_the_feature(cx: &mut gpui::TestAppContext
         backend.events.lock().unwrap().insert(
             first.as_str().to_owned(),
             vec![TerminalEvent::Owner {
-                owner: Some("owner-poll".to_owned()),
+                owner: Some("owner-drain".to_owned()),
             }],
         );
-        *backend.fail_poll_for.lock().unwrap() = Some(second.as_str().to_owned());
-        assert!(
-            sessions
-                .refresh()
-                .map_err(|error| error.to_string())
-                .is_err()
-        );
+        *backend.fail_drain_for.lock().unwrap() = Some(second.as_str().to_owned());
+        assert!(sessions.drain().map_err(|error| error.to_string()).is_err());
         let version = sessions.version();
         let owners = sessions.owners().clone();
         let terminals = sessions.session.terminals().to_vec();
@@ -115,7 +110,7 @@ fn refresh_errors_project_the_owner_to_the_feature(cx: &mut gpui::TestAppContext
             feature.apply_projection(version, terminals, owners);
             assert_eq!(
                 feature.owners.get(first.as_str()),
-                Some(&Some("owner-poll".to_owned()))
+                Some(&Some("owner-drain".to_owned()))
             );
         });
 
@@ -134,12 +129,7 @@ fn refresh_errors_project_the_owner_to_the_feature(cx: &mut gpui::TestAppContext
                 TerminalEvent::Delta(model_delta(5, TerminalSize::new(80, 24), "gap")),
             ],
         );
-        assert!(
-            sessions
-                .refresh()
-                .map_err(|error| error.to_string())
-                .is_err()
-        );
+        assert!(sessions.drain().map_err(|error| error.to_string()).is_err());
         let version = sessions.version();
         let owners = sessions.owners().clone();
         let terminals = sessions.session.terminals().to_vec();
@@ -154,7 +144,7 @@ fn refresh_errors_project_the_owner_to_the_feature(cx: &mut gpui::TestAppContext
 }
 
 #[test]
-fn owner_updates_survive_a_later_terminal_poll_error() {
+fn owner_updates_survive_a_later_terminal_drain_error() {
     let (mut sessions, backend) = feature();
     let first = sessions
         .session
@@ -170,26 +160,26 @@ fn owner_updates_survive_a_later_terminal_poll_error() {
             owner: Some("session-a".to_owned()),
         }],
     );
-    *backend.fail_poll_for.lock().unwrap() = Some(second.as_str().to_owned());
+    *backend.fail_drain_for.lock().unwrap() = Some(second.as_str().to_owned());
 
     let before = sessions.version();
-    assert!(sessions.refresh().is_err());
+    assert!(sessions.drain().is_err());
     // エラーでも部分的な更新を投影できるよう、版は進める。
     assert!(sessions.version() > before);
     assert_eq!(sessions.session.owner(&first), Some("session-a"));
 }
 
 #[test]
-fn stale_poll_does_not_release_a_newer_poll() {
+fn stale_drain_does_not_release_a_newer_drain() {
     let mut requests = TerminalRequests::default();
-    let stale = requests.begin_poll().unwrap();
+    let stale = requests.begin_drain().unwrap();
     requests.invalidate();
-    let current = requests.begin_poll().unwrap();
-    assert!(!requests.finish_poll(stale));
-    // 古い応答では現在の poll の pending を解除しない。
-    assert!(requests.begin_poll().is_none());
-    assert!(requests.finish_poll(current));
-    assert!(requests.begin_poll().is_some());
+    let current = requests.begin_drain().unwrap();
+    assert!(!requests.finish_drain(stale));
+    // 古い通知では現在の取り込みの pending を解除しない。
+    assert!(requests.begin_drain().is_none());
+    assert!(requests.finish_drain(current));
+    assert!(requests.begin_drain().is_some());
 }
 
 #[test]
@@ -204,7 +194,7 @@ fn projection_version_bumps_on_actions_and_changes_only() {
     assert!(after_start > initial);
 
     // 変更が無い refresh では版を進めない。
-    assert!(!sessions.refresh().unwrap());
+    assert!(!sessions.drain().unwrap());
     assert_eq!(sessions.version(), after_start);
 
     backend.events.lock().unwrap().insert(
@@ -215,32 +205,32 @@ fn projection_version_bumps_on_actions_and_changes_only() {
             "x",
         ))],
     );
-    assert!(sessions.refresh().unwrap());
+    assert!(sessions.drain().unwrap());
     assert!(sessions.version() > after_start);
 }
 
 #[test]
-fn failed_context_admission_suppresses_polling_until_retry_is_admitted() {
+fn failed_context_admission_suppresses_draining_until_retry_is_admitted() {
     let mut requests = TerminalRequests::default();
-    let previous_poll = requests.begin_poll().unwrap();
+    let previous_drain = requests.begin_drain().unwrap();
     requests.invalidate();
     requests.context_unavailable = true;
-    assert!(!requests.finish_poll(previous_poll));
-    assert!(requests.begin_poll().is_none());
+    assert!(!requests.finish_drain(previous_drain));
+    assert!(requests.begin_drain().is_none());
     requests.context_unavailable = false;
-    let poll = requests.begin_poll().unwrap();
-    assert!(requests.finish_poll(poll));
+    let drain = requests.begin_drain().unwrap();
+    assert!(requests.finish_drain(drain));
 }
 
 #[test]
-fn polling_during_an_action_does_not_drop_the_action_result() {
+fn draining_during_an_action_does_not_drop_the_action_result() {
     let worker = client_runtime::client_adapter::ClientWorker::new(());
     let mut requests = TerminalRequests::default();
     let token = requests.begin_action();
-    let poll = requests
-        .begin_poll()
-        .expect("polling must not wait for a pending action");
-    assert!(requests.finish_poll(poll));
+    let drain = requests
+        .begin_drain()
+        .expect("取り込みは進行中の action を待たない");
+    assert!(requests.finish_drain(drain));
     let receive = worker
         .try_request(|_| Err::<(), _>("terminal input failed".to_owned()))
         .unwrap();
@@ -252,27 +242,27 @@ fn polling_during_an_action_does_not_drop_the_action_result() {
 }
 
 #[test]
-fn stale_actions_do_not_block_polling_and_pending_count_is_tracked() {
+fn stale_actions_do_not_block_draining_and_pending_count_is_tracked() {
     let mut requests = TerminalRequests::default();
     let first = requests.begin_action();
     let second = requests.begin_action();
     assert!(!requests.finish_action(first));
-    let poll = requests
-        .begin_poll()
-        .expect("polling does not wait for actions");
-    assert!(requests.begin_poll().is_none());
-    assert!(requests.finish_poll(poll));
+    let drain = requests
+        .begin_drain()
+        .expect("取り込みは action を待たない");
+    assert!(requests.begin_drain().is_none());
+    assert!(requests.finish_drain(drain));
     requests.gate.invalidate();
     assert!(!requests.finish_action(second));
     assert_eq!(requests.pending_actions, 0);
     let rejected = requests.begin_action();
     assert!(requests.finish_action(rejected));
     assert_eq!(requests.pending_actions, 0);
-    assert!(requests.begin_poll().is_some());
+    assert!(requests.begin_drain().is_some());
 }
 
 #[test]
-fn action_snapshots_retain_output_consumed_by_a_superseded_poll_even_on_failure() {
+fn action_snapshots_retain_output_consumed_by_a_superseded_drain_even_on_failure() {
     let (mut sessions, backend) = feature();
     let id = sessions
         .session
@@ -287,11 +277,11 @@ fn action_snapshots_retain_output_consumed_by_a_superseded_poll_even_on_failure(
         ))],
     );
     let mut requests = TerminalRequests::default();
-    let poll = requests.begin_poll().unwrap();
-    assert!(sessions.refresh().unwrap());
+    let drain = requests.begin_drain().unwrap();
+    assert!(sessions.drain().unwrap());
     let action = requests.begin_action();
     let (outcome, terminals) = sessions.action(|_| Err(TerminalError::new("input failed")));
-    assert!(requests.finish_poll(poll));
+    assert!(requests.finish_drain(drain));
     assert!(requests.finish_action(action));
     assert_eq!(outcome.unwrap_err(), "input failed");
     assert!(
@@ -299,20 +289,20 @@ fn action_snapshots_retain_output_consumed_by_a_superseded_poll_even_on_failure(
             .plain_text()
             .starts_with("background output")
     );
-    assert!(!sessions.refresh().unwrap());
+    assert!(!sessions.drain().unwrap());
 }
 
 #[test]
-fn polls_and_actions_use_independent_response_gates() {
+fn drains_and_actions_use_independent_response_gates() {
     let mut requests = TerminalRequests::default();
-    let poll = requests.begin_poll().unwrap();
+    let drain = requests.begin_drain().unwrap();
     let action = requests.begin_action();
-    // poll の結果は action の結果を破棄しない。
-    assert!(requests.finish_poll(poll));
+    // drain の結果は action の結果を破棄しない。
+    assert!(requests.finish_drain(drain));
     assert!(requests.finish_action(action));
-    let next_poll = requests.begin_poll().unwrap();
-    assert!(requests.begin_poll().is_none());
-    assert!(requests.finish_poll(next_poll));
+    let next_drain = requests.begin_drain().unwrap();
+    assert!(requests.begin_drain().is_none());
+    assert!(requests.finish_drain(next_drain));
 }
 
 /// 変更通知が来ても Terminal が変化していなければ refresh は false を返す。
@@ -325,15 +315,15 @@ fn refresh_reports_only_actual_terminal_changes() {
         .start(Path::new("workspace"), 80, 24)
         .unwrap();
     let size = TerminalSize::new(80, 24);
-    assert!(!sessions.refresh().unwrap(), "イベントが無ければ変化なし");
+    assert!(!sessions.drain().unwrap(), "イベントが無ければ変化なし");
 
     backend.events.lock().unwrap().insert(
         id.as_str().to_owned(),
         vec![TerminalEvent::Delta(model_delta(1, size, "output"))],
     );
-    assert!(sessions.refresh().unwrap(), "delta は変化");
+    assert!(sessions.drain().unwrap(), "delta は変化");
 
-    assert!(!sessions.refresh().unwrap(), "取り出した後は変化なし");
+    assert!(!sessions.drain().unwrap(), "取り出した後は変化なし");
 
     backend.events.lock().unwrap().insert(
         id.as_str().to_owned(),
@@ -341,29 +331,29 @@ fn refresh_reports_only_actual_terminal_changes() {
             owner: Some("session-a".to_owned()),
         }],
     );
-    assert!(sessions.refresh().unwrap(), "操作権の変化は変化");
+    assert!(sessions.drain().unwrap(), "操作権の変化は変化");
 
-    assert!(!sessions.refresh().unwrap(), "変化の無い通知は false");
+    assert!(!sessions.drain().unwrap(), "変化の無い通知は false");
 
     backend.events.lock().unwrap().insert(
         id.as_str().to_owned(),
         vec![TerminalEvent::Exited { code: Some(0) }],
     );
-    assert!(sessions.refresh().unwrap(), "終了も変化");
-    assert!(!sessions.refresh().unwrap());
+    assert!(sessions.drain().unwrap(), "終了も変化");
+    assert!(!sessions.drain().unwrap());
 }
 
-/// 変化のない poll は snapshot を複製せず、投影が不要であることを返す。
+/// 変化のない drain は snapshot を複製せず、投影が不要であることを返す。
 #[test]
-fn unchanged_poll_returns_no_projection() {
+fn unchanged_drain_returns_no_projection() {
     let (mut sessions, backend) = feature();
     let id = sessions
         .session
         .start(Path::new("workspace"), 80, 24)
         .unwrap();
     assert!(matches!(
-        sessions.poll_projection(),
-        PollProjection::Unchanged
+        sessions.drain_projection(),
+        DrainProjection::Unchanged
     ));
 
     backend.events.lock().unwrap().insert(
@@ -374,8 +364,8 @@ fn unchanged_poll_returns_no_projection() {
             "output",
         ))],
     );
-    match sessions.poll_projection() {
-        PollProjection::Changed {
+    match sessions.drain_projection() {
+        DrainProjection::Changed {
             terminals, error, ..
         } => {
             assert!(error.is_none());
@@ -386,43 +376,25 @@ fn unchanged_poll_returns_no_projection() {
                     .starts_with("output")
             );
         }
-        PollProjection::Unchanged => panic!("delta は投影する"),
+        DrainProjection::Unchanged => panic!("delta は投影する"),
     }
     // 適用済みの delta を再度投影しない。
     assert!(matches!(
-        sessions.poll_projection(),
-        PollProjection::Unchanged
+        sessions.drain_projection(),
+        DrainProjection::Unchanged
     ));
 
     // 失敗は現在の投影に重ねて message を出すため、投影として返す。
-    *backend.fail_poll_for.lock().unwrap() = Some(id.as_str().to_owned());
-    match sessions.poll_projection() {
-        PollProjection::Changed {
+    *backend.fail_drain_for.lock().unwrap() = Some(id.as_str().to_owned());
+    match sessions.drain_projection() {
+        DrainProjection::Changed {
             error: Some(error), ..
-        } => assert_eq!(error, "poll failed"),
+        } => assert_eq!(error, "drain failed"),
         _ => panic!("失敗は message 用に投影する"),
     }
 }
 
-/// 非表示タブは N 回に 1 回だけ poll し、表示中は毎回 poll する。
-#[test]
-fn hidden_tabs_poll_every_nth_notification() {
-    let mut throttle = HiddenPollThrottle::default();
-    assert!(throttle.admit(true), "表示中は毎回 poll する");
-    assert!(throttle.admit(true));
-
-    for _ in 0..(HIDDEN_POLL_INTERVAL - 1) {
-        assert!(!throttle.admit(false), "非表示タブは間引く");
-    }
-    assert!(throttle.admit(false), "N 回目で poll する");
-
-    // 表示に戻したら数え直す。
-    throttle.reset();
-    assert!(!throttle.admit(false));
-    assert!(throttle.admit(true), "表示中は数え直しの後も毎回 poll する");
-}
-
-/// 30 分相当の 100ms 通知を数え、アイドル時に payload を作らないことを確かめる。
+/// 変化のない通知を 30 分相当繰り返しても payload を作らないことを確かめる。
 ///
 /// 実時間は待たない。回数だけを数えるため、環境によらず同じ結果になる。
 #[test]
@@ -434,31 +406,11 @@ fn idle_notifications_build_no_projection_payloads() {
         .session
         .start(Path::new("workspace"), 80, 24)
         .unwrap();
-    let mut throttle = HiddenPollThrottle::default();
-    let mut polls = 0;
     for _ in 0..IDLE_NOTIFICATIONS {
-        if !throttle.admit(false) {
-            continue;
-        }
-        polls += 1;
         assert!(matches!(
-            sessions.poll_projection(),
-            PollProjection::Unchanged
+            sessions.drain_projection(),
+            DrainProjection::Unchanged
         ));
     }
     assert_eq!(sessions.payloads, 0, "アイドル時は snapshot を複製しない");
-    // 表示中のタブは毎回 poll するが、それでも payload は作らない。
-    for _ in 0..IDLE_NOTIFICATIONS {
-        assert!(throttle.admit(true));
-        assert!(matches!(
-            sessions.poll_projection(),
-            PollProjection::Unchanged
-        ));
-    }
-    assert_eq!(sessions.payloads, 0);
-    assert_eq!(
-        polls,
-        IDLE_NOTIFICATIONS / HIDDEN_POLL_INTERVAL as usize,
-        "非表示タブの poll は 1/N になる"
-    );
 }

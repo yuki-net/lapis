@@ -77,9 +77,9 @@ fn terminal_view_draws_rows_reuses_shaped_lines_and_coalesces_notifies(
         .unwrap();
 }
 
-/// 変化のない poll は投影を置き換えず、poll 由来の message だけを片付ける。
+/// 変化のない drain は投影を置き換えず、drain 由来の message だけを片付ける。
 #[gpui::test]
-fn unchanged_poll_does_not_replace_the_projection(cx: &mut gpui::TestAppContext) {
+fn unchanged_drain_does_not_replace_the_projection(cx: &mut gpui::TestAppContext) {
     use gpui::AppContext;
     let (entity, backend, id) = cx.update(|cx| {
         let backend = Arc::new(Backend::default());
@@ -93,7 +93,7 @@ fn unchanged_poll_does_not_replace_the_projection(cx: &mut gpui::TestAppContext)
                 cx,
             )
         });
-        // 初期 poll は起こさず、変更通知だけで確認する。
+        // 初期の取り込みは起こさず、変更通知だけで確認する。
         entity.update(cx, |feature, _| {
             feature.auto_start = AutoStart::Finished;
             feature.tab_visible = true;
@@ -105,11 +105,11 @@ fn unchanged_poll_does_not_replace_the_projection(cx: &mut gpui::TestAppContext)
         (feature.terminals[0].revision, feature.projections)
     });
 
-    // 完了を観測できるよう、poll 由来の message を先に置く。
+    // 完了を観測できるよう、drain 由来の message を先に置く。
     cx.update(|cx| {
         entity.update(cx, |feature, _| {
-            feature.message = "poll failed".into();
-            feature.message_from_poll = true;
+            feature.message = "drain failed".into();
+            feature.message_from_drain = true;
         });
     });
     cx.update(|cx| entity.update(cx, |feature, cx| feature.note_change(cx)));
@@ -118,7 +118,7 @@ fn unchanged_poll_does_not_replace_the_projection(cx: &mut gpui::TestAppContext)
         let feature = entity.read(cx);
         assert_eq!(
             feature.projections, before.1,
-            "変化のない poll は投影を置き換えない"
+            "変化のない drain は投影を置き換えない"
         );
         assert_eq!(feature.terminals[0].revision, before.0);
     });
@@ -148,9 +148,9 @@ fn unchanged_poll_does_not_replace_the_projection(cx: &mut gpui::TestAppContext)
     });
 }
 
-/// 非表示タブは通知を間引き、表示に戻した直後に最新の画面へ追いつく。
+/// 非表示タブも通知のたびに取り込み、表示に戻した直後に最新の画面へ追いつく。
 #[gpui::test]
-fn hidden_tab_polls_less_often_and_catches_up_when_shown(cx: &mut gpui::TestAppContext) {
+fn hidden_tab_keeps_up_with_pushed_output(cx: &mut gpui::TestAppContext) {
     use gpui::AppContext;
     let (entity, backend, id) = cx.update(|cx| {
         let backend = Arc::new(Backend::default());
@@ -168,21 +168,7 @@ fn hidden_tab_polls_less_often_and_catches_up_when_shown(cx: &mut gpui::TestAppC
         (entity, backend, id)
     });
 
-    // 非表示タブでは、N 回目までの通知で poll しない。
-    for _ in 0..(HIDDEN_POLL_INTERVAL - 1) {
-        cx.update(|cx| entity.update(cx, |feature, cx| feature.note_change(cx)));
-    }
-    cx.run_until_parked();
-    cx.update(|cx| {
-        assert_eq!(
-            backend.polls.load(Ordering::Relaxed),
-            0,
-            "非表示タブは通知ごとに poll しない"
-        );
-        assert_eq!(entity.read(cx).projections, 0);
-    });
-
-    // 出力は次の poll（N 回目の通知）で届く。
+    // 出力は通知 1 回で取り込む。非表示でも間引かない。
     backend.events.lock().unwrap().insert(
         id.as_str().to_owned(),
         vec![TerminalEvent::Delta(model_delta(
@@ -193,6 +179,11 @@ fn hidden_tab_polls_less_often_and_catches_up_when_shown(cx: &mut gpui::TestAppC
     );
     cx.update(|cx| entity.update(cx, |feature, cx| feature.note_change(cx)));
     settle_ui(cx, |cx| cx.update(|cx| entity.read(cx).projections == 1));
+    assert_eq!(
+        backend.drains.load(Ordering::Relaxed),
+        1,
+        "通知 1 回で 1 度だけ取り込む"
+    );
     cx.update(|cx| {
         let feature = entity.read(cx);
         assert!(
@@ -223,5 +214,41 @@ fn hidden_tab_polls_less_often_and_catches_up_when_shown(cx: &mut gpui::TestAppC
                 .plain_text()
                 .starts_with("visible output")
         );
+    });
+}
+
+/// 平常時は上部に案内を出さず、止まったときだけ最小限の通知を出す。
+#[gpui::test]
+fn notice_appears_only_after_the_terminal_stops(cx: &mut gpui::TestAppContext) {
+    use gpui::AppContext;
+    let (entity, backend, id) = cx.update(|cx| {
+        let backend = Arc::new(Backend::default());
+        let mut session = TerminalSession::new(backend.clone());
+        let id = session.start(Path::new("workspace"), 80, 24).unwrap();
+        let entity = cx.new(|cx| {
+            TerminalFeature::test_new(
+                session,
+                Some("workspace".into()),
+                ConversationId::new("task-a"),
+                cx,
+            )
+        });
+        entity.update(cx, |feature, _| feature.auto_start = AutoStart::Finished);
+        (entity, backend, id)
+    });
+
+    cx.update(|cx| {
+        assert!(entity.read(cx).notice().is_none(), "実行中は案内を出さない");
+    });
+
+    backend.events.lock().unwrap().insert(
+        id.as_str().to_owned(),
+        vec![TerminalEvent::Exited { code: Some(0) }],
+    );
+    cx.update(|cx| entity.update(cx, |feature, cx| feature.note_change(cx)));
+    settle_ui(cx, |cx| cx.update(|cx| entity.read(cx).notice().is_some()));
+    cx.update(|cx| {
+        let feature = entity.read(cx);
+        assert_eq!(feature.notice(), Some(feature.t("terminal.notice.exited")));
     });
 }

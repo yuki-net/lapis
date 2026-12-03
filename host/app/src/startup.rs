@@ -103,11 +103,18 @@ impl BackendHost {
         })?;
         let git_extension = git_extensions.primary;
         let git_extension_ids = git_extensions.declared;
+        // Terminal の出力は、要求への応答ではなく Workspace の event として
+        // 接続中の全 Client へ配る。Runtime がこの受信口を毎ループで汲み出す。
+        let (terminal_outputs, terminal_events) = std::sync::mpsc::channel();
         let terminals = Arc::new(host_local_terminal::TerminalService::new(
             host_local_terminal::LocalTerminalHost::new(Arc::new(
                 host_local_process::pty::LocalPtyService::default(),
             )),
+            Arc::new(move |output| {
+                let _ = terminal_outputs.send(output);
+            }),
         ));
+        state.set_terminal_outputs(terminal_events);
         {
             // Terminal は ResourceGuard の対象外なので、破棄予約時に稼働中 PTY を見る。
             let terminals = Arc::downgrade(&terminals);

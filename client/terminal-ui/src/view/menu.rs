@@ -13,6 +13,9 @@ pub(super) const MENU_ID: &str = "snowfairy.core.terminal.menu";
 const NEW: &str = "snowfairy.core.terminal.new";
 const PASTE: &str = "snowfairy.core.terminal.paste";
 const CLAIM: &str = "snowfairy.core.terminal.claim";
+const ZOOM_IN: &str = "snowfairy.core.terminal.zoom-in";
+const ZOOM_OUT: &str = "snowfairy.core.terminal.zoom-out";
+const ZOOM_RESET: &str = "snowfairy.core.terminal.zoom-reset";
 const RELEASE: &str = "snowfairy.core.terminal.release";
 const COPY: &str = "snowfairy.core.terminal.copy";
 const DISCOVER: &str = "snowfairy.core.terminal.discover";
@@ -80,7 +83,7 @@ fn declaration() -> PanelMenu {
             ),
             item(
                 "snowfairy.core.terminal.menu.claim",
-                "操作権を取得",
+                "画面サイズの優先権を取得",
                 CLAIM,
                 30,
                 false,
@@ -88,7 +91,7 @@ fn declaration() -> PanelMenu {
             ),
             item(
                 "snowfairy.core.terminal.menu.release",
-                "操作権を手放す",
+                "画面サイズの優先権を手放す",
                 RELEASE,
                 40,
                 false,
@@ -99,6 +102,30 @@ fn declaration() -> PanelMenu {
                 "画面をコピー",
                 COPY,
                 50,
+                false,
+                MenuCondition::when(SCREEN),
+            ),
+            item(
+                "snowfairy.core.terminal.menu.zoom-in",
+                "拡大",
+                ZOOM_IN,
+                55,
+                true,
+                MenuCondition::when(SCREEN),
+            ),
+            item(
+                "snowfairy.core.terminal.menu.zoom-out",
+                "縮小",
+                ZOOM_OUT,
+                56,
+                false,
+                MenuCondition::when(SCREEN),
+            ),
+            item(
+                "snowfairy.core.terminal.menu.zoom-reset",
+                "全体を表示",
+                ZOOM_RESET,
+                57,
                 false,
                 MenuCondition::when(SCREEN),
             ),
@@ -154,8 +181,11 @@ pub(super) fn resolved(feature: &TerminalFeature) -> PanelMenu {
     set_order(&mut menu, CLAIM, fixed_base + 1);
     set_order(&mut menu, RELEASE, fixed_base + 2);
     set_order(&mut menu, COPY, fixed_base + 3);
-    set_order(&mut menu, DISCOVER, fixed_base + 4);
-    let attach_base = fixed_base + 5;
+    set_order(&mut menu, ZOOM_IN, fixed_base + 4);
+    set_order(&mut menu, ZOOM_OUT, fixed_base + 5);
+    set_order(&mut menu, ZOOM_RESET, fixed_base + 6);
+    set_order(&mut menu, DISCOVER, fixed_base + 7);
+    let attach_base = fixed_base + 8;
     for (index, terminal) in feature.discovered.iter().enumerate() {
         menu.items.push(MenuItemDeclaration {
             id: format!("{MENU_ID}.attach.{}", terminal.id.as_str()),
@@ -243,6 +273,9 @@ impl TerminalFeature {
             }
             CLAIM => self.claim(cx),
             RELEASE => self.release(cx),
+            ZOOM_IN => self.zoom_in(cx),
+            ZOOM_OUT => self.zoom_out(cx),
+            ZOOM_RESET => self.zoom_reset(cx),
             COPY => {
                 if let Some(screen) = self.active_screen() {
                     cx.write_to_clipboard(gpui::ClipboardItem::new_string(screen.plain_text()));
@@ -253,15 +286,5 @@ impl TerminalFeature {
             _ => {}
         }
         cx.notify();
-    }
-}
-
-/// セッション状態の日本語ラベル。Debug 表記をUIへ出さない。
-pub(super) fn status_label(status: protocol_types::terminal::TerminalStatus) -> &'static str {
-    match status {
-        protocol_types::terminal::TerminalStatus::Running => "実行中",
-        protocol_types::terminal::TerminalStatus::Disconnected => "未接続",
-        protocol_types::terminal::TerminalStatus::Exited => "終了",
-        protocol_types::terminal::TerminalStatus::Failed => "失敗",
     }
 }

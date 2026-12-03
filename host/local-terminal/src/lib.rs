@@ -299,7 +299,7 @@ impl TerminalBackend for LocalTerminalBackend {
         Ok(delta)
     }
 
-    fn poll(&self, id: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
+    fn drain(&self, id: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
         let mut terminals = self.lock()?;
         let terminal = terminals
             .get_mut(id.as_str())

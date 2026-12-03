@@ -1,8 +1,9 @@
 //! Web の認証済み接続を Terminal 専用 wire の薄い client として束ねる共有実装。
 //!
 //! wasm の adapter（client-state の `web_host::extension_terminal`）と test の
-//! fake wire から使う。端末ごとに 1 つの actor を spawn し、wire の poll はその
-//! actor の中で 1 本だけ実行される（同じ端末への重複 poll は起きない）。
+//! fake wire から使う。出力は接続の event 購読に `terminal.output` として届くため、
+//! この module は受け取った変化を投影へ適用し、差分が飛んだときだけ actor が
+//! `attach` で取り直す。
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -66,6 +67,8 @@ pub(super) enum WebCommand {
     Claim,
     Release,
     Close,
+    /// 差分が飛んだ画面を `attach` で取り直す。
+    Resync,
 }
 
 pub(super) struct Entry {
@@ -324,8 +327,35 @@ impl WebTerminalChannel {
             .map_err(|_| "Terminal の送信待ちが一杯です".to_owned())
     }
 
+    /// 接続の event 購読が届けた状態変化を投影へ適用する。
+    ///
+    /// 差分が飛んでいた場合は actor に `attach` での取り直しを要求する。
+    pub fn push(&self, terminal_id: &str, event: TerminalEvent) {
+        let mut state = self.state.borrow_mut();
+        let Some(entry) = state
+            .entries
+            .values_mut()
+            .find(|entry| entry.host_id.as_deref() == Some(terminal_id))
+        else {
+            return;
+        };
+        let (changed, resync) = match entry.projection.apply_events(vec![event]) {
+            Ok(applied) => (applied.changed, !applied.contiguous),
+            Err(error) => {
+                entry.projection.fail(error);
+                (true, false)
+            }
+        };
+        if resync {
+            let _ = entry.commands.try_send(WebCommand::Resync);
+        }
+        if changed {
+            notify(&mut state);
+        }
+    }
+
     /// actor が積んだイベントを取り出す。終了した terminal は entry も消す。
-    pub fn poll(&self, id: &TerminalId) -> Result<Vec<TerminalEvent>, String> {
+    pub fn drain(&self, id: &TerminalId) -> Result<Vec<TerminalEvent>, String> {
         let mut state = self.state.borrow_mut();
         let (events, finished) = {
             let entry = state

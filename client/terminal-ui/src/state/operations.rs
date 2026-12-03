@@ -83,7 +83,7 @@ impl TerminalFeature {
         self.operate(move |session| session.claim(&id), cx);
     }
 
-    /// 「操作を取り戻す」。アクティブな Terminal へ既存の claim を送る。
+    /// アクティブな Terminal の幅優先権を取る。フォーカス時とクリック時に使う。
     /// 失敗時は `operate` がエラーを status message に出す。
     pub(crate) fn take_over(&mut self, cx: &mut gpui::Context<Self>) {
         self.claim(cx);
@@ -92,6 +92,33 @@ impl TerminalFeature {
     pub(crate) fn release(&mut self, cx: &mut gpui::Context<Self>) {
         let Some(id) = self.active_id() else { return };
         self.operate(move |session| session.release(&id), cx);
+    }
+
+    /// 優先権のないウィンドウで、全体フィットから一段拡大する。
+    pub(crate) fn zoom_in(&mut self, cx: &mut gpui::Context<Self>) {
+        if self.foreign_priority().is_none() || self.zoom >= crate::view::MAX_ZOOM_STEP {
+            return;
+        }
+        self.zoom = self.zoom.saturating_add(1);
+        cx.notify();
+    }
+
+    /// 一段縮小する。0 は全体フィット。
+    pub(crate) fn zoom_out(&mut self, cx: &mut gpui::Context<Self>) {
+        if self.zoom == 0 {
+            return;
+        }
+        self.zoom = self.zoom.saturating_sub(1);
+        cx.notify();
+    }
+
+    /// 全体フィットへ戻す。
+    pub(crate) fn zoom_reset(&mut self, cx: &mut gpui::Context<Self>) {
+        if self.zoom == 0 {
+            return;
+        }
+        self.zoom = 0;
+        cx.notify();
     }
 
     pub(crate) fn resize(&mut self, columns: u16, rows: u16, cx: &mut gpui::Context<Self>) {
@@ -125,7 +152,7 @@ impl TerminalFeature {
                         }
                         Err(error) => feature.message = error,
                     }
-                    feature.message_from_poll = false;
+                    feature.message_from_drain = false;
                     cx.notify();
                 }
             },
@@ -133,26 +160,27 @@ impl TerminalFeature {
         if let Err(error) = admitted {
             self.requests.finish_action(token);
             self.message = error;
-            self.message_from_poll = false;
+            self.message_from_drain = false;
             cx.notify();
         }
     }
-    pub(super) fn poll(&mut self, cx: &mut gpui::Context<Self>) {
-        let Some(token) = self.requests.begin_poll() else {
+    /// push された状態変化を worker 上で反映し、表示を更新する。
+    pub(super) fn drain_events(&mut self, cx: &mut gpui::Context<Self>) {
+        let Some(token) = self.requests.begin_drain() else {
             return;
         };
         let admitted = self.worker.submit(
             cx,
-            |sessions| Ok(sessions.poll_projection()),
+            |sessions| Ok(sessions.drain_projection()),
             move |feature, result, cx| {
-                if !feature.requests.finish_poll(token) {
+                if !feature.requests.finish_drain(token) {
                     return;
                 }
                 match result {
                     // 変化がなければ投影も再描画もしない。snapshot は worker 上でも
                     // 複製していないため、この経路は UI 側の状態に触らない。
-                    Ok(PollProjection::Unchanged) => feature.clear_poll_message(cx),
-                    Ok(PollProjection::Changed {
+                    Ok(DrainProjection::Unchanged) => feature.clear_drain_message(cx),
+                    Ok(DrainProjection::Changed {
                         version,
                         terminals,
                         owners,
@@ -162,33 +190,33 @@ impl TerminalFeature {
                         match error {
                             Some(error) => {
                                 feature.message = error;
-                                feature.message_from_poll = true;
+                                feature.message_from_drain = true;
                             }
-                            None => feature.clear_poll_message(cx),
+                            None => feature.clear_drain_message(cx),
                         }
                         feature.request_output_render(cx);
                     }
                     Err(error) => {
                         feature.message = error;
-                        feature.message_from_poll = true;
+                        feature.message_from_drain = true;
                         cx.notify();
                     }
                 }
             },
         );
         if let Err(error) = admitted {
-            self.requests.finish_poll(token);
+            self.requests.finish_drain(token);
             self.message = error;
-            self.message_from_poll = true;
+            self.message_from_drain = true;
             cx.notify();
         }
     }
 
-    /// poll が表示した message だけを消す。表示が実際に変わるときだけ再描画する。
-    pub(super) fn clear_poll_message(&mut self, cx: &mut gpui::Context<Self>) {
-        if self.message_from_poll {
+    /// 取り込みが表示した message だけを消す。表示が実際に変わるときだけ再描画する。
+    pub(super) fn clear_drain_message(&mut self, cx: &mut gpui::Context<Self>) {
+        if self.message_from_drain {
             self.message.clear();
-            self.message_from_poll = false;
+            self.message_from_drain = false;
             cx.notify();
         }
     }
