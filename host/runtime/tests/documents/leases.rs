@@ -296,68 +296,6 @@ fn disconnect_releases_document_ownership_for_other_sessions() {
     ));
 }
 
-#[test]
-fn idle_document_owner_is_released_and_notified() {
-    let root = tempfile::tempdir().unwrap();
-    let (service, session, workspace_id) = service_with_timeout(
-        root.path(),
-        "workspace-idle",
-        "session-idle",
-        Some(Duration::ZERO),
-    );
-    connect(&service, &session, workspace_id.clone(), 1);
-    let ResponseBody::DocumentCreate(created) = dispatch(
-        &service,
-        &session,
-        2,
-        RequestBody::DocumentCreate(DocumentCreateRequest {
-            workspace_id,
-            path: WorkspaceRelativePath::parse("idle.ts").unwrap(),
-            encoding: DocumentEncoding::Utf8,
-            content: String::new(),
-        }),
-    ) else {
-        panic!("expected created document");
-    };
-    let document_id = created.document.document_id.clone();
-    let events = service.subscribe(session.clone()).unwrap();
-    assert!(matches!(
-        dispatch(
-            &service,
-            &session,
-            3,
-            RequestBody::DocumentClaim(DocumentClaimRequest {
-                document_id: document_id.clone(),
-            }),
-        ),
-        ResponseBody::DocumentClaim(_)
-    ));
-    let deadline = std::time::Instant::now() + Duration::from_secs(2);
-    loop {
-        let event = events.recv_timeout(Duration::from_millis(100)).unwrap();
-        if matches!(
-            event.body,
-            EventBody::DocumentOwner { document_id: event_id, owner: None }
-                if event_id == document_id
-        ) {
-            break;
-        }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "idle release was not notified"
-        );
-    }
-    let ResponseBody::DocumentInspect(snapshot) = dispatch(
-        &service,
-        &session,
-        4,
-        RequestBody::DocumentInspect(protocol_wire::DocumentInspectRequest { document_id }),
-    ) else {
-        panic!("expected inspected document");
-    };
-    assert!(snapshot.document.owner.is_none());
-}
-
 fn transaction(start: u64, end: u64, replacement: &str) -> DocumentTransaction {
     DocumentTransaction::try_new(vec![
         DocumentTextEdit::try_new(start, end, replacement).unwrap(),

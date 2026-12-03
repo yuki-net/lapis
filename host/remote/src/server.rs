@@ -7,21 +7,11 @@ use std::{
     time::{Duration, Instant as StdInstant},
 };
 
-use axum::{
-    Router,
-    extract::{
-        ConnectInfo, State,
-        ws::{CloseFrame, Message, WebSocketUpgrade, close_code},
-    },
-    http::StatusCode,
-    response::{IntoResponse, Response},
-    routing::any,
-};
+use axum::Router;
 use axum_server::{Handle, tls_rustls::RustlsConfig};
 use protocol_wire::{
-    ClientMessage, ErrorCode, EventEnvelope, INTERNAL, PROTOCOL_ERROR, ProtocolError,
-    REMOTE_WEBSOCKET_PATH, REMOTE_WEBSOCKET_PROTOCOL, ResponseBody, ResponseEnvelope,
-    ServerMessage, UNAUTHORIZED,
+    ClientMessage, ErrorCode, EventEnvelope, INTERNAL, PROTOCOL_ERROR, ProtocolError, ResponseBody,
+    ResponseEnvelope, ServerMessage, UNAUTHORIZED,
 };
 use tokio::time::{Instant as TokioInstant, timeout};
 
@@ -29,7 +19,7 @@ use crate::{
     RemoteEventReceiver, RemoteLimits, RemoteRequestHandler, Tls13ServerConfig, protocol_error,
     rate_limit::AuthenticationAttemptLimiter,
     session::{ConnectionSession, SharedRemoteAuth},
-    socket::RemoteSocket,
+    socket::{Outgoing, RemoteSocket},
 };
 
 use connection::run_server;

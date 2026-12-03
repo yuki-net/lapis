@@ -58,6 +58,17 @@ impl SharedView {
     fn echo_before_return(&self) {
         self.state.lock().unwrap().echo_before_return = true;
     }
+
+    /// Host の再起動を模す。購読は切れ、共有 view の revision は 1 から振り直す。
+    ///
+    /// 既存の listener を落とすことで、購読 thread は切断を検知して再購読へ移る。
+    fn restart_with(&self, view: &str) {
+        let mut state = self.state.lock().unwrap();
+        state.listeners.clear();
+        state.revision = 1;
+        state.view = Some(Self::view(view));
+        state.subscribed = 0;
+    }
 }
 
 impl SessionViewConnection for SharedView {
@@ -246,6 +257,70 @@ fn resync_replaces_a_stale_local_revision_with_the_host_value() {
     assert_eq!(
         view.active_document_id,
         Some(protocol_types::editor_core::DocumentId::new("document-b"))
+    );
+    session.close();
+}
+
+#[test]
+fn resync_ignores_an_older_snapshot() {
+    let workspace = WorkspaceId::new("workspace-1");
+    let shared = Arc::new(SharedView::new());
+    let watch = SessionViewWatch::new();
+    let session =
+        SessionViewSession::start(shared.clone(), workspace.clone(), watch.clone()).unwrap();
+    shared
+        .update(&workspace, SharedView::view("document-a"))
+        .unwrap();
+    let (last, _) = wait_for(&watch, &workspace, 0);
+
+    // 応答が遅れて古い snapshot が届いた状態を模す。
+    {
+        let mut state = shared.state.lock().unwrap();
+        state.revision = 0;
+        state.view = Some(SharedView::view("document-stale"));
+    }
+    let revision = session.resync().unwrap();
+    assert_eq!(revision, 1, "適用済み revision を維持する");
+    assert!(
+        watch.take_if_changed(&workspace, last).is_none(),
+        "古い snapshot で watch を巻き戻さない"
+    );
+    session.close();
+}
+
+#[test]
+fn resubscribe_adopts_the_snapshot_of_a_restarted_host() {
+    let workspace = WorkspaceId::new("workspace-1");
+    let shared = Arc::new(SharedView::new());
+    let watch = SessionViewWatch::new();
+    let session =
+        SessionViewSession::start(shared.clone(), workspace.clone(), watch.clone()).unwrap();
+    shared
+        .update(&workspace, SharedView::view("document-a"))
+        .unwrap();
+    shared
+        .update(&workspace, SharedView::view("document-b"))
+        .unwrap();
+    let (last, _) = wait_for(&watch, &workspace, 0);
+
+    // Host が再起動すると revision は振り直され、適用済み（ここでは 2）より小さくなる。
+    shared.restart_with("document-restarted");
+    let changed = (0..200)
+        .find_map(|_| {
+            let changed = watch.take_if_changed(&workspace, last);
+            if changed.is_none() {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            changed
+        })
+        .expect("再起動後の snapshot が届きません");
+    let (_, revision, view) = changed;
+    assert_eq!(revision, 1, "Host の新しい系列をそのまま適用する");
+    assert_eq!(
+        view.active_document_id,
+        Some(protocol_types::editor_core::DocumentId::new(
+            "document-restarted"
+        ))
     );
     session.close();
 }

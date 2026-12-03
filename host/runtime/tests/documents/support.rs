@@ -112,28 +112,16 @@ pub(super) fn service(
     workspace: &str,
     session: &str,
 ) -> (BackendService, BackendSession, WorkspaceId) {
-    service_with_timeout(root, workspace, session, None)
-}
-
-pub(super) fn service_with_timeout(
-    root: &Path,
-    workspace: &str,
-    session: &str,
-    document_owner_idle_timeout: Option<Duration>,
-) -> (BackendService, BackendSession, WorkspaceId) {
     fn assert_send_sync<T: Send + Sync>() {}
     assert_send_sync::<BackendService>();
 
     let workspace_id = WorkspaceId::try_new(workspace).unwrap();
-    let mut registration = WorkspaceRegistration::new(
+    let registration = WorkspaceRegistration::new(
         workspace_id.clone(),
         "Snowfairy",
         root.to_owned(),
         Arc::new(TestFiles),
     );
-    if let Some(timeout) = document_owner_idle_timeout {
-        registration = registration.with_document_owner_idle_timeout(timeout);
-    }
     let state = BackendState::new([registration]).unwrap();
     let service = BackendService::start(state).unwrap();
     let session = BackendSession::new(SessionId::try_new(session).unwrap(), workspace_id.clone());

@@ -117,7 +117,4 @@ pub use workspace::{
     WorkspaceListResponse, WorkspaceSummary,
 };
 
-pub use transport::{
-    REMOTE_QUIC_PROTOCOL, REMOTE_WEBSOCKET_PATH, REMOTE_WEBSOCKET_PROTOCOL, WEB_PAGE_PORT,
-    WebTransportEndpoint, sha256,
-};
+pub use transport::{REMOTE_QUIC_PROTOCOL, WEB_PAGE_PORT, WebTransportEndpoint, sha256};

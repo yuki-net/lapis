@@ -40,7 +40,6 @@ web-sys = { version = "=0.3.106", features = [
     "EventTarget",
     "Location",
     "MessageEvent",
-    "WebSocket",
     "Window",
     "console",
 ] }

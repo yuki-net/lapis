@@ -19,7 +19,6 @@ mod secret;
 mod server;
 mod session;
 mod socket;
-mod sync_client;
 mod tls;
 mod webtransport;
 
@@ -30,9 +29,12 @@ pub use auth::{
 };
 pub use authorization::{AuthorizationError, SessionGrant};
 pub use backend_handler::BackendRemoteHandler;
-pub use client_core::{AsyncHostConnection, workbench as async_workbench};
+pub use client_core::connection::{
+    ClientLimits, ConnectionError as ClientConnectionError, CredentialHandle, QuicAuth, QuicClient,
+    QuicConnection, QuicConnectionConfig,
+};
 pub use clock::{Clock, SystemClock};
-pub use credential::{CredentialHandle, CredentialId, InvalidCredentialId};
+pub use credential::{CredentialId, InvalidCredentialId};
 pub use desktop_oidc::{DesktopOidcLogin, DesktopOidcSession, login_desktop_oidc};
 pub use handler::{
     RemoteEventReceiver, RemoteRequestHandler, RemoteResponseFuture, RemoteSubscriptionError,
@@ -47,17 +49,26 @@ pub use oidc::{OidcClaims, OidcConfig, OidcError, OidcVerifier};
 pub use pairing::PairingToken;
 pub use protocol_wire::{
     AuthMethod, AuthRequired, AuthenticateRequest, ClientMessage, HelloRequest, InvalidSecretHex,
-    OidcRequest, PairRequest, PairedResponse, REMOTE_WEBSOCKET_PATH, REMOTE_WEBSOCKET_PROTOCOL,
-    ServerMessage,
+    OidcRequest, PairRequest, PairedResponse, ServerMessage,
 };
-pub use quic::{QUIC_PROTOCOL, QuicClient, QuicServer};
+pub use quic::{QUIC_PROTOCOL, QuicServer};
 pub use random::{OsRandom, RandomError, RandomSource};
 pub use rate_limit::{AuthenticationRateLimit, AuthenticationRateLimitError};
 pub use server::{RemoteServer, RemoteServerConfig, RemoteServerError};
 pub use session::SharedRemoteAuth;
-pub use sync_client::{QuicAuth, QuicConnection, QuicConnectionConfig};
 pub use tls::{Tls13ServerConfig, tls13_server_config};
 pub use webtransport::SessionError;
+
+impl From<RemoteLimits> for ClientLimits {
+    fn from(limits: RemoteLimits) -> Self {
+        Self {
+            max_message_size: limits.max_message_size().bytes(),
+            authentication_timeout: limits.authentication_timeout().duration(),
+            idle_timeout: limits.idle_timeout().duration(),
+            request_timeout: limits.request_timeout().duration(),
+        }
+    }
+}
 
 pub(crate) fn protocol_error(code: &str) -> ServerMessage {
     let code = protocol_wire::ErrorCode::try_new(code)

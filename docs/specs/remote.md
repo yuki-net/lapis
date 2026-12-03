@@ -15,7 +15,7 @@
 
 ## Server側で実装済みの制御
 
-- `server.rs`・`quic.rs` と `tls.rs`: Remoteが有効化されていなければlistenしません。WebSocketとQUICはTLS 1.3のみを許可し、TLS early dataを無効にしています。認証・認可・イベント配信は同じSession処理を使用します。
+- `server.rs`・`quic.rs` と `tls.rs`: Remoteが有効化されていなければlistenしません。QUICはTLS 1.3のみを許可します。サーバーはブラウザーのセッション再開用に TLS early data を許可しますが、Client は 0-RTT を使いません（client-core の QUIC 接続は `enable_early_data = false`）。認証・認可・イベント配信は同じSession処理を使用します。WebSocket経路は廃止し、QUICとWebTransportだけを使います。
 - `auth.rs`: Pairing Tokenには有効期限があり、照合時に取り除くことで再使用を防ぎます。Remote credentialはClient・許可capability・期限に結び付き、失効させると関連sessionも無効になります。`workspace.switch` を持たないcredentialはWorkspaceにも固定し、`workspace.switch` を持つcredentialは接続ごとにWorkspaceを選べます。Client bindingは維持します。Workspaceを指定しなかった場合は固定先、無ければHostが解決するprimary Workspaceを使います。未登録のWorkspace、固定先との不一致、期限切れ、別Hostのcredentialは区別したerror codeで拒否します。
 - `auth.rs`: 認証済みsessionの有効性と、requestが要求するWorkspace・capabilityを検証します。
   `workspace.connect` だけは `workspace.switch` を持つ Session に限り接続中と別の Workspace を
@@ -26,10 +26,13 @@
 
 ## QUICのwireと接続寿命
 
-- ALPNは `lapis.v0`。1接続につき1本のClient起点bidirectional streamを使い、各方向で4 byte big-endianのpayload長に続けてUTF-8 JSONの `ClientMessage` / `ServerMessage` を送ります。
+- ALPNは `lapis.v0`。Desktop は1接続につき bidi stream を2本開き、1本目を制御、2本目をイベント用とする。各方向で4 byte big-endianのpayload長に続けてUTF-8 JSONの `ClientMessage` / `ServerMessage` を送ります。要求・応答・認証・close は制御 stream、購読イベントはイベント stream へ送ります。イベント stream の中では順序が保たれますが、制御 stream の応答とイベント stream の event の間には順序がありません。そのため Client は event の `workspace_id` を接続中の Workspace と照合し、一致しない event は連番の基準を動かさず捨てます。サーバーはイベント stream の送信を専用 task と上限付き queue に分離し、遅い Client が制御通信を詰まらせないようにします。queue が詰まった接続は閉じ、snapshot 復帰へ委ねます。`EventBody::is_high_frequency()` は Terminal 出力など高頻度のイベントを識別する契約です。受信 frame の上限は Host の `max_message_size` と揃えます（1 frame あたり 1 MiB ではない）。
+- stream 本数は wire の互換性要件です。2 本目を開かない peer（多重 stream 以前の Desktop）とは接続を確立できません。Host は setup の timeout で接続を閉じますが、認証材料を受け取っていないため認証失敗としては数えません。この版の Host と Desktop は同時に更新する前提です。
+- WebTransport はブラウザーが開く単一の bidi stream へ両方を流し、単一 stream の制約をトランスポート境界内で吸収します。Desktop の多重 stream を Web 側へ要求しません。
 - 長さを検証してからpayloadを読み、受信の途中でイベント配信へ切り替わってもcodecに部分frameを保持します。message上限・認証timeout・idle timeout・送信timeoutと、endpointあたり128接続の上限を設けます。
 - Clientは利用者が信頼して渡した公開証明書とServer名を検証し、不一致を拒否します。証明書検証の省略や0-RTTでの認証・更新は行いません。
 - 切断時は認証sessionとattachmentのみを解除します。RuntimeのDocument・PTYはHostが所有し、再認証とWorkspace接続後にsnapshotから復元します。送信失敗後のstreamは再利用しません。
+- ウィンドウの生存・アクティブ判定は Client の UI が所有し、Host へ送りません。Host は接続（Session）の生存だけを見て、切断時に attachment と owner を解放します。同じ接続を共有する複数ウィンドウは同じ購読へ一斉配信を受け、再接続後の `snapshot.required` でまとめて復帰します。
 - Hostの秘密鍵と証明書は、`--state-directory` 指定時に `<state>/identity` へOSのユーザー保護で保存し、再起動後も同じ身元で待ち受けます。state directory未指定ではメモリ内に限ります。credential検証情報は state directory 指定時に保存し、再起動を跨ぐ実行資源の復元は実装していません。保存済みの同一性を読めない場合は作り直し、その場合だけ証明書が変わるため再接続にはペアリングを要します。
 - Hostは任意で、待受開始後に招待ファイル（接続先・server_name・Workspace ID・公開証明書DERに加えて1回限りのtoken）を書き出せます。tokenを含む機密として扱い、他の利用者が読めない場所へだけ置きます。Webへ渡す場合は、ページ URL のホスト・QUIC の `host:port`・server_name・証明書 SHA-256・token を1つの invite v2 URL の fragment にまとめ、ページサーバーへは接続先を問い合わせません。`0.0.0.0` / `::` で待ち受けた場合は `--advertise` または NIC の非 loopback アドレスを案内し、bind アドレスを広告しません。
 
@@ -49,7 +52,7 @@ Web のブラウザーは Host の QUIC endpoint へ WebTransport (HTTP/3) で�
 
 ## Clientの回復
 
-- `sync_client.rs` は機能workerから呼び出し、再接続では保存済みの証明書・credentialを検証し、Workspace接続とsnapshot取得でattachmentを復元します。送信済み更新要求は自動再送しません。期限を過ぎた待機要求は実行しません。
+- `client/core/src/connection/` は機能workerから呼び出し、再接続では保存済みの証明書・credentialを検証し、Workspace接続とsnapshot取得でattachmentを復元します。送信済み更新要求は自動再送しません。期限を過ぎた待機要求は実行しません。切断を検知したら指数backoff（1〜30秒）で自動再接続し、復帰後は同じ接続の全購読へ `snapshot.required`（`Reconnect`）を配って各ウィンドウへ一括復帰を促します。認証拒否は自動再接続せず購読を切断します。
 - Workspace を指定していない profile は、認証で Workspace を要求せず、Host が返す Workspace へ接続します。Host が返さない場合は resolver の primary Workspace、最後に `workspace.list` の先頭を使います。
 - Host は認証応答で永続化した `host_id` を返せます。Web / Desktop は保存済み credential の `host_id` と照合し、別 Host への誤接続を区別したエラーにします。
 - Web と Desktop は接続後に Workspace 名を表示します。接続中 Workspace の名前と root ディレクトリ名は `workspace.connect` 応答の identity を正本とし、表示名の解決に `workspace.list` は使いません。`workspace.list` の用途は切替 UI の候補と、profile の Workspace が未解決のときの選択 fallback だけです。Web は `workspace.switch` が付与されていればアプリ内の Workspace メニューから切り替えられます。切替は同じ接続のまま `workspace.close` で attachment を解除してから `workspace.connect` を送り、ページ遷移・再接続はしません。Workspace ごとに credential を複製しません。Web の state 層は、ページの生存中だけ Workspace ごとのクライアント複製を保持します。保持は接続中の Workspace 一覧数を上限とし、超えた分は古いものから破棄して次回は snapshot から復帰します。戻った Workspace は保持した複製を復元した後、`snapshot.resync`（Reconnect）と `workbench.get` で差分を再同期します。再同期に失敗した複製は設置せず保持へ戻し、切替先を閉じて元の Workspace へ接続し直します。保持の永続化はしません。
@@ -316,7 +319,7 @@ Client に通知する。
   Session だけが実行できる。owner が未設定の Document は従来どおり編集できる。
 - `document.claim` は編集権を取得する。他の Session が所有中なら所有権を移す。
   `document.release` は owner 自身だけが実行できる。
-- 接続断と無操作タイムアウト（既定 300 秒）で Host は owner を解放し、
-  `document.owner`（owner なし）を通知する。
+- 接続断と明示的な切断で Host は owner を解放し、
+  `document.owner`（owner なし）を通知する。無操作時間による自動解放は行わない。
 - 編集権の変更は revision を進めない。Client は owner が他の Session の間、
   Editor を読み取り専用にする。

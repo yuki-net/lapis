@@ -12,6 +12,9 @@ pub mod pkce;
 pub mod web_capabilities;
 pub mod workbench;
 
+#[cfg(not(target_arch = "wasm32"))]
+pub mod connection;
+
 #[cfg(target_arch = "wasm32")]
 pub mod browser;
 #[cfg(target_arch = "wasm32")]
@@ -127,6 +130,11 @@ impl ClientCore {
         );
     }
 
+    /// 現在適用済みのイベント watermark。未接続・未受信なら `None`。
+    pub fn watermark(&self) -> Option<EventSequence> {
+        self.event_sequence
+    }
+
     /// Workspace へ接続したらイベント連番の系列が変わるため、基準を取り直す。
     fn reset_watermark(&mut self) {
         self.event_sequence = None;
@@ -195,6 +203,15 @@ impl ClientCore {
                 Ok(None)
             }
             ServerMessage::Event(event) => {
+                // 応答（制御 stream）と event（イベント stream）の順序は保証されない。
+                // Workspace 切替の直後に旧 Workspace の event が届いても、連番基準を
+                // 動かさず捨てる。捨てないと新 Workspace の連番が欠落と誤認される。
+                if let (Some(current), Some(event_workspace)) =
+                    (self.workspace.as_deref(), event.body.workspace_id())
+                    && current != event_workspace.as_str()
+                {
+                    return Ok(None);
+                }
                 if let Some(previous) = self.event_sequence {
                     if event.event_sequence <= previous {
                         return Ok(None);

@@ -28,7 +28,7 @@
 - 拡張コントラクト ID（`lapis.core`、`lapis.git` など）と拡張 package の ID
 - 環境変数名（`LAPIS_*`）とコマンドラインオプション名
 - テーマ ID（`lapis.dark`、`lapis.light` など）と構文テーマ ID
-- プロトコル識別子（ALPN `lapis.v0`、Host の server name `lapis-host`、WebSocket のプロトコル名、WebTransport の URL path `/lapis` など）
+- プロトコル識別子（ALPN `lapis.v0`、Host の server name `lapis-host`、WebTransport の URL path `/lapis` など）
 - 拡張 package の拡張子 `.lapis`、install layout の `current.json` / `versions/` / `staging/` / `data/`、保存ファイル名（`settings.json`、`session-v1.txt` など）
 - リリース署名の key id `lapis-release`（`tools/release/cli.py` の `keygen --key-id` と `tools/release/trusted-keys.json`）
 - Web の `localStorage` key（`lapis.*`）と、Host へ送る client kind / client ID のうちプロトコルが定める値

@@ -1,4 +1,4 @@
-//! WebSocket 接続の要求・イベント処理と、ローカル複製への反映。
+//! WebTransport 接続の要求・イベント処理と、ローカル複製への反映。
 
 use std::{cell::RefCell, rc::Rc};
 

@@ -5,12 +5,25 @@ edition.workspace = true
 description.workspace = true
 license.workspace = true
 
+[features]
+# Client transport の回帰テストが raw frame を書くための内部 API を公開する。
+test-support = []
+
 [dependencies]
 futures-channel = "0.3"
 protocol-wire = { path = "../../protocol/wire" }
 protocol-types = { path = "../../protocol/types" }
 serde_json.workspace = true
 sha2.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+bytes = "1"
+futures-util.workspace = true
+quinn.workspace = true
+rustls.workspace = true
+tokio = { workspace = true, features = ["macros"] }
+tokio-util.workspace = true
+zeroize.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 futures-util = "0.3"
