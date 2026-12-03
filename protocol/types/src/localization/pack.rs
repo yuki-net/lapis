@@ -35,7 +35,8 @@ impl LocalePack {
         Ok(Self { manifest, messages })
     }
 
-    pub(crate) fn resolve(&self, message: &MessageId) -> Option<&str> {
+    /// このパックが持つ文言を引く。言語パックの所有元は呼び出し側が決める。
+    pub fn resolve(&self, message: &MessageId) -> Option<&str> {
         self.messages.get(message).map(String::as_str)
     }
 }

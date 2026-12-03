@@ -368,9 +368,7 @@ impl Shell {
             .view
             .as_ref()
             .and_then(|view| self.extension_view_titles.get(view))
-            .map(|(snapshot, owner, title)| {
-                snapshot.resolve_text(owner, self.locale.active(), title)
-            })
+            .map(|(snapshot, owner, title)| snapshot.resolve_text_for(owner, &self.locale, title))
             .unwrap_or_else(|| self.locale.resolve(&contribution.title))
     }
 
