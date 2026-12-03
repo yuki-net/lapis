@@ -645,7 +645,7 @@ class CrateLayoutTests(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn("未登録の領域 clients", errors[0])
 
-    def test_exceptions_need_a_reason_and_must_be_used(self):
+    def test_exceptions_relax_only_the_naming_rule(self):
         renamed = workspace(("runtime", "host/runtime"))
         self.assertEqual(check_crate_layout(renamed, {"host/runtime": "移行中のため"}), [])
         # 理由の無い例外は免除にならない。
@@ -659,6 +659,13 @@ class CrateLayoutTests(unittest.TestCase):
             "不要または無効な例外",
             "\n".join(check_crate_layout(accepted, {"host/runtime": "移行中のため"})),
         )
+
+    def test_nesting_cannot_be_excepted(self):
+        """入れ子の crate は層を決められないため、例外を登録しても通さない。"""
+        nested = workspace(("host-runtime-extra", "host/runtime/extra"))
+        errors = check_crate_layout(nested, {"host/runtime/extra": "移行中のため"})
+        self.assertIn("1 階層", "\n".join(errors))
+        self.assertIn("不要または無効な例外", "\n".join(errors))
 
 
 class LanguageDataTests(unittest.TestCase):
@@ -677,13 +684,22 @@ class LanguageDataTests(unittest.TestCase):
             # 言語コードは公開契約なので持ち込める。
             self.write(
                 root, "protocol/types/src/lib.rs",
-                '// 文言の読み込みは client-ui-kit が所有する（assets/locales/ja-JP）\n'
+                '// 文言の読み込みは client-ui-kit が所有する（assets/locales）\n'
                 'const LOCALE: &str = "ja-JP";\n',
             )
             self.assertEqual(check(metadata, {}, root=root), [])
             self.write(
                 root, "protocol/types/src/lib.rs",
                 'const MANIFEST: &str = "assets/locales/ja-JP/manifest.json";\n',
+            )
+            self.assertIn(
+                "言語リソースを直接読み込めない",
+                "\n".join(check(metadata, {}, root=root)),
+            )
+            # ディレクトリごと列挙して中を読む経路も同じ扱いにする。
+            self.write(
+                root, "protocol/types/src/lib.rs",
+                'fn locales() -> Vec<PathBuf> {\n    fs::read_dir("assets/locales")\n}\n',
             )
             self.assertIn(
                 "言語リソースを直接読み込めない",
@@ -710,6 +726,22 @@ class LanguageDataTests(unittest.TestCase):
                 "言語パックのデータを埋め込めない",
                 "\n".join(check(metadata, {}, root=root)),
             )
+            # 定数を挟んだ埋め込みも、埋め込み元は crate の内側にある。
+            self.write(
+                root, "protocol/types/src/lib.rs",
+                'const PACK: &str = include_str!("ja-JP.json");\n'
+                "fn packs() -> LocalePack {\n    LocalePack::from_json(PACK, &[]).unwrap()\n}\n",
+            )
+            self.assertIn(
+                "言語パックのデータを埋め込めない",
+                "\n".join(check(metadata, {}, root=root)),
+            )
+            # 言語パック以外の from_json は翻訳データの検査対象ではない。
+            self.write(
+                root, "protocol/types/src/lib.rs",
+                'fn payload() -> Payload { Payload::from_json("{}") }\n',
+            )
+            self.assertEqual(check(metadata, {}, root=root), [])
 
     def test_language_data_owner_may_embed_bundled_packs(self):
         with tempfile.TemporaryDirectory() as directory:

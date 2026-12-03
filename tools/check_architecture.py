@@ -216,7 +216,8 @@ def layer(manifest, root):
 def check_crate_layout(metadata, exceptions=None, root=ROOT):
     """クレートの入れ子・中間階層と、領域プレフィックス命名を一括で検査する。
 
-    例外はキーを crate のディレクトリ（`<領域>/<フォルダ名>`）とする登録だけを認める。
+    例外はキーを crate のディレクトリ（`<領域>/<フォルダ名>`）とする登録で、package 名の
+    規約だけを緩める。入れ子と未登録領域は層を決められないため例外にできない。
     使われなくなった登録が残っていれば、ルールが形骸化するためエラーにする。
     """
     exceptions = exceptions or {}
@@ -230,18 +231,20 @@ def check_crate_layout(metadata, exceptions=None, root=ROOT):
         area, folder = crate_location(relative)
         prefix = AREA_PREFIXES.get(area)
         if area is None:
-            problem = "クレートは領域直下 1 階層に置く（入れ子・中間階層は禁止）"
-        elif prefix is None:
-            problem = f"未登録の領域 {area}（AREA_PREFIXES に crate 名プレフィックスを登録する）"
-        else:
-            expected = f"{prefix}-{folder}"
-            if package["name"] == expected:
-                continue
-            problem = f"crate 名 {package['name']} が規約（{expected}）と一致しない"
+            errors.append(f"{relative}: クレートは領域直下 1 階層に置く（入れ子・中間階層は禁止）")
+            continue
+        if prefix is None:
+            errors.append(
+                f"{relative}: 未登録の領域 {area}（AREA_PREFIXES に crate 名プレフィックスを登録する）"
+            )
+            continue
+        expected = f"{prefix}-{folder}"
+        if package["name"] == expected:
+            continue
         if exceptions.get(relative, "").strip():
             used.add(relative)
             continue
-        errors.append(f"{relative}: {problem}")
+        errors.append(f"{relative}: crate 名 {package['name']} が規約（{expected}）と一致しない")
     for key in sorted(set(exceptions) - used):
         errors.append(f"不要または無効な例外: {key}")
     return errors
@@ -363,11 +366,29 @@ def module_reference_errors(name, target, module, packages, root=ROOT):
 # 共通型領域（protocol/）は表示言語データを所有しない（#521）。
 # 文言の所有者は `client-ui-kit` で、外部拡張は自分の pack を持つ。
 COMMON_TYPE_AREA = "protocol"
-# 言語リソース（`assets/locales/*`）への path リテラル。
-LANGUAGE_RESOURCE = re.compile(r'"[^"\n]*locales/')
-# 言語パックのデータを埋め込む `LocalePack::from_json` 呼び出し。
-# pack の文言は private なので、埋め込みは必ずこの入口を通る。
-EMBEDDED_LANGUAGE_PACK = re.compile(r'\bfrom_json\s*\(\s*(?:include_(?:str|bytes)!|r?#{0,2}")')
+# 言語リソース（`assets/locales`）への path リテラル。ディレクトリごと列挙する
+# `read_dir("assets/locales")` も同じ経路なので、`locales` の直後が区切りか終端なら拾う。
+LANGUAGE_RESOURCE = re.compile(r'"[^"\n]*locales(?:/|")')
+# 言語パックの埋め込み。文言は private なので `LocalePack::from_json` が唯一の入口になる。
+# 引数が埋め込みデータ（リテラル・`include_str!` / `include_bytes!`・それらを束ねた
+# ローカル定義）なら埋め込みとみなし、呼び出し側から受け取った値の検証は許す。
+LANGUAGE_PACK_CALL = re.compile(
+    r'\bLocalePack\s*::\s*from_json\s*\(\s*&?\s*'
+    r'(?:(?P<literal>r?#{0,2}")|(?P<name>[A-Za-z_][A-Za-z0-9_]*))'
+)
+INCLUDED_DATA = re.compile(
+    r'\b(?:const|static|let)\s+(?:mut\s+)?([A-Za-z_][A-Za-z0-9_]*)[^=;\n]*='
+    r'\s*include_(?:str|bytes)!'
+)
+
+
+def embeds_language_pack(text):
+    """ローカルの埋め込みデータを `LocalePack::from_json` に渡していないか。"""
+    embedded = {"include_str", "include_bytes"} | set(INCLUDED_DATA.findall(text))
+    return any(
+        match.group("literal") or match.group("name") in embedded
+        for match in LANGUAGE_PACK_CALL.finditer(text)
+    )
 
 
 def language_data_errors(name, directory, root):
@@ -381,7 +402,7 @@ def language_data_errors(name, directory, root):
                 f"{source}: {name} は言語リソースを直接読み込めない"
                 "（文言は client-ui-kit が所有する）"
             )
-        if EMBEDDED_LANGUAGE_PACK.search(text):
+        if embeds_language_pack(text):
             errors.append(
                 f"{source}: {name} は言語パックのデータを埋め込めない"
                 "（文言は client-ui-kit が所有する）"
