@@ -78,7 +78,7 @@ cd apps/web
 npm ci
 ```
 
-`npm run build` で `apps/web/dist` を作成してから、`snowfairy-web` を別プロセスで起動してページを配信します（`Run Web`）。Desktop の Web 接続設定ではページ URL を確認・編集し、招待リンクをコピーします。`Run Web (Page)` は Host に接続しないデモの確認用です。起動手順は [開発時の起動](../../docs/dev.md) を参照してください。
+`npm run build` で `apps/web/dist` を作成してから、`snowfairy-web` を別プロセスで起動してページを配信します（`Run Web`）。Desktop の Web 接続設定ではページ URL を確認・編集し、招待リンクをコピーします。Host に接続しないデモの確認は `Run Web` に `?demo=1` を付けて開きます。起動手順は [開発時の起動](../../docs/dev.md) を参照してください。
 
 `npm run build` は Wasm を生成し、`dist` に HTML・JS・CSS・Wasm を揃えます。Node.js 24（`tsc` 用）と `wasm-bindgen-cli` 0.2.129 が必要です。型チェックだけを行う場合は `npm run typecheck` を使います。
 
