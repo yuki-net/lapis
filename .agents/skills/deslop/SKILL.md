@@ -53,18 +53,22 @@ description: コミット・PR 作成の前に差分を削り、実行経路の�
 
 ## 手順
 
-1. 差分全体を見る。
+1. 差分全体を見る。未ステージ・ステージ済み・未追跡をすべて対象にする。
 
    ```powershell
+   git status --short
    git diff --stat
-   git diff origin/develop...HEAD
-   git diff
+   git diff --stat --cached
+   git diff --stat origin/develop...HEAD
    ```
 
-2. 変更したファイルだけを対象に、削除候補を探す。
+   `??` の未追跡ファイルは差分に出ない。一覧に現れたファイルは内容を直接読む。
+
+2. 変更したファイルだけを対象に、削除候補を探す。`git diff` は未ステージ、`git diff --cached` はステージ済みの変更を見る。
 
    ```powershell
    git diff -U0 origin/develop...HEAD | Select-String -Pattern 'unwrap_or_default|\.ok\(\)|let _ =|TODO|FIXME|workaround|一旦|後で|assert!\(true\)|#\[ignore\]'
+   git diff -U0 --cached | Select-String -Pattern 'unwrap_or_default|\.ok\(\)|let _ =|TODO|FIXME|workaround|一旦|後で|assert!\(true\)|#\[ignore\]'
    ```
 
 3. 候補ごとに「実行経路の根拠があるか」「失敗を隠していないか」「テストが落ち得るか」を確認し、削るか残すかを決める。

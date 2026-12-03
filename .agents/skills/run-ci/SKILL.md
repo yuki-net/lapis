@@ -82,11 +82,10 @@ python -m tools.ci.watch --worktree
 ## 判断指針
 
 - ドキュメント、`.agents/`、Python の運用ツールだけなら `repository` で足りる。
-- `tools/ci/`、`tools/check*.py`、`.github/workflows/` の変更は、どの route が壊れたか分からないため全 route が選ばれる。これは意図した動作。
+- `tools/ci/`、`tools/check.py`、`tools/test_check.py`、`.github/workflows/` の変更は、どの route が壊れたか分からないため全 route が選ばれる（OS は `--prefer-os linux` の対象）。`tools/check_architecture.py` だけの変更は `tools/` 規則により `repository` のみ。
 - 未知の path は安全側に倒して全 route が選ばれる。恒久的に追加した path なら `tools/ci/paths.py` に規則を足す。
 - 前提が無くて route が skip された場合、`run.py` は終了コード 0 を返すことがある。これは「検証済み」ではない。未実行の route と不足している前提を報告する。
 - macOS など CI に無い OS の挙動は、ローカルで代替できない。確認していない OS を「確認済み」と書かない。
-- `tools/ci/`、`tools/check*.py`、`.github/workflows/` の変更は、どの route が壊れたか分からないため全 route が選ばれる（OS は `--prefer-os linux` の対象）。ローカルで全 OS を再現した扱いにしない。
 
 ## 禁止事項
 
