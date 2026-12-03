@@ -183,6 +183,12 @@ impl Inner {
     }
 
     fn resubscribe(&self) -> Result<(), String> {
+        // 購読が切れた時点で event 系列が再開し得る（Host 再起動）。取り直した snapshot は
+        // 正本なので、以前に適用した revision で捨てずに適用する。
+        {
+            let _gate = lock(&self.update_gate);
+            self.applied.store(0, Ordering::Release);
+        }
         let snapshot = self.connection.subscribe(&self.workspace)?;
         self.apply_snapshot(&snapshot);
         Ok(())

@@ -173,6 +173,37 @@ fn switching_or_reconnecting_after_close_rebases_the_event_sequence() {
     );
 }
 
+/// 応答（制御 stream）と event（イベント stream）の順序は保証されない。Workspace 切替の
+/// 直後に旧 Workspace の event が届いても、新 Workspace の連番を進めたり欠落と誤認しない。
+#[test]
+fn event_from_another_workspace_does_not_move_the_sequence() {
+    let first = WorkspaceId::try_new("workspace-1").unwrap();
+    let other = WorkspaceId::try_new("workspace-2").unwrap();
+    let mut client = ClientCore::default();
+    client.connected().unwrap();
+    connected_to(&mut client, &first);
+    client.set_watermark(EventSequence::new(100));
+
+    // 切替直後に旧 Workspace の event が遅れて届く。
+    connected_to(&mut client, &other);
+    assert!(
+        client
+            .receive(workspace_event(&first, 101))
+            .unwrap()
+            .is_none(),
+        "stale workspace event must be dropped"
+    );
+    assert_eq!(client.watermark(), None, "watermark must not advance");
+
+    // 新 Workspace の連番はそのまま受理する。
+    assert!(
+        client
+            .receive(workspace_event(&other, 1))
+            .unwrap()
+            .is_some()
+    );
+}
+
 #[test]
 fn event_gap_fails_pending_requests_and_disconnects() {
     let mut client = ClientCore::default();

@@ -203,6 +203,15 @@ impl ClientCore {
                 Ok(None)
             }
             ServerMessage::Event(event) => {
+                // 応答（制御 stream）と event（イベント stream）の順序は保証されない。
+                // Workspace 切替の直後に旧 Workspace の event が届いても、連番基準を
+                // 動かさず捨てる。捨てないと新 Workspace の連番が欠落と誤認される。
+                if let (Some(current), Some(event_workspace)) =
+                    (self.workspace.as_deref(), event.body.workspace_id())
+                    && current != event_workspace.as_str()
+                {
+                    return Ok(None);
+                }
                 if let Some(previous) = self.event_sequence {
                     if event.event_sequence <= previous {
                         return Ok(None);

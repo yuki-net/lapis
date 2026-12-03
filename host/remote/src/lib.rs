@@ -62,7 +62,7 @@ pub use webtransport::SessionError;
 impl From<RemoteLimits> for ClientLimits {
     fn from(limits: RemoteLimits) -> Self {
         Self {
-            max_frame_size: limits.max_frame_size().bytes(),
+            max_message_size: limits.max_message_size().bytes(),
             authentication_timeout: limits.authentication_timeout().duration(),
             idle_timeout: limits.idle_timeout().duration(),
             request_timeout: limits.request_timeout().duration(),

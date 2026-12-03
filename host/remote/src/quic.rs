@@ -158,9 +158,10 @@ async fn accept_connection(incoming: quinn::Incoming, state: EndpointState, peer
     })
     .await;
     let Ok(Ok((control_send, control_recv, bulk_send, bulk_recv))) = streams else {
-        state
-            .authentication_attempts
-            .record_failure(peer.ip(), Instant::now());
+        // 2 本目を開かない peer（多重 stream 以前の Desktop）はここで切る。
+        // 認証材料をまだ受け取っていないため、認証失敗としては数えない。数えると
+        // 版の不一致が「認証の失敗が続いている」ように見え、rate limit も消費する。
+        connection.close(0u32.into(), b"quic stream setup failed");
         return;
     };
     // 高頻度 stream はサーバーから Client への一方向にだけ使う。受信側は

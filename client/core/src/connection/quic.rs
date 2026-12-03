@@ -8,7 +8,8 @@ use tokio_util::codec::{FramedRead, FramedWrite, LengthDelimitedCodec};
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 
-const DEFAULT_MAX_FRAME_SIZE: usize = 1024 * 1024;
+/// Host が 1 メッセージへ送れる既定の上限（`MaxMessageSize::DEFAULT_BYTES`）と揃える。
+const DEFAULT_MAX_MESSAGE_SIZE: usize = 16 * 1024 * 1024;
 const DEFAULT_AUTHENTICATION_TIMEOUT: Duration = Duration::from_secs(10);
 const DEFAULT_IDLE_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
@@ -16,7 +17,8 @@ const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// Client 側 QUIC transport の上限と timeout。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ClientLimits {
-    pub max_frame_size: usize,
+    /// codec が受け付ける 1 frame の上限。Host が送り得る `max_message_size` に合わせる。
+    pub max_message_size: usize,
     pub authentication_timeout: Duration,
     pub idle_timeout: Duration,
     pub request_timeout: Duration,
@@ -25,7 +27,7 @@ pub struct ClientLimits {
 impl Default for ClientLimits {
     fn default() -> Self {
         Self {
-            max_frame_size: DEFAULT_MAX_FRAME_SIZE,
+            max_message_size: DEFAULT_MAX_MESSAGE_SIZE,
             authentication_timeout: DEFAULT_AUTHENTICATION_TIMEOUT,
             idle_timeout: DEFAULT_IDLE_TIMEOUT,
             request_timeout: DEFAULT_REQUEST_TIMEOUT,
@@ -65,9 +67,13 @@ fn client_transport_config(limits: ClientLimits) -> Result<quinn::TransportConfi
     Ok(transport)
 }
 
+/// 受信 frame の上限は Host 側 codec と同じ `max_message_size` を使う。
+///
+/// `max_frame_size`（既定 1 MiB）で切ると、Host が 16 MiB まで送れる応答
+/// （大きい snapshot など）を Client 側だけが拒否する。
 fn codec(limits: ClientLimits) -> tokio_util::codec::length_delimited::Builder {
     let mut builder = LengthDelimitedCodec::builder();
-    builder.max_frame_length(limits.max_frame_size);
+    builder.max_frame_length(limits.max_message_size);
     builder
 }
 
@@ -214,6 +220,14 @@ pub(crate) fn reconnect_delay(attempt: u32) -> Duration {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Host が送れるのは `max_message_size` までなので、Client の受信上限もそれに合わせる。
+    /// `max_frame_size`（1 MiB）へ戻すと、大きい snapshot の応答が受信時に落ちる。
+    #[test]
+    fn codec_accepts_the_host_message_upper_bound() {
+        let codec = codec(ClientLimits::default()).new_codec();
+        assert_eq!(codec.max_frame_length(), 16 * 1024 * 1024);
+    }
 
     #[test]
     fn client_transport_uses_limits_idle_timeout_and_keepalive() {

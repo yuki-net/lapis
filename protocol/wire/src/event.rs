@@ -84,6 +84,27 @@ impl EventBody {
     pub fn is_high_frequency(&self) -> bool {
         matches!(self, Self::TerminalOutput { .. })
     }
+
+    /// event が明示する Workspace。Document 単位の event は Resource ID で解決するため `None`。
+    ///
+    /// Desktop の QUIC は応答（制御 stream）と event（イベント stream）の順序を保証しないため、
+    /// Client は接続中の Workspace と照合してから連番へ反映する。
+    pub fn workspace_id(&self) -> Option<&WorkspaceId> {
+        match self {
+            Self::WorkbenchChanged { workspace_id, .. }
+            | Self::WorkspaceViewChanged { workspace_id, .. }
+            | Self::WorkspaceChanged { workspace_id }
+            | Self::FilesChanged { workspace_id }
+            | Self::SnapshotRequired { workspace_id, .. }
+            | Self::ExtensionEvent { workspace_id, .. }
+            | Self::TerminalOutput { workspace_id, .. } => Some(workspace_id),
+            Self::DocumentEdited { .. }
+            | Self::DocumentSaved { .. }
+            | Self::DocumentReplaced { .. }
+            | Self::DocumentClosed { .. }
+            | Self::DocumentOwner { .. } => None,
+        }
+    }
 }
 
 #[cfg(test)]
