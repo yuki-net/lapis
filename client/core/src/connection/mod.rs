@@ -21,9 +21,8 @@ use std::{
 };
 
 use protocol_wire::{
-    AuthenticateRequest, CURRENT_PROTOCOL, ClientMessage, EventEnvelope, HelloRequest,
-    HelloResponse, OidcRequest, PairRequest, RequestBody, ResponseBody, ServerMessage, SessionId,
-    WorkspaceId,
+    AuthRequest, CURRENT_PROTOCOL, ClientMessage, EventEnvelope, HelloRequest, HelloResponse,
+    RequestBody, ResponseBody, ServerMessage, SessionId, WorkspaceId,
 };
 use rustls::pki_types::CertificateDer;
 use zeroize::Zeroizing;
@@ -88,21 +87,29 @@ impl QuicConnectionConfig {
         )
         .await?;
         client
-            .send(&ClientMessage::Pair(PairRequest::new(hello.clone(), token)))
+            .send(&ClientMessage::Auth(AuthRequest::pairing_token(
+                hello.clone(),
+                workspace_id.clone(),
+                token,
+            )))
             .await?;
         let message = tokio::time::timeout(Duration::from_secs(10), client.recv()).await??;
-        let ServerMessage::Paired(mut paired) = message else {
+        let ServerMessage::Accepted(mut accepted) = message else {
             return Err("ペアリングが拒否されました".into());
         };
-        if paired.hello.protocol != CURRENT_PROTOCOL {
+        if accepted.hello.protocol != CURRENT_PROTOCOL {
             return Err("Protocolが一致しません".into());
         }
         // token に結び付いた Workspace を Host の応答から採用する。
-        let workspace_id = paired.hello.workspace_id.clone().or(workspace_id);
-        let host_id = paired.hello.host_id.clone();
+        let workspace_id = accepted.hello.workspace_id.clone().or(workspace_id);
+        let host_id = accepted.hello.host_id.clone();
+        let mut issued = accepted
+            .credential
+            .take()
+            .ok_or("ペアリングでcredentialが発行されませんでした")?;
         let credential = Arc::new(CredentialHandle::from_parts(
-            paired.credential_id()?,
-            &mut paired.take_secret()?,
+            issued.credential_id()?,
+            &mut issued.take_secret()?,
         ));
         Ok(Self {
             address,
@@ -167,29 +174,17 @@ impl QuicConnectionConfig {
         .await
         .map_err(|error| ConnectionError::Connection(error.to_string()))?;
         let message = match &self.auth {
-            QuicAuth::Credential(credential) => {
-                ClientMessage::Authenticate(match &self.workspace_id {
-                    Some(workspace_id) => AuthenticateRequest::new(
-                        self.hello.clone(),
-                        workspace_id.clone(),
-                        credential.id(),
-                        credential.secret_bytes(),
-                    ),
-                    None => AuthenticateRequest::new_auto(
-                        self.hello.clone(),
-                        credential.id(),
-                        credential.secret_bytes(),
-                    ),
-                })
-            }
-            QuicAuth::Oidc(id_token) => ClientMessage::Oidc(match &self.workspace_id {
-                Some(workspace_id) => OidcRequest::new(
-                    self.hello.clone(),
-                    workspace_id.clone(),
-                    id_token.to_string(),
-                ),
-                None => OidcRequest::new_auto(self.hello.clone(), id_token.to_string()),
-            }),
+            QuicAuth::Credential(credential) => ClientMessage::Auth(AuthRequest::device_token(
+                self.hello.clone(),
+                self.workspace_id.clone(),
+                credential.id(),
+                credential.secret_bytes(),
+            )),
+            QuicAuth::Oidc(id_token) => ClientMessage::Auth(AuthRequest::oidc(
+                self.hello.clone(),
+                self.workspace_id.clone(),
+                id_token.to_string(),
+            )),
         };
         client
             .send(&message)
@@ -200,8 +195,8 @@ impl QuicConnectionConfig {
             .map_err(|_| ConnectionError::Connection("認証がtimeoutしました".to_owned()))?
             .map_err(|error| ConnectionError::Connection(error.to_string()))?;
         match message {
-            ServerMessage::Authenticated(hello) if hello.protocol == CURRENT_PROTOCOL => {
-                Ok((client, hello))
+            ServerMessage::Accepted(accepted) if accepted.hello.protocol == CURRENT_PROTOCOL => {
+                Ok((client, accepted.hello))
             }
             ServerMessage::Error(error) => Err(ConnectionError::Rejected(authentication_error(
                 error.code.as_str(),

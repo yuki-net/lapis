@@ -5,16 +5,16 @@ use std::{
 };
 
 use protocol_wire::{
-    AuthMethod, AuthRequired, AuthenticateRequest, CREDENTIAL_EXPIRED, CURRENT_PROTOCOL,
-    ClientMessage, ErrorCode, FORBIDDEN, HOST_MISMATCH, HelloRequest, HelloResponse, INTERNAL,
-    INVALID_REQUEST, OidcRequest, PROTOCOL_ERROR, PairRequest, PairedResponse, ProtocolError,
-    ProtocolRange, RATE_LIMITED, RequestBody, RequestEnvelope, RequestId, ResponseBody,
-    ResponseEnvelope, ServerMessage, UNAUTHORIZED, WORKSPACE_MISMATCH, WORKSPACE_UNAVAILABLE,
+    AcceptedResponse, AuthProof, AuthRequest, CREDENTIAL_EXPIRED, CURRENT_PROTOCOL, ClientMessage,
+    ErrorCode, FORBIDDEN, HOST_MISMATCH, HelloRequest, HelloResponse, INTERNAL, INVALID_REQUEST,
+    IssuedCredential, OidcProof, PROTOCOL_ERROR, ProtocolError, ProtocolRange, RATE_LIMITED,
+    RequestBody, RequestEnvelope, RequestId, ResponseBody, ResponseEnvelope, ServerMessage,
+    UNAUTHORIZED, WORKSPACE_MISMATCH, WORKSPACE_UNAVAILABLE, WorkspaceId,
 };
 
 use crate::{
     AccessError, AuthError, CredentialHandle, PairingToken, RemoteAuth, RemoteRequestHandler,
-    SessionGrant, protocol_error,
+    SessionGrant, protocol_error, secret::SECRET_BYTES,
 };
 
 pub type SharedRemoteAuth = Arc<Mutex<RemoteAuth>>;
@@ -58,9 +58,9 @@ impl ConnectionSession {
     ) -> SessionReply {
         match (self.grant.is_some(), message) {
             (false, ClientMessage::Hello(hello)) => self.hello(hello, auth),
-            (false, ClientMessage::Pair(request)) => self.pair(request, auth).await,
-            (false, ClientMessage::Authenticate(request)) => self.authenticate(request, auth).await,
-            (false, ClientMessage::Oidc(request)) => self.oidc(request, auth, handler),
+            (false, ClientMessage::Auth(request)) => {
+                self.authenticate(request, auth, handler).await
+            }
             (false, ClientMessage::Request(_)) => SessionReply {
                 message: protocol_error(UNAUTHORIZED),
                 close: true,
@@ -69,13 +69,7 @@ impl ConnectionSession {
                 self.handle_request(request, auth, handler, request_timeout)
                     .await
             }
-            (
-                true,
-                ClientMessage::Hello(_)
-                | ClientMessage::Pair(_)
-                | ClientMessage::Authenticate(_)
-                | ClientMessage::Oidc(_),
-            ) => SessionReply {
+            (true, ClientMessage::Hello(_) | ClientMessage::Auth(_)) => SessionReply {
                 message: protocol_error(PROTOCOL_ERROR),
                 close: true,
             },
@@ -86,14 +80,12 @@ impl ConnectionSession {
         if negotiate(&hello).is_err() {
             return protocol_rejected();
         }
+        let required = match auth.lock() {
+            Ok(auth) => auth.auth_required(),
+            // 認証状態を読めない Host は方式を提示できない。代替の方式を捏造しない。
+            Err(_) => return internal_error(),
+        };
         self.hello = Some(hello);
-        let required = auth
-            .lock()
-            .map(|auth| auth.auth_required())
-            .unwrap_or(AuthRequired {
-                methods: vec![AuthMethod::Token],
-                oidc: None,
-            });
         SessionReply {
             message: ServerMessage::AuthRequired(required),
             close: false,
@@ -120,53 +112,13 @@ impl ConnectionSession {
             .is_none_or(|expected| expected.client_id == hello.client_id)
     }
 
-    async fn pair(&mut self, mut request: PairRequest, auth: &SharedRemoteAuth) -> SessionReply {
-        if !self.hello_matches(&request.hello) {
-            return protocol_rejected();
-        }
-        let protocol = match negotiate(&request.hello) {
-            Ok(protocol) => protocol,
-            Err(_) => return protocol_rejected(),
-        };
-        let mut token_bytes = match request.take_token() {
-            Ok(token) => token,
-            Err(_) => return authentication_rejected(),
-        };
-        let token = PairingToken::from_secret_bytes(&mut token_bytes);
-        let auth_for_worker = auth.clone();
-        let hello = request.hello.clone();
-        let result = tokio::task::spawn_blocking(move || {
-            auth_for_worker
-                .lock()
-                .map_err(|_| AuthError::CredentialUnavailable)
-                .and_then(|mut auth| {
-                    auth.complete_pairing_and_authenticate(
-                        &token,
-                        &hello,
-                        &hello.requested_capabilities,
-                    )
-                })
-        })
-        .await
-        .unwrap_or(Err(AuthError::CredentialUnavailable));
-        let (credential, grant) = match result {
-            Ok(result) => result,
-            Err(_) => return authentication_rejected(),
-        };
-        let hello = server_hello(protocol, &grant, auth);
-        let response = PairedResponse::new(hello, credential.id(), credential.secret_bytes());
-        self.hello = None;
-        self.grant = Some(grant);
-        SessionReply {
-            message: ServerMessage::Paired(response),
-            close: false,
-        }
-    }
-
+    /// 統一ネゴシエーション。認証方式ごとの材料だけを `AuthProof` で受け取り、
+    /// 認証後の Session 処理は方式を知らない。
     async fn authenticate(
         &mut self,
-        mut request: AuthenticateRequest,
+        request: AuthRequest,
         auth: &SharedRemoteAuth,
+        handler: &dyn RemoteRequestHandler,
     ) -> SessionReply {
         if !self.hello_matches(&request.hello) {
             return protocol_rejected();
@@ -175,19 +127,87 @@ impl ConnectionSession {
             Ok(protocol) => protocol,
             Err(_) => return protocol_rejected(),
         };
-        let credential_id = match request.credential_id() {
-            Ok(id) => id,
-            Err(_) => return authentication_rejected(),
-        };
-        let mut secret = match request.take_secret() {
-            Ok(secret) => secret,
-            Err(_) => return authentication_rejected(),
-        };
-        let credential = CredentialHandle::from_parts(credential_id, &mut secret);
-        let workspace_id = request.workspace_id.clone();
-        let host_id = request.host_id.clone();
+        let AuthRequest {
+            hello,
+            workspace_id,
+            host_id,
+            auth: proof,
+        } = request;
+        match proof {
+            AuthProof::PairingToken(mut proof) => {
+                let token = match proof.take_token() {
+                    Ok(token) => token,
+                    Err(_) => return authentication_rejected(),
+                };
+                self.complete_pairing(protocol, hello, token, auth).await
+            }
+            AuthProof::DeviceToken(mut proof) => {
+                let credential_id = match proof.credential_id() {
+                    Ok(id) => id,
+                    Err(_) => return authentication_rejected(),
+                };
+                let mut secret = match proof.take_secret() {
+                    Ok(secret) => secret,
+                    Err(_) => return authentication_rejected(),
+                };
+                let credential = CredentialHandle::from_parts(credential_id, &mut secret);
+                self.complete_device_token(protocol, hello, credential, workspace_id, host_id, auth)
+                    .await
+            }
+            AuthProof::Oidc(proof) => {
+                self.complete_oidc(protocol, hello, proof, workspace_id, handler, auth)
+            }
+        }
+    }
+
+    /// 初回ペアリング。発行した端末トークンを応答に含める。
+    async fn complete_pairing(
+        &mut self,
+        protocol: protocol_wire::ProtocolVersion,
+        hello: HelloRequest,
+        mut token_bytes: [u8; SECRET_BYTES],
+        auth: &SharedRemoteAuth,
+    ) -> SessionReply {
+        let token = PairingToken::from_secret_bytes(&mut token_bytes);
         let auth_for_worker = auth.clone();
-        let client_id = request.hello.client_id.clone();
+        let requested_capabilities = hello.requested_capabilities.clone();
+        let result = tokio::task::spawn_blocking(move || {
+            auth_for_worker
+                .lock()
+                .map_err(|_| AuthError::CredentialUnavailable)
+                .and_then(|mut auth| {
+                    auth.complete_pairing_and_authenticate(&token, &hello, &requested_capabilities)
+                })
+        })
+        .await
+        .unwrap_or(Err(AuthError::CredentialUnavailable));
+        let (credential, grant) = match result {
+            Ok(result) => result,
+            Err(_) => return authentication_rejected(),
+        };
+        let response = AcceptedResponse::new(server_hello(protocol, &grant, auth)).with_credential(
+            IssuedCredential::new(credential.id(), credential.secret_bytes()),
+        );
+        self.hello = None;
+        self.grant = Some(grant);
+        SessionReply {
+            message: ServerMessage::Accepted(response),
+            close: false,
+        }
+    }
+
+    /// 登録済み端末トークン。発行済みの credential を使う。
+    async fn complete_device_token(
+        &mut self,
+        protocol: protocol_wire::ProtocolVersion,
+        hello: HelloRequest,
+        credential: CredentialHandle,
+        workspace_id: Option<WorkspaceId>,
+        host_id: Option<String>,
+        auth: &SharedRemoteAuth,
+    ) -> SessionReply {
+        let auth_for_worker = auth.clone();
+        let client_id = hello.client_id.clone();
         let result = tokio::task::spawn_blocking(move || {
             let mut auth = auth_for_worker
                 .lock()
@@ -216,25 +236,22 @@ impl ConnectionSession {
         self.hello = None;
         self.grant = Some(grant);
         SessionReply {
-            message: ServerMessage::Authenticated(hello),
+            message: ServerMessage::Accepted(AcceptedResponse::new(hello)),
             close: false,
         }
     }
 
-    fn oidc(
+    /// OIDC の ID Token。検証済み subject を応答に残す。
+    fn complete_oidc(
         &mut self,
-        request: OidcRequest,
-        auth: &SharedRemoteAuth,
+        protocol: protocol_wire::ProtocolVersion,
+        hello: HelloRequest,
+        proof: OidcProof,
+        workspace_id: Option<WorkspaceId>,
         handler: &dyn RemoteRequestHandler,
+        auth: &SharedRemoteAuth,
     ) -> SessionReply {
-        if !self.hello_matches(&request.hello) {
-            return protocol_rejected();
-        }
-        let protocol = match negotiate(&request.hello) {
-            Ok(protocol) => protocol,
-            Err(_) => return protocol_rejected(),
-        };
-        let workspace_id = match request.workspace_id.clone() {
+        let workspace_id = match workspace_id {
             Some(workspace_id) => workspace_id,
             None => match handler.default_workspace() {
                 Some(workspace_id) => workspace_id,
@@ -246,21 +263,21 @@ impl ConnectionSession {
             .map_err(|_| AuthError::OidcUnavailable)
             .and_then(|mut auth| {
                 auth.authenticate_oidc(
-                    request.id_token(),
-                    &request.hello,
+                    proof.id_token(),
+                    &hello,
                     &workspace_id,
-                    &request.hello.requested_capabilities,
+                    &hello.requested_capabilities,
                 )
             }) {
             Ok(result) => result,
             Err(_) => return authentication_rejected(),
         };
-        let mut hello = server_hello(protocol, &grant, auth);
-        hello.subject = Some(subject);
+        let mut response_hello = server_hello(protocol, &grant, auth);
+        response_hello.subject = Some(subject);
         self.hello = None;
         self.grant = Some(grant);
         SessionReply {
-            message: ServerMessage::Authenticated(hello),
+            message: ServerMessage::Accepted(AcceptedResponse::new(response_hello)),
             close: false,
         }
     }
@@ -352,6 +369,13 @@ fn negotiate(
     ProtocolRange::exact(CURRENT_PROTOCOL).negotiate(hello.protocol)
 }
 
+fn internal_error() -> SessionReply {
+    SessionReply {
+        message: protocol_error(INTERNAL),
+        close: true,
+    }
+}
+
 fn protocol_rejected() -> SessionReply {
     SessionReply {
         message: protocol_error(PROTOCOL_ERROR),
@@ -364,13 +388,17 @@ fn server_hello(
     grant: &SessionGrant,
     auth: &SharedRemoteAuth,
 ) -> HelloResponse {
-    let host_id = auth.lock().ok().and_then(|auth| auth.host_id());
+    let host = auth
+        .lock()
+        .map(|auth| (auth.host_id(), auth.host_name()))
+        .unwrap_or_default();
     HelloResponse {
         protocol,
         session_id: grant.session_id().clone(),
         granted_capabilities: grant.capabilities().clone(),
         subject: None,
-        host_id,
+        host_id: host.0,
+        host_name: host.1,
         workspace_id: Some(grant.workspace_id().clone()),
     }
 }

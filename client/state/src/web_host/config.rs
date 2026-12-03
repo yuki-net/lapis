@@ -51,7 +51,6 @@ pub struct HostConfig {
 
 /// Hostへ接続し、初期状態を取得してバックエンドを設置する。pairing時はcredentialを返す。
 pub async fn connect(config: HostConfig) -> Result<Option<String>, String> {
-    let host_name = crate::host_name_from_url(&config.url);
     let requested_workspace = if config.workspace.trim().is_empty() {
         None
     } else {
@@ -72,6 +71,12 @@ pub async fn connect(config: HostConfig) -> Result<Option<String>, String> {
         capabilities: client_core::web_capabilities::CAPABILITIES,
     })
     .await?;
+    // 表示名は Host のネゴシエーション応答を使う。旧 Host は返さないため URL で補う。
+    let host_name = connected
+        .host_name
+        .clone()
+        .filter(|name| !name.trim().is_empty())
+        .unwrap_or_else(|| crate::host_name_from_url(&config.url));
     let mut connection = Rc::new(connected.connection);
     let ResponseBody::WorkspaceList(workspace_list) = request(
         &connection,

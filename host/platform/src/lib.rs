@@ -9,6 +9,7 @@ use std::{
 use protocol_types::document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
 
 mod credentials;
+mod host_name;
 mod identity;
 mod search;
 mod workbench_store;
@@ -16,6 +17,7 @@ mod workspace_repository;
 mod workspace_store;
 
 pub use credentials::{CredentialStore, CredentialStoreError};
+pub use host_name::host_name;
 pub use identity::{Error, HostIdentity, certificate_lifetime, protect};
 use protocol_types::workspace::WorkspaceRepository;
 use protocol_types::workspace::{

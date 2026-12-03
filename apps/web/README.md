@@ -9,12 +9,22 @@ Desktop と同じ Rust/GPUI の UI を WebAssembly でブラウザーに表示�
 接続状態は URL ではなくブラウザーの保存領域（`localStorage` / `sessionStorage`）に置きます。URL は開いている状態だけを表します。
 
 - `/` は保存済みの Host / Workspace 一覧です。初回は Desktop で発行した招待リンクを開くか、画面に貼り付けます。
-- `/<host>/<workspace>` はその Workspace を開いた状態です。パスのセグメントは表示用ラベルで、接続先 URL と Workspace ID は保存済みの対応表から引きます。
-- 一覧の「このブラウザーから接続情報を削除」はローカルの credential と対応表を消します。Host 側の端末失効は Desktop の設定で行います。
+- `/<host>/<workspace>` はその Workspace を開いた状態です。パスのセグメントは表示用ラベルで、接続先と Workspace ID は保存済みの対応表から引きます。
+- 接続・認証の情報は「開いたページ URL」ではなく **`host_id` 単位**で `localStorage`（`snowfairy.registry.v2`）に保存します。同じ `host_id` へ別アドレス（LAN・Tailscale・ドメイン）で接続したら、その 1 件の接続先と端末トークンを更新します。端末トークンは端末 ID に結び付くため、端末 ID も Host ごとに持ちます。
+- 一覧の「このブラウザーから接続情報を削除」はローカルの端末トークンと対応表を消します。Host 側の端末失効は Desktop の設定で行います。
 - Workspace の切替はアプリ内の Workspace メニューから行います。同じ接続のまま `workspace.close` → `workspace.connect` を実行し、ページ遷移・再接続はしません。URL も `history.replaceState` で `/<host>/<workspace>` に追従します。`workspace.switch` がない接続では切替メニューを表示しません。
 - ページの生存中は Workspace ごとの表示状態を保持します。一度開いた Workspace に戻ると、保持した状態を復元してから `snapshot.resync` と Workbench の再取得で差分を反映します。保持は接続中の Workspace 一覧数を上限とし、超えた分は古いものから破棄して次回は snapshot から復帰します。`localStorage` へは保存しません。
-- 招待リンクは `#/connect?host=<host:port>&name=<server name>&sha256=<cert hash>&token=<token>` の形式です。ホストは `https://<host:port>/snowfairy` へ WebTransport で直接接続し、Workspace は Host が決定します。token は fragment のみに置き、読み取り後にアドレスから消します。接続先と証明書ハッシュは Host URL ごとに `localStorage` へ保存し、再読み込み後の再接続に使います。
-- Host / Workspace の改名時にできる旧ラベル（alias）は `localStorage` 内の registry に保存しますが、解決に使うのは **7 日間**だけです。期限を過ぎた alias は保存時に破棄し、古いラベルから別物の接続先へ誤って開かないようにします。
+- 招待リンクは `#/connect?host=<host:port>&name=<server name>&sha256=<cert hash>&token=<token>` の形式です。ホストは `https://<host:port>/snowfairy` へ WebTransport で直接接続し、Workspace は Host が決定します。token は fragment のみに置き、読み取り後にアドレスから消します。
+- Host / Workspace の改名時にできる旧ラベル（alias）は registry に保存しますが、解決に使うのは **7 日間**だけです。期限を過ぎた alias は保存時に破棄し、古いラベルから別物の接続先へ誤って開かないようにします。
+
+## Host の表示と切替（Web 専用）
+
+ヘッダー中央の Workspace 名・ブランチ表示とは別に、右上の検索アイコンの左へ Host 名（`host_name`）を出す。表示と操作は `apps/web/src/host-switcher.ts`、保存は `apps/web/src/hosts.ts` が持つ。
+
+- ボタンには接続中の `host_name` を出す。値は Host のネゴシエーション応答（`auth.required` / `auth.accepted`）から受け取り、`host_id` は内部識別子としてだけ使う。
+- パネルには接続済み Host の一覧と新規接続の導線を出す。行を選ぶとその Host のページへ移動して、保存済みの端末トークンで再接続する。
+- 新規接続は「招待リンク」と「接続先・証明書 SHA-256・招待トークンの手入力」の 2 経路。手入力は `#/connect?...` を組み立てて同じ接続処理へ渡すため、`name`（server name）は `snowfairy-host` を使う。証明書ハッシュは招待に含まれるので、手入力でも必要になる。
+- 接続先の異なる Host へはページを読み直して接続する。GPUI の接続はページの寿命と一体のため、Host の切替は Workspace 切替と違ってアプリ内では行わない。
 
 Host なしのデモ:
 

@@ -7,7 +7,7 @@
     "wasm": "cargo build -p app-web-wasm --target wasm32-unknown-unknown --profile web && wasm-bindgen --target web --out-dir src/generated/wasm --out-name snowfairy_ui ../../target/wasm32-unknown-unknown/web/web.wasm",
     "prepare:dist": "node scripts/prepare-dist.mjs",
     "typecheck": "tsc -b",
-    "test": "node --test tests/invite.test.mjs",
+    "test": "node --test \"tests/*.test.mjs\"",
     "build": "npm run wasm && npm run prepare:dist && tsc -p tsconfig.build.json"
   },
   "devDependencies": {

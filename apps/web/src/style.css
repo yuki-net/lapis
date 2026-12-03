@@ -251,3 +251,182 @@ body[data-snowfairy="ready"] .loading {
   font-weight: 600;
   cursor: pointer;
 }
+
+/*
+ * Web 専用の Host 切替。GPUI が描くヘッダーの右上へ重ねる。
+ * 位置は client/ui-kit の tokens（TITLE_BAR_HEIGHT 40 / HEADER_BUTTON 28 /
+ * spacing GAP 8・XS 4）と、右上の並び（検索・通知・設定の 3 つ）から決まる。
+ * 検索アイコンの左端は右から 100px なので、その 4px 左へ置く。
+ */
+#host-switcher {
+  position: fixed;
+  top: 6px;
+  right: 104px;
+  z-index: 20;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.host-switcher-trigger {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  max-width: 220px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #d9dee8;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.host-switcher-trigger:hover,
+.host-switcher-trigger[aria-expanded="true"] {
+  border-color: #343a46;
+  background: #1a1d24;
+}
+
+.host-switcher-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.host-switcher-chevron {
+  color: #8d96a8;
+  font-size: 10px;
+}
+
+.host-switcher-panel {
+  position: absolute;
+  top: 34px;
+  right: 0;
+  width: 340px;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 12px;
+  border: 1px solid #343a46;
+  border-radius: 8px;
+  background: #161a21;
+  box-shadow: 0 18px 40px rgb(0 0 0 / 45%);
+  display: grid;
+  gap: 12px;
+}
+
+.host-switcher-panel[hidden] {
+  display: none;
+}
+
+.host-switcher-panel h2 {
+  margin: 0 0 6px;
+  color: #8d96a8;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.host-switcher-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+.host-switcher-item {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.host-switcher-select {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid #343a46;
+  border-radius: 6px;
+  background: #111318;
+  color: #e6eaf2;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.host-switcher-select[data-current="true"] {
+  border-color: #4c8dff;
+}
+
+.host-switcher-select small {
+  color: #8d96a8;
+}
+
+.host-switcher-forget {
+  padding: 0 8px;
+  border: 1px solid #343a46;
+  border-radius: 6px;
+  background: transparent;
+  color: #8d96a8;
+  font: inherit;
+  cursor: pointer;
+}
+
+.host-switcher-forget:hover {
+  border-color: #f7768e;
+  color: #f7768e;
+}
+
+.host-switcher-empty {
+  color: #8d96a8;
+}
+
+.host-switcher-panel form {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.host-switcher-panel label {
+  display: grid;
+  gap: 4px;
+  color: #8d96a8;
+}
+
+.host-switcher-panel input {
+  padding: 7px 9px;
+  border: 1px solid #343a46;
+  border-radius: 6px;
+  background: #111318;
+  color: #e6eaf2;
+  font: inherit;
+}
+
+.host-switcher-panel button[type="submit"] {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: #2a2e38;
+  color: #d9dee8;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.host-switcher-panel button[type="submit"]:hover {
+  background: #37404f;
+}
+
+.host-switcher-error {
+  margin: 0;
+  color: #f7768e;
+}
+
+.host-switcher-error[hidden] {
+  display: none;
+}

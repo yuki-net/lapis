@@ -48,8 +48,8 @@ pub use limits::{
 pub use oidc::{OidcClaims, OidcConfig, OidcError, OidcVerifier};
 pub use pairing::PairingToken;
 pub use protocol_wire::{
-    AuthMethod, AuthRequired, AuthenticateRequest, ClientMessage, HelloRequest, InvalidSecretHex,
-    OidcRequest, PairRequest, PairedResponse, ServerMessage,
+    AcceptedResponse, AuthMethod, AuthProof, AuthRequest, AuthRequired, ClientMessage,
+    HelloRequest, InvalidSecretHex, IssuedCredential, ServerMessage,
 };
 pub use quic::{QUIC_PROTOCOL, QuicServer};
 pub use random::{OsRandom, RandomError, RandomSource};

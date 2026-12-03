@@ -113,11 +113,12 @@ Desktop からは設定 → 接続 → Web 接続でページ URL を確認・�
 
 ```
 open http://127.0.0.1:4747/
+hostname http://workstation:4747/
 network http://192.168.1.20:4747/
 tailscale http://100.64.1.23:4747/
 ```
 
-loopback で待ち受けているときは `open` の 1 行だけです。
+loopback で待ち受けているときは `open` の 1 行だけです。`hostname` は OS のホスト名です。Tailscale の MagicDNS 名で開く場合は、その名前を解決できる端末から `http://<name>:4747/` を開いてください。
 
 `4787` が他の用途で埋まっているときは `Run Host` の `--listen` を変えてください。その場合、Desktop は招待を作り直せば接続できます。
 

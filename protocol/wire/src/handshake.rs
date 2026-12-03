@@ -34,6 +34,9 @@ pub struct HelloResponse {
     /// Host の永続的な同一性。state directory を持たない Host では省略する。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub host_id: Option<String>,
+    /// 利用者へ表示する Host 名。`host_id` とは別で、表示のためだけに使う。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_name: Option<String>,
     /// Host が選択した Workspace。Client が Workspace を指定しなかった場合に使う。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workspace_id: Option<WorkspaceId>,

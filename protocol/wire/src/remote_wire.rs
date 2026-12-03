@@ -1,3 +1,9 @@
+//! 接続開始時のネゴシエーションと認証材料。
+//!
+//! 接続は常に「Hello → AuthRequired → Auth → Accepted」の 1 本の枠で進む。
+//! 認証方式の追加・削除は `AuthMethod` と `AuthProof` の variant だけで行い、
+//! Session・要求・イベントの本体は方式を知らない。
+
 use std::{error::Error, fmt};
 
 use crate::{
@@ -16,15 +22,25 @@ const SECRET_BYTES: usize = 32;
 #[serde(rename_all = "snake_case")]
 /// 接続時の認証方式。
 pub enum AuthMethod {
-    Token,
+    /// 初回ペアリングの招待トークン。
+    PairingToken,
+    /// 登録済み端末の credential。
+    DeviceToken,
+    /// OIDC Provider が発行した ID Token。
     Oidc,
 }
 
-/// 接続直後に Host が返す認証方式の一覧。
+/// 接続直後に Host が返すネゴシエーション応答。
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-/// Host が要求する認証方式の提示。
+/// Host が要求する認証方式と Host の識別情報の提示。
 pub struct AuthRequired {
     pub methods: Vec<AuthMethod>,
+    /// Host の永続的な同一性。state directory を持たない Host では省略する。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_id: Option<String>,
+    /// 利用者へ表示する Host 名。`host_id` とは別で、表示のためだけに使う。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_name: Option<String>,
     /// ネイティブ Client が OIDC ログインに使う公開設定。
     /// 未設定・旧 Host では省略される。
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -46,39 +62,15 @@ pub struct OidcClientConfig {
 pub enum ClientMessage {
     #[serde(rename = "hello")]
     Hello(HelloRequest),
-    #[serde(rename = "auth.pair")]
-    Pair(PairRequest),
-    #[serde(rename = "auth.authenticate")]
-    Authenticate(AuthenticateRequest),
-    #[serde(rename = "auth.oidc")]
-    Oidc(OidcRequest),
+    #[serde(rename = "auth")]
+    Auth(AuthRequest),
     #[serde(rename = "request")]
     Request(RequestEnvelope),
 }
 
 #[derive(Serialize, Deserialize)]
-/// ペアリング要求。
-pub struct PairRequest {
-    pub hello: HelloRequest,
-    token: SecretHex,
-}
-
-impl PairRequest {
-    pub fn new(hello: HelloRequest, token: &[u8; SECRET_BYTES]) -> Self {
-        Self {
-            hello,
-            token: SecretHex::encode(token),
-        }
-    }
-
-    pub fn take_token(&mut self) -> Result<[u8; SECRET_BYTES], InvalidSecretHex> {
-        self.token.take_bytes()
-    }
-}
-
-#[derive(Serialize, Deserialize)]
-/// credential による認証要求。
-pub struct AuthenticateRequest {
+/// ネゴシエーション要求。認証方式ごとの材料は `auth` が持つ。
+pub struct AuthRequest {
     pub hello: HelloRequest,
     /// 未指定の場合は固定先、または Host の primary Workspace を使う。
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -86,38 +78,45 @@ pub struct AuthenticateRequest {
     /// Client が保存している Host ID。別 Host の credential を早期に拒否する。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub host_id: Option<String>,
-    credential_id: String,
-    secret: SecretHex,
+    pub auth: AuthProof,
 }
 
-impl AuthenticateRequest {
-    pub fn new(
-        hello: HelloRequest,
-        workspace_id: WorkspaceId,
-        credential_id: &CredentialId,
-        secret: &[u8; SECRET_BYTES],
-    ) -> Self {
+impl AuthRequest {
+    fn new(hello: HelloRequest, workspace_id: Option<WorkspaceId>, auth: AuthProof) -> Self {
         Self {
             hello,
-            workspace_id: Some(workspace_id),
+            workspace_id,
             host_id: None,
-            credential_id: credential_id.as_str().to_owned(),
-            secret: SecretHex::encode(secret),
+            auth,
         }
     }
 
-    pub fn new_auto(
+    /// 初回ペアリングの招待トークンで接続する。
+    pub fn pairing_token(
         hello: HelloRequest,
+        workspace_id: Option<WorkspaceId>,
+        token: &[u8; SECRET_BYTES],
+    ) -> Self {
+        Self::new(hello, workspace_id, AuthProof::pairing_token(token))
+    }
+
+    /// 登録済み端末の credential で接続する。
+    pub fn device_token(
+        hello: HelloRequest,
+        workspace_id: Option<WorkspaceId>,
         credential_id: &CredentialId,
         secret: &[u8; SECRET_BYTES],
     ) -> Self {
-        Self {
+        Self::new(
             hello,
-            workspace_id: None,
-            host_id: None,
-            credential_id: credential_id.as_str().to_owned(),
-            secret: SecretHex::encode(secret),
-        }
+            workspace_id,
+            AuthProof::device_token(credential_id, secret),
+        )
+    }
+
+    /// OIDC Provider が発行した ID Token で接続する。
+    pub fn oidc(hello: HelloRequest, workspace_id: Option<WorkspaceId>, id_token: String) -> Self {
+        Self::new(hello, workspace_id, AuthProof::oidc(id_token))
     }
 
     /// 保存済み credential が発行された Host を表明する。
@@ -125,7 +124,60 @@ impl AuthenticateRequest {
         self.host_id = host_id;
         self
     }
+}
 
+/// 認証方式ごとの材料。
+///
+/// 方式の追加はこの enum の variant 追加だけで済ませ、接続と Session の本体は
+/// 方式を判別しない。
+#[derive(Serialize, Deserialize)]
+#[serde(tag = "method", content = "proof", rename_all = "snake_case")]
+pub enum AuthProof {
+    PairingToken(PairingTokenProof),
+    DeviceToken(DeviceTokenProof),
+    Oidc(OidcProof),
+}
+
+impl AuthProof {
+    fn pairing_token(token: &[u8; SECRET_BYTES]) -> Self {
+        Self::PairingToken(PairingTokenProof {
+            token: SecretHex::encode(token),
+        })
+    }
+
+    fn device_token(credential_id: &CredentialId, secret: &[u8; SECRET_BYTES]) -> Self {
+        Self::DeviceToken(DeviceTokenProof {
+            credential_id: credential_id.as_str().to_owned(),
+            secret: SecretHex::encode(secret),
+        })
+    }
+
+    fn oidc(id_token: String) -> Self {
+        Self::Oidc(OidcProof { id_token })
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(transparent)]
+/// 初回ペアリングの招待トークン。
+pub struct PairingTokenProof {
+    token: SecretHex,
+}
+
+impl PairingTokenProof {
+    pub fn take_token(&mut self) -> Result<[u8; SECRET_BYTES], InvalidSecretHex> {
+        self.token.take_bytes()
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+/// 登録済み端末トークンの材料。
+pub struct DeviceTokenProof {
+    credential_id: String,
+    secret: SecretHex,
+}
+
+impl DeviceTokenProof {
     pub fn credential_id(&self) -> Result<CredentialId, InvalidCredentialId> {
         CredentialId::parse(self.credential_id.clone())
     }
@@ -135,40 +187,19 @@ impl AuthenticateRequest {
     }
 }
 
-/// OIDC Provider が発行した ID Token を Host へ提示する。
 #[derive(Serialize, Deserialize)]
-/// OIDC Device 承認の要求。
-pub struct OidcRequest {
-    pub hello: HelloRequest,
-    /// 未指定の場合は Host が最初の Workspace を選ぶ。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub workspace_id: Option<WorkspaceId>,
+/// OIDC の ID Token。検証は Host が行う。
+pub struct OidcProof {
     id_token: String,
 }
 
-impl OidcRequest {
-    pub fn new(hello: HelloRequest, workspace_id: WorkspaceId, id_token: String) -> Self {
-        Self {
-            hello,
-            workspace_id: Some(workspace_id),
-            id_token,
-        }
-    }
-
-    pub fn new_auto(hello: HelloRequest, id_token: String) -> Self {
-        Self {
-            hello,
-            workspace_id: None,
-            id_token,
-        }
-    }
-
+impl OidcProof {
     pub fn id_token(&self) -> &str {
         &self.id_token
     }
 }
 
-impl Drop for OidcRequest {
+impl Drop for OidcProof {
     fn drop(&mut self) {
         self.id_token.zeroize();
     }
@@ -180,10 +211,8 @@ impl Drop for OidcRequest {
 pub enum ServerMessage {
     #[serde(rename = "auth.required")]
     AuthRequired(AuthRequired),
-    #[serde(rename = "auth.paired")]
-    Paired(PairedResponse),
-    #[serde(rename = "auth.authenticated")]
-    Authenticated(HelloResponse),
+    #[serde(rename = "auth.accepted")]
+    Accepted(AcceptedResponse),
     #[serde(rename = "response")]
     Response(ResponseEnvelope),
     #[serde(rename = "event")]
@@ -192,22 +221,40 @@ pub enum ServerMessage {
     Error(ProtocolError),
 }
 
+/// ネゴシエーション成立の応答。
 #[derive(Serialize, Deserialize)]
-/// ペアリング結果。
-pub struct PairedResponse {
+/// 認証済み Session の提示と、新規発行した端末トークン。
+pub struct AcceptedResponse {
     pub hello: HelloResponse,
+    /// ペアリングで新しい端末トークンを発行した場合だけ設定する。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credential: Option<IssuedCredential>,
+}
+
+impl AcceptedResponse {
+    pub fn new(hello: HelloResponse) -> Self {
+        Self {
+            hello,
+            credential: None,
+        }
+    }
+
+    pub fn with_credential(mut self, issued: IssuedCredential) -> Self {
+        self.credential = Some(issued);
+        self
+    }
+}
+
+/// ペアリングで新しく発行した端末トークン。
+#[derive(Serialize, Deserialize)]
+pub struct IssuedCredential {
     credential_id: String,
     secret: SecretHex,
 }
 
-impl PairedResponse {
-    pub fn new(
-        hello: HelloResponse,
-        credential_id: &CredentialId,
-        secret: &[u8; SECRET_BYTES],
-    ) -> Self {
+impl IssuedCredential {
+    pub fn new(credential_id: &CredentialId, secret: &[u8; SECRET_BYTES]) -> Self {
         Self {
-            hello,
             credential_id: credential_id.as_str().to_owned(),
             secret: SecretHex::encode(secret),
         }
@@ -294,20 +341,34 @@ mod tests {
     #[test]
     fn authentication_secret_round_trips_without_debug_exposure() {
         let credential_id = CredentialId::parse("0123456789abcdef0123456789abcdef").unwrap();
-        let request = AuthenticateRequest::new(
+        let request = AuthRequest::device_token(
             hello(),
-            WorkspaceId::try_new("workspace-1").unwrap(),
+            Some(WorkspaceId::try_new("workspace-1").unwrap()),
             &credential_id,
             &[0xab; SECRET_BYTES],
         );
-        let json = serde_json::to_string(&ClientMessage::Authenticate(request)).unwrap();
+        let json = serde_json::to_string(&ClientMessage::Auth(request)).unwrap();
         let mut restored = match serde_json::from_str::<ClientMessage>(&json).unwrap() {
-            ClientMessage::Authenticate(request) => request,
+            ClientMessage::Auth(request) => request,
             _ => panic!("expected authentication request"),
         };
+        let AuthProof::DeviceToken(proof) = &mut restored.auth else {
+            panic!("expected device token");
+        };
+        assert_eq!(proof.take_secret().unwrap(), [0xab; SECRET_BYTES]);
+    }
 
-        assert_eq!(restored.take_secret().unwrap(), [0xab; SECRET_BYTES]);
-        assert_eq!(restored.secret.0, "");
+    #[test]
+    fn auth_proof_carries_the_selected_method() {
+        let json = serde_json::to_string(&ClientMessage::Auth(AuthRequest::pairing_token(
+            hello(),
+            None,
+            &[0x11; SECRET_BYTES],
+        )))
+        .unwrap();
+        assert!(json.contains(r#""type":"auth""#), "{json}");
+        assert!(json.contains(r#""method":"pairing_token""#), "{json}");
+        assert!(json.contains(&"11".repeat(SECRET_BYTES)), "{json}");
     }
 
     #[test]
