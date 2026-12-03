@@ -6,8 +6,8 @@
 use std::{cell::RefCell, rc::Rc};
 
 use client_state::web_host;
-use futures_channel::mpsc;
 use ext_git_contract::{GitError, GitErrorKind};
+use futures_channel::mpsc;
 use protocol_types::editor_core::WorkspaceId;
 use protocol_wire::{EventEnvelope, HostExtensionDispatchRequest};
 

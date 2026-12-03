@@ -25,7 +25,9 @@ impl DesktopGitHost {
     }
 }
 
-fn api_workspace(workspace: &protocol_types::editor_core::WorkspaceId) -> Result<WorkspaceId, String> {
+fn api_workspace(
+    workspace: &protocol_types::editor_core::WorkspaceId,
+) -> Result<WorkspaceId, String> {
     WorkspaceId::try_from(workspace).map_err(|error| error.to_string())
 }
 
@@ -76,7 +78,10 @@ struct DesktopGitEvents {
 }
 
 impl GitEventStream for DesktopGitEvents {
-    fn recv_timeout(&mut self, timeout: Duration) -> Result<Option<protocol_wire::EventEnvelope>, String> {
+    fn recv_timeout(
+        &mut self,
+        timeout: Duration,
+    ) -> Result<Option<protocol_wire::EventEnvelope>, String> {
         match self.receiver.recv_timeout(timeout) {
             Ok(event) => Ok(Some(event)),
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Ok(None),

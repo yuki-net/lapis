@@ -215,6 +215,8 @@ fn a_workspace_change_discards_cached_values() {
     let generation = bridge.generation();
     bridge.prefetch(generation).now_or_never().unwrap();
     assert!(bridge.bind_workspace(&WorkspaceId::new("workspace-2")));
-    let repositories = bridge.dispatch(ext_git_state::OP_REPOSITORIES, "{}").unwrap();
+    let repositories = bridge
+        .dispatch(ext_git_state::OP_REPOSITORIES, "{}")
+        .unwrap();
     assert_eq!(repositories, r#"{"repositories":[]}"#);
 }

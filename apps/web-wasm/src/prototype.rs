@@ -18,7 +18,9 @@ use protocol_types::document::{
     Document, DocumentCache, DocumentConnection, DocumentError, FileData, FileFingerprint, Revision,
 };
 use protocol_types::editor_core::{ConversationId, DocumentId, WorkspaceId};
-use protocol_types::settings::{SettingsDocument, SettingsError, SettingsRepository, SettingsScope};
+use protocol_types::settings::{
+    SettingsDocument, SettingsError, SettingsRepository, SettingsScope,
+};
 use protocol_types::terminal::{TerminalBackend, TerminalError, TerminalEvent, TerminalId};
 use protocol_types::workspace::{
     FileEntry, FileEntryKind, SearchError, SearchHit, WorkspaceError, WorkspaceRepository,

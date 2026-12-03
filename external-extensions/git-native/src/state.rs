@@ -8,8 +8,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use ext_git_contract::{GitBackend, GitRepositorySnapshot, GitRepositoryStatus, GitSnapshot, WorktreeSnapshot};
 use ext_git_adapter::LocalGitBackend;
+use ext_git_contract::{
+    GitBackend, GitRepositorySnapshot, GitRepositoryStatus, GitSnapshot, WorktreeSnapshot,
+};
 use serde_json::{Value, json};
 
 use crate::host::Host;

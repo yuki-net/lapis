@@ -17,8 +17,9 @@ impl ext_git_state::GitHost for TestGitHost {
         operation: &str,
         payload: String,
     ) -> Result<String, ext_git_contract::GitError> {
-        let workspace = protocol_wire::WorkspaceId::try_from(workspace)
-            .map_err(|e| ext_git_contract::GitError::new(ext_git_contract::GitErrorKind::Io, e.to_string()))?;
+        let workspace = protocol_wire::WorkspaceId::try_from(workspace).map_err(|e| {
+            ext_git_contract::GitError::new(ext_git_contract::GitErrorKind::Io, e.to_string())
+        })?;
         self.client
             .dispatch_extension(
                 workspace,
@@ -29,14 +30,20 @@ impl ext_git_state::GitHost for TestGitHost {
                 },
             )
             .map(|response| response.result)
-            .map_err(|error| ext_git_contract::GitError::new(ext_git_contract::GitErrorKind::Io, error.to_string()))
+            .map_err(|error| {
+                ext_git_contract::GitError::new(
+                    ext_git_contract::GitErrorKind::Io,
+                    error.to_string(),
+                )
+            })
     }
 
     fn subscribe(
         &self,
         workspace: &protocol_types::editor_core::WorkspaceId,
     ) -> Result<Box<dyn ext_git_state::GitEventStream>, String> {
-        let workspace = protocol_wire::WorkspaceId::try_from(workspace).map_err(|e| e.to_string())?;
+        let workspace =
+            protocol_wire::WorkspaceId::try_from(workspace).map_err(|e| e.to_string())?;
         let receiver = self
             .client
             .subscribe_workspace(workspace)
@@ -50,7 +57,10 @@ struct TestGitEvents {
 }
 
 impl ext_git_state::GitEventStream for TestGitEvents {
-    fn recv_timeout(&mut self, timeout: Duration) -> Result<Option<protocol_wire::EventEnvelope>, String> {
+    fn recv_timeout(
+        &mut self,
+        timeout: Duration,
+    ) -> Result<Option<protocol_wire::EventEnvelope>, String> {
         match self.receiver.recv_timeout(timeout) {
             Ok(event) => Ok(Some(event)),
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Ok(None),

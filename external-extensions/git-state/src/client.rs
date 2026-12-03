@@ -46,7 +46,10 @@ pub struct GitSession {
     workspace_id: Option<WorkspaceId>,
     status: Option<ext_git_contract::GitSnapshot>,
     repositories: Vec<ext_git_contract::GitRepositorySnapshot>,
-    repository_statuses: Vec<(ext_git_contract::GitRepositorySnapshot, ext_git_contract::GitSnapshot)>,
+    repository_statuses: Vec<(
+        ext_git_contract::GitRepositorySnapshot,
+        ext_git_contract::GitSnapshot,
+    )>,
     repository_errors: Vec<(ext_git_contract::GitRepositorySnapshot, GitError)>,
     last_refresh_error: Option<GitError>,
     worktrees: Vec<ext_git_contract::WorktreeSnapshot>,
@@ -89,7 +92,12 @@ impl GitSession {
     pub fn status(&self) -> Option<&ext_git_contract::GitSnapshot> {
         self.status.as_ref()
     }
-    pub fn repository_statuses(&self) -> &[(ext_git_contract::GitRepositorySnapshot, ext_git_contract::GitSnapshot)] {
+    pub fn repository_statuses(
+        &self,
+    ) -> &[(
+        ext_git_contract::GitRepositorySnapshot,
+        ext_git_contract::GitSnapshot,
+    )] {
         &self.repository_statuses
     }
     pub fn repository_errors(&self) -> &[(ext_git_contract::GitRepositorySnapshot, GitError)] {
@@ -292,7 +300,10 @@ impl GitSession {
 
     fn workspace(&self) -> Result<&WorkspaceId, GitError> {
         self.workspace_id.as_ref().ok_or_else(|| {
-            GitError::new(ext_git_contract::GitErrorKind::NotRepository, "Workspace がありません")
+            GitError::new(
+                ext_git_contract::GitErrorKind::NotRepository,
+                "Workspace がありません",
+            )
         })
     }
 

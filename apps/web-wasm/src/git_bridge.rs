@@ -19,14 +19,14 @@ use std::{
     time::Duration,
 };
 
-use futures_channel::mpsc;
 use ext_git_contract::{
     GitError, GitErrorKind, GitRepositorySnapshot, GitRepositoryStatus, GitSnapshot,
     WorktreeSnapshot, WorktreeState,
 };
-use serde_json::{Value, json};
+use futures_channel::mpsc;
 use protocol_types::editor_core::{TaskId, WorkspaceId};
 use protocol_wire::{EventBody, EventEnvelope};
+use serde_json::{Value, json};
 
 pub(crate) type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + 'a>>;
 
