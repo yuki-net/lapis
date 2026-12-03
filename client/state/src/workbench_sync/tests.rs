@@ -1,21 +1,21 @@
 use super::*;
-use std::sync::Mutex;
-use std::time::Duration;
-use types::workbench::{
+use protocol_types::workbench::{
     SharedWorkspaceView, TabRef, WorkbenchSubscription, WorkbenchUpdate, ZoneLayoutViewState,
     ZonePanelViewState, ZoneViewState,
 };
+use std::sync::Mutex;
+use std::time::Duration;
 
 fn tabs_view(tabs: &[&str]) -> ConversationViewState {
     let tabs = tabs
         .iter()
         .map(|id| TabRef::Document {
-            id: types::editor_core::DocumentId::new(*id),
+            id: protocol_types::editor_core::DocumentId::new(*id),
         })
         .collect::<Vec<_>>();
     ConversationViewState {
         layout: Some(ZoneLayoutViewState {
-            version: types::workbench::ZONE_LAYOUT_VERSION,
+            version: protocol_types::workbench::ZONE_LAYOUT_VERSION,
             zones: vec![ZoneViewState {
                 position: "main".to_owned(),
                 open: true,
@@ -59,7 +59,7 @@ fn tab_ids(view: &ConversationViewState) -> Vec<&str> {
 /// Issue #290 の「パネル状態（寸法を含む）」は、この既存経路が担う。
 #[test]
 fn panel_dimensions_survive_the_shared_workbench_round_trip() {
-    use types::workbench::PanelLayoutViewState;
+    use protocol_types::workbench::PanelLayoutViewState;
 
     let store = Arc::new(Store::default());
     let workspace = WorkspaceId::new("workspace");

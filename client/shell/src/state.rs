@@ -1,10 +1,10 @@
+use client_ui_kit::time::Instant;
 use std::time::Duration;
-use ui_kit::time::Instant;
 
 use client_state::DocumentTab;
 
 use crate::extension_ui::FeatureRegistry;
-use types::extension_ui::ZonePosition;
+use protocol_types::extension_ui::ZonePosition;
 
 use super::{DockLayout, PanelHost, PanelId, PanelTab, ViewInstanceId};
 
@@ -152,9 +152,9 @@ pub struct ShellState {
     pub focused_panel: Option<PanelId>,
     pub hidden_views: std::collections::HashSet<ViewInstanceId>,
     /// 利用できない拡張の View 種別。Task 単位の非表示とは別に保持する。
-    pub hidden_view_types: std::collections::HashSet<types::extension_ui::ViewId>,
+    pub hidden_view_types: std::collections::HashSet<protocol_types::extension_ui::ViewId>,
     /// 宣言をまだ受け取れていない View。配置は保持して表示だけを待つ。
-    pub unregistered_view_types: std::collections::HashSet<types::extension_ui::ViewId>,
+    pub unregistered_view_types: std::collections::HashSet<protocol_types::extension_ui::ViewId>,
     pub layout: DockLayout,
     pub bottom_span_left_transition: Option<PanelSpanTransition>,
     pub bottom_span_right_transition: Option<PanelSpanTransition>,
@@ -165,7 +165,7 @@ pub struct ShellState {
     pub tool_picker_query: String,
     pub tool_picker_selected: usize,
     /// 最後にEditorの正本としたactive document。snapshot更新でToolタブを奪わないために使う。
-    active_document: Option<types::editor_core::DocumentId>,
+    active_document: Option<protocol_types::editor_core::DocumentId>,
     pub workspace_menu_open: bool,
     pub settings_menu_open: bool,
     pub header_menu_open: bool,
@@ -175,7 +175,7 @@ pub struct ShellState {
     pub resize_mode: Option<ResizeMode>,
     pub(super) panel_resize: Option<PanelResize>,
     /// 直近の viewport 幅から決めたレイアウト。Compact では Panel 配置を保存しない。
-    pub layout_profile: std::cell::Cell<ui_kit::layout_profile::LayoutProfile>,
+    pub layout_profile: std::cell::Cell<client_ui_kit::layout_profile::LayoutProfile>,
     /// パネル外バーの利用者配置と表示アニメーション。
     pub chrome: crate::chrome::ChromeState,
     /// 組み込みと稼働中拡張のパネル外宣言。タブ・バーと同じ Window 状態が所有する。
@@ -207,7 +207,9 @@ impl Default for ShellState {
             resize_start_pos: None,
             resize_mode: None,
             panel_resize: None,
-            layout_profile: std::cell::Cell::new(ui_kit::layout_profile::LayoutProfile::Wide),
+            layout_profile: std::cell::Cell::new(
+                client_ui_kit::layout_profile::LayoutProfile::Wide,
+            ),
             chrome: Default::default(),
             chrome_declarations: Default::default(),
         }
@@ -353,7 +355,7 @@ impl ShellState {
 
     pub fn next_tool_instance(
         &mut self,
-        view: &types::extension_ui::ViewId,
+        view: &protocol_types::extension_ui::ViewId,
     ) -> Result<ViewInstanceId, getrandom::Error> {
         // 復元・移動・非表示の経路に依存せず、Layout全体の個体IDと照合する。
         loop {

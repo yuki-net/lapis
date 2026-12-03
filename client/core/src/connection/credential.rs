@@ -1,6 +1,6 @@
 use std::fmt;
 
-use wire::CredentialId;
+use protocol_wire::CredentialId;
 use zeroize::Zeroize;
 
 /// Host が発行する credential の secret 長。wire の認証要求と同じ固定長。

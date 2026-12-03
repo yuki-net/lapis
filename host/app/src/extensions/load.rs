@@ -33,68 +33,69 @@ impl HostExtensions {
             })
             .filter(|path| path.is_file())
             .and_then(|path| {
-                extension_runtime::supervisor::probe_worker(&path)
+                host_extension_runtime::supervisor::probe_worker(&path)
                     .ok()
                     .map(|capabilities| (path, capabilities))
             });
         let supports_dispatch = worker.as_ref().is_some_and(|(_, capabilities)| {
-            capabilities.dispatch_version.as_deref() == Some(extension_runtime::DISPATCH_VERSION)
+            capabilities.dispatch_version.as_deref()
+                == Some(host_extension_runtime::DISPATCH_VERSION)
         });
         let supports_native = cfg!(all(windows, target_arch = "x86_64"))
             && worker.as_ref().is_some_and(|(_, capabilities)| {
                 capabilities.native_version.as_deref()
-                    == Some(extension_runtime::NATIVE_ABI_VERSION)
+                    == Some(host_extension_runtime::NATIVE_ABI_VERSION)
             });
         #[cfg(windows)]
         let supports_pty = worker.as_ref().is_some_and(|(_, capabilities)| {
-            capabilities.pty_version.as_deref() == Some(extension_runtime::PTY_VERSION)
+            capabilities.pty_version.as_deref() == Some(host_extension_runtime::PTY_VERSION)
         });
         #[cfg(windows)]
         let supports_process_info = supports_pty
             && worker.as_ref().is_some_and(|(_, capabilities)| {
                 capabilities.process_info_version.as_deref()
-                    == Some(extension_runtime::PROCESS_INFO_VERSION)
+                    == Some(host_extension_runtime::PROCESS_INFO_VERSION)
             });
         let worker_executable = worker.map(|(path, _)| path);
         let mut contracts = HostContracts::current();
         contracts.add_version(
-            ContractId::try_new(types::extension_ui::STATIC_CONTRIBUTIONS_CONTRACT)
+            ContractId::try_new(protocol_types::extension_ui::STATIC_CONTRIBUTIONS_CONTRACT)
                 .expect("valid contract id"),
-            semver::Version::parse(types::extension_ui::STATIC_CONTRIBUTIONS_VERSION)
+            semver::Version::parse(protocol_types::extension_ui::STATIC_CONTRIBUTIONS_VERSION)
                 .expect("valid contract version"),
         );
         contracts.add_version(
-            ContractId::try_new(types::extension_ui::STATIC_VIEWS_CONTRACT)
+            ContractId::try_new(protocol_types::extension_ui::STATIC_VIEWS_CONTRACT)
                 .expect("valid contract id"),
-            semver::Version::parse(types::extension_ui::STATIC_VIEWS_VERSION)
+            semver::Version::parse(protocol_types::extension_ui::STATIC_VIEWS_VERSION)
                 .expect("valid contract version"),
         );
         contracts.add_version(
-            ContractId::try_new(types::extension_ui::STATIC_CHROME_CONTRACT)
+            ContractId::try_new(protocol_types::extension_ui::STATIC_CHROME_CONTRACT)
                 .expect("valid contract id"),
-            semver::Version::parse(types::extension_ui::STATIC_CHROME_VERSION)
+            semver::Version::parse(protocol_types::extension_ui::STATIC_CHROME_VERSION)
                 .expect("valid contract version"),
         );
         if worker_executable.is_some() {
             if supports_native {
                 contracts.add_version(
-                    ContractId::try_new(extension_runtime::NATIVE_ABI_CONTRACT)
+                    ContractId::try_new(host_extension_runtime::NATIVE_ABI_CONTRACT)
                         .expect("valid contract id"),
-                    semver::Version::parse(extension_runtime::NATIVE_ABI_VERSION)
+                    semver::Version::parse(host_extension_runtime::NATIVE_ABI_VERSION)
                         .expect("valid contract version"),
                 );
             }
             contracts.add_version(
-                ContractId::try_new(extension_runtime::LIFECYCLE_CONTRACT)
+                ContractId::try_new(host_extension_runtime::LIFECYCLE_CONTRACT)
                     .expect("valid contract id"),
-                semver::Version::parse(extension_runtime::LIFECYCLE_VERSION)
+                semver::Version::parse(host_extension_runtime::LIFECYCLE_VERSION)
                     .expect("valid contract version"),
             );
             if supports_dispatch {
                 contracts.add_version(
-                    ContractId::try_new(extension_runtime::DISPATCH_CONTRACT)
+                    ContractId::try_new(host_extension_runtime::DISPATCH_CONTRACT)
                         .expect("valid contract id"),
-                    semver::Version::parse(extension_runtime::DISPATCH_VERSION)
+                    semver::Version::parse(host_extension_runtime::DISPATCH_VERSION)
                         .expect("valid contract version"),
                 );
             }
@@ -108,9 +109,9 @@ impl HostExtensions {
             #[cfg(windows)]
             if supports_process_info {
                 contracts.add_version(
-                    ContractId::try_new(extension_runtime::PROCESS_INFO_CONTRACT)
+                    ContractId::try_new(host_extension_runtime::PROCESS_INFO_CONTRACT)
                         .expect("valid contract id"),
-                    semver::Version::parse(extension_runtime::PROCESS_INFO_VERSION)
+                    semver::Version::parse(host_extension_runtime::PROCESS_INFO_VERSION)
                         .expect("valid contract version"),
                 );
             }
@@ -160,7 +161,7 @@ impl HostExtensions {
                     let mut guard = catalog
                         .lock()
                         .unwrap_or_else(|poisoned| poisoned.into_inner());
-                    extensions_entry::recover_pending_installs(&mut guard)
+                    host_extensions_entry::recover_pending_installs(&mut guard)
                 };
                 match recovered {
                     Ok(_) => Catalog::Ready(catalog),

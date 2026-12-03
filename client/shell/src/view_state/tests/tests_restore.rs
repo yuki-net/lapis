@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn arbitrary_instance_id_restores_with_its_declared_view() {
-    use types::extension_ui::{FeatureDescriptor, UiContribution, UiSlot};
+    use protocol_types::extension_ui::{FeatureDescriptor, UiContribution, UiSlot};
     let mut registry = crate::test_support::registry();
     registry
         .register(
@@ -41,7 +41,7 @@ fn arbitrary_instance_id_restores_with_its_declared_view() {
 
 #[test]
 fn pending_extension_tabs_survive_until_the_view_is_registered() {
-    use types::extension_ui::{FeatureDescriptor, UiContribution, UiSlot};
+    use protocol_types::extension_ui::{FeatureDescriptor, UiContribution, UiSlot};
     let mut registry = crate::test_support::registry();
     let pending = PanelTab::tool_instance("example.later.view", "opaque-id");
     let resource = PanelTab::external("example.later.view", "other-id", Some("session".into()));
@@ -121,7 +121,7 @@ fn old_terminal_view_reference_restores_to_declared_id_with_pin() {
 
 #[test]
 fn external_resources_restore_per_view_and_legacy_terminal_keeps_its_owner() {
-    use types::extension_ui::{FeatureDescriptor, UiContribution, UiSlot};
+    use protocol_types::extension_ui::{FeatureDescriptor, UiContribution, UiSlot};
 
     let mut registry = crate::test_support::registry();
     registry
@@ -159,11 +159,11 @@ fn external_resources_restore_per_view_and_legacy_terminal_keeps_its_owner() {
 fn broken_layout_keeps_dirty_documents_in_the_default_zone() {
     let mut shell = ShellState::default();
     let document = DocumentTab {
-        id: types::editor_core::DocumentId::new("unsaved"),
+        id: protocol_types::editor_core::DocumentId::new("unsaved"),
         display_name: "Untitled".into(),
         path: None,
         dirty: true,
-        external_change: types::document::ExternalChange::Unchanged,
+        external_change: protocol_types::document::ExternalChange::Unchanged,
         encoding: Default::default(),
         active: true,
     };

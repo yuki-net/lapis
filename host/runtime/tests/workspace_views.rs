@@ -6,12 +6,12 @@ use std::{
     time::{Duration, Instant},
 };
 
-use runtime::{
+use host_runtime::{
     BackendEventReceiver, BackendService, BackendSession, BackendState, WorkspaceEntry,
     WorkspaceFileBackend, WorkspaceRegistration,
 };
-use types::document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
-use wire::{
+use protocol_types::document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
+use protocol_wire::{
     EventBody, RequestBody, RequestEnvelope, RequestId, ResponseBody, SessionId,
     WorkspaceCloseRequest, WorkspaceConnectRequest, WorkspaceDocumentView, WorkspaceId,
     WorkspaceRelativePath, WorkspaceView, WorkspaceViewSnapshot, WorkspaceViewSubscribeRequest,
@@ -269,9 +269,9 @@ fn closing_a_workspace_keeps_the_session_usable() {
             session.clone(),
             envelope(
                 "snapshot-after-close",
-                RequestBody::SnapshotResync(wire::SnapshotRequest {
+                RequestBody::SnapshotResync(protocol_wire::SnapshotRequest {
                     workspace_id: workspace_id.clone(),
-                    reason: wire::SnapshotReason::Reconnect,
+                    reason: protocol_wire::SnapshotReason::Reconnect,
                 }),
             ),
         )
@@ -288,9 +288,9 @@ fn closing_a_workspace_keeps_the_session_usable() {
             session.clone(),
             envelope(
                 "snapshot-after-reconnect",
-                RequestBody::SnapshotResync(wire::SnapshotRequest {
+                RequestBody::SnapshotResync(protocol_wire::SnapshotRequest {
                     workspace_id: workspace_id.clone(),
-                    reason: wire::SnapshotReason::Reconnect,
+                    reason: protocol_wire::SnapshotReason::Reconnect,
                 }),
             ),
         )

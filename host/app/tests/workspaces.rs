@@ -1,6 +1,6 @@
-use host::BackendHost;
-use types::workspace::FileEntryKind;
-use wire::{FileTreeRequest, RequestBody, ResponseBody};
+use host_app::BackendHost;
+use protocol_types::workspace::FileEntryKind;
+use protocol_wire::{FileTreeRequest, RequestBody, ResponseBody};
 
 #[test]
 fn desktop_and_wire_directory_creation_share_runtime_scope_and_tree_updates() {
@@ -18,13 +18,15 @@ fn desktop_and_wire_directory_creation_share_runtime_scope_and_tree_updates() {
             .recv_timeout(std::time::Duration::from_secs(2))
             .is_ok()
     );
-    let path = wire::WorkspaceRelativePath::parse("wire-folder").unwrap();
+    let path = protocol_wire::WorkspaceRelativePath::parse("wire-folder").unwrap();
     assert!(matches!(
         client
-            .request(RequestBody::CreateDirectory(wire::CreateDirectoryRequest {
-                workspace_id: client.workspace_id().clone(),
-                path: path.clone(),
-            }))
+            .request(RequestBody::CreateDirectory(
+                protocol_wire::CreateDirectoryRequest {
+                    workspace_id: client.workspace_id().clone(),
+                    path: path.clone(),
+                }
+            ))
             .unwrap(),
         ResponseBody::CreateDirectory(_)
     ));
@@ -37,10 +39,12 @@ fn desktop_and_wire_directory_creation_share_runtime_scope_and_tree_updates() {
     let other = host.register_workspace(foreign.path()).unwrap();
     assert!(matches!(
         client
-            .request(RequestBody::CreateDirectory(wire::CreateDirectoryRequest {
-                workspace_id: other,
-                path,
-            }))
+            .request(RequestBody::CreateDirectory(
+                protocol_wire::CreateDirectoryRequest {
+                    workspace_id: other,
+                    path,
+                }
+            ))
             .unwrap(),
         ResponseBody::Error(_)
     ));
@@ -89,8 +93,8 @@ fn desktop_tree_uses_the_same_workspace_and_file_contract_as_wire_clients() {
 }
 #[test]
 fn persistent_host_restores_registered_workspaces_and_retains_missing_records() {
-    use runtime::BackendSession;
-    use wire::{
+    use host_runtime::BackendSession;
+    use protocol_wire::{
         RequestBody, RequestEnvelope, RequestId, ResponseBody, SessionId, WorkspaceListRequest,
     };
     let base = tempfile::tempdir().unwrap();
@@ -100,13 +104,14 @@ fn persistent_host_restores_registered_workspaces_and_retains_missing_records() 
     std::fs::create_dir(&first_root).unwrap();
     std::fs::create_dir(&second_root).unwrap();
     let (first, second) = {
-        let host = host::BackendHost::start_with_state_directory(state.path().to_owned()).unwrap();
+        let host =
+            host_app::BackendHost::start_with_state_directory(state.path().to_owned()).unwrap();
         (
             host.register_workspace(&first_root).unwrap(),
             host.register_workspace(&second_root).unwrap(),
         )
     };
-    let list = |host: &host::BackendHost| {
+    let list = |host: &host_app::BackendHost| {
         let session =
             BackendSession::new(SessionId::try_new("registry-test").unwrap(), first.clone())
                 .with_user_workspace_listing(true);
@@ -129,20 +134,22 @@ fn persistent_host_restores_registered_workspaces_and_retains_missing_records() 
             .collect::<Vec<_>>()
     };
     {
-        let host = host::BackendHost::start_with_state_directory(state.path().to_owned()).unwrap();
+        let host =
+            host_app::BackendHost::start_with_state_directory(state.path().to_owned()).unwrap();
         let listed = list(&host);
         assert!(listed.contains(&first));
         assert!(listed.contains(&second));
     }
     std::fs::remove_dir(&second_root).unwrap();
     {
-        let host = host::BackendHost::start_with_state_directory(state.path().to_owned()).unwrap();
+        let host =
+            host_app::BackendHost::start_with_state_directory(state.path().to_owned()).unwrap();
         let listed = list(&host);
         assert!(listed.contains(&first));
         assert!(!listed.contains(&second));
     }
     // 登録は SQLite に残るため、同じパスを再作成すると同じ ID で復元される。
     std::fs::create_dir(&second_root).unwrap();
-    let host = host::BackendHost::start_with_state_directory(state.path().to_owned()).unwrap();
+    let host = host_app::BackendHost::start_with_state_directory(state.path().to_owned()).unwrap();
     assert!(list(&host).contains(&second));
 }

@@ -1,12 +1,12 @@
 [package]
-name = "wire"
+name = "protocol-wire"
 version.workspace = true
 edition.workspace = true
 description.workspace = true
 license.workspace = true
 
 [dependencies]
-types = { path = "../types" }
+protocol-types = { path = "../types" }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

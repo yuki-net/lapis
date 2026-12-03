@@ -1,7 +1,7 @@
-use extensions_entry::{
+use host_app::{BackendClient, BackendHost};
+use host_extensions_entry::{
     ExtensionCatalog, ExtensionEntry, ExtensionPackageId, ExtensionState, ExtensionVersion,
 };
-use host::{BackendClient, BackendHost};
 
 use super::support::entry;
 

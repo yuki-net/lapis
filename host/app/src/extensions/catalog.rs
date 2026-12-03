@@ -4,14 +4,14 @@ impl HostExtensions {
     pub(crate) fn capabilities(
         &self,
         id: &str,
-    ) -> Result<wire::HostExtensionCapabilitiesResponse, String> {
+    ) -> Result<protocol_wire::HostExtensionCapabilitiesResponse, String> {
         let id = ExtensionPackageId::try_new(id).map_err(|error| error.to_string())?;
         let loader = self.loader()?;
         let mut catalog = self.catalog_mut()?;
         let package = loader
             .inspect_installed(&mut catalog, &id)
             .map_err(|error| error.to_string())?;
-        let approvals = extensions_entry::CapabilityApprovals::new(catalog.root().to_owned());
+        let approvals = host_extensions_entry::CapabilityApprovals::new(catalog.root().to_owned());
         #[cfg(windows)]
         let pty_supported = self.supports_pty;
         #[cfg(not(windows))]
@@ -35,7 +35,7 @@ impl HostExtensions {
                 }
                 _ => false,
             };
-            capabilities.push(wire::HostExtensionCapability {
+            capabilities.push(protocol_wire::HostExtensionCapability {
                 id: capability.id.as_str().to_owned(),
                 version: capability.version.to_string(),
                 approved: approvals
@@ -44,7 +44,7 @@ impl HostExtensions {
                 supported,
             });
         }
-        Ok(wire::HostExtensionCapabilitiesResponse {
+        Ok(protocol_wire::HostExtensionCapabilitiesResponse {
             id: id.as_str().to_owned(),
             manifest_digest: package.manifest_digest().to_owned(),
             capabilities,
@@ -163,7 +163,7 @@ impl HostExtensions {
     /// 回復に失敗した操作を記録し、以後の宣言公開を止める。
     ///
     /// 次に起動して回復が成功するまで、実体と宣言が食い違ったままである。
-    pub(super) fn record_recovery_failure(&self, error: &extensions_entry::PackageError) {
+    pub(super) fn record_recovery_failure(&self, error: &host_extensions_entry::PackageError) {
         if error.leaves_inconsistent_state()
             && let Ok(mut reason) = self.inconsistent.lock()
         {

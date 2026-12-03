@@ -7,7 +7,7 @@ struct TabLabelTooltip {
 
 impl Render for TabLabelTooltip {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        ui_kit::components::floating_panel("tab-label-tooltip", SurfaceVariant::Popover, cx)
+        client_ui_kit::components::floating_panel("tab-label-tooltip", SurfaceVariant::Popover, cx)
             .px_2()
             .py_1()
             .text_size(tokens::typography::FONT_SM)
@@ -45,8 +45,8 @@ impl Shell {
     ) -> gpui::Div {
         let is_panel_focused = self.shell.focused_panel.as_ref() == Some(panel_id);
         let sidebar_surface = match position {
-            ZonePosition::Left => Some(types::extension_ui::ChromeSurface::LeftBar),
-            ZonePosition::Right => Some(types::extension_ui::ChromeSurface::RightBar),
+            ZonePosition::Left => Some(protocol_types::extension_ui::ChromeSurface::LeftBar),
+            ZonePosition::Right => Some(protocol_types::extension_ui::ChromeSurface::RightBar),
             ZonePosition::Bottom | ZonePosition::Main => None,
         };
         // 2 列表示は左右サイドバーだけ。固定幅 24px のアイコンを 2 列に並べる。
@@ -58,14 +58,15 @@ impl Shell {
             .count();
         let grid_items = visible_tabs + usize::from(!self.detached);
         let two_columns = sidebar_surface.is_some()
-            && self.shell.chrome.sidebar_columns() == types::extension_ui::SidebarColumns::Two
+            && self.shell.chrome.sidebar_columns()
+                == protocol_types::extension_ui::SidebarColumns::Two
             && visible_tabs > 0
             && grid_items.div_ceil(2) <= MAX_SIDEBAR_GRID_ROWS;
         // 同じ Zone の分割パネルでバー項目を重複して描画しない。
         let show_sidebar_chrome = sidebar_surface.is_some()
             && self.shell.layout.first_panel_in_zone(position).as_ref() == Some(panel_id);
         let scroll_state = self.scroll_states.panel_tabs(panel_id);
-        let max_offset = ui_kit::gpui_compat::max_offset(&scroll_state.handle());
+        let max_offset = client_ui_kit::gpui_compat::max_offset(&scroll_state.handle());
         let offset = scroll_state.handle().offset();
         let has_overflow = max_offset.width > px(0.0);
         let show_right_gradient = has_overflow && -offset.x < max_offset.width - px(1.0);
@@ -239,7 +240,7 @@ impl Shell {
                             }
                             this.tab_context =
                                 Some((context_panel.clone(), context_tab.clone(), event.position));
-                            ui_kit::gpui_compat::focus(window, &this.focus_handle, cx);
+                            client_ui_kit::gpui_compat::focus(window, &this.focus_handle, cx);
                             cx.notify();
                         }),
                     )
@@ -271,10 +272,10 @@ impl Shell {
                         }
                     }))
                     .when_some(file_icon, |tab_el, icon| {
-                        tab_el.child(ui_kit::components::FileIcon::new(icon).size(px(12.0)))
+                        tab_el.child(client_ui_kit::components::FileIcon::new(icon).size(px(12.0)))
                     })
                     .when_some(tool_icon, |tab_el, icon| {
-                        tab_el.child(ui_kit::components::Icon::new(icon).size(px(12.0)))
+                        tab_el.child(client_ui_kit::components::Icon::new(icon).size(px(12.0)))
                     })
                     .when(!show_label, |tab_el| {
                         tab_el.tooltip(move |_, cx| {
@@ -421,7 +422,7 @@ impl Shell {
             ZonePosition::Main => "panel-header-main",
         };
         let mut header =
-            ui_kit::components::panel_header().debug_selector(move || header_debug.into());
+            client_ui_kit::components::panel_header().debug_selector(move || header_debug.into());
         if two_columns {
             let rows = grid_rows.max(1) as f32;
             header = header.h(px(rows * 22.0 + (rows - 1.0) * 2.0 + 6.0));
@@ -429,12 +430,12 @@ impl Shell {
         if show_sidebar_chrome && let Some(surface) = sidebar_surface {
             header = header.child(self.render_chrome_region(
                 surface,
-                types::extension_ui::ChromeRegion::Start,
+                protocol_types::extension_ui::ChromeRegion::Start,
                 cx,
             ));
             header = header.child(self.render_chrome_region(
                 surface,
-                types::extension_ui::ChromeRegion::Center,
+                protocol_types::extension_ui::ChromeRegion::Center,
                 cx,
             ));
         }
@@ -442,7 +443,7 @@ impl Shell {
         if show_sidebar_chrome && let Some(surface) = sidebar_surface {
             header = header.child(self.render_chrome_region(
                 surface,
-                types::extension_ui::ChromeRegion::End,
+                protocol_types::extension_ui::ChromeRegion::End,
                 cx,
             ));
         }

@@ -1,7 +1,7 @@
 use super::*;
 use gpui::ScrollHandle;
-use types::terminal::TerminalStatus;
-use types::terminal::{TerminalCursor, TerminalId};
+use protocol_types::terminal::TerminalStatus;
+use protocol_types::terminal::{TerminalCursor, TerminalId};
 
 #[test]
 fn status_labels_are_readable_strings_not_debug_names() {
@@ -43,21 +43,21 @@ fn caret_shape_changes_only_the_painted_rectangle() {
         cursor,
         cell_width,
         row_height,
-        types::settings::TerminalCaretShape::Block,
+        protocol_types::settings::TerminalCaretShape::Block,
     );
     let bar = caret_bounds(
         origin,
         cursor,
         cell_width,
         row_height,
-        types::settings::TerminalCaretShape::Bar,
+        protocol_types::settings::TerminalCaretShape::Bar,
     );
     let underline = caret_bounds(
         origin,
         cursor,
         cell_width,
         row_height,
-        types::settings::TerminalCaretShape::Underline,
+        protocol_types::settings::TerminalCaretShape::Underline,
     );
 
     assert_eq!(block.origin, gpui::point(px(34.0), px(60.0)));
@@ -188,11 +188,11 @@ mod declaration_tests {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
+    use client_terminal_state::TerminalSession;
     use gpui::{Modifiers, TestAppContext};
-    use terminal_state::TerminalSession;
-    use types::editor_core::ConversationId;
-    use types::extension_ui::CORE_OWNER;
-    use types::terminal::{
+    use protocol_types::editor_core::ConversationId;
+    use protocol_types::extension_ui::CORE_OWNER;
+    use protocol_types::terminal::{
         TerminalBackend, TerminalError, TerminalEvent, TerminalId, TerminalInput, TerminalSize,
         TerminalSnapshot, TerminalStatus,
     };
@@ -242,7 +242,11 @@ mod declaration_tests {
         &'a mut gpui::VisualTestContext,
     ) {
         cx.update(|cx| {
-            ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx)
+            client_ui_kit::theme::init(
+                &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+                None,
+                cx,
+            )
         });
         cx.add_window_view(|_, cx| {
             TerminalFeature::test_new(
@@ -370,17 +374,18 @@ mod declaration_tests {
     fn resolved_menu_appends_profile_and_attach_items(cx: &mut TestAppContext) {
         let (feature, _) = open_feature(cx, &Arc::new(StubBackend::default()));
         feature.update(cx, |feature, _| {
-            feature.profiles = types::terminal::TerminalProfiles::new(
-                vec![types::terminal::TerminalProfile {
-                    id: types::terminal::TerminalProfileId::new("pwsh"),
+            feature.profiles = protocol_types::terminal::TerminalProfiles::new(
+                vec![protocol_types::terminal::TerminalProfile {
+                    id: protocol_types::terminal::TerminalProfileId::new("pwsh"),
                     name: "PowerShell".into(),
                     program: "pwsh".into(),
                     args: Vec::new(),
                     env: Default::default(),
                 }],
-                Some(types::terminal::TerminalProfileId::new("pwsh")),
+                Some(protocol_types::terminal::TerminalProfileId::new("pwsh")),
             );
-            feature.default_profile = Some(types::terminal::TerminalProfileId::new("pwsh"));
+            feature.default_profile =
+                Some(protocol_types::terminal::TerminalProfileId::new("pwsh"));
             feature.discovered.push(snapshot("host-1"));
             feature.discovered.push(snapshot("host-2"));
             let menu = super::super::menu::resolved(feature);

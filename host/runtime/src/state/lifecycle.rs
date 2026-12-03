@@ -5,7 +5,7 @@ impl BackendState {
         &mut self,
         workspace_id: &WorkspaceId,
         expected: u64,
-        saved: types::workbench::VersionedViewState,
+        saved: protocol_types::workbench::VersionedViewState,
     ) -> Result<PublishedEvent, BackendStateError> {
         let workspace = self
             .workspaces
@@ -96,7 +96,7 @@ impl BackendState {
     pub(crate) fn prepare_workspace_operation(
         &mut self,
         session: &BackendSession,
-        request: wire::WorkspaceOperationRequest,
+        request: protocol_wire::WorkspaceOperationRequest,
     ) -> Result<PreparedWorkspaceOperation, BackendStateError> {
         self.require_workspace(session, &request.workspace_id)?;
         self.require_connected(session)?;
@@ -120,8 +120,8 @@ impl BackendState {
         &mut self,
         workspace_id: WorkspaceId,
         changed: bool,
-        request_id: wire::RequestId,
-        result: Result<wire::WorkspaceOperationResponse, BackendStateError>,
+        request_id: protocol_wire::RequestId,
+        result: Result<protocol_wire::WorkspaceOperationResponse, BackendStateError>,
     ) -> DispatchOutcome {
         let result = result.and_then(|result| {
             let mut events = Vec::new();
@@ -187,15 +187,16 @@ impl BackendState {
         let absolute = self.document_target(&destination, &path)?;
         let path = canonical_document_path(&target.resolver, &absolute)?;
         if target.documents.contains_path(&absolute) {
-            return Err(::types::document::DocumentError::conflict(
+            return Err(::protocol_types::document::DocumentError::conflict(
                 "保存先は開いている文書と重複しています",
             )
             .into());
         }
         if target.files.fingerprint(&absolute)?.is_some() {
-            return Err(
-                ::types::document::DocumentError::conflict("保存先は既に存在します").into(),
-            );
+            return Err(::protocol_types::document::DocumentError::conflict(
+                "保存先は既に存在します",
+            )
+            .into());
         }
         let fingerprint =
             target

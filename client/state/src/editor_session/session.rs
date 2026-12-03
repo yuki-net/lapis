@@ -2,8 +2,8 @@ use super::*;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use types::document::DocumentConnection;
-use types::workspace::{FileEntry, WorkspaceError};
+use protocol_types::document::DocumentConnection;
+use protocol_types::workspace::{FileEntry, WorkspaceError};
 
 impl EditorSession {
     pub fn new(
@@ -205,7 +205,7 @@ impl EditorSession {
     }
 
     /// 編集権を持つ Session。`None` は未所有。
-    pub fn active_owner(&self) -> Option<&types::editor_core::SessionId> {
+    pub fn active_owner(&self) -> Option<&protocol_types::editor_core::SessionId> {
         self.active_document()?.owner.as_ref()
     }
 
@@ -273,7 +273,7 @@ impl EditorSession {
             .position_to_char(Position::new(
                 u32::try_from(line).map_err(|_| {
                     DocumentError::new(
-                        types::document::DocumentErrorKind::InvalidRange,
+                        protocol_types::document::DocumentErrorKind::InvalidRange,
                         "line index is too large",
                     )
                 })?,

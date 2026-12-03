@@ -24,7 +24,7 @@ impl SettingsFeature {
                             snapshot.resolve_text(
                                 &contribution.extension_id,
                                 &locale,
-                                &types::localization::MessageId::new(id),
+                                &protocol_types::localization::MessageId::new(id),
                             )
                         };
                         (
@@ -100,7 +100,7 @@ impl SettingsFeature {
     pub(super) fn edit_extension(
         &mut self,
         key: String,
-        kind: types::settings::ValueKind,
+        kind: protocol_types::settings::ValueKind,
         value: String,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -130,8 +130,8 @@ impl SettingsFeature {
             return;
         };
         let value = match edit.kind {
-            types::settings::ValueKind::Text => Some(SettingValue::text(edit.draft)),
-            types::settings::ValueKind::Integer => match edit.draft.parse::<i64>() {
+            protocol_types::settings::ValueKind::Text => Some(SettingValue::text(edit.draft)),
+            protocol_types::settings::ValueKind::Integer => match edit.draft.parse::<i64>() {
                 Ok(value) => Some(SettingValue::integer(value)),
                 Err(_) => {
                     self.message = self.t("settings.extensions.invalid-integer");
@@ -140,7 +140,7 @@ impl SettingsFeature {
                     return;
                 }
             },
-            types::settings::ValueKind::Flag => return,
+            protocol_types::settings::ValueKind::Flag => return,
         };
         self.save_extension(edit.key, value, cx);
     }

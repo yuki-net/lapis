@@ -1,15 +1,15 @@
 use super::*;
-use types::editor_core::WorkspaceId;
-use types::workbench::WorkspaceView;
+use protocol_types::editor_core::WorkspaceId;
+use protocol_types::workbench::WorkspaceView;
 
 fn view(active: &str) -> WorkspaceView {
     WorkspaceView {
-        open_documents: vec![types::workbench::WorkspaceDocumentView {
-            document_id: Some(types::editor_core::DocumentId::new(active)),
+        open_documents: vec![protocol_types::workbench::WorkspaceDocumentView {
+            document_id: Some(protocol_types::editor_core::DocumentId::new(active)),
             ..Default::default()
         }],
         active_path: None,
-        active_document_id: Some(types::editor_core::DocumentId::new(active)),
+        active_document_id: Some(protocol_types::editor_core::DocumentId::new(active)),
     }
 }
 

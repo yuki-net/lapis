@@ -1,0 +1,493 @@
+//! UI検証用のメモリーWorkspace。OS・外部プロセスには接続しない。
+
+use std::{
+    collections::{BTreeMap, BTreeSet, HashMap},
+    ops::Range,
+    path::{Path, PathBuf},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+};
+
+use client_state::{
+    ConversationRecord, ConversationRepository, ConversationState, WorkspaceDialog,
+    WorkspaceStateRepository, WorkspaceViewState,
+};
+use protocol_types::document::{
+    Document, DocumentCache, DocumentConnection, DocumentError, FileData, FileFingerprint, Revision,
+};
+use protocol_types::editor_core::{ConversationId, DocumentId, WorkspaceId};
+use protocol_types::settings::{
+    SettingsDocument, SettingsError, SettingsRepository, SettingsScope,
+};
+use protocol_types::terminal::{TerminalBackend, TerminalError, TerminalEvent, TerminalId};
+use protocol_types::workspace::{
+    FileEntry, FileEntryKind, SearchError, SearchHit, WorkspaceError, WorkspaceRepository,
+    WorkspaceSearchBackend,
+};
+
+/// プロトタイプ Workspace のルート。表示名は Web の定義から取る。
+pub(super) fn workspace_root() -> PathBuf {
+    Path::new("/").join(protocol_types::app_identity::WEB.display_name)
+}
+const UNAVAILABLE: &str = "Webではこの機能に接続していません";
+const POISONED: &str = "プロトタイプの状態へのアクセスに失敗しました";
+
+/// poison された Mutex では panic せず、呼び出し側のエラー型へ変換する。
+fn lock<T>(mutex: &Mutex<T>) -> Result<std::sync::MutexGuard<'_, T>, String> {
+    mutex.lock().map_err(|_| POISONED.to_string())
+}
+
+#[derive(Clone)]
+pub(super) struct PrototypeBackend {
+    files: Arc<Mutex<BTreeMap<PathBuf, Vec<u8>>>>,
+    documents: Arc<Mutex<HashMap<DocumentId, Document>>>,
+    snapshot: Arc<Mutex<Option<WorkspaceViewState>>>,
+    settings: Arc<Mutex<SettingsDocument>>,
+    conversations: Arc<Mutex<ConversationState>>,
+    next_document: Arc<Mutex<u64>>,
+}
+
+impl PrototypeBackend {
+    pub(super) fn new() -> Self {
+        let mut files = BTreeMap::new();
+        for (name, content) in [
+            (
+                "README.md",
+                format!(
+                    "# {}\n\nDesktopと同じRust/GPUIの画面をブラウザーで動かしています。\n\n## 試せること\n\n- テキスト編集、選択、Undo/Redo\n- ファイルツリーから文書を開く、タブ切替\n- Ctrl+Shift+K: コマンドパレット\n- Ctrl+F: エディター内検索\n- Ctrl+J: 下部パネルの切替\n- Markdownプレビューとテーマ変更\n- パネルとウィンドウのリサイズ\n\n## 範囲\n\nファイルと設定はメモリー上だけにあります。ページを再読み込みすると元に戻ります。\nこのデモは Host に接続しないため、Terminal・Git・外部runnerは利用できません。\n",
+                    protocol_types::app_identity::WEB.display_name,
+                ),
+            ),
+            (
+                "src/main.rs",
+                "// ブラウザーで動くDesktopエディター。\n// このサンプルを編集してみてください。変更はメモリー上に残ります。\n\nfn main() {\n    let platform = \"GPUI Web\";\n    println!(\"Hello from {platform}!\");\n}\n".to_string(),
+            ),
+            (
+                "notes.md",
+                "# Notes\n\nタブとMarkdownプレビューの確認用です。\n\n- [ ] キーボード入力を試す\n- [ ] パネルのリサイズを試す\n- [ ] テーマを変えてみる\n".to_string(),
+            ),
+        ] {
+            files.insert(workspace_root().join(name), content.as_bytes().to_vec());
+        }
+        Self {
+            files: Arc::new(Mutex::new(files)),
+            documents: Arc::new(Mutex::new(HashMap::new())),
+            snapshot: Arc::new(Mutex::new(None)),
+            settings: Arc::new(Mutex::new(SettingsDocument::empty(SettingsScope::User))),
+            conversations: Arc::new(Mutex::new(ConversationState::default())),
+            next_document: Arc::new(Mutex::new(1)),
+        }
+    }
+
+    fn cache(&self, id: &DocumentId, document: &Document) -> Result<DocumentCache, DocumentError> {
+        let actual = {
+            let files = lock(&self.files).map_err(DocumentError::io)?;
+            document
+                .path()
+                .and_then(|path| files.get(path).map(|bytes| fingerprint(bytes)))
+        };
+        Ok(DocumentCache {
+            reused: true,
+            id: id.clone(),
+            document: document.clone(),
+            can_undo: document.can_undo(),
+            can_redo: document.can_redo(),
+            external_change: document.external_change(actual.as_ref()),
+            owner: None,
+            is_owner: false,
+        })
+    }
+
+    fn mutate(
+        &self,
+        id: &DocumentId,
+        revision: Revision,
+        operation: impl FnOnce(&mut Document) -> Result<(), DocumentError>,
+    ) -> Result<DocumentCache, DocumentError> {
+        let mut documents = lock(&self.documents).map_err(DocumentError::io)?;
+        let document = documents
+            .get_mut(id)
+            .ok_or_else(|| DocumentError::io("Documentが見つかりません"))?;
+        if document.revision() != revision {
+            return Err(DocumentError::conflict(
+                "Documentのrevisionが競合しています",
+            ));
+        }
+        operation(document)?;
+        self.cache(id, document)
+    }
+}
+
+fn fingerprint(bytes: &[u8]) -> FileFingerprint {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    bytes.hash(&mut hasher);
+    FileFingerprint::new(bytes.len() as u64, None, hasher.finish())
+}
+
+impl DocumentConnection for PrototypeBackend {
+    fn fork(&self) -> Arc<dyn DocumentConnection> {
+        Arc::new(self.clone())
+    }
+
+    fn workspace(&self, _: &Path) -> Result<WorkspaceId, DocumentError> {
+        Ok(WorkspaceId::new("snowfairy-web"))
+    }
+
+    fn create(&self, _: Option<&Path>) -> Result<DocumentCache, DocumentError> {
+        let mut next = lock(&self.next_document).map_err(DocumentError::io)?;
+        let id = DocumentId::new(format!("web-document-{next}"));
+        *next += 1;
+        drop(next);
+        let document = Document::new();
+        let mut cache = self.cache(&id, &document)?;
+        cache.reused = false;
+        lock(&self.documents)
+            .map_err(DocumentError::io)?
+            .insert(id, document);
+        Ok(cache)
+    }
+
+    fn open(&self, path: &Path) -> Result<DocumentCache, DocumentError> {
+        let mut documents = lock(&self.documents).map_err(DocumentError::io)?;
+        if let Some((id, document)) = documents
+            .iter()
+            .find(|(_, document)| document.path() == Some(path))
+        {
+            return self.cache(id, document);
+        }
+        let bytes = {
+            let files = lock(&self.files).map_err(DocumentError::io)?;
+            files
+                .get(path)
+                .cloned()
+                .ok_or_else(|| DocumentError::io("サンプルファイルが見つかりません"))?
+        };
+        let document = Document::from_file(
+            path.to_owned(),
+            FileData {
+                fingerprint: fingerprint(&bytes),
+                bytes,
+            },
+        )?;
+        let mut next = lock(&self.next_document).map_err(DocumentError::io)?;
+        let id = DocumentId::new(format!("web-document-{next}"));
+        *next += 1;
+        drop(next);
+        let mut cache = self.cache(&id, &document)?;
+        cache.reused = false;
+        documents.insert(id, document);
+        Ok(cache)
+    }
+
+    fn attach(&self, id: &DocumentId) -> Result<DocumentCache, DocumentError> {
+        let documents = lock(&self.documents).map_err(DocumentError::io)?;
+        let document = documents
+            .get(id)
+            .ok_or_else(|| DocumentError::io("Documentが見つかりません"))?;
+        self.cache(id, document)
+    }
+
+    fn edit(
+        &self,
+        id: &DocumentId,
+        revision: Revision,
+        range: Range<usize>,
+        replacement: &str,
+    ) -> Result<DocumentCache, DocumentError> {
+        self.mutate(id, revision, |document| {
+            document.replace_char_range(range, replacement).map(|_| ())
+        })
+    }
+
+    fn history(
+        &self,
+        id: &DocumentId,
+        revision: Revision,
+        undo: bool,
+    ) -> Result<DocumentCache, DocumentError> {
+        self.mutate(id, revision, |document| {
+            if undo {
+                document.undo();
+            } else {
+                document.redo();
+            }
+            Ok(())
+        })
+    }
+
+    fn save(
+        &self,
+        id: &DocumentId,
+        revision: Revision,
+        path: Option<PathBuf>,
+    ) -> Result<DocumentCache, DocumentError> {
+        self.mutate(id, revision, |document| {
+            let path = path
+                .or_else(|| document.path().map(Path::to_owned))
+                .ok_or_else(|| DocumentError::io("保存先がありません"))?;
+            let file = FileData {
+                bytes: document.encoded_bytes(),
+                fingerprint: fingerprint(&document.encoded_bytes()),
+            };
+            lock(&self.files)
+                .map_err(DocumentError::io)?
+                .insert(path.clone(), file.bytes.clone());
+            document.mark_saved(path, file.fingerprint);
+            Ok(())
+        })
+    }
+
+    fn reload(&self, id: &DocumentId, revision: Revision) -> Result<DocumentCache, DocumentError> {
+        self.mutate(id, revision, |document| {
+            if document.is_dirty() {
+                return Err(DocumentError::conflict("未保存の変更があります"));
+            }
+            let path = document
+                .path()
+                .ok_or_else(|| DocumentError::io("保存先がありません"))?;
+            let files = lock(&self.files).map_err(DocumentError::io)?;
+            let bytes = files
+                .get(path)
+                .ok_or_else(|| DocumentError::io("ファイルが見つかりません"))?;
+            document.reload(FileData {
+                bytes: bytes.clone(),
+                fingerprint: fingerprint(bytes),
+            })
+        })
+    }
+
+    fn discard(&self, id: &DocumentId, revision: Revision) -> Result<DocumentCache, DocumentError> {
+        self.mutate(id, revision, |document| {
+            let saved = if document.saved_fingerprint().is_some() {
+                let path = document
+                    .path()
+                    .ok_or_else(|| DocumentError::conflict("保存先がありません"))?;
+                let files = lock(&self.files).map_err(DocumentError::io)?;
+                let bytes = files
+                    .get(path)
+                    .ok_or_else(|| DocumentError::conflict("保存済みの内容を読み込めません"))?;
+                Some(FileData {
+                    bytes: bytes.clone(),
+                    fingerprint: fingerprint(bytes),
+                })
+            } else {
+                None
+            };
+            document.discard(saved)
+        })
+    }
+
+    fn close(&self, id: &DocumentId) -> Result<(), DocumentError> {
+        lock(&self.documents).map_err(DocumentError::io)?.remove(id);
+        Ok(())
+    }
+}
+
+impl WorkspaceRepository for PrototypeBackend {
+    fn create_directory(&self, root: &Path, name: &str) -> Result<(), WorkspaceError> {
+        if root != workspace_root().as_path() {
+            return Err(WorkspaceError::new("サンプルWorkspaceを開いてください"));
+        }
+        let directory = root.join(name);
+        lock(&self.files)
+            .map_err(WorkspaceError::new)?
+            .insert(directory, Vec::new());
+        Ok(())
+    }
+
+    fn list_tree(&self, root: &Path) -> Result<Vec<FileEntry>, WorkspaceError> {
+        if root != workspace_root().as_path() {
+            return Err(WorkspaceError::new("サンプルWorkspaceを開いてください"));
+        }
+        let files = lock(&self.files).map_err(WorkspaceError::new)?;
+        let mut entries = BTreeMap::new();
+        for path in files.keys() {
+            let relative = path
+                .strip_prefix(root)
+                .map_err(|error| WorkspaceError::new(error.to_string()))?;
+            let mut parents = BTreeSet::new();
+            let mut parent = relative.parent();
+            while let Some(directory) = parent.filter(|path| !path.as_os_str().is_empty()) {
+                parents.insert(directory.to_owned());
+                parent = directory.parent();
+            }
+            for relative in parents {
+                entries.insert(
+                    relative.clone(),
+                    FileEntry {
+                        path: root.join(&relative),
+                        depth: relative.components().count() - 1,
+                        relative_path: relative,
+                        kind: FileEntryKind::Directory,
+                    },
+                );
+            }
+            entries.insert(
+                relative.to_owned(),
+                FileEntry {
+                    path: path.clone(),
+                    depth: relative.components().count() - 1,
+                    relative_path: relative.to_owned(),
+                    kind: FileEntryKind::File,
+                },
+            );
+        }
+        Ok(entries.into_values().collect())
+    }
+}
+
+impl WorkspaceDialog for PrototypeBackend {
+    fn choose_workspace_path(&self) -> Option<PathBuf> {
+        Some(workspace_root())
+    }
+    fn choose_file_path(&self) -> Option<PathBuf> {
+        Some(workspace_root().join("README.md"))
+    }
+    fn choose_save_path(&self, suggested_name: &str) -> Option<PathBuf> {
+        Some(workspace_root().join(suggested_name))
+    }
+}
+
+impl WorkspaceStateRepository for PrototypeBackend {
+    fn load(&self) -> Result<Option<WorkspaceViewState>, WorkspaceError> {
+        Ok(lock(&self.snapshot).map_err(WorkspaceError::new)?.clone())
+    }
+    fn save(&self, snapshot: &WorkspaceViewState) -> Result<(), WorkspaceError> {
+        *lock(&self.snapshot).map_err(WorkspaceError::new)? = Some(snapshot.clone());
+        Ok(())
+    }
+}
+
+impl SettingsRepository for PrototypeBackend {
+    fn load(&self) -> Result<SettingsDocument, SettingsError> {
+        Ok(lock(&self.settings).map_err(SettingsError::new)?.clone())
+    }
+    fn save(&self, settings: &SettingsDocument) -> Result<(), SettingsError> {
+        *lock(&self.settings).map_err(SettingsError::new)? = settings.clone();
+        Ok(())
+    }
+}
+
+impl ConversationRepository for PrototypeBackend {
+    fn load(&self) -> Result<ConversationState, WorkspaceError> {
+        Ok(lock(&self.conversations)
+            .map_err(WorkspaceError::new)?
+            .clone())
+    }
+    fn save(
+        &self,
+        _: &ConversationState,
+        projects: &[client_state::Project],
+        records: &[ConversationRecord],
+        active: &ConversationId,
+    ) -> Result<(), WorkspaceError> {
+        *lock(&self.conversations).map_err(WorkspaceError::new)? =
+            (projects.to_vec(), records.to_vec(), Some(active.clone()));
+        Ok(())
+    }
+}
+
+impl WorkspaceSearchBackend for PrototypeBackend {
+    fn search(
+        &self,
+        root: &Path,
+        query: &str,
+        cancelled: &AtomicBool,
+    ) -> Result<Vec<SearchHit>, SearchError> {
+        let query = query.to_ascii_lowercase();
+        let mut hits = Vec::new();
+        let files = lock(&self.files).map_err(SearchError::new)?;
+        for (path, bytes) in files.iter().filter(|(path, _)| path.starts_with(root)) {
+            for (line, text) in String::from_utf8_lossy(bytes).lines().enumerate() {
+                if cancelled.load(Ordering::Relaxed) {
+                    return Ok(Vec::new());
+                }
+                if let Some(column) = text.to_ascii_lowercase().find(&query) {
+                    hits.push(SearchHit {
+                        path: path.clone(),
+                        line,
+                        utf8_column: column,
+                        preview: text.into(),
+                    });
+                }
+            }
+        }
+        Ok(hits)
+    }
+}
+
+impl TerminalBackend for PrototypeBackend {
+    fn start(&self, _: &Path, _: u16, _: u16) -> Result<TerminalId, TerminalError> {
+        Err(TerminalError::new(UNAVAILABLE))
+    }
+    fn input(
+        &self,
+        _: &TerminalId,
+        _: &protocol_types::terminal::TerminalInput,
+    ) -> Result<(), TerminalError> {
+        Err(TerminalError::new(UNAVAILABLE))
+    }
+    fn resize(&self, _: &TerminalId, _: u16, _: u16) -> Result<(), TerminalError> {
+        Err(TerminalError::new(UNAVAILABLE))
+    }
+    fn poll(&self, _: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
+        Err(TerminalError::new(UNAVAILABLE))
+    }
+    fn terminate(&self, _: &TerminalId) -> Result<(), TerminalError> {
+        Err(TerminalError::new(UNAVAILABLE))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use protocol_types::document::ExternalChange;
+
+    #[test]
+    fn sample_files_are_listed_and_searchable() {
+        let backend = PrototypeBackend::new();
+        let entries = backend.list_tree(&workspace_root()).unwrap();
+        assert!(
+            entries
+                .iter()
+                .any(|entry| entry.relative_path == Path::new("src")
+                    && entry.kind == FileEntryKind::Directory)
+        );
+        let results = backend
+            .search(&workspace_root(), "Hello from", &AtomicBool::new(false))
+            .unwrap();
+        assert_eq!(results.len(), 1);
+        assert!(backend.open(&results[0].path).is_ok());
+    }
+
+    #[test]
+    fn edits_stay_in_memory_and_survive_save() {
+        let backend = PrototypeBackend::new();
+        let opened = backend.open(&workspace_root().join("README.md")).unwrap();
+        let revision = opened.document.revision();
+        let edited = backend.edit(&opened.id, revision, 0..0, "prefix ").unwrap();
+        assert!(edited.document.content_for_save().starts_with("prefix "));
+        assert!(edited.document.is_dirty());
+        DocumentConnection::save(&backend, &opened.id, edited.document.revision(), None).unwrap();
+        backend.close(&opened.id).unwrap();
+        let reopened = backend.open(&workspace_root().join("README.md")).unwrap();
+        assert!(reopened.document.content_for_save().starts_with("prefix "));
+    }
+
+    #[test]
+    fn external_change_is_reported_when_memory_file_changes() {
+        let backend = PrototypeBackend::new();
+        let path = workspace_root().join("notes.md");
+        let opened = backend.open(&path).unwrap();
+        backend
+            .files
+            .lock()
+            .unwrap()
+            .insert(path.clone(), b"changed".to_vec());
+        let inspected = DocumentConnection::attach(&backend, &opened.id).unwrap();
+        assert_eq!(inspected.external_change, ExternalChange::Modified);
+    }
+}

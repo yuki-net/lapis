@@ -1,5 +1,5 @@
-use host::BackendHost;
-use wire::{
+use host_app::BackendHost;
+use protocol_wire::{
     DocumentEditRequest, DocumentOpenRequest, DocumentTextEdit, DocumentTransaction, EventBody,
     RequestBody, ResponseBody, WorkspaceRelativePath,
 };
@@ -20,7 +20,7 @@ fn embedded_clients_share_document_revisions_and_reconnect_state() {
     let host = BackendHost::start().unwrap();
     let first = host.connect(root.path()).unwrap();
     let second = host.connect(root.path()).unwrap();
-    let open = |client: &runtime::EmbeddedClient| {
+    let open = |client: &host_runtime::EmbeddedClient| {
         let ResponseBody::DocumentOpen(response) = client
             .request(RequestBody::DocumentOpen(DocumentOpenRequest {
                 workspace_id: client.workspace_id().clone(),
@@ -61,7 +61,7 @@ fn embedded_clients_share_document_revisions_and_reconnect_state() {
     let ResponseBody::Error(conflict) = second.request(request).unwrap() else {
         panic!("stale edit must fail")
     };
-    assert_eq!(conflict.code.as_str(), wire::REVISION_CONFLICT);
+    assert_eq!(conflict.code.as_str(), protocol_wire::REVISION_CONFLICT);
     let second_edit = RequestBody::DocumentEdit(DocumentEditRequest {
         document_id: original.document_id.clone(),
         base_revision: revision,

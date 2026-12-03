@@ -17,9 +17,9 @@ use std::sync::{
 };
 
 use client_state::ResolvedSettings;
-use terminal_state::{RestoredTerminal, TerminalSession};
-use types::editor_core::ConversationId;
-use types::terminal::{TerminalError, TerminalInput};
+use client_terminal_state::{RestoredTerminal, TerminalSession};
+use protocol_types::editor_core::ConversationId;
+use protocol_types::terminal::{TerminalError, TerminalInput};
 
 use appearance::{terminal_caret, terminal_font_family, terminal_number, terminal_profile};
 use requests::{AutoStart, TerminalRequests};
@@ -29,7 +29,7 @@ use sessions::{PollProjection, TerminalSessions};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TerminalFeatureEvent {
     /// 新しい Terminal を開始した。
-    Started(types::terminal::TerminalId),
+    Started(protocol_types::terminal::TerminalId),
     /// 新しいタブを開く操作。タブは Shell が1つ増やす。
     NewTabRequested,
 }
@@ -71,24 +71,25 @@ pub struct TerminalFeature {
     worker: client_runtime::client_adapter::ClientWorker<TerminalSessions>,
     live_sessions: Arc<AtomicBool>,
     extension_settings: Option<client_state::ExtensionContributionSession>,
-    pub(super) terminals: Vec<types::terminal::TerminalSnapshot>,
+    pub(super) terminals: Vec<protocol_types::terminal::TerminalSnapshot>,
     /// 各 Terminal の操作権。表示に使う。
     pub(super) owners: HashMap<String, Option<String>>,
     /// この Client 自身の caller id。owner と比較して非 owner かを判定する。
     pub(super) caller_id: Option<String>,
     /// 表示文言の解決に使うロケール。設定の locale 変更で切り替える。
-    pub(super) locale: ui_kit::localization::Localizer,
+    pub(super) locale: client_ui_kit::localization::Localizer,
     /// `terminals` に適用した最後の版。古い結果で上書きしないために使う。
     projected: u64,
-    pub(super) discovered: Vec<types::terminal::TerminalSnapshot>,
-    pub(super) selected: Option<types::terminal::TerminalId>,
-    selected_by_context: HashMap<(Option<PathBuf>, ConversationId), types::terminal::TerminalId>,
-    bound_resource: Option<types::terminal::TerminalId>,
+    pub(super) discovered: Vec<protocol_types::terminal::TerminalSnapshot>,
+    pub(super) selected: Option<protocol_types::terminal::TerminalId>,
+    selected_by_context:
+        HashMap<(Option<PathBuf>, ConversationId), protocol_types::terminal::TerminalId>,
+    bound_resource: Option<protocol_types::terminal::TerminalId>,
     pub(super) focus: gpui::FocusHandle,
     pub(super) marked: String,
     /// 端末ごとの送信待ち入力。Text のバッチ化と入力順序を担う。
     pub(super) inputs: Vec<(
-        types::terminal::TerminalId,
+        protocol_types::terminal::TerminalId,
         super::input::TerminalInputQueue,
     )>,
     input_sequence: u64,
@@ -99,26 +100,26 @@ pub struct TerminalFeature {
     /// 再同期を開始したコンテキスト世代。切り替え後の古い結果を捨てるために使う。
     input_epoch: u64,
     /// 入力失敗で表示中のエラー。次の入力成功時に同じ端末の同じ message だけを消す。
-    input_error: Option<(types::terminal::TerminalId, String)>,
+    input_error: Option<(protocol_types::terminal::TerminalId, String)>,
     /// 右クリック／セッション一覧ボタンで開くメニューのアンカー。None のときは閉じている。
     pub(super) context_menu: Option<()>,
     pub(super) context_anchor: Option<gpui::Point<gpui::Pixels>>,
     /// 表示中の共通ダイアログと、その結果の購読。
-    pub(super) dialog: Option<gpui::Entity<ui_kit::components::PanelDialog>>,
+    pub(super) dialog: Option<gpui::Entity<client_ui_kit::components::PanelDialog>>,
     pub(super) dialog_subscription: Option<gpui::Subscription>,
     /// ダイアログの対象 Terminal。結果の照合に使う。
-    pub(super) dialog_terminal: Option<types::terminal::TerminalId>,
+    pub(super) dialog_terminal: Option<protocol_types::terminal::TerminalId>,
     /// 描画に使うフォント設定。設定 UI から変更できるようにする。
     pub(super) font_family: gpui::SharedString,
     pub(super) font_size: f32,
     pub(super) line_height_percent: u8,
-    pub(super) caret_shape: types::settings::TerminalCaretShape,
+    pub(super) caret_shape: protocol_types::settings::TerminalCaretShape,
     /// Host が許可する Terminal profile。既定プロファイルの解決と例外操作に使う。
-    pub(super) profiles: types::terminal::TerminalProfiles,
+    pub(super) profiles: protocol_types::terminal::TerminalProfiles,
     /// 設定画面へ公開する profile 一覧。設定の供給元と共有する。
     pub(super) profiles_catalog: std::rc::Rc<std::cell::RefCell<super::TerminalProfileCatalog>>,
     /// 設定で選ばれた既定 profile ID。`None` は Host の既定に従う。
-    pub(super) default_profile: Option<types::terminal::TerminalProfileId>,
+    pub(super) default_profile: Option<protocol_types::terminal::TerminalProfileId>,
     /// ターミナルタブを初めて開いたときの自動起動状態。
     auto_start: AutoStart,
     /// タブ表示後に自動起動を要求されたか。
@@ -137,7 +138,7 @@ pub struct TerminalFeature {
     pub(super) last_metrics: Option<super::view::TerminalMetrics>,
     /// 直近の描画で求めた表示領域の列数・行数。初回起動をこのサイズで行う。
     pub(super) pending_size: Option<(u16, u16)>,
-    pub(super) last_size: Option<(types::terminal::TerminalId, (u16, u16))>,
+    pub(super) last_size: Option<(protocol_types::terminal::TerminalId, (u16, u16))>,
     /// 行の内容から shaped line を引き当てるキャッシュ。フォント変更時に捨てる。
     pub(super) line_cache: super::canvas::TerminalLineCache,
     /// 出力の notify を frame 単位に集約するための印。render の冒頭で戻す。
@@ -146,13 +147,13 @@ pub struct TerminalFeature {
     /// None = 未処理（output変更を検知していない）
     /// Some(None) = scroll pending（outputは変更済みだがscroll-followが未完了）
     /// Some(Some((id, revision))) = 完了（scroll-followが成功した）
-    pub(super) visible_output: Option<Option<(types::terminal::TerminalId, u64)>>,
+    pub(super) visible_output: Option<Option<(protocol_types::terminal::TerminalId, u64)>>,
     pub(super) root: Option<std::path::PathBuf>,
     conversation: ConversationId,
     requests: TerminalRequests,
     pub(super) message: String,
     message_from_poll: bool,
-    pub(super) scroll: ui_kit::components::ScrollState,
+    pub(super) scroll: client_ui_kit::components::ScrollState,
 }
 
 impl gpui::EventEmitter<TerminalFeatureEvent> for TerminalFeature {}
@@ -162,7 +163,7 @@ impl TerminalFeature {
     fn apply_projection(
         &mut self,
         version: u64,
-        terminals: Vec<types::terminal::TerminalSnapshot>,
+        terminals: Vec<protocol_types::terminal::TerminalSnapshot>,
         owners: HashMap<String, Option<String>>,
     ) {
         if version < self.projected {
@@ -176,7 +177,7 @@ impl TerminalFeature {
         self.terminals = terminals;
         self.owners = owners;
     }
-    pub fn summaries(&self) -> Vec<types::terminal::TerminalSnapshot> {
+    pub fn summaries(&self) -> Vec<protocol_types::terminal::TerminalSnapshot> {
         self.terminals.clone()
     }
     pub(crate) fn persistence_summaries(&self) -> Vec<RestoredTerminal> {
@@ -214,7 +215,7 @@ impl TerminalFeature {
 
     /// タブの参照先 Resource を固定する。復元時と開始時に使う。
     #[cfg(test)]
-    pub(crate) fn bind_resource(&mut self, resource: Option<types::terminal::TerminalId>) {
+    pub(crate) fn bind_resource(&mut self, resource: Option<protocol_types::terminal::TerminalId>) {
         self.bound_resource = resource;
     }
 
@@ -235,7 +236,7 @@ impl TerminalFeature {
     /// タブが参照するHost Terminalへ接続する。見つからない場合も新しいshellは開始しない。
     pub(crate) fn show_resource(
         &mut self,
-        resource: types::terminal::TerminalId,
+        resource: protocol_types::terminal::TerminalId,
         cx: &mut gpui::Context<Self>,
     ) {
         if self.bound_resource.as_ref() == Some(&resource) {
@@ -306,10 +307,10 @@ impl TerminalFeature {
         let default_profile = values
             .as_ref()
             .and_then(terminal_profile)
-            .map(types::terminal::TerminalProfileId::new);
+            .map(protocol_types::terminal::TerminalProfileId::new);
         // 操作権の owner と比較するため、この接続自身の caller id を覚える。
         let caller_id = session.backend().caller_id();
-        let mut locale = ui_kit::localization::Localizer::bundled();
+        let mut locale = client_ui_kit::localization::Localizer::bundled();
         if let Some(values) = values.as_ref() {
             locale.set_active(&values.locale());
         }
@@ -346,7 +347,7 @@ impl TerminalFeature {
             font_size,
             line_height_percent,
             caret_shape,
-            profiles: types::terminal::TerminalProfiles::default(),
+            profiles: protocol_types::terminal::TerminalProfiles::default(),
             profiles_catalog: settings_catalog,
             default_profile,
             auto_start: AutoStart::Idle,
@@ -368,7 +369,7 @@ impl TerminalFeature {
             requests: TerminalRequests::default(),
             message: String::new(),
             message_from_poll: false,
-            scroll: ui_kit::components::ScrollState::new(),
+            scroll: client_ui_kit::components::ScrollState::new(),
         };
         if let Some(coordinator) = coordinator {
             cx.observe(&coordinator, |feature, coordinator, cx| {
@@ -409,7 +410,7 @@ impl TerminalFeature {
     fn load_profiles(&mut self, cx: &mut gpui::Context<Self>) {
         self.profiles_loaded = false;
         let Some(root) = self.root.clone() else {
-            self.profiles = types::terminal::TerminalProfiles::default();
+            self.profiles = protocol_types::terminal::TerminalProfiles::default();
             self.profiles_retry = false;
             super::publish_profile_catalog(&self.profiles, &self.profiles_catalog, cx);
             self.profiles_loaded = true;
@@ -430,7 +431,7 @@ impl TerminalFeature {
                         feature.profiles_loaded = true;
                     }
                     Ok(Err(_)) | Err(_) => {
-                        feature.profiles = types::terminal::TerminalProfiles::default();
+                        feature.profiles = protocol_types::terminal::TerminalProfiles::default();
                         feature.profiles_retry = true;
                         feature.profiles_loaded = false;
                     }
@@ -443,7 +444,7 @@ impl TerminalFeature {
         );
     }
 
-    pub(super) fn active_id(&self) -> Option<types::terminal::TerminalId> {
+    pub(super) fn active_id(&self) -> Option<protocol_types::terminal::TerminalId> {
         if let Some(id) = &self.bound_resource {
             return self
                 .terminals
@@ -458,7 +459,7 @@ impl TerminalFeature {
             .or_else(|| self.terminals.last().map(|terminal| terminal.id.clone()))
     }
 
-    pub(super) fn active_screen(&self) -> Option<&types::terminal::TerminalScreen> {
+    pub(super) fn active_screen(&self) -> Option<&protocol_types::terminal::TerminalScreen> {
         let active = self.active_id()?;
         self.terminals
             .iter()
@@ -469,7 +470,7 @@ impl TerminalFeature {
     /// ローカライズされた文言を解決する。
     pub(super) fn t(&self, key: &str) -> String {
         self.locale
-            .resolve(&ui_kit::localization::MessageId::new(key))
+            .resolve(&client_ui_kit::localization::MessageId::new(key))
     }
 
     /// アクティブな Terminal の操作権を持つ別の Client。自分が owner なら `None`。

@@ -2,18 +2,18 @@
 
 use std::collections::BTreeMap;
 
-use types::localization::LocaleId;
+use protocol_types::localization::LocaleId;
 
-use types::settings::definition::{
+use protocol_types::settings::definition::{
     DefinitionCatalog, SettingKey, TERMINAL_CARET_SHAPE, TERMINAL_DEFAULT_PROFILE,
     TERMINAL_FONT_FAMILY, TERMINAL_FONT_SIZE, TERMINAL_LINE_HEIGHT, UI_LOCALE, UI_SYNTAX_THEME,
     UI_THEME, UPDATE_MODE, UPDATE_SOURCE, UPDATE_SOURCE_LOCATION, WEB_PAGE_URL,
 };
-use types::settings::document::SettingsDocument;
-use types::settings::scope::{SettingsContext, SettingsScope};
-use types::settings::syntax::{SyntaxTheme, TerminalCaretShape};
-use types::settings::update::{UpdateMode, UpdateSource};
-use types::settings::value::SettingValue;
+use protocol_types::settings::document::SettingsDocument;
+use protocol_types::settings::scope::{SettingsContext, SettingsScope};
+use protocol_types::settings::syntax::{SyntaxTheme, TerminalCaretShape};
+use protocol_types::settings::update::{UpdateMode, UpdateSource};
+use protocol_types::settings::value::SettingValue;
 
 /// 1項目の解決結果。値が無い場合は `value` も `origin` も空になる。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -51,7 +51,7 @@ impl ResolvedSettings {
         Self::resolve_with_extensions(
             context,
             catalog,
-            &types::settings::ExtensionSettingsCatalog::default(),
+            &protocol_types::settings::ExtensionSettingsCatalog::default(),
             documents,
         )
     }
@@ -59,7 +59,7 @@ impl ResolvedSettings {
     pub fn resolve_with_extensions(
         context: &SettingsContext,
         catalog: &'static DefinitionCatalog,
-        extensions: &types::settings::ExtensionSettingsCatalog,
+        extensions: &protocol_types::settings::ExtensionSettingsCatalog,
         documents: &[&SettingsDocument],
     ) -> Self {
         let scopes = context.scopes();
@@ -232,8 +232,8 @@ impl ResolvedSettings {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use types::settings::catalog::catalog;
-    use types::settings::scope::{HostId, ProjectId};
+    use protocol_types::settings::catalog::catalog;
+    use protocol_types::settings::scope::{HostId, ProjectId};
 
     fn document(scope: SettingsScope, values: &[(SettingKey, SettingValue)]) -> SettingsDocument {
         let mut document = SettingsDocument::empty(scope);

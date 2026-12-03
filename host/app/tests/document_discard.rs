@@ -1,7 +1,7 @@
-use host::BackendHost;
+use host_app::BackendHost;
+use protocol_types::document::{DocumentErrorKind, ExternalChange};
+use protocol_wire::{DocumentDiscardRequest, EventBody, RequestBody, ResponseBody};
 use std::time::Duration;
-use types::document::{DocumentErrorKind, ExternalChange};
-use wire::{DocumentDiscardRequest, EventBody, RequestBody, ResponseBody};
 
 #[test]
 fn discard_close_reopen_restores_saved_content_and_publishes_replacement() {
@@ -50,8 +50,8 @@ fn stale_or_unattached_discard_never_drops_another_clients_changes() {
         .unwrap();
     let outsider = host.connect(root.path()).unwrap();
     let request = DocumentDiscardRequest {
-        document_id: wire::DocumentId::try_from(&original.id).unwrap(),
-        base_revision: wire::Revision::new(changed.document.revision().number()),
+        document_id: protocol_wire::DocumentId::try_from(&original.id).unwrap(),
+        base_revision: protocol_wire::Revision::new(changed.document.revision().number()),
     };
     assert!(matches!(
         outsider
@@ -134,10 +134,10 @@ fn untitled_and_never_saved_named_documents_discard_to_empty_without_reserving_a
     assert!(discarded.document.revision() > dirty.document.revision());
     let client = host.connect(root.path()).unwrap();
     let create = || {
-        RequestBody::DocumentCreate(wire::DocumentCreateRequest {
+        RequestBody::DocumentCreate(protocol_wire::DocumentCreateRequest {
             workspace_id: client.workspace_id().clone(),
-            path: wire::WorkspaceRelativePath::parse("new.md").unwrap(),
-            encoding: wire::DocumentEncoding::Utf8,
+            path: protocol_wire::WorkspaceRelativePath::parse("new.md").unwrap(),
+            encoding: protocol_wire::DocumentEncoding::Utf8,
             content: "never saved".to_owned(),
         })
     };
@@ -145,7 +145,7 @@ fn untitled_and_never_saved_named_documents_discard_to_empty_without_reserving_a
         panic!("create failed")
     };
     let named = documents
-        .attach(&types::editor_core::DocumentId::new(
+        .attach(&protocol_types::editor_core::DocumentId::new(
             created.document.document_id.as_str(),
         ))
         .unwrap();

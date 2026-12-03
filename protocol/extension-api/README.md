@@ -1,6 +1,6 @@
 # 拡張公開契約
 
-`native/` は同じ target の拡張ホストとネイティブ拡張が共有する ABI v1 の試作。
+`src/`（crate `protocol-extension-api`）は同じ target の拡張ホストとネイティブ拡張が共有する ABI v1 の試作。
 `lapis_extension_v1` の関数表と `abi_version` / `struct_size` を照合し、操作と
 Host 能力の引数・応答は UTF-8 の JSON とする。入力領域は呼び出し中だけ有効で、
 応答領域は確保した側の `release` で解放する。Host の context は不透明な値であり、

@@ -1,5 +1,5 @@
+use client_ui_kit::components::panel_ui;
 use gpui::{Context, Render, Window, prelude::*};
-use ui_kit::components::panel_ui;
 
 use super::ResourceManagerFeature;
 use super::panel_ui::{panel_state, panel_tree};

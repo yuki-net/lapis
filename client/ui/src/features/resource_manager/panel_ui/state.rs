@@ -2,10 +2,10 @@
 
 use std::sync::OnceLock;
 
-use types::extension_ui::{
+use protocol_types::extension_ui::{
     MAX_PANEL_UI_NODES, MAX_PANEL_UI_ROWS, UiItem, UiNode, UiNodeKind, UiState, UiValue,
 };
-use types::process::{ProcessOrigin, ProcessRoot, ProcessSnapshot, ProcessState};
+use protocol_types::process::{ProcessOrigin, ProcessRoot, ProcessSnapshot, ProcessState};
 
 use super::{ProcessPanelState, id, kind_label, panel_tree};
 use crate::features::resource_manager::format_memory;

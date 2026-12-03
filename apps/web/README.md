@@ -2,7 +2,7 @@
 
 Desktop と同じ Rust/GPUI の UI を WebAssembly でブラウザーに表示します。ページの HTML は GPUI を起動するための最小限のシェルだけです。
 
-`apps/web/wasm` が GPUI の Wasm エントリ（Host 接続とページ起動）を持ち、`client/ui`（`client-ui`）は Desktop と共通の UI を提供します。このディレクトリはその Wasm を読み込んで配信します。Host へ接続した場合は、ファイルの読み込み・編集・保存を Host 経由で行います。
+`apps/web-wasm` が GPUI の Wasm エントリ（Host 接続とページ起動）を持ち、`client/ui`（`client-ui`）は Desktop と共通の UI を提供します。このディレクトリはその Wasm を読み込んで配信します。Host へ接続した場合は、ファイルの読み込み・編集・保存を Host 経由で行います。
 
 ## Host へ接続する
 
@@ -92,4 +92,4 @@ WebGPU が使えない環境では `?backend=webgl` を付けてください。
 
 ## 結合検証
 
-ブラウザーは WebTransport で Host へ直接接続します。Host 側の受け入れとセッション処理は `host/transport/remote` のテスト、別プロセスのページからの招待接続は `host/app/tests/managed_web_auth.rs` の ignored test（`LAPIS_TEST_WEB_EXECUTABLE`・`LAPIS_TEST_WEB_DIST` にビルド済み `snowfairy-web` と `dist`、`LAPIS_TEST_CHROME` に Chrome を指定）で検証します。ブラウザーからの手動確認手順は [開発時の起動](../../docs/dev.md) を参照してください。
+ブラウザーは WebTransport で Host へ直接接続します。Host 側の受け入れとセッション処理は `host/remote` のテスト、別プロセスのページからの招待接続は `host/app/tests/managed_web_auth.rs` の ignored test（`LAPIS_TEST_WEB_EXECUTABLE`・`LAPIS_TEST_WEB_DIST` にビルド済み `snowfairy-web` と `dist`、`LAPIS_TEST_CHROME` に Chrome を指定）で検証します。ブラウザーからの手動確認手順は [開発時の起動](../../docs/dev.md) を参照してください。

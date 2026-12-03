@@ -12,14 +12,14 @@ fn changes_from_different_windows_keep_the_other_theme_selection(cx: &mut gpui::
     cx.update(|cx| {
         first.update(cx, |feature, cx| {
             feature.choose(
-                types::settings::UI_THEME,
+                protocol_types::settings::UI_THEME,
                 SettingValue::text("lapis.white"),
                 cx,
             )
         });
         second.update(cx, |feature, cx| {
             feature.choose(
-                types::settings::UI_SYNTAX_THEME,
+                protocol_types::settings::UI_SYNTAX_THEME,
                 SettingValue::text(SyntaxTheme::Zed.as_id()),
                 cx,
             )
@@ -44,20 +44,24 @@ fn two_features_observe_shared_theme_syntax_and_locale(cx: &mut gpui::TestAppCon
     cx.update(|cx| {
         first.update(cx, |feature, cx| {
             feature.choose(
-                types::settings::UI_THEME,
+                protocol_types::settings::UI_THEME,
                 SettingValue::text("lapis.white"),
                 cx,
             )
         });
         second.update(cx, |feature, cx| {
             feature.choose(
-                types::settings::UI_SYNTAX_THEME,
+                protocol_types::settings::UI_SYNTAX_THEME,
                 SettingValue::text(SyntaxTheme::Zed.as_id()),
                 cx,
             )
         });
         first.update(cx, |feature, cx| {
-            feature.choose(types::settings::UI_LOCALE, SettingValue::text("ja-JP"), cx)
+            feature.choose(
+                protocol_types::settings::UI_LOCALE,
+                SettingValue::text("ja-JP"),
+                cx,
+            )
         });
     });
     wait_for_settings(cx);
@@ -97,24 +101,30 @@ fn default_terminal_profile_options_come_from_the_published_catalog(cx: &mut gpu
         // Terminal は Host の profile 一覧を設定の供給元として公開する。
         let catalog = crate::features::terminal::register_settings_source(cx);
         crate::features::terminal::publish_test_profile_catalog(
-            &types::terminal::TerminalProfiles::new(
+            &protocol_types::terminal::TerminalProfiles::new(
                 vec![
-                    types::terminal::TerminalProfile::new(
+                    protocol_types::terminal::TerminalProfile::new(
                         "powershell",
                         "PowerShell",
                         "powershell.exe",
                     ),
-                    types::terminal::TerminalProfile::new("cmd", "Command Prompt", "cmd.exe"),
+                    protocol_types::terminal::TerminalProfile::new(
+                        "cmd",
+                        "Command Prompt",
+                        "cmd.exe",
+                    ),
                 ],
-                Some(types::terminal::TerminalProfileId::new("powershell")),
+                Some(protocol_types::terminal::TerminalProfileId::new(
+                    "powershell",
+                )),
             ),
             &catalog,
             cx,
         );
     });
     let feature = cx.update(|cx| cx.new(SettingsFeature::new));
-    let definition = types::settings::catalog()
-        .definition(types::settings::TERMINAL_DEFAULT_PROFILE)
+    let definition = protocol_types::settings::catalog()
+        .definition(protocol_types::settings::TERMINAL_DEFAULT_PROFILE)
         .expect("定義がある");
     feature.update(cx, |feature, cx| {
         let options = feature.options(definition, cx);

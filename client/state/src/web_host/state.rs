@@ -5,11 +5,11 @@ use std::{collections::HashMap, path::PathBuf};
 
 use std::path::Path;
 
-use types::document::{Document, DocumentCache, Encoding, ExternalChange, Revision};
-use types::editor_core::{DocumentId, SessionId, WorkspaceId};
-use types::workbench::{SharedWorkspaceView, VersionedViewState, WorkbenchReplica};
-use types::workspace::{FileEntry, FileEntryKind};
-use wire::{
+use protocol_types::document::{Document, DocumentCache, Encoding, ExternalChange, Revision};
+use protocol_types::editor_core::{DocumentId, SessionId, WorkspaceId};
+use protocol_types::workbench::{SharedWorkspaceView, VersionedViewState, WorkbenchReplica};
+use protocol_types::workspace::{FileEntry, FileEntryKind};
+use protocol_wire::{
     DocumentEncoding, DocumentId as ApiDocumentId, DocumentSnapshot, Revision as ApiRevision,
     WorkbenchSnapshot, WorkspaceRelativePath,
 };
@@ -211,7 +211,9 @@ pub(crate) fn diff_chars(previous: &str, next: &str) -> (u64, u64, String) {
 
 #[cfg(test)]
 mod tests {
-    use types::workbench::{ConversationViewState, SharedDocumentView, SharedWorkspaceView};
+    use protocol_types::workbench::{
+        ConversationViewState, SharedDocumentView, SharedWorkspaceView,
+    };
 
     use super::*;
 

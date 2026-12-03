@@ -67,7 +67,9 @@ fn lease_claim_release_and_foreign_owner_update_the_active_document() {
     assert!(!editor.active_is_read_only());
 
     // 他の Session が所有する snapshot では読み取り専用になる。
-    *connection.owner.lock().unwrap() = Some(types::editor_core::SessionId::new("another-session"));
+    *connection.owner.lock().unwrap() = Some(protocol_types::editor_core::SessionId::new(
+        "another-session",
+    ));
     editor.refresh_documents().unwrap();
     assert!(editor.active_is_read_only());
     assert_eq!(

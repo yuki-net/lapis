@@ -42,10 +42,10 @@ fn selecting_a_page_with_the_refresh_action_reloads_web_devices(cx: &mut gpui::T
         }
     };
     wait(cx);
-    let page = types::settings::catalog()
+    let page = protocol_types::settings::catalog()
         .pages()
         .iter()
-        .find(|page| page.on_open == Some(types::settings::PageAction::RefreshWeb))
+        .find(|page| page.on_open == Some(protocol_types::settings::PageAction::RefreshWeb))
         .expect("再取得を宣言したページがある");
     let page = page.id;
     let before = control.0.load(std::sync::atomic::Ordering::SeqCst);
@@ -160,7 +160,7 @@ fn web_invitation_uses_the_configured_page_url(cx: &mut gpui::TestAppContext) {
     // 保存したページ URL があればそちらが使われる。
     feature.update(cx, |feature, cx| {
         feature.choose(
-            types::settings::WEB_PAGE_URL,
+            protocol_types::settings::WEB_PAGE_URL,
             SettingValue::text("http://100.64.1.23:4747/"),
             cx,
         );

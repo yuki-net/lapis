@@ -3,7 +3,7 @@
 version = 4
 
 [[package]]
-name = "lapis-dev-session"
+name = "tool-dev-session"
 version = "0.1.0"
 dependencies = [
  "windows-sys",

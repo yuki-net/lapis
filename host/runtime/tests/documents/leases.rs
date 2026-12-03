@@ -2,9 +2,9 @@ use super::support::*;
 
 #[test]
 fn workbench_save_finishes_after_client_disconnect_without_blocking_other_requests() {
-    use runtime::{WorkbenchPersistence, WorkbenchStoreResult};
+    use host_runtime::{WorkbenchPersistence, WorkbenchStoreResult};
+    use protocol_types::workbench::{ConversationViewState, VersionedViewState};
     use std::sync::{Mutex, mpsc};
-    use types::workbench::{ConversationViewState, VersionedViewState};
 
     struct BlockingStore {
         entered: mpsc::SyncSender<()>,
@@ -60,7 +60,7 @@ fn workbench_save_finishes_after_client_disconnect_without_blocking_other_reques
             &writer_service,
             &writer_session,
             3,
-            RequestBody::WorkbenchPut(wire::WorkbenchPutRequest {
+            RequestBody::WorkbenchPut(protocol_wire::WorkbenchPutRequest {
                 workspace_id: writer_workspace,
                 expected_revision: 0,
                 view: serde_json::json!({"show_panel_controls": false}),
@@ -73,7 +73,7 @@ fn workbench_save_finishes_after_client_disconnect_without_blocking_other_reques
         &service,
         &reader,
         4,
-        RequestBody::WorkbenchGet(wire::WorkbenchGetRequest {
+        RequestBody::WorkbenchGet(protocol_wire::WorkbenchGetRequest {
             workspace_id: workspace_id.clone(),
         }),
     );
@@ -81,13 +81,13 @@ fn workbench_save_finishes_after_client_disconnect_without_blocking_other_reques
     release.send(()).unwrap();
     assert!(matches!(
         pending.join().unwrap(),
-        ResponseBody::WorkbenchPut(wire::WorkbenchPutResponse::Updated(_))
+        ResponseBody::WorkbenchPut(protocol_wire::WorkbenchPutResponse::Updated(_))
     ));
     let after = dispatch(
         &service,
         &reader,
         5,
-        RequestBody::WorkbenchGet(wire::WorkbenchGetRequest { workspace_id }),
+        RequestBody::WorkbenchGet(protocol_wire::WorkbenchGetRequest { workspace_id }),
     );
     assert!(
         matches!(after, ResponseBody::WorkbenchGet(snapshot) if snapshot.revision == 1 && snapshot.view["show_panel_controls"] == false)
@@ -125,7 +125,7 @@ fn claim_transfers_the_edit_lease_and_keeps_revision_conflict_detection() {
             &service,
             &other,
             4,
-            RequestBody::DocumentInspect(wire::DocumentInspectRequest {
+            RequestBody::DocumentInspect(protocol_wire::DocumentInspectRequest {
                 document_id: document_id.clone(),
             }),
         ),
@@ -161,7 +161,7 @@ fn claim_transfers_the_edit_lease_and_keeps_revision_conflict_detection() {
         }),
     );
     assert!(
-        matches!(rejected, ResponseBody::Error(ref error) if error.code.as_str() == wire::INVALID_REQUEST)
+        matches!(rejected, ResponseBody::Error(ref error) if error.code.as_str() == protocol_wire::INVALID_REQUEST)
     );
 
     assert!(matches!(
@@ -253,7 +253,7 @@ fn disconnect_releases_document_ownership_for_other_sessions() {
         &service,
         &other,
         4,
-        RequestBody::DocumentInspect(wire::DocumentInspectRequest {
+        RequestBody::DocumentInspect(protocol_wire::DocumentInspectRequest {
             document_id: document_id.clone(),
         }),
     );
@@ -305,8 +305,8 @@ fn transaction(start: u64, end: u64, replacement: &str) -> DocumentTransaction {
 
 #[test]
 fn failed_workbench_save_does_not_advance_the_host_state() {
-    use runtime::{WorkbenchPersistence, WorkbenchStoreResult};
-    use types::workbench::{ConversationViewState, VersionedViewState};
+    use host_runtime::{WorkbenchPersistence, WorkbenchStoreResult};
+    use protocol_types::workbench::{ConversationViewState, VersionedViewState};
     struct FailingStore;
     impl WorkbenchPersistence for FailingStore {
         fn load(&self) -> std::io::Result<VersionedViewState> {
@@ -341,7 +341,7 @@ fn failed_workbench_save_does_not_advance_the_host_state() {
         session.clone(),
         RequestEnvelope {
             request_id: RequestId::try_new("write-failure").unwrap(),
-            body: RequestBody::WorkbenchPut(wire::WorkbenchPutRequest {
+            body: RequestBody::WorkbenchPut(protocol_wire::WorkbenchPutRequest {
                 workspace_id: workspace.clone(),
                 expected_revision: 0,
                 view: serde_json::json!({"show_panel_controls": false}),
@@ -354,7 +354,7 @@ fn failed_workbench_save_does_not_advance_the_host_state() {
         &service,
         &session,
         2,
-        RequestBody::WorkbenchGet(wire::WorkbenchGetRequest {
+        RequestBody::WorkbenchGet(protocol_wire::WorkbenchGetRequest {
             workspace_id: workspace,
         }),
     );

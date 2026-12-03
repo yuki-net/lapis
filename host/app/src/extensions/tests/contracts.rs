@@ -8,8 +8,8 @@ fn dispatch_contract_is_checked_against_the_startup_package() {
     let state = tempfile::tempdir().unwrap();
     let mut contracts = HostContracts::current();
     for name in [
-        extension_runtime::LIFECYCLE_CONTRACT,
-        extension_runtime::DISPATCH_CONTRACT,
+        host_extension_runtime::LIFECYCLE_CONTRACT,
+        host_extension_runtime::DISPATCH_CONTRACT,
     ] {
         contracts.add_version(
             ContractId::try_new(name).unwrap(),
@@ -27,11 +27,11 @@ fn dispatch_contract_is_checked_against_the_startup_package() {
     ] {
         let component = b"fixture component";
         let mut requires = vec![serde_json::json!({
-            "contract": extension_runtime::LIFECYCLE_CONTRACT, "minimum":"1.0.0", "maximum":"1.0.0"
+            "contract": host_extension_runtime::LIFECYCLE_CONTRACT, "minimum":"1.0.0", "maximum":"1.0.0"
         })];
         if dispatch {
             requires.push(serde_json::json!({
-                "contract": extension_runtime::DISPATCH_CONTRACT, "minimum":"1.0.0", "maximum":"1.0.0"
+                "contract": host_extension_runtime::DISPATCH_CONTRACT, "minimum":"1.0.0", "maximum":"1.0.0"
             }));
         }
         let manifest = serde_json::json!({
@@ -84,8 +84,8 @@ fn git_capabilities_default_to_unapproved_and_follow_extension_approval() {
     let state = tempfile::tempdir().unwrap();
     let mut contracts = HostContracts::current();
     for name in [
-        extension_runtime::LIFECYCLE_CONTRACT,
-        extension_runtime::DISPATCH_CONTRACT,
+        host_extension_runtime::LIFECYCLE_CONTRACT,
+        host_extension_runtime::DISPATCH_CONTRACT,
     ] {
         contracts.add_version(
             ContractId::try_new(name).unwrap(),
@@ -103,8 +103,8 @@ fn git_capabilities_default_to_unapproved_and_follow_extension_approval() {
         "schema": 2, "kind": "extension", "id": "lapis.git", "version": "1.0.0",
         "requires": [
             {"contract": "lapis.extension", "minimum": "1.0.0", "maximum": "1.0.0"},
-            {"contract": extension_runtime::LIFECYCLE_CONTRACT, "minimum": "1.0.0", "maximum": "1.0.0"},
-            {"contract": extension_runtime::DISPATCH_CONTRACT, "minimum": "1.0.0", "maximum": "1.0.0"},
+            {"contract": host_extension_runtime::LIFECYCLE_CONTRACT, "minimum": "1.0.0", "maximum": "1.0.0"},
+            {"contract": host_extension_runtime::DISPATCH_CONTRACT, "minimum": "1.0.0", "maximum": "1.0.0"},
         ],
         "capabilities": [
             {"id": crate::extension_capabilities::READ_CAPABILITY, "version": "1.1.0"},

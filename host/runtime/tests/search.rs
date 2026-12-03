@@ -9,12 +9,12 @@ use std::{
     time::Duration,
 };
 
-use runtime::{
+use host_runtime::{
     BackendService, BackendSession, BackendState, WorkspaceFileBackend, WorkspaceRegistration,
 };
-use types::document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
-use types::workspace::{SearchError, SearchHit, WorkspaceSearchBackend};
-use wire::{
+use protocol_types::document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
+use protocol_types::workspace::{SearchError, SearchHit, WorkspaceSearchBackend};
+use protocol_wire::{
     RequestBody, RequestEnvelope, RequestId, ResponseBody, SessionId, WorkbenchGetRequest,
     WorkspaceConnectRequest, WorkspaceSearchRequest,
 };
@@ -45,7 +45,7 @@ impl WorkspaceFileBackend for EmptyFiles {
         Err(DocumentError::io("files are not used"))
     }
 
-    fn list_children(&self, _: &Path) -> Result<Vec<runtime::WorkspaceEntry>, DocumentError> {
+    fn list_children(&self, _: &Path) -> Result<Vec<host_runtime::WorkspaceEntry>, DocumentError> {
         Ok(Vec::new())
     }
 }
@@ -76,7 +76,7 @@ fn service_with_search(
     search: Option<Arc<dyn WorkspaceSearchBackend>>,
 ) -> (BackendService, BackendSession) {
     let root = tempfile::tempdir().unwrap();
-    let workspace_id = wire::WorkspaceId::try_new("workspace-1").unwrap();
+    let workspace_id = protocol_wire::WorkspaceId::try_new("workspace-1").unwrap();
     let mut registration = WorkspaceRegistration::new(
         workspace_id.clone(),
         "Workspace",
@@ -175,7 +175,7 @@ fn search_returns_host_hits_in_workspace_relative_paths() {
 #[test]
 fn search_rejects_another_workspace_and_unconnected_sessions() {
     let (service, session) = service(true);
-    let other = wire::WorkspaceId::try_new("workspace-2").unwrap();
+    let other = protocol_wire::WorkspaceId::try_new("workspace-2").unwrap();
     let body = dispatch(
         &service,
         &session,
@@ -187,7 +187,7 @@ fn search_rejects_another_workspace_and_unconnected_sessions() {
     );
     assert!(matches!(
         body,
-        ResponseBody::Error(ref error) if error.code.as_str() == wire::FORBIDDEN
+        ResponseBody::Error(ref error) if error.code.as_str() == protocol_wire::FORBIDDEN
     ));
 
     let body = dispatch(
@@ -201,7 +201,7 @@ fn search_rejects_another_workspace_and_unconnected_sessions() {
     );
     assert!(matches!(
         body,
-        ResponseBody::Error(ref error) if error.code.as_str() == wire::INVALID_REQUEST
+        ResponseBody::Error(ref error) if error.code.as_str() == protocol_wire::INVALID_REQUEST
     ));
 }
 
@@ -229,7 +229,7 @@ fn host_without_a_search_backend_reports_unsupported() {
     );
     assert!(matches!(
         body,
-        ResponseBody::Error(ref error) if error.code.as_str() == wire::UNSUPPORTED
+        ResponseBody::Error(ref error) if error.code.as_str() == protocol_wire::UNSUPPORTED
     ));
 }
 
@@ -257,7 +257,7 @@ fn oversized_query_is_rejected_before_searching() {
     );
     assert!(matches!(
         body,
-        ResponseBody::Error(ref error) if error.code.as_str() == wire::INVALID_REQUEST
+        ResponseBody::Error(ref error) if error.code.as_str() == protocol_wire::INVALID_REQUEST
     ));
 }
 

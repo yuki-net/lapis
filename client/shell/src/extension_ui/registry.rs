@@ -3,7 +3,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
-use types::extension_ui::{
+use protocol_types::extension_ui::{
     ActivationCondition, CommandId, ContributedView, FeatureDescriptor, FeatureId, FeatureKind,
     PersistedResource, ToolInstancePolicy, UiContribution, UiSlot, ViewId, ViewInstanceId,
     ViewVisibility, WorkspaceCapabilityId, ZonePosition,
@@ -74,7 +74,7 @@ pub trait ViewLifecycle {
     }
 
     /// 機能が所有する Resource の所有者（Task）。
-    fn resource_owner(&self, _cx: &App) -> Option<types::editor_core::ConversationId> {
+    fn resource_owner(&self, _cx: &App) -> Option<protocol_types::editor_core::ConversationId> {
         None
     }
 }
@@ -126,7 +126,7 @@ pub struct FeatureRegistry {
     workspace_open: bool,
     capabilities: HashSet<WorkspaceCapabilityId>,
     active_commands: HashSet<CommandId>,
-    active_language: Option<types::language::LanguageId>,
+    active_language: Option<protocol_types::language::LanguageId>,
 }
 
 /// 宣言の表示条件を、Client が持つ現在の状態で評価する。

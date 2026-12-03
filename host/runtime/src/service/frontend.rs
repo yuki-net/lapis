@@ -8,7 +8,7 @@ use std::{
     thread,
 };
 
-use wire::{RequestEnvelope, ResponseBody, ResponseEnvelope, SessionId, WorkspaceId};
+use protocol_wire::{RequestEnvelope, ResponseBody, ResponseEnvelope, SessionId, WorkspaceId};
 
 use crate::{
     BackendEventReceiver, BackendEventSink, BackendServiceError, BackendSession, BackendState,
@@ -53,9 +53,9 @@ impl BackendService {
         &self,
         source: WorkspaceId,
         destination: WorkspaceId,
-        document_id: wire::DocumentId,
-        revision: wire::Revision,
-        path: wire::WorkspaceRelativePath,
+        document_id: protocol_wire::DocumentId,
+        revision: protocol_wire::Revision,
+        path: protocol_wire::WorkspaceRelativePath,
     ) -> Result<(), BackendServiceError> {
         let (respond, receive) = mpsc::sync_channel(1);
         self.inner
@@ -136,7 +136,7 @@ impl BackendService {
         session: BackendSession,
         request: RequestEnvelope,
     ) -> Result<ResponseEnvelope, BackendServiceError> {
-        if let wire::RequestBody::WorkbenchPut(ref put) = request.body {
+        if let protocol_wire::RequestBody::WorkbenchPut(ref put) = request.body {
             let persistence = self
                 .inner
                 .workbenches
@@ -148,10 +148,10 @@ impl BackendService {
                 return self.persist_workbench(session, request.clone(), put.clone(), persistence);
             }
         }
-        if let wire::RequestBody::WorkspaceExecute(operation) = request.body {
+        if let protocol_wire::RequestBody::WorkspaceExecute(operation) = request.body {
             return self.execute_workspace_operation(session, request.request_id, operation);
         }
-        if let wire::RequestBody::WorkspaceSearch(search) = request.body {
+        if let protocol_wire::RequestBody::WorkspaceSearch(search) = request.body {
             return self.execute_workspace_search(session, request.request_id, search);
         }
         let (respond, receive) = mpsc::sync_channel(1);
@@ -170,10 +170,10 @@ impl BackendService {
         &self,
         session: BackendSession,
         request: RequestEnvelope,
-        put: wire::WorkbenchPutRequest,
+        put: protocol_wire::WorkbenchPutRequest,
         persistence: Arc<PersistedWorkbench>,
     ) -> Result<ResponseEnvelope, BackendServiceError> {
-        use wire::{RequestBody, WorkbenchGetRequest, WorkbenchPutResponse};
+        use protocol_wire::{RequestBody, WorkbenchGetRequest, WorkbenchPutResponse};
         let _guard = persistence
             .gate
             .lock()
@@ -202,7 +202,7 @@ impl BackendService {
                 body: ResponseBody::WorkbenchPut(WorkbenchPutResponse::Conflict(snapshot)),
             });
         }
-        let current: Option<types::workbench::ConversationViewState> =
+        let current: Option<protocol_types::workbench::ConversationViewState> =
             serde_json::from_value(snapshot.view.clone())
                 .map_err(|_| BackendServiceError::Unavailable)?;
         let view = match crate::domain::workbench::parse_update_view(put.view, current.as_ref()) {
@@ -256,8 +256,8 @@ impl BackendService {
     fn execute_workspace_search(
         &self,
         session: BackendSession,
-        request_id: wire::RequestId,
-        request: wire::WorkspaceSearchRequest,
+        request_id: protocol_wire::RequestId,
+        request: protocol_wire::WorkspaceSearchRequest,
     ) -> Result<ResponseEnvelope, BackendServiceError> {
         let search_id = self.inner.next_search.fetch_add(1, Ordering::Relaxed);
         let cancelled = Arc::new(AtomicBool::new(false));
@@ -303,8 +303,8 @@ impl BackendService {
     fn execute_workspace_operation(
         &self,
         session: BackendSession,
-        request_id: wire::RequestId,
-        request: wire::WorkspaceOperationRequest,
+        request_id: protocol_wire::RequestId,
+        request: protocol_wire::WorkspaceOperationRequest,
     ) -> Result<ResponseEnvelope, BackendServiceError> {
         let changed = request.operation.is_mutation();
         let workspace_id = session.workspace_id.clone();
@@ -361,8 +361,8 @@ impl BackendService {
         workspace_id: WorkspaceId,
         extension_id: impl Into<String>,
         topic: impl Into<String>,
-        payload: wire::ExtensionEventPayload,
-    ) -> Result<wire::EventSequence, BackendServiceError> {
+        payload: protocol_wire::ExtensionEventPayload,
+    ) -> Result<protocol_wire::EventSequence, BackendServiceError> {
         let (respond, receive) = mpsc::sync_channel(1);
         self.inner
             .sender()?
@@ -431,9 +431,9 @@ impl BackendService {
     ) -> Result<ResponseEnvelope, BackendServiceError> {
         if matches!(
             request.body,
-            wire::RequestBody::WorkspaceExecute(_)
-                | wire::RequestBody::WorkspaceSearch(_)
-                | wire::RequestBody::WorkbenchPut(_)
+            protocol_wire::RequestBody::WorkspaceExecute(_)
+                | protocol_wire::RequestBody::WorkspaceSearch(_)
+                | protocol_wire::RequestBody::WorkbenchPut(_)
         ) {
             return self.dispatch(session, request);
         }

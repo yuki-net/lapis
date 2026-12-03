@@ -1,6 +1,6 @@
 use super::*;
 use crate::chrome::declaration;
-use ui_kit::components::{Menu, MenuEntry, MenuItemSpec};
+use client_ui_kit::components::{Menu, MenuEntry, MenuItemSpec};
 
 impl Shell {
     pub fn render_settings_menu(&self, cx: &mut Context<Self>) -> Menu {
@@ -8,7 +8,9 @@ impl Shell {
             .iter()
             .map(|item| {
                 let id = item.id;
-                let command = item.command.map(types::extension_ui::CommandId::new);
+                let command = item
+                    .command
+                    .map(protocol_types::extension_ui::CommandId::new);
                 let enabled = item.enabled && command.is_some();
                 let spec = MenuItemSpec {
                     id: id.into(),

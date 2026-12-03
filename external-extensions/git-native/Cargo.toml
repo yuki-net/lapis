@@ -1,0 +1,23 @@
+[package]
+name = "ext-git-native"
+version.workspace = true
+edition.workspace = true
+description.workspace = true
+license.workspace = true
+
+# native 拡張の実行コード。host/extension-runtime の native ABI v1 を実装し、
+# package 化されて `native/windows-x86_64.dll` として配布される（stage.py が再掲名する）。
+[lib]
+name = "git_extension_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+protocol-types = { path = "../../protocol/types" }
+protocol-extension-api = { path = "../../protocol/extension-api" }
+ext-git-contract = { package = "ext-git-contract", path = "../git-contract" }
+ext-git-adapter = { path = "../git-adapter" }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

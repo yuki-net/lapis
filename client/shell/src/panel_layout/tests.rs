@@ -10,9 +10,9 @@ fn zone_closes_only_empty_panels_after_the_transition() {
     let tab_b = PanelTab::tool("b");
     assert!(zone.add_panel(a.clone(), vec![tab_a.clone()], None));
     assert!(zone.add_panel(b.clone(), vec![tab_b], Some((&a, Axis::Horizontal, false))));
-    assert!(!zone.begin_empty_close(&a, ui_kit::time::Instant::now()));
+    assert!(!zone.begin_empty_close(&a, client_ui_kit::time::Instant::now()));
     assert!(zone.panels.get_mut(&a).unwrap().remove(&tab_a));
-    let now = ui_kit::time::Instant::now();
+    let now = client_ui_kit::time::Instant::now();
     assert!(zone.begin_empty_close(&a, now));
     assert_eq!(zone.closing_since(&a), Some(now));
     assert!(zone.valid());
@@ -29,7 +29,7 @@ fn reopening_during_empty_close_keeps_the_panel() {
     let tab = PanelTab::tool("a");
     assert!(zone.add_panel(id.clone(), vec![tab.clone()], None));
     assert!(zone.panels.get_mut(&id).unwrap().remove(&tab));
-    assert!(zone.begin_empty_close(&id, ui_kit::time::Instant::now()));
+    assert!(zone.begin_empty_close(&id, client_ui_kit::time::Instant::now()));
     zone.panels.get_mut(&id).unwrap().activate_without_open(tab);
     assert!(zone.set_panel_open(&id, true));
     assert!(!zone.finish_empty_close(&id));
@@ -67,7 +67,7 @@ fn zone_close_and_reopen_animate_without_discarding_panel_state() {
     let id = PanelId::new(1);
     assert!(zone.add_panel(id.clone(), vec![PanelTab::tool("a")], None));
     zone.finish_transition_immediately();
-    let start = ui_kit::time::Instant::now();
+    let start = client_ui_kit::time::Instant::now();
     zone.set_open(false);
     let middle = zone.visual_factor(start + std::time::Duration::from_millis(60));
     assert!(middle > 0.0 && middle < 1.0);
@@ -109,7 +109,7 @@ fn zone_round_trip_keeps_panel_identity_and_omits_closing_empty_panel() {
     let restored = Zone::restore(&decoded, &mut parse).unwrap();
     assert_eq!(restored.capture(), saved);
     assert!(zone.panels.get_mut(&first).unwrap().remove(&a));
-    assert!(zone.begin_empty_close(&first, ui_kit::time::Instant::now()));
+    assert!(zone.begin_empty_close(&first, client_ui_kit::time::Instant::now()));
     let saved = zone.capture();
     assert_eq!(saved.panels.len(), 1);
     assert_eq!(saved.panels[0].id, second.as_str());

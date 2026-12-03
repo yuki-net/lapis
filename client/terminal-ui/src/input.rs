@@ -2,8 +2,8 @@ use super::TerminalFeature;
 use gpui::{
     Bounds, Context, EntityInputHandler, KeyDownEvent, Pixels, Point, UTF16Selection, Window,
 };
+use protocol_types::terminal::{TerminalInput, TerminalKey, TerminalKeyEvent, TerminalModifiers};
 use std::{collections::VecDeque, ops::Range, time::Duration};
-use types::terminal::{TerminalInput, TerminalKey, TerminalKeyEvent, TerminalModifiers};
 
 /// Text 入力をまとめて送る待ち時間。1 frame 程度に収める。
 pub(super) const INPUT_BATCH_DELAY: Duration = Duration::from_millis(8);

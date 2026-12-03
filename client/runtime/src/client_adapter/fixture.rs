@@ -6,13 +6,15 @@ use client_state::{
     ConversationRepository, WorkspaceDialog, WorkspaceRepository, WorkspaceStateRepository,
     WorkspaceViewState,
 };
+use protocol_types::document::{
+    Document, DocumentConnection, DocumentError, ExternalChange, Revision,
+};
+use protocol_types::workspace::WorkspaceError;
 use std::{
     collections::{HashMap, HashSet},
     path::Path,
     sync::{Arc, Mutex},
 };
-use types::document::{Document, DocumentConnection, DocumentError, ExternalChange, Revision};
-use types::workspace::WorkspaceError;
 
 #[derive(Default)]
 pub struct State {
@@ -193,7 +195,7 @@ impl client_state::WorktreeEnvironments for Fixture {
     fn open_worktree(
         &self,
         _: &WorkspaceId,
-        _: &types::editor_core::TaskId,
+        _: &protocol_types::editor_core::TaskId,
     ) -> Result<std::path::PathBuf, String> {
         Err("git unavailable".to_owned())
     }
@@ -201,7 +203,7 @@ impl client_state::WorktreeEnvironments for Fixture {
     fn discard_worktree(
         &self,
         _: &WorkspaceId,
-        _: &types::editor_core::TaskId,
+        _: &protocol_types::editor_core::TaskId,
     ) -> Result<(), String> {
         Err("git unavailable".to_owned())
     }

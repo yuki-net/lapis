@@ -24,7 +24,7 @@ pub enum WorkspaceOperation {
     Processes,
     /// 所有する root とその子孫だけを終了する。
     TerminateProcess {
-        root_id: types::process::ProcessRootId,
+        root_id: protocol_types::process::ProcessRootId,
     },
 }
 
@@ -44,7 +44,7 @@ impl WorkspaceOperation {
 #[serde(tag = "result", content = "value", rename_all = "snake_case")]
 /// Workspace 操作の結果。
 pub enum WorkspaceOperationResponse {
-    Processes(types::process::ProcessSnapshot),
+    Processes(protocol_types::process::ProcessSnapshot),
     Completed,
 }
 
@@ -79,7 +79,7 @@ mod tests {
         let cases = vec![
             WorkspaceOperation::Processes,
             WorkspaceOperation::TerminateProcess {
-                root_id: types::process::ProcessRootId::try_new("process-1").unwrap(),
+                root_id: protocol_types::process::ProcessRootId::try_new("process-1").unwrap(),
             },
         ];
         for operation in cases {
@@ -103,7 +103,9 @@ mod tests {
     #[test]
     fn every_result_round_trips_without_internal_roots() {
         let cases = [
-            WorkspaceOperationResponse::Processes(types::process::ProcessSnapshot::default()),
+            WorkspaceOperationResponse::Processes(
+                protocol_types::process::ProcessSnapshot::default(),
+            ),
             WorkspaceOperationResponse::Completed,
         ];
         for result in cases {
@@ -124,7 +126,7 @@ mod tests {
     #[test]
     fn process_operations_have_read_and_control_capabilities() {
         let terminate = WorkspaceOperation::TerminateProcess {
-            root_id: types::process::ProcessRootId::try_new("process-1").unwrap(),
+            root_id: protocol_types::process::ProcessRootId::try_new("process-1").unwrap(),
         };
         assert_eq!(
             WorkspaceOperation::Processes.required_capability(),

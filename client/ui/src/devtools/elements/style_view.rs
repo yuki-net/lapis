@@ -1,7 +1,7 @@
 use gpui::{Div, StyleRefinement, div, prelude::*, px};
 use serde_json::Value;
 
-use ui_kit::theme;
+use client_ui_kit::theme;
 
 const UNSPECIFIED: &str = "未指定";
 

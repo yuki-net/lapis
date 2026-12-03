@@ -3,10 +3,10 @@ use client_state::{
     ConversationRecord, ConversationSession, ConversationViewState, DocumentTab, EditorSession,
 };
 use gpui::Context;
+use protocol_types::document::DocumentCache;
+use protocol_types::editor_core::{ConversationId, DocumentId, WorkspaceId};
+use protocol_types::workspace::FileEntry;
 use std::path::PathBuf;
-use types::document::DocumentCache;
-use types::editor_core::{ConversationId, DocumentId, WorkspaceId};
-use types::workspace::FileEntry;
 
 pub struct DocumentClient {
     pub editor: EditorSession,
@@ -238,7 +238,7 @@ impl DocumentClient {
         decisions: &[(
             DocumentId,
             client_state::DocumentCloseDisposition,
-            types::document::Revision,
+            protocol_types::document::Revision,
         )],
         view: PersistedView,
     ) -> DocumentCloseReport {
@@ -312,8 +312,8 @@ pub struct PersistedView {
     pub layout: ConversationViewState,
     /// 復元できた Terminal のサマリー。`None` は「読み戻せなかった」を表し、
     /// 保存済みの一覧を空で上書きしない。
-    pub terminals: Option<Vec<terminal_state::RestoredTerminal>>,
-    pub terminal_owner: Option<types::editor_core::ConversationId>,
+    pub terminals: Option<Vec<client_terminal_state::RestoredTerminal>>,
+    pub terminal_owner: Option<protocol_types::editor_core::ConversationId>,
     pub input: Option<String>,
 }
 

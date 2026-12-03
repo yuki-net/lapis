@@ -232,7 +232,7 @@ fn reconnect_snapshot_requires_document_inspect_to_reattach() {
             &service,
             &session,
             7,
-            RequestBody::DocumentInspect(wire::DocumentInspectRequest {
+            RequestBody::DocumentInspect(protocol_wire::DocumentInspectRequest {
                 document_id: document_id.clone(),
             }),
         ),

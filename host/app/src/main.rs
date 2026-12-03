@@ -1,6 +1,6 @@
-use host::BackendHost;
-use platform::CredentialStore;
-use remote::{
+use host_app::BackendHost;
+use host_platform::CredentialStore;
+use host_remote::{
     AuthConfig, AuthPolicy, CredentialLifetime, PairingLifetime, QuicServer, RemoteAuth,
     RemoteLimits, tls13_server_config,
 };
@@ -42,7 +42,10 @@ fn main() {
             .map_err(|error| -> Error { error.into() })
             .and_then(|root| {
                 let directory = arguments.get(3).ok_or("Hostの状態フォルダがありません")?;
-                host::run_managed_host(std::path::Path::new(root), std::path::Path::new(directory))
+                host_app::run_managed_host(
+                    std::path::Path::new(root),
+                    std::path::Path::new(directory),
+                )
             });
         if result.is_err() {
             std::process::exit(1);
@@ -62,7 +65,7 @@ fn run() -> Result<(), Error> {
     let options = Options::parse(std::env::args_os().skip(1))?;
     let state_directory = options.state_directory.clone();
     // 証明書と秘密鍵は state directory に保存し、再起動しても同じ身元で待ち受ける。
-    let identity = platform::HostIdentity::load_or_create(state_directory.as_deref())?;
+    let identity = host_platform::HostIdentity::load_or_create(state_directory.as_deref())?;
     let host = match options.state_directory {
         Some(directory) if options.development_extensions => {
             BackendHost::start_development_with_state_directory(directory)?
@@ -79,11 +82,11 @@ fn run() -> Result<(), Error> {
             CredentialLifetime::new(CREDENTIAL_LIFETIME_SECONDS)?,
         )
         .with_auto_approve_oidc_devices(auto_approve_oidc_devices()),
-        AuthPolicy::new(host::supported_capabilities()),
+        AuthPolicy::new(host_app::supported_capabilities()),
     );
     auth.set_workspace_resolver(Arc::new(host.clone()));
     let auth = Arc::new(Mutex::new(auth));
-    if let Some(oidc) = host::oidc_from_env()? {
+    if let Some(oidc) = host_app::oidc_from_env()? {
         auth.lock()
             .map_err(|_| "authentication unavailable")?
             .enable_oidc(oidc.verifier, oidc.client);
@@ -141,7 +144,7 @@ fn run() -> Result<(), Error> {
         })?;
     runtime.block_on(async {
         let server = QuicServer::bind(options.listen, tls, auth.clone(),
-            Arc::new(host::HostRemoteHandler::new(host.clone())), RemoteLimits::default()).await?;
+            Arc::new(host_app::HostRemoteHandler::new(host.clone())), RemoteLimits::default()).await?;
         // listenに失敗した起動が稼働中Hostの証明書を置き換えない。
         write_public_certificate(&options.certificate, identity.certificate.as_ref(), options.replace_certificate)?;
         let address = resolve_advertise(server.listening_address()?, options.advertise)?;
@@ -152,7 +155,7 @@ fn run() -> Result<(), Error> {
                 .lock()
                 .map_err(|_| "authentication unavailable")?
                 .begin_pairing(workspace.clone())?;
-            let invitation = host::HostInvitation {
+            let invitation = host_app::HostInvitation {
                 version: 1,
                 address,
                 server_name: "lapis-host".to_owned(),
@@ -166,7 +169,7 @@ fn run() -> Result<(), Error> {
                     .into_owned(),
                 token: token.secret_bytes().to_vec(),
             };
-            host::write_invitation_replacing(path, &invitation)?;
+            host_app::write_invitation_replacing(path, &invitation)?;
             println!("invitation={}", path.display());
         }
         println!("Commands: pair / pair-user / register <directory> / invite <address:port> <new-file.json> / devices / approve <device-id> / revoke-device <device-id> / revoke <credential-id> / ext-install <file.lapis> [--disabled] / ext-enable <id> / ext-disable <id> / ext-remove <id> / quit");

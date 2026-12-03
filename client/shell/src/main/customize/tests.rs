@@ -16,7 +16,13 @@ fn fixture_with_registry(
     registry: crate::extension_ui::FeatureRegistry,
     cx: &mut gpui::TestAppContext,
 ) -> (gpui::Entity<Shell>, &mut gpui::VisualTestContext) {
-    cx.update(|cx| ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| {
+        client_ui_kit::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        )
+    });
     cx.add_window_view(|_, cx| {
         let document = cx.new(|_| DocumentFixture);
         Shell::new(document.into(), HashMap::new(), registry, cx)
@@ -122,7 +128,7 @@ fn two_column_sidebar_uses_the_documented_height(cx: &mut gpui::TestAppContext) 
             shell
                 .shell
                 .chrome
-                .set_sidebar_columns(types::extension_ui::SidebarColumns::Two);
+                .set_sidebar_columns(protocol_types::extension_ui::SidebarColumns::Two);
             cx.notify();
         });
     });
@@ -165,10 +171,10 @@ fn extension_view_custom_shortcut_keeps_the_resolved_label(cx: &mut gpui::TestAp
 #[gpui::test]
 fn picker_candidate_for_an_extension_view_keeps_the_resolved_label(cx: &mut gpui::TestAppContext) {
     let mut registry = crate::test_support::registry();
-    let descriptor = types::extension_ui::FeatureDescriptor::core("dev.example.extension")
-        .contributes(types::extension_ui::UiContribution::view(
+    let descriptor = protocol_types::extension_ui::FeatureDescriptor::core("dev.example.extension")
+        .contributes(protocol_types::extension_ui::UiContribution::view(
             "dev.example.view",
-            types::extension_ui::UiSlot::ToolDock,
+            protocol_types::extension_ui::UiSlot::ToolDock,
             "dev.example.view-title",
             "panel",
             0,

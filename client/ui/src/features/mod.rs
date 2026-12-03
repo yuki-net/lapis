@@ -1,5 +1,5 @@
 use client_shell::extension_ui::FeatureRegistry;
-use types::extension_ui::FeatureDescriptor;
+use protocol_types::extension_ui::FeatureDescriptor;
 
 pub(crate) mod command_search;
 pub(crate) mod conversation;
@@ -10,8 +10,8 @@ pub(crate) mod resource_manager;
 pub(crate) mod search;
 pub(crate) mod settings;
 pub(crate) use client_runtime::{settings_coordinator, settings_sources};
-pub(crate) use git_ui as git;
-pub(crate) use terminal_ui as terminal;
+pub(crate) use client_terminal_ui as terminal;
+pub(crate) use ext_git_ui as git;
 pub(crate) mod update;
 
 pub mod id {
@@ -22,10 +22,10 @@ pub fn bundled_registry() -> FeatureRegistry {
     let mut registry = FeatureRegistry::default();
     let shell = FeatureDescriptor::core(id::FEATURE_SHELL)
         .contributes(
-            types::extension_ui::UiContribution::panel_view(
+            protocol_types::extension_ui::UiContribution::panel_view(
                 id::VIEW_NOTIFICATIONS,
-                types::extension_ui::ZonePosition::Right,
-                [types::extension_ui::ZonePosition::Right],
+                protocol_types::extension_ui::ZonePosition::Right,
+                [protocol_types::extension_ui::ZonePosition::Right],
                 "view.notifications",
                 "problems",
                 0,
@@ -33,7 +33,7 @@ pub fn bundled_registry() -> FeatureRegistry {
             .hidden_in_picker(),
         )
         .contributes(
-            types::extension_ui::UiContribution::settings_view(
+            protocol_types::extension_ui::UiContribution::settings_view(
                 id::VIEW_SETTINGS,
                 "view.settings",
                 "settings",
@@ -46,7 +46,7 @@ pub fn bundled_registry() -> FeatureRegistry {
         .iter()
         .filter(|command| command.palette)
         .fold(shell, |descriptor, command| {
-            let mut contribution = types::extension_ui::UiContribution::command(
+            let mut contribution = protocol_types::extension_ui::UiContribution::command(
                 command.id.as_str(),
                 command.label.as_str(),
                 command.icon.as_str(),
@@ -60,9 +60,9 @@ pub fn bundled_registry() -> FeatureRegistry {
     let descriptors = vec![
         shell,
         FeatureDescriptor::core(id::FEATURE_COMMAND_SEARCH).contributes(
-            types::extension_ui::UiContribution::view(
+            protocol_types::extension_ui::UiContribution::view(
                 id::VIEW_COMMAND_SEARCH,
-                types::extension_ui::UiSlot::SideDock,
+                protocol_types::extension_ui::UiSlot::SideDock,
                 "view.command-search",
                 "search",
                 5,
@@ -86,9 +86,11 @@ pub fn bundled_registry() -> FeatureRegistry {
         // コマンド宣言はコアの宣言表が持つ。ここでは有効化条件だけを足す。
         descriptors.push(FeatureDescriptor::bundled(
             id::FEATURE_DEVTOOLS,
-            [types::extension_ui::ActivationCondition::OnCommand(
-                id::COMMAND_TOGGLE_DEVTOOL.into(),
-            )],
+            [
+                protocol_types::extension_ui::ActivationCondition::OnCommand(
+                    id::COMMAND_TOGGLE_DEVTOOL.into(),
+                ),
+            ],
         ));
         descriptors
     };
@@ -104,7 +106,7 @@ pub fn bundled_registry() -> FeatureRegistry {
 mod tests {
     use super::*;
     use client_shell::extension_ui::ActivationEvent;
-    use types::extension_ui::{
+    use protocol_types::extension_ui::{
         CommandId, PanelScrollPolicy, ScrollAxis, UiSlot, ViewId, ZonePosition,
     };
 
@@ -158,7 +160,7 @@ mod tests {
         // Terminal だけをタブ単位の個体にする。他の Tool は単一実体を共有する。
         assert_eq!(
             policy(id::VIEW_TERMINAL),
-            types::extension_ui::ToolInstancePolicy::Multiple
+            protocol_types::extension_ui::ToolInstancePolicy::Multiple
         );
         for view in [
             id::VIEW_FILES,
@@ -172,7 +174,7 @@ mod tests {
         ] {
             assert_eq!(
                 policy(view),
-                types::extension_ui::ToolInstancePolicy::Shared,
+                protocol_types::extension_ui::ToolInstancePolicy::Shared,
                 "{view}"
             );
         }
@@ -244,7 +246,7 @@ mod tests {
     fn settings_view_is_available_only_in_main_panel() {
         let registry = bundled_registry();
         let contribution = registry
-            .zone_contributions(types::extension_ui::ZonePosition::Main)
+            .zone_contributions(protocol_types::extension_ui::ZonePosition::Main)
             .into_iter()
             .find(|contribution| {
                 contribution
@@ -256,11 +258,11 @@ mod tests {
 
         assert_eq!(
             contribution.allowed_zones,
-            [types::extension_ui::ZonePosition::Main]
+            [protocol_types::extension_ui::ZonePosition::Main]
         );
         assert!(
             registry
-                .zone_contributions(types::extension_ui::ZonePosition::Left)
+                .zone_contributions(protocol_types::extension_ui::ZonePosition::Left)
                 .into_iter()
                 .all(|candidate| candidate
                     .view

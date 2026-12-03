@@ -1,10 +1,10 @@
 //! DesktopとWebで共有するWorkbenchの非同期操作。
 
-use types::workbench::{
+use protocol_types::workbench::{
     ConversationViewState, VersionedViewState, WorkbenchReplica, WorkbenchUpdate,
     WorkbenchWritePlan,
 };
-use wire::{
+use protocol_wire::{
     RequestBody, ResponseBody, WorkbenchGetRequest, WorkbenchPutRequest, WorkbenchPutResponse,
     WorkbenchSnapshot, WorkspaceId,
 };
@@ -135,7 +135,7 @@ pub async fn update(
     expected: u64,
     view: &ConversationViewState,
 ) -> Result<WorkbenchUpdate, String> {
-    let view = wire::encode_workbench_view(view).map_err(|error| error.to_string())?;
+    let view = protocol_wire::encode_workbench_view(view).map_err(|error| error.to_string())?;
     match connection
         .request(RequestBody::WorkbenchPut(WorkbenchPutRequest {
             workspace_id: workspace.clone(),

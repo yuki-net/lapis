@@ -286,7 +286,7 @@ impl Shell {
         }
 
         let surface = selected;
-        ui_kit::components::floating_panel("chrome-customizer", SurfaceVariant::Popover, cx)
+        client_ui_kit::components::floating_panel("chrome-customizer", SurfaceVariant::Popover, cx)
             .debug_selector(|| "chrome-customizer".into())
             .absolute()
             .top(px(49.0))

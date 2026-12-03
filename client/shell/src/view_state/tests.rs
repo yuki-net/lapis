@@ -2,7 +2,7 @@
 use super::*;
 use crate::PanelId;
 use client_state::{ZonePanelViewState, ZoneViewState};
-use ui_kit::layout_profile::LayoutProfile;
+use client_ui_kit::layout_profile::LayoutProfile;
 
 /// 寸法を除いた構造。端末ごとに異なる比率を比較から外す。
 fn without_dimensions(layout: &ZoneLayoutViewState) -> ZoneLayoutViewState {
@@ -52,11 +52,11 @@ fn arrangement_weights(layout: &ZoneLayoutViewState, position: &str) -> Vec<f32>
 
 fn document(id: &str) -> DocumentTab {
     DocumentTab {
-        id: types::editor_core::DocumentId::new(id),
+        id: protocol_types::editor_core::DocumentId::new(id),
         display_name: id.into(),
         path: None,
         dirty: false,
-        external_change: types::document::ExternalChange::Unchanged,
+        external_change: protocol_types::document::ExternalChange::Unchanged,
         encoding: Default::default(),
         active: false,
     }
@@ -75,7 +75,7 @@ fn tab_order(shell: &ShellState, panel: &PanelId) -> Vec<PanelTab> {
 
 fn document_ref(id: &str) -> TabRef {
     TabRef::Document {
-        id: types::editor_core::DocumentId::new(id),
+        id: protocol_types::editor_core::DocumentId::new(id),
     }
 }
 

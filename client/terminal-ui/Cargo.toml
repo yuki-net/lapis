@@ -1,5 +1,5 @@
 [package]
-name = "terminal-ui"
+name = "client-terminal-ui"
 version.workspace = true
 edition.workspace = true
 description.workspace = true
@@ -10,12 +10,12 @@ license.workspace = true
 testing = []
 
 [dependencies]
-types = { path = "../../protocol/types" }
+protocol-types = { path = "../../protocol/types" }
 futures-util.workspace = true
 client-state = { path = "../state" }
-terminal-state = { path = "../terminal-state" }
+client-terminal-state = { path = "../terminal-state" }
 tracing.workspace = true
-ui-kit = { path = "../ui-kit" }
+client-ui-kit = { path = "../ui-kit" }
 client-runtime = { path = "../runtime" }
 client-shell = { path = "../shell" }
 

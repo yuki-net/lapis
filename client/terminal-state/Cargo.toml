@@ -1,5 +1,5 @@
 [package]
-name = "terminal-state"
+name = "client-terminal-state"
 version.workspace = true
 edition.workspace = true
 description.workspace = true
@@ -10,14 +10,14 @@ license.workspace = true
 testing = []
 
 [dependencies]
-wire = { path = "../../protocol/wire" }
-types = { path = "../../protocol/types" }
+protocol-wire = { path = "../../protocol/wire" }
+protocol-types = { path = "../../protocol/types" }
 futures-channel = "0.3"
 futures-util.workspace = true
 serde.workspace = true
 # セッション操作 DTO の契約 crate。host 側（local-terminal）も同じ crate を参照する（#462 で移動）。
 # Host と共有する画面モデル。wasm では portable 描画器だけをビルドする。
-terminal-renderer = { path = "../../protocol/types/terminal-renderer" }
+protocol-terminal-renderer = { path = "../../protocol/terminal-renderer" }
 
 [dev-dependencies]
 futures = { workspace = true }

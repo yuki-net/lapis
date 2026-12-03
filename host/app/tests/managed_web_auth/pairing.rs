@@ -1,5 +1,5 @@
-use remote::*;
-use wire::*;
+use host_remote::*;
+use protocol_wire::*;
 
 use super::support::*;
 

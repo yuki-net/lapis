@@ -90,7 +90,7 @@ fn categories_only_run_available_providers_and_reset_on_reopen(cx: &mut gpui::Te
             let provider = CommandSearchProvider::new(vec![search_item("command.first")]);
             search.open_universal(
                 provider.clone(),
-                &types::localization::LocaleId::new("en-US"),
+                &protocol_types::localization::LocaleId::new("en-US"),
                 cx,
             );
             assert_eq!(search.matches.len(), 1);
@@ -99,7 +99,11 @@ fn categories_only_run_available_providers_and_reset_on_reopen(cx: &mut gpui::Te
             search.select_category(SearchCategory::Actions, cx);
             assert_eq!(search.matches.len(), 1);
             search.select_category(SearchCategory::Text, cx);
-            search.open_universal(provider, &types::localization::LocaleId::new("en-US"), cx);
+            search.open_universal(
+                provider,
+                &protocol_types::localization::LocaleId::new("en-US"),
+                cx,
+            );
             assert_eq!(search.category, SearchCategory::All);
             assert_eq!(search.matches.len(), 1);
         });

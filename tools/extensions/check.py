@@ -58,7 +58,9 @@ def check(*roots: Path) -> list[str]:
                 if identifier in ids:
                     raise ValueError(f"拡張 ID が重複しています: {identifier}")
                 ids.add(identifier)
-                if manifest.parent == directory:
+                # 直下 manifest + native-build.json は native image を stage 時に
+                # ビルドするため、ここでは package を作らない。
+                if manifest.parent == directory and not (directory / "native-build.json").exists():
                     package(directory, output / f"{len(discovered)}.lapis", seed=None, key_id=None)
                 discovered.append(identifier)
     return discovered

@@ -3,7 +3,7 @@ use super::support::*;
 #[cfg(windows)]
 #[test]
 fn pty_requires_approval_and_revocation_reclaims_sessions() {
-    use extension_runtime::supervisor::HostCallHandler;
+    use host_extension_runtime::supervisor::HostCallHandler;
     use std::sync::Arc;
 
     let _test_lock = PTY_TEST_LOCK
@@ -198,7 +198,7 @@ fn pty_requires_approval_and_revocation_reclaims_sessions() {
 #[test]
 #[ignore = "Wasm fixture と拡張ホストの事前ビルドが必要"]
 fn approved_wasm_uses_host_pty_and_shutdown_reclaims_it() {
-    use extension_runtime::supervisor::{ExtensionSupervisor, SupervisorStatus};
+    use host_extension_runtime::supervisor::{ExtensionSupervisor, SupervisorStatus};
     use std::{
         sync::Arc,
         time::{Duration, Instant},
@@ -261,7 +261,7 @@ fn approved_wasm_uses_host_pty_and_shutdown_reclaims_it() {
         .manifest_digest;
     let workspace_roots = Arc::new(std::sync::Mutex::new(std::collections::HashMap::from([(
         state.path().canonicalize().unwrap(),
-        wire::WorkspaceId::try_new("host").unwrap(),
+        protocol_wire::WorkspaceId::try_new("host").unwrap(),
     )])));
     let broker = Arc::new(crate::extension_pty::PtyBroker::with_workspaces(
         Arc::new(extensions),

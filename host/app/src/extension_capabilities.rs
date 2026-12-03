@@ -4,8 +4,8 @@
 //! その package が宣言した `workspace.git.read` / `workspace.git.write` の承認に
 //! 対応付ける。承認されていない操作は dispatch しない（承認済みコマンド実行）。
 
-pub(crate) const READ_CAPABILITY: &str = wire::capability::WORKSPACE_GIT_READ;
-pub(crate) const WRITE_CAPABILITY: &str = wire::capability::WORKSPACE_GIT_WRITE;
+pub(crate) const READ_CAPABILITY: &str = protocol_wire::capability::WORKSPACE_GIT_READ;
+pub(crate) const WRITE_CAPABILITY: &str = protocol_wire::capability::WORKSPACE_GIT_WRITE;
 
 /// Git 拡張の package identity。Host と Client が同じ拡張を指すために固定する。
 pub(crate) const GIT_EXTENSION_ID: &str = "lapis.git";
@@ -20,7 +20,7 @@ pub(crate) const DISCARD_WORKTREE_OPERATION: &str = "git.v1.discard_worktree";
 /// `git.v1.*` は書き込みとして扱う（fail-open にしない）。拡張が新しい操作を
 /// 足しても、Host が未分類のまま承認なしで実行することはない。
 pub(crate) fn required_capability(
-    request: &wire::HostExtensionDispatchRequest,
+    request: &protocol_wire::HostExtensionDispatchRequest,
 ) -> Option<&'static str> {
     let payload = serde_json::from_str::<serde_json::Value>(&request.payload)
         .unwrap_or(serde_json::Value::Null);
@@ -60,7 +60,7 @@ mod tests {
     use super::*;
 
     fn capability(operation: &str, payload: Value) -> Option<&'static str> {
-        required_capability(&wire::HostExtensionDispatchRequest {
+        required_capability(&protocol_wire::HostExtensionDispatchRequest {
             id: GIT_EXTENSION_ID.to_owned(),
             operation: operation.to_owned(),
             payload: payload.to_string(),

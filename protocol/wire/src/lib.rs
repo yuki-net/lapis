@@ -40,8 +40,8 @@ mod workspace;
 
 pub mod capability;
 
-pub use ::types::workbench::{WorkspaceDocumentView, WorkspaceView};
-pub use ::types::workspace::{InvalidWorkspacePath, WorkspaceRelativePath};
+pub use ::protocol_types::workbench::{WorkspaceDocumentView, WorkspaceView};
+pub use ::protocol_types::workspace::{InvalidWorkspacePath, WorkspaceRelativePath};
 pub use capability::{CapabilityId, CapabilitySet, InvalidCapabilityId, TooManyCapabilities};
 pub use connection::ConnectionState;
 pub use credential_id::{CredentialId, InvalidCredentialId};
@@ -86,6 +86,10 @@ pub use invite::{
     CERTIFICATE_SHA256_LEN, INVITE_FRAGMENT_PREFIX, INVITE_TOKEN_HEX_LEN, InviteFragment,
 };
 pub use operations::{WorkspaceOperation, WorkspaceOperationRequest, WorkspaceOperationResponse};
+pub use protocol_types::terminal::{
+    TerminalDelta, TerminalEvent, TerminalId, TerminalInput, TerminalProfile, TerminalProfileId,
+    TerminalProfiles, TerminalScreen, TerminalSize, TerminalSnapshot, TerminalStatus,
+};
 pub use remote_wire::{
     AuthMethod, AuthRequired, AuthenticateRequest, ClientMessage, InvalidSecretHex,
     OidcClientConfig, OidcRequest, PairRequest, PairedResponse, ServerMessage,
@@ -96,10 +100,6 @@ pub use revision::{EventSequence, Revision};
 pub use search::{WorkspaceSearchHit, WorkspaceSearchRequest, WorkspaceSearchResponse};
 pub use snapshot::{SnapshotReason, SnapshotRequest, SnapshotResponse, WorkspaceSnapshot};
 pub use terminal_wire::{TerminalRequest, TerminalResponse};
-pub use types::terminal::{
-    TerminalDelta, TerminalEvent, TerminalId, TerminalInput, TerminalProfile, TerminalProfileId,
-    TerminalProfiles, TerminalScreen, TerminalSize, TerminalSnapshot, TerminalStatus,
-};
 pub use version::{
     CURRENT_PROTOCOL, InvalidProtocolRange, ProtocolRange, ProtocolVersion, VersionMismatch,
 };

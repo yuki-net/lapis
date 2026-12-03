@@ -37,8 +37,8 @@ fn zone_toggle_commands_resolve_to_the_panel_icon() {
     ] {
         let icon = find_command(id).unwrap().icon;
         assert_eq!(
-            ui_kit::components::IconName::for_tool(icon),
-            ui_kit::components::IconName::PanelLeft,
+            client_ui_kit::components::IconName::for_tool(icon),
+            client_ui_kit::components::IconName::PanelLeft,
             "{id}"
         );
     }

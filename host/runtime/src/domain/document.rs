@@ -7,8 +7,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use types::document::Document;
-use wire::{DocumentId, DocumentSnapshot, Revision, SessionId, WorkspaceId, WorkspaceRelativePath};
+use protocol_types::document::Document;
+use protocol_wire::{
+    DocumentId, DocumentSnapshot, Revision, SessionId, WorkspaceId, WorkspaceRelativePath,
+};
 
 /// Document 資源の参照・attach で発生するエラー。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -146,7 +148,7 @@ impl DocumentResource {
             dirty: self.document.is_dirty(),
             can_undo: self.document.can_undo(),
             can_redo: self.document.can_redo(),
-            external_change: wire::DocumentExternalChange::Unchanged,
+            external_change: protocol_wire::DocumentExternalChange::Unchanged,
             owner: self.owner.clone(),
         }
     }

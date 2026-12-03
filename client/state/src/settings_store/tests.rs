@@ -1,7 +1,7 @@
 use super::*;
+use protocol_types::settings::{HostId, ProjectId};
+use protocol_types::settings::{TERMINAL_FONT_SIZE, UI_THEME};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use types::settings::{HostId, ProjectId};
-use types::settings::{TERMINAL_FONT_SIZE, UI_THEME};
 
 struct MemoryRepository {
     document: Mutex<SettingsDocument>,
@@ -57,8 +57,8 @@ fn model(context: SettingsContext) -> (SettingsModel, Arc<MemoryRepository>) {
 fn extension_definition() -> ExtensionSettingDefinition {
     ExtensionSettingDefinition {
         name: "font-size".into(),
-        value_kind: types::settings::ValueKind::Integer,
-        scopes: vec![types::settings::ScopeKind::User],
+        value_kind: protocol_types::settings::ValueKind::Integer,
+        scopes: vec![protocol_types::settings::ScopeKind::User],
         default: Some(SettingValue::integer(12)),
         allowed_values: None,
     }
@@ -218,7 +218,7 @@ fn extension_scopes_override_without_leaking_other_projects() {
     let mut definition = extension_definition();
     definition
         .scopes
-        .push(types::settings::ScopeKind::ProjectLocal);
+        .push(protocol_types::settings::ScopeKind::ProjectLocal);
     model
         .register_extension_settings("dev.example.terminal", vec![definition])
         .unwrap();

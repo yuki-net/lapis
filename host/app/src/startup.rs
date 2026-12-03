@@ -32,7 +32,7 @@ impl BackendHost {
                 std::fs::create_dir_all(directory).map_err(|_| BackendServiceError::Unavailable)?;
                 let path = directory.join("workspaces.sqlite3");
                 Some(Mutex::new(
-                    platform::WorkspaceStore::open(&path)
+                    host_platform::WorkspaceStore::open(&path)
                         .map_err(|_| BackendServiceError::Unavailable)?,
                 ))
             }
@@ -99,13 +99,13 @@ impl BackendHost {
         // 拡張イベントの発行を許すのは、起動時に検証した導入済み・有効化済みの拡張だけ。
         state.set_extension_publishers(extension_runtime_ids.iter().cloned());
         let git_extensions = extensions.git_extensions().map_err(|message| {
-            BackendServiceError::State(runtime::BackendStateError::Operation(message))
+            BackendServiceError::State(host_runtime::BackendStateError::Operation(message))
         })?;
         let git_extension = git_extensions.primary;
         let git_extension_ids = git_extensions.declared;
-        let terminals = Arc::new(local_terminal::TerminalService::new(
-            local_terminal::LocalTerminalHost::new(Arc::new(
-                local_process::pty::LocalPtyService::default(),
+        let terminals = Arc::new(host_local_terminal::TerminalService::new(
+            host_local_terminal::LocalTerminalHost::new(Arc::new(
+                host_local_process::pty::LocalPtyService::default(),
             )),
         ));
         {
@@ -125,14 +125,15 @@ impl BackendHost {
         let service = BackendService::start(state)?;
         // 拡張プロセスからの broker 呼び出しを受ける handler。監視通知の送信 queue は
         // supervisor 起動後に確定するため、slot 経由で hub へ渡す。
-        let watch_slot: Arc<std::sync::OnceLock<extension_runtime::supervisor::WatchEventQueue>> =
-            Arc::new(std::sync::OnceLock::new());
+        let watch_slot: Arc<
+            std::sync::OnceLock<host_extension_runtime::supervisor::WatchEventQueue>,
+        > = Arc::new(std::sync::OnceLock::new());
         let event_hub = Arc::new(crate::extension_events::ExtensionEventHub::new(
             service.clone(),
             Arc::clone(&extensions),
             Arc::clone(&watch_slot),
         ));
-        let host_calls: Arc<dyn extension_runtime::supervisor::HostCallHandler> =
+        let host_calls: Arc<dyn host_extension_runtime::supervisor::HostCallHandler> =
             Arc::new(crate::extension_events::ExtensionHostCalls::new(
                 event_hub,
                 #[cfg(windows)]
@@ -146,7 +147,7 @@ impl BackendHost {
                     #[cfg(windows)]
                     // startup_components は native image の署名・契約と対象 OS を検証済み。
                     let supervisor = unsafe {
-                        extension_runtime::supervisor::ExtensionSupervisor::start_with_verified_native(
+                        host_extension_runtime::supervisor::ExtensionSupervisor::start_with_verified_native(
                             path.to_path_buf(),
                             components,
                             native_components,
@@ -155,7 +156,7 @@ impl BackendHost {
                     };
                     #[cfg(not(windows))]
                     let supervisor =
-                        extension_runtime::supervisor::ExtensionSupervisor::start_with_handler(
+                        host_extension_runtime::supervisor::ExtensionSupervisor::start_with_handler(
                             path.to_path_buf(),
                             components,
                             Some(host_calls),
@@ -174,8 +175,9 @@ impl BackendHost {
         if let Some(supervisor) = &extension_host {
             let _ = watch_slot.set(supervisor.watch_events());
         }
-        let processes =
-            local_process::LocalProcessRegistry::new(types::process::ProcessOrigin::Host);
+        let processes = host_local_process::LocalProcessRegistry::new(
+            protocol_types::process::ProcessOrigin::Host,
+        );
         let host = Self {
             inner: Arc::new(HostInner {
                 service,

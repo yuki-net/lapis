@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
-use types::editor_core::WorkspaceId;
-use types::workbench::{
+use protocol_types::editor_core::WorkspaceId;
+use protocol_types::workbench::{
     ConversationViewState, SharedWorkspaceView, VersionedViewState, WorkbenchConnection,
     WorkbenchReplica, WorkbenchUpdate, WorkbenchWritePlan,
 };

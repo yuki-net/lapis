@@ -28,7 +28,7 @@ fn registration_rejects_contributions_without_an_icon() {
     assert!(registry.declaration(&ViewId::new("view.no-icon")).is_none());
 }
 
-use types::extension_ui::{IconId, MessageId};
+use protocol_types::extension_ui::{IconId, MessageId};
 
 struct InstanceCounter(usize);
 
@@ -337,7 +337,7 @@ fn providers_share_a_renderer_by_content_type_and_off_removes_public_views() {
             id: id.into(),
             content_type: content_type.into(),
             title: "title".into(),
-            default_zone: types::extension_ui::ContributedZone::Bottom,
+            default_zone: protocol_types::extension_ui::ContributedZone::Bottom,
             multiple_instances: true,
             open_command: Some(format!("{owner}.open")),
         };

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use types::extension_ui::{
+use protocol_types::extension_ui::{
     ChromeItemDeclaration, ChromeRegion, ChromeSlotSource, ChromeSurface, CommandDeclaration,
     MenuDeclaration, MenuItemDeclaration, StaticChrome,
 };
@@ -206,7 +206,9 @@ impl ChromeRegistry {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use types::extension_ui::{ChromeItemDeclaration, ChromeItemVisibility, CommandDeclaration};
+    use protocol_types::extension_ui::{
+        ChromeItemDeclaration, ChromeItemVisibility, CommandDeclaration,
+    };
 
     fn extension(owner: &str) -> StaticChrome {
         StaticChrome {
@@ -219,7 +221,7 @@ mod tests {
             )],
             items: vec![ChromeItemDeclaration {
                 id: format!("{owner}.save"),
-                source: types::extension_ui::ChromeSlotSource::Command(
+                source: protocol_types::extension_ui::ChromeSlotSource::Command(
                     format!("{owner}.save").into(),
                 ),
                 surface: ChromeSurface::TopBar,

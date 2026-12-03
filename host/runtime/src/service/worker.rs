@@ -3,7 +3,7 @@ use std::{
     sync::{Arc, mpsc},
 };
 
-use wire::{EventEnvelope, ResponseBody, SessionId};
+use protocol_wire::{EventEnvelope, ResponseBody, SessionId};
 
 use crate::{BackendEventReceiver, BackendEventSink, BackendState, state::PublishedEvent};
 
@@ -175,10 +175,10 @@ pub(super) fn run_worker(mut state: BackendState, receiver: mpsc::Receiver<Comma
                         // 購読開始時の初期 burst。journal には載せず、購読した拡張にだけ届ける。
                         // 拡張プロセスが再起動して購読し直した場合も同じ burst で再同期する。
                         for body in [
-                            wire::EventBody::WorkspaceChanged {
+                            protocol_wire::EventBody::WorkspaceChanged {
                                 workspace_id: workspace_id.clone(),
                             },
-                            wire::EventBody::FilesChanged {
+                            protocol_wire::EventBody::FilesChanged {
                                 workspace_id: workspace_id.clone(),
                             },
                         ] {
@@ -217,12 +217,12 @@ pub(super) fn run_worker(mut state: BackendState, receiver: mpsc::Receiver<Comma
 }
 
 /// 拡張の監視購読へ転送する event の種類。既存の event をそのまま流す。
-pub(super) fn is_watch_event(body: &wire::EventBody) -> bool {
+pub(super) fn is_watch_event(body: &protocol_wire::EventBody) -> bool {
     matches!(
         body,
-        wire::EventBody::WorkspaceChanged { .. }
-            | wire::EventBody::FilesChanged { .. }
-            | wire::EventBody::DocumentSaved { .. }
+        protocol_wire::EventBody::WorkspaceChanged { .. }
+            | protocol_wire::EventBody::FilesChanged { .. }
+            | protocol_wire::EventBody::DocumentSaved { .. }
     )
 }
 

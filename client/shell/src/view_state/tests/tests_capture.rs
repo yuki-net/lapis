@@ -88,7 +88,7 @@ fn desktop_and_web_restore_the_same_tab_composition() {
         .move_tab_to_zone(
             ZonePosition::Right,
             tab_b.clone(),
-            ui_kit::time::Instant::now(),
+            client_ui_kit::time::Instant::now(),
         )
         .unwrap();
     apply_view_state(
@@ -110,7 +110,7 @@ fn shared_dimensions_are_ignored_and_local_dimensions_are_kept() {
     let mut local = ShellState::default();
     local.layout_profile.set(LayoutProfile::Wide);
     // この端末の寸法は共有値と独立に決まる。
-    let maximum = f32::from(ui_kit::tokens::size::DEFAULT_WINDOW_WIDTH);
+    let maximum = f32::from(client_ui_kit::tokens::size::DEFAULT_WINDOW_WIDTH);
     assert!(
         local
             .layout

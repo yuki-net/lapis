@@ -7,11 +7,11 @@ use std::{
 };
 
 use crate::BackendHost;
-use remote::{
+use host_remote::{
     AuthConfig, AuthPolicy, CredentialLifetime, PairingLifetime, QuicServer, RemoteAuth,
     RemoteLimits, tls13_server_config,
 };
-use wire::{CapabilityId, CapabilitySet, ClientId, capability};
+use protocol_wire::{CapabilityId, CapabilitySet, ClientId, capability};
 
 use super::process::process_started_at;
 use super::{Error, LOCAL_KEY, ManagedAuthPersistence, Record, hello};
@@ -30,7 +30,7 @@ pub fn run_managed_host(root: &Path, directory: &Path) -> Result<(), Error> {
     };
     let workspace = host.register_workspace(&root)?;
     let host_id = host.host_id();
-    let identity = platform::HostIdentity::load_or_create(Some(directory))?;
+    let identity = host_platform::HostIdentity::load_or_create(Some(directory))?;
     let tls = tls13_server_config(vec![identity.certificate.clone()], identity.key.clone_key())?;
     let owner_capabilities =
         CapabilitySet::try_new(crate::supported_capabilities().iter().cloned().chain(
@@ -48,7 +48,8 @@ pub fn run_managed_host(root: &Path, directory: &Path) -> Result<(), Error> {
         .with_auto_approve_oidc_devices(true),
         AuthPolicy::new(owner_capabilities.clone()),
     );
-    let credential_store = platform::CredentialStore::open(directory.join("managed-auth.sqlite3"))?;
+    let credential_store =
+        host_platform::CredentialStore::open(directory.join("managed-auth.sqlite3"))?;
     auth.import_credentials(credential_store.load()?);
     auth.import_devices(credential_store.load_devices()?);
     auth.set_workspace_resolver(Arc::new(host.clone()));

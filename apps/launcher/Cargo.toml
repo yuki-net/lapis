@@ -1,12 +1,13 @@
 [package]
-name = "snowfairy-launcher"
+name = "app-launcher"
 version.workspace = true
 edition.workspace = true
 description.workspace = true
 license.workspace = true
 publish = false
+autobins = false
 [lib]
-name = "snowfairy_launcher"
+name = "app_launcher"
 path = "src/lib.rs"
 
 [[bin]]
@@ -14,7 +15,7 @@ name = "snowfairy-launcher"
 path = "src/main.rs"
 
 [dependencies]
-types = { path = "../../protocol/types" }
+protocol-types = { path = "../../protocol/types" }
 base64 = "0.22"
 ed25519-dalek = "3"
 # zip の deflate は backend を選ばないため、ここで明示する。
@@ -29,5 +30,5 @@ zip = { version = "9.5.1", default-features = false, features = ["deflate-flate2
 tempfile.workspace = true
 
 [build-dependencies]
-types = { path = "../../protocol/types" }
+protocol-types = { path = "../../protocol/types" }
 winresource.workspace = true

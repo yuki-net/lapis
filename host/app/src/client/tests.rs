@@ -21,9 +21,11 @@ fn host_is_resolved_from_debug_release_and_test_directories() {
 mod remote_namespace_tests {
     use std::sync::Arc;
 
-    use remote::{QuicAuth, QuicConnectionConfig};
+    use host_remote::{QuicAuth, QuicConnectionConfig};
+    use protocol_wire::{
+        CURRENT_PROTOCOL, ClientId, ClientKind, HelloRequest, ProtocolRange, WorkspaceId,
+    };
     use rustls::pki_types::CertificateDer;
-    use wire::{CURRENT_PROTOCOL, ClientId, ClientKind, HelloRequest, ProtocolRange, WorkspaceId};
     use zeroize::Zeroizing;
 
     use super::super::{BackendClient, Source};

@@ -1,6 +1,6 @@
 use super::*;
 use crate::features::settings::active_extension_views;
-use types::settings::{PAGE_FEATURE_TERMINAL, PAGE_VIEW_TERMINAL_GRID, PageAvailability};
+use protocol_types::settings::{PAGE_FEATURE_TERMINAL, PAGE_VIEW_TERMINAL_GRID, PageAvailability};
 
 fn view_session(
     content_type: &str,
@@ -113,9 +113,9 @@ fn every_page_provider_resolves_through_the_evaluator(cx: &mut gpui::TestAppCont
         );
         cx.new(SettingsFeature::new)
     });
-    let catalog = types::settings::catalog();
+    let catalog = protocol_types::settings::catalog();
     cx.update(|cx| {
-        for provider in types::settings::PageProvider::ALL {
+        for provider in protocol_types::settings::PageProvider::ALL {
             let page = catalog
                 .pages()
                 .iter()

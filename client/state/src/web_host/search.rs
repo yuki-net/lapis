@@ -6,8 +6,8 @@ use std::{
 };
 
 use client_core::AsyncHostConnection;
-use types::workspace::{SearchError, SearchHit};
-use wire::{RequestBody, ResponseBody, WorkspaceSearchRequest};
+use protocol_types::workspace::{SearchError, SearchHit};
+use protocol_wire::{RequestBody, ResponseBody, WorkspaceSearchRequest};
 
 use super::session::{BACKEND, api_workspace};
 
@@ -65,11 +65,15 @@ fn window_offline() -> bool {
     web_sys::window().is_some_and(|window| !window.navigator().on_line())
 }
 
-fn protocol_error(error: wire::ProtocolError) -> SearchError {
+fn protocol_error(error: protocol_wire::ProtocolError) -> SearchError {
     match error.code.as_str() {
-        wire::FORBIDDEN => SearchError::permission_denied("Workspace の読み取り権限がありません"),
-        wire::UNSUPPORTED => SearchError::unsupported("Host が検索に対応していません"),
-        wire::UNAUTHORIZED | wire::CREDENTIAL_EXPIRED | wire::WORKSPACE_UNAVAILABLE => {
+        protocol_wire::FORBIDDEN => {
+            SearchError::permission_denied("Workspace の読み取り権限がありません")
+        }
+        protocol_wire::UNSUPPORTED => SearchError::unsupported("Host が検索に対応していません"),
+        protocol_wire::UNAUTHORIZED
+        | protocol_wire::CREDENTIAL_EXPIRED
+        | protocol_wire::WORKSPACE_UNAVAILABLE => {
             SearchError::disconnected("Host に接続していません")
         }
         code => SearchError::new(format!("検索に失敗しました ({code})")),

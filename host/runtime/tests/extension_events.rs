@@ -6,12 +6,12 @@ use std::{
     time::Duration,
 };
 
-use runtime::{
+use host_runtime::{
     BackendEventReceiver, BackendService, BackendSession, BackendState, WorkspaceEntry,
     WorkspaceFileBackend, WorkspaceRegistration,
 };
-use types::document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
-use wire::{
+use protocol_types::document::{DocumentError, DocumentRepository, FileData, FileFingerprint};
+use protocol_wire::{
     CreateDirectoryRequest, EventBody, ExtensionEventPayload, FORBIDDEN, HostExtensionEventRequest,
     INVALID_REQUEST, NOT_FOUND, RequestBody, RequestEnvelope, RequestId, ResponseBody, SessionId,
     WorkspaceConnectRequest, WorkspaceId, WorkspaceRelativePath,

@@ -2,9 +2,9 @@ use super::*;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
-use types::document::{DocumentError, Position};
-use types::editor_core::DocumentId;
-use types::workspace::WorkspaceError;
+use protocol_types::document::{DocumentError, Position};
+use protocol_types::editor_core::DocumentId;
+use protocol_types::workspace::WorkspaceError;
 
 impl EditorSession {
     pub fn slice_chars(&self, range: Range<usize>) -> Result<String, DocumentError> {
@@ -171,7 +171,7 @@ impl EditorSession {
     /// （path を持たないuntitled など）は無視する。
     pub fn apply_shared_view(
         &mut self,
-        view: &types::workbench::WorkspaceView,
+        view: &protocol_types::workbench::WorkspaceView,
     ) -> Result<(), WorkspaceError> {
         let Some(root) = self.workspace_root.clone() else {
             return Ok(());

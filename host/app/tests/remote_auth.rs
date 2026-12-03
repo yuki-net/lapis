@@ -6,7 +6,7 @@
 mod common;
 
 use common::{Scope, env, forbidden, grant, handle, hello, owner_capabilities, runtime};
-use wire::*;
+use protocol_wire::*;
 
 /// Workspace 限定の client は host 管理操作を一切使えない。
 #[test]
@@ -17,7 +17,7 @@ fn workspace_client_cannot_use_host_management_requests() {
         &env,
         Scope::Workspace,
         "guest",
-        &host::supported_capabilities(),
+        &host_app::supported_capabilities(),
     );
     let requests = [
         (1, RequestBody::HostInvite(HostInviteRequest {})),
@@ -30,7 +30,7 @@ fn workspace_client_cannot_use_host_management_requests() {
         ),
         (
             4,
-            RequestBody::HostWorktree(types::editor_core::TaskId::new("unknown")),
+            RequestBody::HostWorktree(protocol_types::editor_core::TaskId::new("unknown")),
         ),
         (
             5,
@@ -82,7 +82,7 @@ fn owner_can_invite_and_manage_devices_but_cannot_revoke_itself() {
         &env,
         Scope::Workspace,
         "other-device",
-        &host::supported_capabilities(),
+        &host_app::supported_capabilities(),
     );
 
     let ResponseBody::HostDeviceList(list) = handle(
@@ -137,7 +137,7 @@ fn owner_can_invite_and_manage_devices_but_cannot_revoke_itself() {
         &env,
         Scope::Workspace,
         "other-device-2",
-        &host::supported_capabilities(),
+        &host_app::supported_capabilities(),
     );
     let other_id = env
         .auth
@@ -194,7 +194,7 @@ fn web_invitation_grants_user_scope_without_host_management() {
     for (index, byte) in secret.iter_mut().enumerate() {
         *byte = u8::from_str_radix(&invite.token[index * 2..index * 2 + 2], 16).unwrap();
     }
-    let token = remote::PairingToken::from_secret_bytes(&mut secret);
+    let token = host_remote::PairingToken::from_secret_bytes(&mut secret);
 
     let mut web_hello = hello("greedy-web");
     web_hello.client_kind = ClientKind::Web;
@@ -250,7 +250,7 @@ fn user_session_lists_and_registers_workspaces_without_host_management() {
         &env,
         Scope::User,
         "user-client",
-        &host::supported_capabilities(),
+        &host_app::supported_capabilities(),
     );
     let switch = CapabilityId::try_new(capability::WORKSPACES_SWITCH).unwrap();
     let manage = CapabilityId::try_new(capability::HOST_MANAGE).unwrap();
@@ -302,6 +302,6 @@ fn user_session_lists_and_registers_workspaces_without_host_management() {
         &env,
         &grant,
         4,
-        RequestBody::HostWorktree(types::editor_core::TaskId::new("untrusted"))
+        RequestBody::HostWorktree(protocol_types::editor_core::TaskId::new("untrusted"))
     )));
 }

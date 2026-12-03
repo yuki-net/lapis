@@ -3,11 +3,11 @@ use super::support::*;
 #[test]
 fn runtime_contributions_require_a_successfully_active_instance() {
     let contribution = StartupContribution {
-        payload: wire::HostExtensionContributions {
+        payload: protocol_wire::HostExtensionContributions {
             extension_id: "dev.example.extension".into(),
             views: None,
             chrome: None,
-            declaration: types::extension_ui::StaticContributions {
+            declaration: protocol_types::extension_ui::StaticContributions {
                 schema: 1,
                 default_locale: "en-US".into(),
                 settings: Vec::new(),
@@ -53,7 +53,7 @@ fn an_unrecovered_error_stops_the_declaration_list() {
     assert!(extensions.list().is_ok());
 
     // 回復に失敗した操作を記録すると、以後の宣言公開を止める。
-    extensions.record_recovery_failure(&extensions_entry::PackageError::Unrecovered {
+    extensions.record_recovery_failure(&host_extensions_entry::PackageError::Unrecovered {
         cause: "配置に失敗".to_owned(),
         recovery: "旧版を戻せない".to_owned(),
     });
@@ -68,7 +68,7 @@ fn an_ordinary_install_error_keeps_publishing_the_declaration() {
     let directory = tempfile::tempdir().unwrap();
     let extensions = HostExtensions::load(Some(directory.path()));
     // 目録を変更していない失敗では、宣言の公開を止めない。
-    extensions.record_recovery_failure(&extensions_entry::PackageError::Malformed(
+    extensions.record_recovery_failure(&host_extensions_entry::PackageError::Malformed(
         "manifest がない".to_owned(),
     ));
     assert!(extensions.list().unwrap().extensions.is_empty());

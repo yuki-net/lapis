@@ -1,6 +1,6 @@
 use super::*;
 use crate::chrome::declaration::{self, TabContextAction, TabContextEnabled, TabContextVisibility};
-use ui_kit::components::{Menu, MenuEntry, MenuItemSpec};
+use client_ui_kit::components::{Menu, MenuEntry, MenuItemSpec};
 
 impl Shell {
     pub(super) fn render_tab_context(
@@ -75,19 +75,19 @@ impl Shell {
                                             .zone_for_panel(&panel_id)
                                             .map(|position| match position {
                                                 ZonePosition::Left => {
-                                                    types::extension_ui::ChromeSurface::LeftBar
+                                                    protocol_types::extension_ui::ChromeSurface::LeftBar
                                                 }
                                                 ZonePosition::Right => {
-                                                    types::extension_ui::ChromeSurface::RightBar
+                                                    protocol_types::extension_ui::ChromeSurface::RightBar
                                                 }
                                                 ZonePosition::Bottom => {
-                                                    types::extension_ui::ChromeSurface::BottomBar
+                                                    protocol_types::extension_ui::ChromeSurface::BottomBar
                                                 }
                                                 ZonePosition::Main => {
-                                                    types::extension_ui::ChromeSurface::TopBar
+                                                    protocol_types::extension_ui::ChromeSurface::TopBar
                                                 }
                                             })
-                                            .unwrap_or(types::extension_ui::ChromeSurface::TopBar);
+                                            .unwrap_or(protocol_types::extension_ui::ChromeSurface::TopBar);
                                         this.open_chrome_customizer(surface, cx);
                                     }
                                     TabContextAction::CustomShortcut => {
@@ -97,19 +97,19 @@ impl Shell {
                                             .zone_for_panel(&panel_id)
                                             .map(|position| match position {
                                                 ZonePosition::Left => {
-                                                    types::extension_ui::ChromeSurface::LeftBar
+                                                    protocol_types::extension_ui::ChromeSurface::LeftBar
                                                 }
                                                 ZonePosition::Right => {
-                                                    types::extension_ui::ChromeSurface::RightBar
+                                                    protocol_types::extension_ui::ChromeSurface::RightBar
                                                 }
                                                 ZonePosition::Bottom => {
-                                                    types::extension_ui::ChromeSurface::BottomBar
+                                                    protocol_types::extension_ui::ChromeSurface::BottomBar
                                                 }
                                                 ZonePosition::Main => {
-                                                    types::extension_ui::ChromeSurface::TopBar
+                                                    protocol_types::extension_ui::ChromeSurface::TopBar
                                                 }
                                             })
-                                            .unwrap_or(types::extension_ui::ChromeSurface::TopBar);
+                                            .unwrap_or(protocol_types::extension_ui::ChromeSurface::TopBar);
                                         this.open_custom_shortcut_picker(surface, cx);
                                     }
                                     _ => {
@@ -157,7 +157,7 @@ impl Shell {
                 })
             })
             .collect();
-        ui_kit::components::floating_tree(anchor, point(px(0.), px(0.))).child(
+        client_ui_kit::components::floating_tree(anchor, point(px(0.), px(0.))).child(
             div()
                 .on_mouse_down_out(cx.listener(|this, _, _, cx| {
                     this.tab_context = None;

@@ -1,8 +1,8 @@
 use self::helpers::*;
 use super::*;
+use protocol_types::terminal::{TerminalEvent, TerminalInput, TerminalSize, TerminalStatus};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
-use types::terminal::{TerminalEvent, TerminalInput, TerminalSize, TerminalStatus};
 
 mod helpers;
 mod input;

@@ -34,7 +34,11 @@ impl TerminalFeature {
         }
     }
 
-    pub(crate) fn attach(&mut self, id: types::terminal::TerminalId, cx: &mut gpui::Context<Self>) {
+    pub(crate) fn attach(
+        &mut self,
+        id: protocol_types::terminal::TerminalId,
+        cx: &mut gpui::Context<Self>,
+    ) {
         let Some(root) = self.root.clone() else {
             return;
         };

@@ -1,5 +1,5 @@
 [package]
-name = "extensions-entry"
+name = "host-extensions-entry"
 version.workspace = true
 edition.workspace = true
 description.workspace = true

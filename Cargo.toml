@@ -1,30 +1,31 @@
 [workspace]
+# クレートは各領域の直下 1 階層に置く。`apps/web`・`apps/mobile` は
+# Cargo package ではないページ資材・設計メモなので、apps は glob にしない。
 members = [
-    "apps/desktop/*",
+    "apps/desktop",
     "apps/launcher",
+    "apps/persistence",
+    "apps/web-wasm",
     # client 配下はすべて 1 階層の crate なので glob で列挙できる。
     "client/*",
-    "apps/web/wasm",
-    "host/runtime",
     "host/app",
-    "host/adapters/*",
+    "host/extension-runtime",
     "host/extensions-entry",
-    "host/transport/*",
-    "protocol/types",
-    "protocol/types/terminal-renderer",
-    "protocol/wire",
-    "protocol/extension-api/native",
-    # Dependabot は `members` の glob を末尾1階層しか展開できない。`extensions/*/*` の
-    # ように階層の途中に `*` を置くとメンバーが解決されず、Dependabot が生成する
-    # Cargo.lock から workspace メンバーが脱落する（`--locked` が失敗する）。
-    # 拡張グループごとに列挙し、新しいグループを追加したときはここに足す。
-    # バンドル拡張 Terminal の api crate は #462 で `protocol/types` の
-    # `terminal_session_api` モジュールへ移したため、ここには載らない。
-    "external-extensions/git/adapter",
-    "external-extensions/git/contract",
-    "external-extensions/git/native",
-    "external-extensions/git/state",
-    "external-extensions/git/ui",
+    "host/local-process",
+    "host/local-terminal",
+    "host/platform",
+    "host/remote",
+    "host/runtime",
+    "host/web",
+    "protocol/*",
+    # external-extensions 直下には crate 以外（examples/・language-ja/・README）が
+    # あるため glob にできない。Dependabot は `members` の glob を末尾1階層しか
+    # 展開できない制約もあるため、git 拡張の各クレートを明示する。
+    "external-extensions/git-adapter",
+    "external-extensions/git-contract",
+    "external-extensions/git-native",
+    "external-extensions/git-state",
+    "external-extensions/git-ui",
 ]
 exclude = ["vendor/gpui", "vendor/portable-pty"]
 resolver = "3"

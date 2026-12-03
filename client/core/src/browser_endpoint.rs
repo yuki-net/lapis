@@ -3,7 +3,7 @@
 //! 接続先はページの invite fragment から組み立てる。ページサーバーへ問い合わせない。
 //! 型の正本は `wire` に置き、ここではブラウザー向けの検証だけを提供する。
 
-pub use wire::WebTransportEndpoint;
+pub use protocol_wire::WebTransportEndpoint;
 
 /// URL とハッシュの形を検証する。認証はここでは行わない。
 pub fn validate(endpoint: &WebTransportEndpoint) -> Result<(), String> {

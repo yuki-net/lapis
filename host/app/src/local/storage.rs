@@ -2,8 +2,8 @@
 
 use std::{fs, io::Read, path::Path};
 
-use remote::QuicConnection;
-use wire::{HostRegisterRequest, RequestBody, ResponseBody};
+use host_remote::QuicConnection;
+use protocol_wire::{HostRegisterRequest, RequestBody, ResponseBody};
 use zeroize::Zeroizing;
 
 use super::{Error, Record};
@@ -16,7 +16,7 @@ pub(super) fn read_record(path: &Path, key: &str) -> Result<Record, Error> {
     if bytes.len() > 128 * 1024 {
         return Err("Host情報の上限を超えています".into());
     }
-    let plaintext = platform::protect(&bytes, key.as_bytes(), true)?;
+    let plaintext = host_platform::protect(&bytes, key.as_bytes(), true)?;
     Ok(serde_json::from_slice(&plaintext)?)
 }
 
@@ -28,9 +28,9 @@ pub(super) fn parse_bootstrap(line: &str) -> Result<Record, Error> {
 }
 
 pub(super) fn register(
-    mut config: remote::QuicConnectionConfig,
+    mut config: host_remote::QuicConnectionConfig,
     root: &Path,
-) -> Result<remote::QuicConnectionConfig, Error> {
+) -> Result<host_remote::QuicConnectionConfig, Error> {
     let connection = QuicConnection::connect(config.clone())?;
     let response = connection.request(RequestBody::HostRegister(HostRegisterRequest {
         root: root

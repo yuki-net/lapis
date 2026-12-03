@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use futures_channel::oneshot;
-use wire::{
+use protocol_wire::{
     ClientMessage, EventEnvelope, EventSequence, RequestBody, RequestEnvelope, RequestId,
     ResponseBody, ServerMessage,
 };

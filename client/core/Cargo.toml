@@ -11,8 +11,8 @@ test-support = []
 
 [dependencies]
 futures-channel = "0.3"
-wire = { path = "../../protocol/wire" }
-types = { path = "../../protocol/types" }
+protocol-wire = { path = "../../protocol/wire" }
+protocol-types = { path = "../../protocol/types" }
 serde_json.workspace = true
 sha2.workspace = true
 

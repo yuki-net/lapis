@@ -289,7 +289,7 @@ fn a_bundled_manifest_marks_bundled_policy_installs_only() {
         .remove(&mut catalog, &id)
         .expect_err("同梱拡張は取り除けない");
     assert!(matches!(&error, PackageError::Bundled(entry) if *entry == id));
-    assert_eq!(error.code(), Some(extensions_entry::BUNDLED_EXTENSION));
+    assert_eq!(error.code(), Some(host_extensions_entry::BUNDLED_EXTENSION));
     let entry = catalog.get(&id).unwrap();
     assert!(entry.bundled && entry.state.is_installed());
     assert!(
@@ -342,11 +342,11 @@ fn removing_a_bundled_extension_is_refused_while_a_normal_extension_still_remove
         .remove(&mut catalog, &bundled_id)
         .expect_err("同梱拡張は取り除けない");
     assert!(matches!(&error, PackageError::Bundled(entry) if *entry == bundled_id));
-    assert_eq!(error.code(), Some(extensions_entry::BUNDLED_EXTENSION));
+    assert_eq!(error.code(), Some(host_extensions_entry::BUNDLED_EXTENSION));
     assert!(
         error
             .to_string()
-            .contains(extensions_entry::BUNDLED_EXTENSION)
+            .contains(host_extensions_entry::BUNDLED_EXTENSION)
     );
     let entry = catalog.get(&bundled_id).unwrap();
     assert!(entry.bundled && entry.state.is_installed());

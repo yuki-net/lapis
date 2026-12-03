@@ -12,7 +12,7 @@ crate-type = ["cdylib", "rlib"]
 hot-reload = ["dep:async-channel", "dep:dioxus-devtools", "dep:subsecond", "gpui/hot-reload"]
 
 [dependencies]
-types = { path = "../../protocol/types" }
+protocol-types = { path = "../../protocol/types" }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 futures-util.workspace = true
 getrandom.workspace = true
@@ -20,11 +20,11 @@ web-time = "1.1"
 serde.workspace = true
 zeroize.workspace = true
 client-state = { path = "../state" }
-git-ui = { path = "../../external-extensions/git/ui" }
-terminal-state = { path = "../terminal-state" }
-terminal-ui = { path = "../terminal-ui" }
+ext-git-ui = { path = "../../external-extensions/git-ui" }
+client-terminal-state = { path = "../terminal-state" }
+client-terminal-ui = { path = "../terminal-ui" }
 client-runtime = { path = "../runtime" }
-ui-kit = { path = "../ui-kit" }
+client-ui-kit = { path = "../ui-kit" }
 client-shell = { path = "../shell" }
 serde_json.workspace = true
 syntect = { version = "5.3", default-features = false, features = ["default-syntaxes", "regex-fancy"] }
@@ -36,14 +36,14 @@ tracing-subscriber.workspace = true
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
-terminal-ui = { path = "../terminal-ui", features = ["testing"] }
+client-terminal-ui = { path = "../terminal-ui", features = ["testing"] }
 client-runtime = { path = "../runtime", features = ["testing"] }
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 gpui.workspace = true
 
 [target.'cfg(target_family = "wasm")'.dependencies]
-wire = { path = "../../protocol/wire" }
+protocol-wire = { path = "../../protocol/wire" }
 gpui_preview = { package = "gpui-pre", version = "=0.3.9", default-features = false }
 gpui_platform = { package = "gpui-pre-platform", version = "=0.3.9", default-features = false }
 gpui_web = { package = "gpui-pre-web", version = "=0.3.9", default-features = false }

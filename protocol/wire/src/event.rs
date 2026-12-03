@@ -22,7 +22,7 @@ pub enum EventBody {
     WorkspaceViewChanged {
         workspace_id: WorkspaceId,
         revision: u64,
-        view: Option<types::workbench::WorkspaceView>,
+        view: Option<protocol_types::workbench::WorkspaceView>,
     },
     #[serde(rename = "workspace.changed")]
     WorkspaceChanged { workspace_id: WorkspaceId },
@@ -138,7 +138,7 @@ mod tests {
     #[test]
     fn terminal_output_is_classified_as_high_frequency_and_round_trips() {
         use crate::{TerminalEvent, TerminalId, TerminalScreen, TerminalSize, TerminalStatus};
-        use types::terminal::TerminalSnapshot;
+        use protocol_types::terminal::TerminalSnapshot;
 
         let terminal_id = TerminalId::new("terminal-1");
         let event = EventEnvelope {

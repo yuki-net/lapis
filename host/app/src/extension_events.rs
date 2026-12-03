@@ -8,12 +8,12 @@
 
 use std::sync::{Arc, OnceLock};
 
-use extension_runtime::InvocationContext;
-use extension_runtime::supervisor::{HostCallHandler, WatchEventQueue, push_watch_event};
-use runtime::{BackendService, BackendServiceError};
+use host_extension_runtime::InvocationContext;
+use host_extension_runtime::supervisor::{HostCallHandler, WatchEventQueue, push_watch_event};
+use host_runtime::{BackendService, BackendServiceError};
+use protocol_wire::WorkspaceId;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use wire::WorkspaceId;
 
 use crate::extensions::HostExtensions;
 
@@ -104,7 +104,7 @@ impl ExtensionEventHub {
         if request.topic.is_empty() || request.topic.len() > MAX_TOPIC_BYTES {
             return Err("invalid extension event topic".to_owned());
         }
-        let payload = wire::ExtensionEventPayload::try_new(request.payload)
+        let payload = protocol_wire::ExtensionEventPayload::try_new(request.payload)
             .map_err(|error| error.to_string())?;
         let sequence = self
             .service
@@ -277,11 +277,11 @@ mod tests {
         let request = json!({
             "workspace_id": workspace.as_str(),
             "topic": "status.changed",
-            "payload": {"blob": "x".repeat(wire::MAX_EXTENSION_EVENT_PAYLOAD_BYTES)},
+            "payload": {"blob": "x".repeat(protocol_wire::MAX_EXTENSION_EVENT_PAYLOAD_BYTES)},
         });
         let parsed: PublishEvent = serde_json::from_value(request).unwrap();
         assert!(
-            wire::ExtensionEventPayload::try_new(parsed.payload).is_err(),
+            protocol_wire::ExtensionEventPayload::try_new(parsed.payload).is_err(),
             "上限超過は broker 呼び出しの段階で拒否する"
         );
         assert!(

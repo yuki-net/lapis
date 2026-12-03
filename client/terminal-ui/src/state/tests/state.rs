@@ -19,13 +19,14 @@ fn close_confirmation_covers_running_and_inactive_sessions(cx: &mut gpui::TestAp
             feature.pending_auto_start = true;
             assert!(feature.requires_close_confirmation());
             feature.pending_auto_start = false;
-            feature.bound_resource = Some(types::terminal::TerminalId::new("reconnecting"));
+            feature.bound_resource =
+                Some(protocol_types::terminal::TerminalId::new("reconnecting"));
             assert!(feature.requires_close_confirmation());
             feature.bound_resource = None;
             feature
                 .terminals
-                .push(types::terminal::TerminalSnapshot::empty(
-                    types::terminal::TerminalId::new("terminal-a"),
+                .push(protocol_types::terminal::TerminalSnapshot::empty(
+                    protocol_types::terminal::TerminalId::new("terminal-a"),
                     "workspace".into(),
                     TerminalStatus::Exited,
                     TerminalSize::new(80, 24),
@@ -61,8 +62,8 @@ fn persistence_summary_ignores_output_and_tracks_restore_metadata(cx: &mut gpui:
         entity.update(cx, |feature, _| {
             feature
                 .terminals
-                .push(types::terminal::TerminalSnapshot::empty(
-                    types::terminal::TerminalId::new("terminal-a"),
+                .push(protocol_types::terminal::TerminalSnapshot::empty(
+                    protocol_types::terminal::TerminalId::new("terminal-a"),
                     "workspace".into(),
                     TerminalStatus::Running,
                     TerminalSize::new(80, 24),
@@ -72,10 +73,10 @@ fn persistence_summary_ignores_output_and_tracks_restore_metadata(cx: &mut gpui:
             feature.terminals[0]
                 .screen
                 .scrollback
-                .extend((0..1024).map(|_| types::terminal::TerminalRow::empty(80)));
+                .extend((0..1024).map(|_| protocol_types::terminal::TerminalRow::empty(80)));
             assert_eq!(feature.persistence_summaries(), before);
             feature.terminals[0].screen =
-                types::terminal::TerminalScreen::empty(TerminalSize::new(120, 40));
+                protocol_types::terminal::TerminalScreen::empty(TerminalSize::new(120, 40));
             feature.terminals[0].status = TerminalStatus::Exited;
             let after = feature.persistence_summaries();
             assert_eq!(after[0].id, before[0].id);
@@ -105,13 +106,13 @@ fn fixed_terminal_never_falls_back_and_pending_context_is_not_persistable(
         entity.update(cx, |feature, _| {
             feature
                 .terminals
-                .push(types::terminal::TerminalSnapshot::empty(
-                    types::terminal::TerminalId::new("first"),
+                .push(protocol_types::terminal::TerminalSnapshot::empty(
+                    protocol_types::terminal::TerminalId::new("first"),
                     "workspace".into(),
-                    types::terminal::TerminalStatus::Running,
-                    types::terminal::TerminalSize::new(80, 24),
+                    protocol_types::terminal::TerminalStatus::Running,
+                    protocol_types::terminal::TerminalSize::new(80, 24),
                 ));
-            feature.bind_resource(Some(types::terminal::TerminalId::new("missing")));
+            feature.bind_resource(Some(protocol_types::terminal::TerminalId::new("missing")));
             assert!(feature.active_id().is_none());
             assert!(
                 feature
@@ -121,7 +122,7 @@ fn fixed_terminal_never_falls_back_and_pending_context_is_not_persistable(
                     )
                     .is_none()
             );
-            feature.bind_resource(Some(types::terminal::TerminalId::new("first")));
+            feature.bind_resource(Some(protocol_types::terminal::TerminalId::new("first")));
             assert_eq!(feature.active_id().unwrap().as_str(), "first");
             // 作成直後で保存一覧にまだないIDも、実際の接続先が確定していれば保存できる。
             assert_eq!(
@@ -166,26 +167,30 @@ fn terminal_uses_declared_settings_and_falls_back_to_previous_values(
     cx: &mut gpui::TestAppContext,
 ) {
     use gpui::AppContext;
-    struct Memory(Mutex<types::settings::SettingsDocument>);
-    impl types::settings::SettingsRepository for Memory {
+    struct Memory(Mutex<protocol_types::settings::SettingsDocument>);
+    impl protocol_types::settings::SettingsRepository for Memory {
         fn load(
             &self,
-        ) -> Result<types::settings::SettingsDocument, types::settings::SettingsError> {
+        ) -> Result<
+            protocol_types::settings::SettingsDocument,
+            protocol_types::settings::SettingsError,
+        > {
             Ok(self.0.lock().unwrap().clone())
         }
         fn save(
             &self,
-            value: &types::settings::SettingsDocument,
-        ) -> Result<(), types::settings::SettingsError> {
+            value: &protocol_types::settings::SettingsDocument,
+        ) -> Result<(), protocol_types::settings::SettingsError> {
             *self.0.lock().unwrap() = value.clone();
             Ok(())
         }
     }
-    let mut document =
-        types::settings::SettingsDocument::empty(types::settings::SettingsScope::User);
+    let mut document = protocol_types::settings::SettingsDocument::empty(
+        protocol_types::settings::SettingsScope::User,
+    );
     document.insert(
-        types::settings::TERMINAL_FONT_SIZE,
-        types::settings::SettingValue::integer(14),
+        protocol_types::settings::TERMINAL_FONT_SIZE,
+        protocol_types::settings::SettingValue::integer(14),
     );
     let settings =
         client_state::SettingsSession::load(Arc::new(Memory(Mutex::new(document)))).unwrap();
@@ -224,27 +229,27 @@ fn terminal_uses_declared_settings_and_falls_back_to_previous_values(
         assert_eq!(entity.read(cx).font_size, 14.0);
         extensions
             .update(
-                types::settings::SettingsScope::User,
+                protocol_types::settings::SettingsScope::User,
                 &[
                     (
                         "extensions/lapis.terminal/font-size",
-                        Some(types::settings::SettingValue::integer(18)),
+                        Some(protocol_types::settings::SettingValue::integer(18)),
                     ),
                     (
                         "extensions/lapis.terminal/font-family",
-                        Some(types::settings::SettingValue::text("Example Mono")),
+                        Some(protocol_types::settings::SettingValue::text("Example Mono")),
                     ),
                     (
                         "extensions/lapis.terminal/line-height-percent",
-                        Some(types::settings::SettingValue::integer(140)),
+                        Some(protocol_types::settings::SettingValue::integer(140)),
                     ),
                     (
                         "extensions/lapis.terminal/caret-shape",
-                        Some(types::settings::SettingValue::text("bar")),
+                        Some(protocol_types::settings::SettingValue::text("bar")),
                     ),
                     (
                         "extensions/lapis.terminal/default-profile",
-                        Some(types::settings::SettingValue::text("cmd")),
+                        Some(protocol_types::settings::SettingValue::text("cmd")),
                     ),
                 ],
             )
@@ -265,7 +270,7 @@ fn terminal_uses_declared_settings_and_falls_back_to_previous_values(
         assert_eq!(entity.read(cx).line_height_percent, 140);
         assert_eq!(
             entity.read(cx).caret_shape,
-            types::settings::TerminalCaretShape::Bar
+            protocol_types::settings::TerminalCaretShape::Bar
         );
         assert_eq!(
             entity
@@ -277,7 +282,7 @@ fn terminal_uses_declared_settings_and_falls_back_to_previous_values(
         );
         extensions
             .update(
-                types::settings::SettingsScope::User,
+                protocol_types::settings::SettingsScope::User,
                 &[("extensions/lapis.terminal/font-size", None)],
             )
             .unwrap();

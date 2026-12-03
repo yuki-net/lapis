@@ -1,6 +1,7 @@
 use crate::{BackendClient, local::Record};
-use platform::protect;
-use remote::QuicConnectionConfig;
+use host_platform::protect;
+use host_remote::QuicConnectionConfig;
+use protocol_wire::*;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
@@ -9,7 +10,6 @@ use std::{
     net::SocketAddr,
     path::{Path, PathBuf},
 };
-use wire::*;
 use zeroize::{Zeroize, Zeroizing};
 type Error = Box<dyn std::error::Error + Send + Sync>;
 
@@ -173,7 +173,9 @@ pub fn open_host_file(
         let hello = HelloRequest {
             protocol: ProtocolRange::exact(CURRENT_PROTOCOL),
             client_id: ClientId::try_new(&client)?,
-            client_name: types::app_identity::DESKTOP.hello_client_name().to_owned(),
+            client_name: protocol_types::app_identity::DESKTOP
+                .hello_client_name()
+                .to_owned(),
             client_kind: ClientKind::Desktop,
             requested_capabilities: crate::supported_capabilities(),
         };

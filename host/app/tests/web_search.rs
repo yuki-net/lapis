@@ -1,5 +1,5 @@
-use host::BackendHost;
-use wire::{RequestBody, ResponseBody, WorkspaceSearchRequest};
+use host_app::BackendHost;
+use protocol_wire::{RequestBody, ResponseBody, WorkspaceSearchRequest};
 
 #[test]
 fn web_search_reads_the_registered_workspace_through_the_host() {

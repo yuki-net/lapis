@@ -83,7 +83,7 @@ fn output_cursor_rejects_stale_lost_and_malformed_output() {
 fn native_renderer_applies_only_contiguous_extension_output() {
     let mut renderer = NativeRenderer::new(
         "pty-1".into(),
-        types::terminal::TerminalSize::new(20, 3),
+        protocol_types::terminal::TerminalSize::new(20, 3),
         Box::new(std::io::sink()),
         v1::PtyFlavor::Posix,
     );
@@ -113,8 +113,11 @@ fn native_renderer_applies_only_contiguous_extension_output() {
 
 #[test]
 fn portable_renderer_checks_order_and_replies_to_cursor_queries() {
-    let mut renderer =
-        PortableRenderer::new("pty-1".into(), types::terminal::TerminalSize::new(20, 3)).unwrap();
+    let mut renderer = PortableRenderer::new(
+        "pty-1".into(),
+        protocol_types::terminal::TerminalSize::new(20, 3),
+    )
+    .unwrap();
     let (ticket, _) = renderer.begin(32, 0).unwrap();
     let applied = renderer
         .accept(ticket, output(b"abc\x1b[6n", 7, None))
@@ -142,12 +145,14 @@ fn portable_renderer_checks_order_and_replies_to_cursor_queries() {
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn portable_input_matches_native_for_common_keys() {
+    use protocol_types::terminal::{
+        TerminalInput, TerminalKey, TerminalKeyEvent, TerminalModifiers,
+    };
     use std::{
         io::{self, Write},
         sync::mpsc,
         time::Duration,
     };
-    use types::terminal::{TerminalInput, TerminalKey, TerminalKeyEvent, TerminalModifiers};
     struct Capture(mpsc::Sender<Vec<u8>>);
     impl Write for Capture {
         fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
@@ -159,14 +164,15 @@ fn portable_input_matches_native_for_common_keys() {
         }
     }
     let (sender, receiver) = mpsc::channel();
-    let size = types::terminal::TerminalSize::new(80, 24);
+    let size = protocol_types::terminal::TerminalSize::new(80, 24);
     let conpty = cfg!(windows);
-    let mut native = terminal_renderer::TerminalEngine::with_conpty_quirks(
+    let mut native = protocol_terminal_renderer::TerminalEngine::with_conpty_quirks(
         size,
         Box::new(Capture(sender)),
         conpty,
     );
-    let portable = terminal_renderer::portable::Renderer::with_conpty(size, conpty).unwrap();
+    let portable =
+        protocol_terminal_renderer::portable::Renderer::with_conpty(size, conpty).unwrap();
     let key = |key, modifiers| TerminalInput::Key(TerminalKeyEvent { key, modifiers });
     let control = TerminalModifiers {
         control: true,
@@ -223,7 +229,7 @@ fn native_renderer_answers_remote_pty_cursor_queries() {
     let (sender, receiver) = std::sync::mpsc::channel();
     let mut renderer = NativeRenderer::new(
         "pty-1".into(),
-        types::terminal::TerminalSize::new(20, 3),
+        protocol_types::terminal::TerminalSize::new(20, 3),
         Box::new(Capture(sender)),
         v1::PtyFlavor::Conpty,
     );

@@ -1,10 +1,10 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use terminal_state::RestoredTerminal;
-use types::editor_core::{ConversationId, ProjectId, WorkspaceId};
-use types::terminal::TerminalSnapshot;
-use types::workspace::WorkspaceError;
+use client_terminal_state::RestoredTerminal;
+use protocol_types::editor_core::{ConversationId, ProjectId, WorkspaceId};
+use protocol_types::terminal::TerminalSnapshot;
+use protocol_types::workspace::WorkspaceError;
 
 use crate::{ConversationViewState, EditorSession, Project, SourceRole, WorkspaceViewState};
 

@@ -5,22 +5,22 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use extension_runtime::InvocationContext;
-use extension_runtime::supervisor::HostCallHandler;
-use serde::Deserialize;
-use serde_json::{Value, json};
-use types::process::pty::{
+use host_extension_runtime::InvocationContext;
+use host_extension_runtime::supervisor::HostCallHandler;
+use protocol_types::process::pty::{
     PtyAttachmentId, PtyOwnerId, PtyService, PtySessionId, PtySize, PtySpawn,
 };
-use wire::WorkspaceId;
+use protocol_wire::WorkspaceId;
+use serde::Deserialize;
+use serde_json::{Value, json};
 
 use crate::extensions::HostExtensions;
 
 pub(crate) struct PtyBroker {
     extensions: Arc<HostExtensions>,
-    sessions: local_process::pty::LocalPtyService,
+    sessions: host_local_process::pty::LocalPtyService,
     gate: Mutex<()>,
-    resources: Arc<runtime::ResourceGuard>,
+    resources: Arc<host_runtime::ResourceGuard>,
     workspaces: Arc<Mutex<HashMap<PathBuf, WorkspaceId>>>,
 }
 
@@ -38,18 +38,18 @@ impl PtyBroker {
         Self::with_guard(
             extensions,
             workspaces,
-            Arc::new(runtime::ResourceGuard::default()),
+            Arc::new(host_runtime::ResourceGuard::default()),
         )
     }
 
     pub(crate) fn with_guard(
         extensions: Arc<HostExtensions>,
         workspaces: Arc<Mutex<HashMap<PathBuf, WorkspaceId>>>,
-        resources: Arc<runtime::ResourceGuard>,
+        resources: Arc<host_runtime::ResourceGuard>,
     ) -> Self {
         Self {
             extensions,
-            sessions: local_process::pty::LocalPtyService::default(),
+            sessions: host_local_process::pty::LocalPtyService::default(),
             gate: Mutex::new(()),
             resources,
             workspaces,

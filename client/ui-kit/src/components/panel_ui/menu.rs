@@ -7,7 +7,7 @@ use gpui::{
     ClickEvent, Context, InteractiveElement, IntoElement, SharedString, StatefulInteractiveElement,
     Window,
 };
-use types::extension_ui::{CommandId, MenuContext, MessageId, PanelMenu};
+use protocol_types::extension_ui::{CommandId, MenuContext, MessageId, PanelMenu};
 
 use super::super::{IconName, MenuEntry, MenuItemSpec};
 

@@ -61,7 +61,7 @@ impl BackendState {
         workspace_id: &WorkspaceId,
         extension_id: &str,
         topic: &str,
-        payload: wire::ExtensionEventPayload,
+        payload: protocol_wire::ExtensionEventPayload,
     ) -> Result<(Vec<PublishedEvent>, EventSequence), BackendStateError> {
         if !self.extension_publishers.contains(extension_id) {
             return Err(BackendStateError::UnknownExtension);
@@ -190,22 +190,22 @@ impl BackendState {
                             revision,
                         })?;
                         Ok((
-                            ResponseBody::WorkbenchPut(wire::WorkbenchPutResponse::Updated(
-                                snapshot,
-                            )),
+                            ResponseBody::WorkbenchPut(
+                                protocol_wire::WorkbenchPutResponse::Updated(snapshot),
+                            ),
                             vec![event],
                         ))
                     }
-                    Err(types::workbench::ViewUpdateError::Conflict { .. }) => {
+                    Err(protocol_types::workbench::ViewUpdateError::Conflict { .. }) => {
                         let snapshot = workbench_state::snapshot(&workspace.workbench)?;
                         Ok((
-                            ResponseBody::WorkbenchPut(wire::WorkbenchPutResponse::Conflict(
-                                snapshot,
-                            )),
+                            ResponseBody::WorkbenchPut(
+                                protocol_wire::WorkbenchPutResponse::Conflict(snapshot),
+                            ),
                             Vec::new(),
                         ))
                     }
-                    Err(types::workbench::ViewUpdateError::RevisionOverflow) => {
+                    Err(protocol_types::workbench::ViewUpdateError::RevisionOverflow) => {
                         Err(BackendStateError::CounterOverflow)
                     }
                 }
@@ -220,7 +220,7 @@ impl BackendState {
                     workspace_id: request.workspace_id,
                 })?;
                 Ok((
-                    ResponseBody::CreateDirectory(wire::CreateDirectoryResponse {
+                    ResponseBody::CreateDirectory(protocol_wire::CreateDirectoryResponse {
                         path: request.path,
                     }),
                     vec![event],
@@ -237,7 +237,7 @@ impl BackendState {
                     request.payload,
                 )?;
                 Ok((
-                    ResponseBody::HostExtensionEvent(wire::HostExtensionEventResponse {
+                    ResponseBody::HostExtensionEvent(protocol_wire::HostExtensionEventResponse {
                         workspace_id,
                         extension_id: request.extension_id,
                         topic: request.topic,
@@ -300,7 +300,7 @@ impl BackendState {
                 workspace.view.unsubscribe(&session.session_id);
                 Ok((
                     ResponseBody::WorkspaceViewUnsubscribe(
-                        wire::WorkspaceViewUnsubscribeResponse {
+                        protocol_wire::WorkspaceViewUnsubscribeResponse {
                             workspace_id: request.workspace_id,
                         },
                     ),
@@ -314,7 +314,7 @@ impl BackendState {
                 let workspace = self.workspace_mut(session)?;
                 let update = workspace.view.update(request.view)?;
                 let response =
-                    ResponseBody::WorkspaceViewUpdate(wire::WorkspaceViewUpdateResponse {
+                    ResponseBody::WorkspaceViewUpdate(protocol_wire::WorkspaceViewUpdateResponse {
                         revision: update.revision,
                     });
                 let events = match update.broadcast {

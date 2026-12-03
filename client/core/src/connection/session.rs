@@ -3,11 +3,11 @@ use super::*;
 use crate::ClientCore;
 use bytes::BytesMut;
 use futures_util::StreamExt;
-use tokio::time::timeout;
-use wire::{
+use protocol_wire::{
     EventBody, EventEnvelope, SnapshotReason, SnapshotRequest, WorkspaceConnectRequest,
     WorkspaceListRequest,
 };
+use tokio::time::timeout;
 
 struct Restored {
     client: QuicClient,

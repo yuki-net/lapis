@@ -3,7 +3,11 @@ use super::*;
 #[gpui::test]
 fn declared_view_rekeys_existing_instance_and_preserves_resource(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
-        ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx);
+        client_ui_kit::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        );
         let lifecycle = Rc::new(RefCell::new(RecordingLifecycle::default()));
         let document = cx.new(|_| Empty);
         let shell = cx.new(|cx| {
@@ -63,7 +67,13 @@ fn declared_view_rekeys_existing_instance_and_preserves_resource(cx: &mut gpui::
 
 #[gpui::test]
 fn declared_command_opens_tabs_only_while_view_is_available(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| {
+        client_ui_kit::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        )
+    });
     let lifecycle = Rc::new(RefCell::new(RecordingLifecycle::default()));
     let window = cx.add_window(|_, cx| {
         let document = cx.new(|_| Empty);
@@ -134,7 +144,13 @@ fn declared_command_opens_tabs_only_while_view_is_available(cx: &mut gpui::TestA
 fn declared_instance_policy_reuses_existing_tabs_without_closing_them(
     cx: &mut gpui::TestAppContext,
 ) {
-    cx.update(|cx| ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| {
+        client_ui_kit::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        )
+    });
     let lifecycle = Rc::new(RefCell::new(RecordingLifecycle::default()));
     let window = cx.add_window(|_, cx| {
         let document = cx.new(|_| Empty);
@@ -221,7 +237,11 @@ fn unbound_restored_resource_requires_confirmation_until_status_is_known(
     cx: &mut gpui::TestAppContext,
 ) {
     cx.update(|cx| {
-        ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx);
+        client_ui_kit::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        );
         let lifecycle = Rc::new(RefCell::new(RecordingLifecycle::default()));
         let document = cx.new(|_| Empty);
         let shell = cx.new(|cx| {
@@ -255,7 +275,11 @@ fn unbound_restored_resource_requires_confirmation_until_status_is_known(
 #[gpui::test]
 fn window_close_detects_running_work_even_when_tab_is_pinned(cx: &mut gpui::TestAppContext) {
     cx.update(|cx| {
-        ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx);
+        client_ui_kit::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        );
         let lifecycle = Rc::new(RefCell::new(RecordingLifecycle {
             requires_confirmation: true,
             ..Default::default()
@@ -295,7 +319,13 @@ fn window_close_detects_running_work_even_when_tab_is_pinned(cx: &mut gpui::Test
 
 #[gpui::test]
 fn closing_running_resource_can_be_cancelled(cx: &mut gpui::TestAppContext) {
-    cx.update(|cx| ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| {
+        client_ui_kit::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        )
+    });
     let lifecycle = Rc::new(RefCell::new(RecordingLifecycle {
         requires_confirmation: true,
         ..Default::default()

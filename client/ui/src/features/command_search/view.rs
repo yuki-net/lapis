@@ -13,8 +13,8 @@ use crate::{
     components::{Icon, IconName, ScrollAxis, ScrollState, scroll_viewport},
     features::command_search::{CommandSearchProvider, SearchItem, SearchProvider},
 };
-use types::extension_ui::CommandId;
-use ui_kit::theme;
+use client_ui_kit::theme;
+use protocol_types::extension_ui::CommandId;
 
 actions!(
     quick_search,
@@ -126,7 +126,7 @@ pub(crate) struct QuickSearch {
     focus_handle: FocusHandle,
     universal: bool,
     category: SearchCategory,
-    locale: ui_kit::localization::Localizer,
+    locale: client_ui_kit::localization::Localizer,
     query: String,
     path_title: Option<String>,
     input_mode: Option<QuickInputMode>,

@@ -1,7 +1,7 @@
 use super::*;
 use crate::SettingsSession;
+use protocol_types::settings::{SettingsDocument, SettingsRepository};
 use serde_json::json;
-use types::settings::{SettingsDocument, SettingsRepository};
 
 struct Memory(Mutex<SettingsDocument>);
 impl SettingsRepository for Memory {
@@ -48,7 +48,7 @@ fn view_availability_uses_running_state_and_matching_declaration() {
     assert_eq!(view.id, "dev.example.terminal.view");
     assert_eq!(
         view.default_zone,
-        types::extension_ui::ContributedZone::Bottom
+        protocol_types::extension_ui::ContributedZone::Bottom
     );
     assert_eq!(
         snapshot.resolve_text(
@@ -126,7 +126,7 @@ fn core_translation_reaches_localizer_and_falls_back_after_disconnect() {
             "declaration":{"schema":1,"translations":[{"target":"lapis.core","locale":"fr-FR","messages":{"command.save-document":"Enregistrer"}}]}
         }]})).unwrap();
     assert!(session.apply(generation, response).unwrap());
-    let mut localizer = types::localization::Localizer::bundled();
+    let mut localizer = protocol_types::localization::Localizer::bundled();
     localizer
         .replace_external(session.snapshot().unwrap().core_locales())
         .unwrap();
@@ -312,7 +312,7 @@ fn scope_validation_and_persistent_values_survive_disconnect() {
         source
             .update(
                 SettingsScope::Host {
-                    id: types::settings::HostId::new("other")
+                    id: protocol_types::settings::HostId::new("other")
                 },
                 &[(key, Some(SettingValue::integer(19)))]
             )

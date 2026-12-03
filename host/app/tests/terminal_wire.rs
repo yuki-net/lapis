@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use types::terminal::{
+use protocol_types::terminal::{
     TerminalBackend, TerminalEvent, TerminalId, TerminalInput, TerminalKey, TerminalKeyEvent,
     TerminalRevision, TerminalScreen, TerminalSnapshot,
 };
@@ -57,9 +57,9 @@ fn read_until(terminals: &dyn TerminalBackend, id: &TerminalId, screen: &mut Scr
 fn embedded_backend_client_terminals_start_and_read_a_session() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().canonicalize().unwrap();
-    let host = host::BackendHost::start().unwrap();
+    let host = host_app::BackendHost::start().unwrap();
     host.register_workspace(&root).unwrap();
-    let terminals = host::BackendClient::from(host.clone()).terminals();
+    let terminals = host_app::BackendClient::from(host.clone()).terminals();
 
     let profiles = terminals.profiles(&root).unwrap();
     let profile = profiles.default.clone().expect("default profile is set");
@@ -103,9 +103,9 @@ fn embedded_backend_client_terminals_start_and_read_a_session() {
 fn embedded_terminals_emit_change_notifications_while_sessions_exist() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().canonicalize().unwrap();
-    let host = host::BackendHost::start().unwrap();
+    let host = host_app::BackendHost::start().unwrap();
     host.register_workspace(&root).unwrap();
-    let terminals = host::BackendClient::from(host).terminals();
+    let terminals = host_app::BackendClient::from(host).terminals();
     let mut changes = terminals.changes().expect("changes is available");
     // changes() は購読を 1 本だけ返す。UI と同じく 1 度だけ取得する。
     assert!(terminals.changes().is_none());

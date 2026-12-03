@@ -3,10 +3,10 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use types::document::{
+use protocol_types::document::{
     Document, DocumentCache, DocumentConnection, DocumentError, DocumentRepository, Revision,
 };
-use types::editor_core::{DocumentId, WorkspaceId};
+use protocol_types::editor_core::{DocumentId, WorkspaceId};
 
 use super::support::MemoryRepository;
 
@@ -16,8 +16,8 @@ pub(crate) struct MemoryDocuments {
     pub(crate) concurrent_edit: Arc<Mutex<Option<String>>>,
     pub(crate) workspace_failure: Arc<std::sync::atomic::AtomicBool>,
     pub(crate) faults: Arc<Mutex<CloseFaults>>,
-    session: types::editor_core::SessionId,
-    pub(crate) owner: Arc<Mutex<Option<types::editor_core::SessionId>>>,
+    session: protocol_types::editor_core::SessionId,
+    pub(crate) owner: Arc<Mutex<Option<protocol_types::editor_core::SessionId>>>,
 }
 
 #[derive(Default)]
@@ -39,7 +39,7 @@ impl MemoryDocuments {
             concurrent_edit: Arc::new(Mutex::new(None)),
             workspace_failure: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             faults: Arc::new(Mutex::new(CloseFaults::default())),
-            session: types::editor_core::SessionId::new("test-session"),
+            session: protocol_types::editor_core::SessionId::new("test-session"),
             owner: Arc::new(Mutex::new(None)),
         }
     }

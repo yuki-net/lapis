@@ -10,8 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # 行数上限の検査で走査しないディレクトリ（生成物・外部コード）。
 FILE_LENGTH_SKIP = {"target", "vendor", "node_modules", ".git"}
-# external-extensions/<機能>/<役割>/ の役割ディレクトリとその層。
-# 未登録のサブディレクトリは layer() がエラーにする（暗黙に models へ倒さない）。
+# external-extensions/<機能>-<役割>/ の役割接尾辞とその層。
+# 未登録の役割は layer() がエラーにする（暗黙に models へ倒さない）。
 EXTENSION_ROLES = {
     "contract": "extension_contract", "renderer": "models", "portable-renderer": "models",
     "logic": "runtime", "host": "runtime",
@@ -46,7 +46,7 @@ def strip_rust_comments(text):
 
 
 def is_feature_path(path, root=ROOT):
-    """Feature 実装の path か。external-extensions/<name>/ui/ と client/terminal-ui/ も Feature として扱う。"""
+    """Feature 実装の path か。external-extensions/<name>-ui/ と client/terminal-ui/ も Feature として扱う。"""
     if "/features/" in path.as_posix():
         return True
     try:
@@ -54,7 +54,7 @@ def is_feature_path(path, root=ROOT):
     except ValueError:
         return False
     parts = relative.split("/")
-    if len(parts) >= 3 and parts[0] == "external-extensions" and parts[2] == "ui":
+    if len(parts) >= 2 and parts[0] == "external-extensions" and parts[1].endswith("-ui"):
         return True
     # バンドル拡張 Terminal の client 側 ui は client/terminal-ui/ へ移した（#461）。
     return len(parts) >= 3 and parts[:2] == ["client", "terminal-ui"]
@@ -134,29 +134,37 @@ ALLOWED = {
 }
 
 # OS API を直接持たない Client 共通層。ネイティブ window 操作は Desktop entry
-# （apps/desktop/app）が所有し、client-shell は adapter 経由でだけ使う（#495）。
+# （apps/desktop）が所有し、client-shell は adapter 経由でだけ使う（#495）。
 CLIENT_OS_FREE_LAYERS = {"client_shell", "client_runtime", "client_state", "client_core", "ui_kit"}
 CLIENT_OS_DEPENDENCIES = {"windows", "raw-window-handle"}
 
 
 def layer(manifest, root):
     relative = Path(manifest).resolve().relative_to(root.resolve()).as_posix()
-    # 拡張は役割ディレクトリで構成する（`contract` / `logic` / `host` / `adapter` / `renderer`）。
+    # 拡張は `<機能>-<役割>` のディレクトリ名で構成する。
     # Host 状態サービスは runtime、OS に触れる実装は infrastructure として扱い、
     # 拡張の中にあっても層の意味を変えない。
     parts = relative.split("/")
     if parts[0] == "external-extensions":
-        if len(parts) >= 3 and parts[2] in EXTENSION_ROLES:
-            return EXTENSION_ROLES[parts[2]]
-        raise ValueError(f"未登録の拡張サブディレクトリ: {relative}（EXTENSION_ROLES に登録するか crate を置かない）")
+        name = parts[1] if len(parts) >= 2 else ""
+        for role, layer_name in EXTENSION_ROLES.items():
+            if name == role or name.endswith("-" + role):
+                return layer_name
+        raise ValueError(f"未登録の拡張ディレクトリ: {relative}（EXTENSION_ROLES に登録するか crate を置かない）")
     for prefix, value in [
         ("protocol/extension-api/", "models"),
-        ("protocol/types/", "models"), ("protocol/wire/", "protocol"),
+        ("protocol/types/", "models"),
+        ("protocol/terminal-renderer/", "models"),
+        ("protocol/wire/", "protocol"),
         ("client/core/", "client_core"),
-        ("host/application/", "application"), ("host/runtime/", "runtime"),
-        ("host/adapters/", "infrastructure"), ("host/extensions/", "infrastructure"),
+        ("host/runtime/", "runtime"),
+        ("host/extension-runtime/", "infrastructure"),
+        ("host/local-process/", "infrastructure"),
+        ("host/local-terminal/", "infrastructure"),
+        ("host/platform/", "infrastructure"),
         ("host/extensions-entry/", "infrastructure"),
-        ("host/transport/", "transport"),
+        ("host/remote/", "transport"),
+        ("host/web/", "transport"),
         ("host/app/", "host"), ("client/ui/", "ui"),
         ("client/runtime/", "client_runtime"),
         ("client/ui-kit/", "ui_kit"),
@@ -166,11 +174,11 @@ def layer(manifest, root):
         ("client/terminal-state/", "client_state"),
         ("client/terminal-ui/", "ui"),
         ("tools/", "tools"),
-        ("apps/web/", "web_entry"),
+        ("apps/web-wasm/", "web_entry"),
         ("client/state/", "client_state"),
-        ("apps/desktop/persistence/", "desktop_persistence"),
+        ("apps/persistence/", "desktop_persistence"),
         ("apps/launcher/", "desktop_launcher"),
-        ("apps/desktop/app/", "desktop_entry"),
+        ("apps/desktop/", "desktop_entry"),
         ("apps/", "client"), ("clients/", "client"),
     ]:
         if relative.startswith(prefix):
@@ -184,7 +192,7 @@ PUBLIC_TYPE = re.compile(r"^[ \t]*pub[ \t]+(?:struct|enum|trait)[ \t]+([A-Za-z_]
 
 # 複数の旧 crate をモジュールへ統合した crate。同名公開型の検査を crate 単位から
 # モジュール単位へ広げ、統合前の crate 境界と同じ安全網を保つ（#493）。
-MODULE_SCOPED_CRATES = {"types", "wire"}
+MODULE_SCOPED_CRATES = {"protocol-types", "protocol-wire"}
 
 
 def crate_root_of(path, root):
@@ -273,9 +281,12 @@ def module_reference_errors(name, target, module, packages, root=ROOT):
             continue
         text = strip_rust_comments(path.read_text(encoding="utf-8"))
         text = re.sub(r'r(#*)".*?"\1|"(?:\\.|[^"\\])*"', "", text, flags=re.S)
-        aliases = {target}
+        # Cargo の package 名はハイフンを含むが、Rust の crate 識別子は
+        # アンダースコアになる。両方を参照名として検査する。
+        identifier = target.replace("-", "_")
+        aliases = {identifier}
         aliases.update(
-            re.findall(rf"\buse\s+{re.escape(target)}\s+as\s+([A-Za-z_][A-Za-z0-9_]*)", text)
+            re.findall(rf"\buse\s+{re.escape(identifier)}\s+as\s+([A-Za-z_][A-Za-z0-9_]*)", text)
         )
         for alias in aliases:
             pattern = re.compile(rf"\b{re.escape(alias)}\s*::\s*([A-Za-z_][A-Za-z0-9_:]*)")

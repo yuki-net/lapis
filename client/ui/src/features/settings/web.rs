@@ -1,9 +1,9 @@
 use super::*;
 use crate::client_adapter::ClientWorker;
 use client_state::{HostDevice, WEB_PAGE_PORT, WebAccessControl};
+use client_ui_kit::theme;
 use gpui::{Context, div, px};
 use std::sync::Arc;
-use ui_kit::theme;
 
 /// 値のコピー操作。`operation` があれば値を直接コピーせず、その操作へ委ねる。
 struct WebValueCopy {
@@ -282,8 +282,8 @@ impl SettingsFeature {
 
         // Desktop ではページ URL を設定値として編集できる。
         if self.web.is_some()
-            && let Some(definition) =
-                types::settings::catalog().definition(types::settings::WEB_PAGE_URL)
+            && let Some(definition) = protocol_types::settings::catalog()
+                .definition(protocol_types::settings::WEB_PAGE_URL)
         {
             container = container.child(self.render_field(definition, cx));
         }
@@ -357,7 +357,10 @@ impl SettingsFeature {
                     .child(self.t("settings.web.hint")),
             )
             .children(
-                self.render_text_edit_panel(types::settings::catalog::CONNECTION_WEB_PAGE, cx),
+                self.render_text_edit_panel(
+                    protocol_types::settings::catalog::CONNECTION_WEB_PAGE,
+                    cx,
+                ),
             )
     }
 

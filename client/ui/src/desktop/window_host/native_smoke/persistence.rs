@@ -6,7 +6,7 @@ pub(super) async fn verify_close_and_persistence(
     handle: gpui::AnyWindowHandle,
     id: DocumentId,
     shared_path: std::path::PathBuf,
-    shared_conversation: types::editor_core::ConversationId,
+    shared_conversation: protocol_types::editor_core::ConversationId,
     expected_documents: Vec<DocumentId>,
     child: HostId,
     closing_child_handle: gpui::AnyWindowHandle,

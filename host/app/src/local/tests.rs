@@ -4,7 +4,7 @@ use std::{
     sync::Mutex,
 };
 
-use remote::{AuthPersistence, StoredCredential};
+use host_remote::{AuthPersistence, StoredCredential};
 use zeroize::Zeroizing;
 
 use super::process::{HostLease, host_record_active, process_started_at, record_process_matches};
@@ -15,7 +15,7 @@ fn managed_auth_saves_remote_credentials_without_bootstrap_credential() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("managed-auth.sqlite3");
     let persistence = ManagedAuthPersistence {
-        store: Mutex::new(platform::CredentialStore::open(&path).unwrap()),
+        store: Mutex::new(host_platform::CredentialStore::open(&path).unwrap()),
         bootstrap_client: "desktop-bootstrap".into(),
     };
     let credential = |client: &str| StoredCredential {
@@ -30,7 +30,7 @@ fn managed_auth_saves_remote_credentials_without_bootstrap_credential() {
         .save(&[credential("desktop-bootstrap"), credential("web")], &[])
         .unwrap();
     drop(persistence);
-    let store = platform::CredentialStore::open(&path).unwrap();
+    let store = host_platform::CredentialStore::open(&path).unwrap();
     let saved = store.load().unwrap();
     assert_eq!(saved.len(), 1);
     assert_eq!(saved[0].client_id, "web");
@@ -114,7 +114,7 @@ fn only_a_stale_process_identity_allows_bootstrap() {
     record.config().unwrap();
     let save = |record: &Record| {
         let plaintext = Zeroizing::new(serde_json::to_vec(record).unwrap());
-        let encrypted = platform::protect(&plaintext, LOCAL_KEY.as_bytes(), false).unwrap();
+        let encrypted = host_platform::protect(&plaintext, LOCAL_KEY.as_bytes(), false).unwrap();
         fs::write(&path, &encrypted).unwrap();
         encrypted
     };

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Document の版。定義と semantics は domain(`document`) を正本とする。
-pub use ::types::document::Revision;
+pub use ::protocol_types::document::Revision;
 
 macro_rules! sequence {
     ($name:ident) => {

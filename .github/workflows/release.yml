@@ -63,7 +63,7 @@ jobs:
           python-version: "3.12"
 
       - name: Build binaries
-        run: cargo build --locked --release -p snowfairy -p host -p snowfairy-launcher -p extension-runtime --bins
+        run: cargo build --locked --release -p app-desktop -p host-app -p app-launcher -p host-extension-runtime --bins
 
       - name: Build bundled extensions
         # external-extensions/（切り離し可能な拡張）と host/bundled/（バンドル拡張、#462）の宣言を対象にする。

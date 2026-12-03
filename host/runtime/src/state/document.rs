@@ -68,7 +68,7 @@ impl BackendState {
         if self.workspaces.iter().any(|(owner, workspace)| {
             owner != workspace_id && workspace.documents.contains_path(&absolute)
         }) {
-            return Err(::types::document::DocumentError::conflict(
+            return Err(::protocol_types::document::DocumentError::conflict(
                 "別の Workspace が同じ Document を所有しています",
             )
             .into());
@@ -139,14 +139,16 @@ impl BackendState {
         let workspace = self.workspace_mut(session)?;
         let path = canonical_document_path(&workspace.resolver, &absolute)?;
         if workspace.documents.contains_path(&absolute) {
-            return Err(::types::document::DocumentError::conflict(
+            return Err(::protocol_types::document::DocumentError::conflict(
                 "document already exists in backend state",
             )
             .into());
         }
         if workspace.files.fingerprint(&absolute)?.is_some() {
             return Err(BackendStateError::Document(
-                ::types::document::DocumentError::conflict("document already exists on disk"),
+                ::protocol_types::document::DocumentError::conflict(
+                    "document already exists on disk",
+                ),
             ));
         }
         let document = Document::draft(absolute.clone(), content, encoding.into());
@@ -171,7 +173,7 @@ impl BackendState {
     pub(super) fn document_claim(
         &mut self,
         session: &BackendSession,
-        request: wire::DocumentClaimRequest,
+        request: protocol_wire::DocumentClaimRequest,
     ) -> Result<(ResponseBody, Vec<PublishedEvent>), BackendStateError> {
         let workspace = self.workspace_mut(session)?;
         let document = workspace.require_attached_document_mut(session, &request.document_id)?;
@@ -181,7 +183,7 @@ impl BackendState {
             owner: Some(session.session_id.clone()),
         })?;
         Ok((
-            ResponseBody::DocumentClaim(wire::DocumentCommandResponse::default()),
+            ResponseBody::DocumentClaim(protocol_wire::DocumentCommandResponse::default()),
             vec![event],
         ))
     }
@@ -189,7 +191,7 @@ impl BackendState {
     pub(super) fn document_release(
         &mut self,
         session: &BackendSession,
-        request: wire::DocumentReleaseRequest,
+        request: protocol_wire::DocumentReleaseRequest,
     ) -> Result<(ResponseBody, Vec<PublishedEvent>), BackendStateError> {
         let workspace = self.workspace_mut(session)?;
         let document = workspace.require_attached_document_mut(session, &request.document_id)?;
@@ -206,7 +208,7 @@ impl BackendState {
             owner: None,
         })?;
         Ok((
-            ResponseBody::DocumentRelease(wire::DocumentCommandResponse::default()),
+            ResponseBody::DocumentRelease(protocol_wire::DocumentCommandResponse::default()),
             vec![event],
         ))
     }
@@ -214,7 +216,7 @@ impl BackendState {
     pub(super) fn document_edit(
         &mut self,
         session: &BackendSession,
-        request: wire::DocumentEditRequest,
+        request: protocol_wire::DocumentEditRequest,
     ) -> Result<(ResponseBody, Vec<PublishedEvent>), BackendStateError> {
         let workspace = self.workspace_mut(session)?;
         let document = workspace.require_attached_document_mut(session, &request.document_id)?;
@@ -321,7 +323,7 @@ impl BackendState {
 pub(super) fn document_snapshot(
     workspace: &WorkspaceState,
     resource: &DocumentResource,
-) -> Result<wire::DocumentSnapshot, BackendStateError> {
+) -> Result<protocol_wire::DocumentSnapshot, BackendStateError> {
     let mut snapshot = resource.snapshot(&workspace.summary.workspace_id);
     let missing_root = std::fs::symlink_metadata(workspace.resolver.root())
         .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound);
@@ -357,16 +359,22 @@ pub(super) fn document_snapshot(
                     .map_or_else(|| "<untitled>".to_owned(), |path| path.as_str().to_owned())
             );
             if resource.document.has_saved_fingerprint() {
-                ::types::document::ExternalChange::Modified
+                ::protocol_types::document::ExternalChange::Modified
             } else {
-                ::types::document::ExternalChange::Unchanged
+                ::protocol_types::document::ExternalChange::Unchanged
             }
         }
     };
     snapshot.external_change = match external_change {
-        ::types::document::ExternalChange::Unchanged => wire::DocumentExternalChange::Unchanged,
-        ::types::document::ExternalChange::Modified => wire::DocumentExternalChange::Modified,
-        ::types::document::ExternalChange::Deleted => wire::DocumentExternalChange::Deleted,
+        ::protocol_types::document::ExternalChange::Unchanged => {
+            protocol_wire::DocumentExternalChange::Unchanged
+        }
+        ::protocol_types::document::ExternalChange::Modified => {
+            protocol_wire::DocumentExternalChange::Modified
+        }
+        ::protocol_types::document::ExternalChange::Deleted => {
+            protocol_wire::DocumentExternalChange::Deleted
+        }
     };
     Ok(snapshot)
 }

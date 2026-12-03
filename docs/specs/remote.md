@@ -134,7 +134,7 @@ delta として受け取る。Desktop と Web の両方が購読する。
   Session ごとに配信自体を絞ると未購読 Session がずれを検出して切断される。
 - 内容は読取り権限で絞る。`workspace.sync` を持たない Session へは `view` を `null` に
   した `workspace.view_changed` を届け、文書 path とカーソル位置を渡さない。絞り込みは
-  Remote の配信境界（`host/transport/remote/src/backend_handler.rs` の event sink）で
+  Remote の配信境界（`host/remote/src/backend_handler.rs` の event sink）で
   行い、Runtime は全 Session へ同じ event を配る。Client は自ら購読していない間と
   `view` が `null` の `workspace.view_changed` を適用しない。
 - パネル構成と開いているタブ一覧は既存の Workbench 同期 (`ConversationViewState.layout`)
@@ -195,7 +195,7 @@ Host は git を実行せず、Git の型・状態・UI を知らない。Git �
 
 ### 要求（Client → Git 拡張）
 
-- Git UI の client 実装（`external-extensions/git/state`）は `host.extensions.dispatch` に
+- Git UI の client 実装（`external-extensions/git-state`）は `host.extensions.dispatch` に
   `id: "lapis.git"` と `git.v1.*` 操作を送る。呼び出しには `extensions.execute` を要する。
 - Host は dispatch payload の JSON object に、Session の Workspace から解決した `root` と
   `workspace_id` を補う。Client は相対 path と worktree ID だけを送り、Host の絶対 path は
@@ -275,7 +275,7 @@ Host は git を実行せず、Git の型・状態・UI を知らない。Git �
 
 ### capability の対応
 
-- Git 拡張の package（`external-extensions/git/native/extension.json`、id `lapis.git`）は能力
+- Git 拡張の package（`external-extensions/git-native/extension.json`、id `lapis.git`）は能力
   `workspace.git.read` / `workspace.git.write` を宣言し、承認は `host/extensions-entry` の
   `CapabilityApprovals` に保存される（既定は未承認。package が変われば再承認が必要）。
 - Host の `dispatch_extension` は Client payload の `root` / `workspace_id` を Session の

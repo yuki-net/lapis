@@ -27,7 +27,7 @@ ROUTE = Route(
         # テストの前提になるビルド。2 step で合計 35 分を上限の目安にする。
         Step(
             "Build extension host",
-            ["cargo", "build", "--locked", "-p", "extension-runtime", "--bin", "lapis-extension-host"],
+            ["cargo", "build", "--locked", "-p", "host-extension-runtime", "--bin", "lapis-extension-host"],
             timeout_minutes=12,
         ),
         Step("Test Desktop", py("tools/check.py", "desktop", "test"), timeout_minutes=40),
@@ -36,7 +36,7 @@ ROUTE = Route(
         # job の上限を超える。
         Step(
             "Test desktop terminal pty",
-            ["cargo", "test", "--locked", "-p", "snowfairy", "desktop_terminal_runs_internal_pty", "--", "--ignored"],
+            ["cargo", "test", "--locked", "-p", "app-desktop", "desktop_terminal_runs_internal_pty", "--", "--ignored"],
         ),
         Step("Build Desktop", py("tools/check.py", "desktop", "build")),
         Step("Verify GPUI patches", py("-m", "tools.ci.patches")),

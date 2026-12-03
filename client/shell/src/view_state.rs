@@ -2,7 +2,7 @@ use crate::{DockLayout, PanelTab, ShellState, ViewInstanceId, extension_ui::Feat
 use client_state::{
     ConversationViewState, DocumentTab, PanelLayoutViewState, TabRef, ZoneLayoutViewState,
 };
-use types::extension_ui::{ViewId, ZonePosition};
+use protocol_types::extension_ui::{ViewId, ZonePosition};
 
 /// Host Terminal を参照する旧 Terminal タブの個体接頭辞。
 ///
@@ -182,7 +182,7 @@ fn deserialize_panel_tab(value: &TabRef, registry: &FeatureRegistry) -> Option<P
                     (value.legacy_terminal_id().is_some()
                         && registry.declaration(&terminal).is_some_and(|declaration| {
                             declaration.tab_reference
-                                == types::extension_ui::TabReference::ExternalResource
+                                == protocol_types::extension_ui::TabReference::ExternalResource
                         }))
                     .then_some(terminal)
                 })?;

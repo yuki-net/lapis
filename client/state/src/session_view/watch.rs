@@ -4,8 +4,8 @@ use std::sync::{
     mpsc,
 };
 
-use types::editor_core::WorkspaceId;
-use types::workbench::WorkspaceView;
+use protocol_types::editor_core::WorkspaceId;
+use protocol_types::workbench::WorkspaceView;
 
 /// 別の Client が共有した view state を UI へ渡すための共有スロット。
 ///

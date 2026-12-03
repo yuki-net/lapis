@@ -23,7 +23,8 @@ impl TerminalFeature {
         )
         .unwrap_or_else(crate::default_line_height_percent);
         let caret_shape = terminal_caret(values).unwrap_or_default();
-        let default_profile = terminal_profile(values).map(types::terminal::TerminalProfileId::new);
+        let default_profile =
+            terminal_profile(values).map(protocol_types::terminal::TerminalProfileId::new);
         let locale_changed = self.locale.set_active(&values.locale());
         if !locale_changed
             && self.font_family == family
@@ -75,8 +76,8 @@ impl TerminalFeature {
     }
 
     /// パネル内メニューの表示・有効条件に渡す現在値。
-    pub(crate) fn menu_context(&self) -> types::extension_ui::MenuContext {
-        let mut context = types::extension_ui::MenuContext::new();
+    pub(crate) fn menu_context(&self) -> protocol_types::extension_ui::MenuContext {
+        let mut context = protocol_types::extension_ui::MenuContext::new();
         context.set("terminal.has-session", !self.terminals.is_empty());
         context.set("terminal.session", self.has_active_terminal());
         context.set("terminal.screen", self.active_screen().is_some());
@@ -85,7 +86,7 @@ impl TerminalFeature {
     }
 
     /// 終了確認ダイアログの要求 ID。結果の照合に使う。
-    pub(super) fn terminate_dialog_id(&self, id: &types::terminal::TerminalId) -> String {
+    pub(super) fn terminate_dialog_id(&self, id: &protocol_types::terminal::TerminalId) -> String {
         format!("terminal.terminate.{}", id.as_str())
     }
 }

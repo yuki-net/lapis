@@ -4,9 +4,9 @@ use std::{cell::RefCell, rc::Rc};
 
 use client_core::browser::BrowserConnection;
 use futures_channel::oneshot;
-use types::editor_core::WorkspaceId;
-use types::workspace::WorkspaceIdentity;
-use wire::{
+use protocol_types::editor_core::WorkspaceId;
+use protocol_types::workspace::WorkspaceIdentity;
+use protocol_wire::{
     RequestBody, ResponseBody, WorkbenchGetRequest, WorkspaceCloseRequest, WorkspaceConnectRequest,
     WorkspaceId as ApiWorkspaceId, WorkspaceViewUnsubscribeRequest,
 };
@@ -174,7 +174,7 @@ async fn switch_workspace_inner(
     };
     let mut next_replica = Replica::new(workspace.clone(), entries, session);
     next_replica.next = next;
-    next_replica.workbench = types::workbench::WorkbenchReplica::default();
+    next_replica.workbench = protocol_types::workbench::WorkbenchReplica::default();
     if let Some(state) = workbench {
         let _ = next_replica.workbench.open(state);
     }

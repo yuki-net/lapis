@@ -34,7 +34,13 @@ impl Render for Target {
 }
 
 fn setup(cx: &mut TestAppContext) -> WindowHandle<Target> {
-    cx.update(|cx| ui_kit::theme::init(&types::extension_ui::ThemeId::new("lapis.dark"), None, cx));
+    cx.update(|cx| {
+        client_ui_kit::theme::init(
+            &protocol_types::extension_ui::ThemeId::new("lapis.dark"),
+            None,
+            cx,
+        )
+    });
     cx.update(super::init);
     cx.add_window(|_, _| Target {
         width: px(200.),
