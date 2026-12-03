@@ -5,6 +5,7 @@ import unittest
 
 from check_architecture import (
     check,
+    check_crate_layout,
     check_desktop_layout,
     check_direct_path_modules,
     check_duplicate_type_names,
@@ -17,9 +18,15 @@ from check_architecture import (
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def package(name, path, dependencies=()):
-    return {"name": name, "id": name, "manifest_path": str(ROOT / path / "Cargo.toml"),
+def package(name, path, dependencies=(), root=ROOT):
+    return {"name": name, "id": name, "manifest_path": str(root / path / "Cargo.toml"),
             "dependencies": [{"name": dependency} for dependency in dependencies]}
+
+
+def workspace(*entries, root=ROOT):
+    """`(package 名, crate のディレクトリ)` から workspace metadata を組み立てる。"""
+    return {"workspace_members": [name for name, _ in entries],
+            "packages": [package(name, path, root=root) for name, path in entries]}
 
 
 class ArchitectureTests(unittest.TestCase):
@@ -29,7 +36,7 @@ class ArchitectureTests(unittest.TestCase):
             "workspace_members": ["host", "client-api", "git-contract", "local-terminal"],
             "packages": [
                 package("host", "host/app", ["client-api", "local-terminal"]),
-                package("client-api", "protocol/wire/client-api"),
+                package("client-api", "protocol/wire"),
                 package("git-contract", "external-extensions/git-contract"),
                 package("local-terminal", "host/local-terminal", ["git-contract"]),
             ],
@@ -41,7 +48,7 @@ class ArchitectureTests(unittest.TestCase):
         metadata = {
             "workspace_members": ["client-api", "git-contract"],
             "packages": [
-                package("client-api", "protocol/wire/client-api", ["git-contract"]),
+                package("client-api", "protocol/wire", ["git-contract"]),
                 package("git-contract", "external-extensions/git-contract"),
             ],
         }
@@ -209,7 +216,7 @@ class ArchitectureTests(unittest.TestCase):
 
     def setUp(self):
         self.metadata = {"workspace_members": ["model", "runtime", "ui"], "packages": [
-            package("model", "protocol/types/example"),
+            package("model", "protocol/types"),
             package("runtime", "host/runtime", ["model"]),
             package("ui", "client/ui", ["model"]),
         ]}
@@ -250,7 +257,7 @@ class ArchitectureTests(unittest.TestCase):
     def test_regular_client_cannot_depend_on_backend_implementation(self):
         self.metadata["workspace_members"].extend(["cli", "infra"])
         self.metadata["packages"].extend([
-            package("cli", "clients/cli", ["infra"]),
+            package("cli", "client/core", ["infra"]),
             package("infra", "host/platform"),
         ])
         self.assertIn("cli -> infra", "\n".join(check(self.metadata, {})))
@@ -258,8 +265,8 @@ class ArchitectureTests(unittest.TestCase):
     def test_regular_client_can_depend_on_protocol(self):
         self.metadata["workspace_members"].extend(["cli", "protocol"])
         self.metadata["packages"].extend([
-            package("cli", "clients/cli", ["protocol"]),
-            package("protocol", "protocol/wire/client-api"),
+            package("cli", "client/core", ["protocol"]),
+            package("protocol", "protocol/wire"),
         ])
         self.assertEqual(check(self.metadata, {}), [])
 
@@ -376,7 +383,7 @@ class ArchitectureTests(unittest.TestCase):
                 "terminal-types", "terminal-state", "terminal-ui", "client-state",
             ],
             "packages": [
-                package("terminal-types", "protocol/types/terminal"),
+                package("terminal-types", "protocol/types"),
                 package("terminal-state", "client/terminal-state", ["terminal-types"]),
                 package("terminal-ui", "client/terminal-ui",
                         ["terminal-state", "client-state"]),
@@ -447,7 +454,7 @@ class ArchitectureTests(unittest.TestCase):
         self.metadata["workspace_members"].extend(["desktop", "cli", "host"])
         self.metadata["packages"].extend([
             package("desktop", "apps/desktop", ["host"]),
-            package("cli", "clients/cli"),
+            package("cli", "client/core"),
             package("host", "host/app", ["runtime"]),
         ])
         self.assertEqual(check(self.metadata, {}), [])
@@ -595,6 +602,128 @@ class ArchitectureTests(unittest.TestCase):
                     f"host -> {dependency}: Client 固有依存",
                     check(metadata, {}),
                 )
+
+
+class CrateLayoutTests(unittest.TestCase):
+    """クレートの配置（領域直下 1 階層）と命名（`<領域プレフィックス>-<フォルダ名>`）のテスト。"""
+
+    def test_area_directories_are_accepted(self):
+        metadata = workspace(
+            ("app-desktop", "apps/desktop"),
+            ("client-ui-kit", "client/ui-kit"),
+            ("host-runtime", "host/runtime"),
+            ("protocol-wire", "protocol/wire"),
+            ("ext-git-ui", "external-extensions/git-ui"),
+            ("tool-dev-session", "tools/dev-session"),
+        )
+        self.assertEqual(check_crate_layout(metadata), [])
+
+    def test_nested_and_intermediate_directories_are_rejected(self):
+        for name, path in (
+            ("protocol-terminal-state", "protocol/types/terminal"),
+            ("ext-pty-extension", "external-extensions/examples/pty-extension"),
+        ):
+            with self.subTest(path=path):
+                errors = check_crate_layout(workspace((name, path)))
+                self.assertEqual(len(errors), 1)
+                self.assertIn("1 階層", errors[0])
+
+    def test_names_must_follow_area_prefix_and_folder(self):
+        for name, path, expected in (
+            ("runtime", "host/runtime", "host-runtime"),
+            ("ui_kit", "client/ui-kit", "client-ui-kit"),
+            ("client-desktop", "apps/desktop", "app-desktop"),
+            ("git-ui", "external-extensions/git-ui", "ext-git-ui"),
+        ):
+            with self.subTest(path=path):
+                errors = check_crate_layout(workspace((name, path)))
+                self.assertEqual(len(errors), 1)
+                self.assertIn(f"crate 名 {name} が規約（{expected}）と一致しない", errors[0])
+
+    def test_unregistered_area_is_rejected(self):
+        errors = check_crate_layout(workspace(("cli", "clients/cli")))
+        self.assertEqual(len(errors), 1)
+        self.assertIn("未登録の領域 clients", errors[0])
+
+    def test_exceptions_need_a_reason_and_must_be_used(self):
+        renamed = workspace(("runtime", "host/runtime"))
+        self.assertEqual(check_crate_layout(renamed, {"host/runtime": "移行中のため"}), [])
+        # 理由の無い例外は免除にならない。
+        self.assertIn(
+            "不要または無効な例外",
+            "\n".join(check_crate_layout(renamed, {"host/runtime": " "})),
+        )
+        # 規約に合ったクレートに残った例外は削除を求める。
+        accepted = workspace(("host-runtime", "host/runtime"))
+        self.assertIn(
+            "不要または無効な例外",
+            "\n".join(check_crate_layout(accepted, {"host/runtime": "移行中のため"})),
+        )
+
+
+class LanguageDataTests(unittest.TestCase):
+    """共通型領域（protocol/）が表示言語データを所有しないことのテスト（#521）。"""
+
+    @staticmethod
+    def write(root, path, text):
+        target = root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+
+    def test_common_type_area_cannot_read_language_resources(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            metadata = workspace(("protocol-types", "protocol/types"), root=root)
+            # 言語コードは公開契約なので持ち込める。
+            self.write(
+                root, "protocol/types/src/lib.rs",
+                '// 文言の読み込みは client-ui-kit が所有する（assets/locales/ja-JP）\n'
+                'const LOCALE: &str = "ja-JP";\n',
+            )
+            self.assertEqual(check(metadata, {}, root=root), [])
+            self.write(
+                root, "protocol/types/src/lib.rs",
+                'const MANIFEST: &str = "assets/locales/ja-JP/manifest.json";\n',
+            )
+            self.assertIn(
+                "言語リソースを直接読み込めない",
+                "\n".join(check(metadata, {}, root=root)),
+            )
+
+    def test_common_type_area_cannot_embed_language_pack(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            metadata = workspace(("protocol-types", "protocol/types"), root=root)
+            # 呼び出し側が渡した文言データの検証は契約の仕事なので許す。
+            self.write(
+                root, "protocol/types/src/lib.rs",
+                "fn packs(manifest: &str) -> Result<LocalePack, LocalePackError> {\n"
+                "    LocalePack::from_json(manifest, &[])\n}\n",
+            )
+            self.assertEqual(check(metadata, {}, root=root), [])
+            self.write(
+                root, "protocol/types/src/lib.rs",
+                "fn packs() -> LocalePack {\n"
+                '    LocalePack::from_json(include_str!("ja-JP.json"), &[]).unwrap()\n}\n',
+            )
+            self.assertIn(
+                "言語パックのデータを埋め込めない",
+                "\n".join(check(metadata, {}, root=root)),
+            )
+
+    def test_language_data_owner_may_embed_bundled_packs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            metadata = workspace(("client-ui-kit", "client/ui-kit"), root=root)
+            self.write(
+                root, "client/ui-kit/src/localization/bundled.rs",
+                "fn packs() -> [LocalePack; 1] {\n"
+                "    [LocalePack::from_json(\n"
+                '        include_str!("../../../../assets/locales/ja-JP/manifest.json"),\n'
+                "        &[],\n"
+                "    )]\n}\n",
+            )
+            self.assertEqual(check(metadata, {}, root=root), [])
 
 
 class FileLengthTests(unittest.TestCase):
