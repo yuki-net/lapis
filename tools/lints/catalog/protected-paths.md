@@ -7,7 +7,7 @@ implementation: tools.ci.policy:PROTECTED
 test: tools.ci.test_catalog:CatalogTests.test_protected_paths_fixtures
 added: 2026-11-23
 ---
-# 保護パス（lint 基盤・CI 定義・自動化）の変更
+# 保護パス（lint 基盤・CI 定義）の変更
 
 ## 何を検知するか
 
@@ -22,7 +22,6 @@ summary で通知**する。このチェックは失敗しない。マージの�
 | `tools/lints/*` | ルールのカタログ・baseline・fixture |
 | `AGENTS.md` | エージェント向けの規約 |
 | `.github/*` | ワークフロー・アクション |
-| `docs/specs/automation.md` | 自動化フローの仕様 |
 | `tools/check*.py` | アーキテクチャ検査・CI 入口 |
 | `tools/architecture-exceptions.json` | 依存方向の例外 |
 | `tools/ci/*` | CI の定義・実行・routing |

@@ -7,6 +7,7 @@ use std::{
 use crate::domain::{DocumentRegistry, DocumentResource, workbench_state};
 use ::types::document::Document;
 use types::text::TextEdit;
+use types::workspace::WorkspaceSearchBackend;
 use wire::{
     DocumentCloseResponse, DocumentCreateResponse, DocumentEditResponse, DocumentEncoding,
     DocumentHistoryResponse, DocumentId, DocumentOpenResponse, DocumentSaveResponse, ErrorCode,
@@ -29,6 +30,7 @@ mod view;
 mod workspace;
 
 pub(crate) use event::{EventJournal, require_revision};
+pub(crate) use workspace::PreparedWorkspaceSearch;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BackendSession {
@@ -58,6 +60,8 @@ pub struct WorkspaceRegistration {
     pub name: String,
     pub root: PathBuf,
     pub files: Arc<dyn WorkspaceFileBackend>,
+    /// Workspace の検索 backend。未指定の Host は `workspace.search` を unsupported にする。
+    pub search: Option<Arc<dyn WorkspaceSearchBackend>>,
     /// Host が spawn したプロセスのレジストリ。
     pub processes: Option<Arc<dyn types::process::ProcessRegistry>>,
     pub workbench_persistence: Option<Arc<dyn crate::WorkbenchPersistence>>,
@@ -76,10 +80,17 @@ impl WorkspaceRegistration {
             name: name.into(),
             root,
             files,
+            search: None,
             processes: None,
             workbench_persistence: None,
             workbench_initial: types::workbench::VersionedViewState::default(),
         }
+    }
+
+    /// Workspace の検索 backend を設定する。未設定なら検索要求は unsupported。
+    pub fn with_search(mut self, search: Arc<dyn WorkspaceSearchBackend>) -> Self {
+        self.search = Some(search);
+        self
     }
 
     pub fn with_processes(mut self, processes: Arc<dyn types::process::ProcessRegistry>) -> Self {
@@ -178,6 +189,7 @@ struct WorkspaceState {
     identity: WorkspaceIdentitySnapshot,
     resolver: WorkspacePathResolver,
     files: Arc<dyn WorkspaceFileBackend>,
+    search: Option<Arc<dyn WorkspaceSearchBackend>>,
     documents: DocumentRegistry,
     operations: Arc<Mutex<crate::operations::WorkspaceOperations>>,
     events: EventJournal,
@@ -210,6 +222,7 @@ impl WorkspaceState {
             identity,
             resolver: WorkspacePathResolver::new(registration.root)?,
             files: registration.files,
+            search: registration.search,
             documents,
             operations: Arc::new(Mutex::new(crate::operations::WorkspaceOperations::new(
                 registration.processes,
@@ -261,7 +274,9 @@ pub(crate) fn protocol_error(error: BackendStateError) -> ProtocolError {
         BackendStateError::WorkspaceNotFound
         | BackendStateError::DocumentNotFound
         | BackendStateError::UnknownExtension => NOT_FOUND,
-        BackendStateError::InvalidExtensionEvent => INVALID_REQUEST,
+        BackendStateError::InvalidExtensionEvent | BackendStateError::InvalidSearchQuery => {
+            INVALID_REQUEST
+        }
         BackendStateError::WorkspaceDenied | BackendStateError::DocumentNotAttached => FORBIDDEN,
         BackendStateError::DocumentNotOwner => INVALID_REQUEST,
         BackendStateError::WorkspaceNotConnected
@@ -269,7 +284,9 @@ pub(crate) fn protocol_error(error: BackendStateError) -> ProtocolError {
         | BackendStateError::Document(_)
         | BackendStateError::InvalidWorkbench => INVALID_REQUEST,
         BackendStateError::Path(_) => INVALID_PATH,
-        BackendStateError::CounterOverflow | BackendStateError::Operation(_) => INTERNAL,
+        BackendStateError::CounterOverflow
+        | BackendStateError::Search
+        | BackendStateError::Operation(_) => INTERNAL,
         BackendStateError::Unsupported => UNSUPPORTED,
         BackendStateError::RevisionConflict(_) => unreachable!("handled above"),
     };

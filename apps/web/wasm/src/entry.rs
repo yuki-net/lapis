@@ -19,35 +19,11 @@ use wasm_bindgen::prelude::*;
 
 use client_ui::{DesktopServices, InitialView};
 
+use crate::git_host::WebGitHost;
+
 thread_local! {
     /// このページが接続した Host URL。設定の接続ページが読み取る。
     static CONNECTED_HOST_URL: RefCell<Option<String>> = const { RefCell::new(None) };
-}
-
-/// Web は Git 拡張の event 購読経路を持たない。Desktop と同じ UI を出すが、
-/// Git 操作は「未接続」として失敗させる。
-struct WebGitHost;
-
-impl git_state::GitHost for WebGitHost {
-    fn dispatch(
-        &self,
-        _: &types::editor_core::WorkspaceId,
-        _: &str,
-        _: String,
-    ) -> Result<String, String> {
-        Err("Webではこの機能に接続していません".to_owned())
-    }
-
-    fn subscribe(
-        &self,
-        _: &types::editor_core::WorkspaceId,
-    ) -> Result<Box<dyn git_state::GitEventStream>, String> {
-        Err("Webではこの機能に接続していません".to_owned())
-    }
-
-    fn allows_worktree_paths(&self) -> bool {
-        false
-    }
 }
 
 /// ブラウザーで開いているページから表示情報を作る。

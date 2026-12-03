@@ -51,7 +51,7 @@ pub struct GitSession {
     last_refresh_error: Option<GitError>,
     worktrees: Vec<git::WorktreeSnapshot>,
     worktree_statuses: Vec<(TaskId, git::GitSnapshot)>,
-    worktree_refreshed: Option<std::time::Instant>,
+    worktree_refreshed: Option<web_time::Instant>,
     selected_diff: Option<git::GitDiffSnapshot>,
     inspection: Option<GitDiffSelection>,
     action_output: String,
@@ -200,7 +200,7 @@ impl GitSession {
         }
         self.workspace_id = Some(workspace.clone());
         if refresh_worktrees {
-            self.worktree_refreshed = Some(std::time::Instant::now());
+            self.worktree_refreshed = Some(web_time::Instant::now());
         }
         if status.is_none() {
             self.worktree_refreshed = None;

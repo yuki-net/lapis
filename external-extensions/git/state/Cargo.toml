@@ -12,3 +12,5 @@ client-state = { path = "../../../client/state" }
 git = { package = "git-contract", path = "../contract" }
 serde.workspace = true
 serde_json.workspace = true
+# wasm32 でも performance.now を使える Instant。
+web-time = "1.1"

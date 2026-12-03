@@ -56,8 +56,11 @@ Workbench（タブ構成・パネルの開閉と配置）は Host を正本と�
 - Host 接続時、起動時に開くのは1ファイルだけです。他のファイルは開いた直後は空で、Host からの読み込みが終わると次の再取得で表示されます。
 - Workbench は Host へ保存し、接続時に開いていた文書・未保存下書き・パネル配置を復元します。
 - Terminal は Host へ接続して開始・入力・リサイズ・終了・出力の受信まで行います。ページ再読み込み後は Host の snapshot から既存 Terminal を再発見できます。
-- Git、Search は未接続です。
-- Host のイベント購読は Terminal・Document・Workspace view state です。他の Client の文書変更は、イベントと操作時の再取得で反映されます。
+- Git は Desktop と同じ Git 拡張（`lapis.git`）へ `host.extensions.dispatch` で接続します。ステータス・差分・ブランチ・履歴・Stash の表示は、拡張の `extension.event` で先読みした cache から返します。
+- Git の変更操作（Stage、Commit、Branch 切替、Worktree 作成など）は同期 port に結果を載せられないため、Web ではまだ提供しません。UI には `GitErrorKind::Unavailable` の明示的なエラーを返します。
+- Search は Host の `workspace.search` へ接続します。検索結果は Workspace 相対 path で返り、既存の検索パネルへ表示します。Host は走査を runtime worker の外で実行し、Session の切断時は検索をキャンセルします。検索語の変更によるキャンセルは Client 側で結果を破棄します。
+- Host のイベント購読は Terminal・Document・Workspace view state・Git 拡張です。他の Client の文書変更は、イベントと操作時の再取得で反映されます。
+- Git を表示するには、pairing 済み credential が `workspace.git.read` を持ち、Host 側で Git 拡張の `workspace.git.read` が承認されている必要があります。以前の credential は capability が足りないため、招待を発行し直してください。
 
 ## フォント
 

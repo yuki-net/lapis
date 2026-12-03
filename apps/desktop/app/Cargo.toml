@@ -18,6 +18,7 @@ client-state = { path = "../../../client/state" }
 client-ui = { path = "../../../client/ui" }
 client-shell = { path = "../../../client/shell" }
 git-state = { path = "../../../external-extensions/git/state" }
+git = { package = "git-contract", path = "../../../external-extensions/git/contract" }
 terminal-state = { path = "../../../client/terminal-state" }
 futures-channel = "0.3"
 snowfairy-launcher = { path = "../../launcher" }

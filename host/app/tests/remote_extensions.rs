@@ -399,6 +399,7 @@ fn web_session_cannot_publish_as_the_git_extension() {
             capability::WORKSPACES_SWITCH,
             capability::WORKSPACE_SYNC,
             capability::WORKSPACE_TERMINAL,
+            capability::WORKSPACE_GIT_READ,
             capability::WORKBENCH_WRITE,
             capability::DOCUMENTS_READ,
             capability::DOCUMENTS_WRITE,

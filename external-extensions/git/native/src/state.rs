@@ -292,6 +292,7 @@ pub(crate) fn git_error(error: git::GitError) -> String {
         git::GitErrorKind::NotRepository => "not_repository",
         git::GitErrorKind::Conflict => "conflict",
         git::GitErrorKind::InvalidOutput => "invalid_output",
+        git::GitErrorKind::Unavailable => "unavailable",
         git::GitErrorKind::Io => "io",
     };
     error_json(kind, error.to_string())

@@ -1,6 +1,11 @@
 //! Workspace の request 処理。
 
+use std::sync::atomic::AtomicBool;
+
 use super::*;
+
+/// 検索語の上限。wire の message 上限より小さくし、path 走査へ渡す前に弾く。
+const MAX_SEARCH_QUERY_BYTES: usize = 4_096;
 
 impl BackendState {
     pub(super) fn workspace_list(
@@ -115,5 +120,67 @@ impl BackendState {
             }),
             Vec::new(),
         ))
+    }
+
+    /// 検索対象を確定する。実際の走査は `PreparedWorkspaceSearch::execute` で
+    /// `BackendService` の呼び出し元 thread が行い、単一の runtime worker を塞がない。
+    pub(crate) fn prepare_workspace_search(
+        &self,
+        session: &BackendSession,
+        request: wire::WorkspaceSearchRequest,
+    ) -> Result<PreparedWorkspaceSearch, BackendStateError> {
+        self.require_workspace(session, &request.workspace_id)?;
+        self.require_connected(session)?;
+        if request.query.len() > MAX_SEARCH_QUERY_BYTES {
+            return Err(BackendStateError::InvalidSearchQuery);
+        }
+        let workspace = self.workspace(session)?;
+        let search = workspace
+            .search
+            .clone()
+            .ok_or(BackendStateError::Unsupported)?;
+        Ok(PreparedWorkspaceSearch {
+            workspace_id: request.workspace_id,
+            root: workspace.resolver.root().to_owned(),
+            query: request.query,
+            search,
+        })
+    }
+}
+
+/// Worker の外で 1 回の Workspace 検索を実行するための、確定済みの入力。
+pub(crate) struct PreparedWorkspaceSearch {
+    workspace_id: wire::WorkspaceId,
+    root: std::path::PathBuf,
+    query: String,
+    search: Arc<dyn WorkspaceSearchBackend>,
+}
+
+impl PreparedWorkspaceSearch {
+    pub(crate) fn execute(
+        &self,
+        cancelled: &AtomicBool,
+    ) -> Result<wire::WorkspaceSearchResponse, BackendStateError> {
+        let hits = self
+            .search
+            .search(&self.root, &self.query, cancelled)
+            .map_err(|_| BackendStateError::Search)?;
+        // backend が root 外や不正な path を返しても wire へは出さない。
+        let hits = hits
+            .into_iter()
+            .filter_map(|hit| {
+                let path = WorkspaceRelativePath::from_path(&hit.path).ok()?;
+                Some(wire::WorkspaceSearchHit {
+                    path,
+                    line: hit.line as u64,
+                    utf8_column: hit.utf8_column as u64,
+                    preview: hit.preview,
+                })
+            })
+            .collect();
+        Ok(wire::WorkspaceSearchResponse {
+            workspace_id: self.workspace_id.clone(),
+            hits,
+        })
     }
 }

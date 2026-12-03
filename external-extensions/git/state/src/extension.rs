@@ -15,16 +15,25 @@ use types::editor_core::{TaskId, WorkspaceId};
 /// 状態変化を購読するストリーム。実装はアプリの接続が持つ。
 pub trait GitEventStream: Send {
     fn recv_timeout(&mut self, timeout: Duration) -> Result<Option<wire::EventEnvelope>, String>;
+
+    /// Host の連番とは独立した再取得要求。Web の同期 cache が初期化できたことを伝える。
+    ///
+    /// Host の event 連番を飛ばさないため、擬似 event ではなく購読の状態として返す。
+    fn take_resync(&mut self) -> bool {
+        false
+    }
 }
 
 /// Git 拡張を呼ぶための接続。workspace ごとの dispatch と event 購読を提供する。
 pub trait GitHost: Send + Sync {
+    /// 失敗理由は `GitErrorKind` を保つ。Web のように同期 port で受けられない操作は
+    /// `GitErrorKind::Unavailable` を返し、汎用の「未接続」文字列に潰さない。
     fn dispatch(
         &self,
         workspace: &WorkspaceId,
         operation: &str,
         payload: String,
-    ) -> Result<String, String>;
+    ) -> Result<String, GitError>;
     fn subscribe(&self, workspace: &WorkspaceId) -> Result<Box<dyn GitEventStream>, String>;
     /// Host の絶対 path を Client に返してよいか。Remote は許可しない。
     fn allows_worktree_paths(&self) -> bool {
@@ -32,20 +41,20 @@ pub trait GitHost: Send + Sync {
     }
 }
 
-/// 拡張が公開する operation 名。
-const OP_REPOSITORIES: &str = "git.v1.repositories";
-const OP_STATUS: &str = "git.v1.status";
-const OP_DIFF: &str = "git.v1.diff";
-const OP_ACTION: &str = "git.v1.action";
-const OP_WORKTREES: &str = "git.v1.worktrees";
-const OP_WORKTREE: &str = "git.v1.worktree";
-const OP_CREATE_WORKTREE: &str = "git.v1.create_worktree";
-const OP_IMPORT_FILE: &str = "git.v1.import_file";
-const OP_DISCARD_WORKTREE: &str = "git.v1.discard_worktree";
+/// 拡張が公開する operation 名。Web の同期 cache も同じ名前で呼ぶ。
+pub const OP_REPOSITORIES: &str = "git.v1.repositories";
+pub const OP_STATUS: &str = "git.v1.status";
+pub const OP_DIFF: &str = "git.v1.diff";
+pub const OP_ACTION: &str = "git.v1.action";
+pub const OP_WORKTREES: &str = "git.v1.worktrees";
+pub const OP_WORKTREE: &str = "git.v1.worktree";
+pub const OP_CREATE_WORKTREE: &str = "git.v1.create_worktree";
+pub const OP_IMPORT_FILE: &str = "git.v1.import_file";
+pub const OP_DISCARD_WORKTREE: &str = "git.v1.discard_worktree";
 
-const TOPIC_STATUS_CHANGED: &str = "git.status_changed";
-const TOPIC_REPOSITORIES_CHANGED: &str = "git.repositories_changed";
-const TOPIC_WORKTREES_CHANGED: &str = "git.worktrees_changed";
+pub const TOPIC_STATUS_CHANGED: &str = "git.status_changed";
+pub const TOPIC_REPOSITORIES_CHANGED: &str = "git.repositories_changed";
+pub const TOPIC_WORKTREES_CHANGED: &str = "git.worktrees_changed";
 
 fn error(message: impl Into<String>) -> GitError {
     GitError::new(GitErrorKind::Io, message)
@@ -79,8 +88,7 @@ impl ExtensionGit {
     ) -> Result<Value, GitError> {
         let result = self
             .host
-            .dispatch(workspace, operation, payload.to_string())
-            .map_err(error)?;
+            .dispatch(workspace, operation, payload.to_string())?;
         serde_json::from_str(&result).map_err(|_| error("Git 拡張の応答が不正です"))
     }
 }
@@ -248,9 +256,13 @@ impl git::GitSubscription for ExtensionGitSubscription {
             // 振り直されても、古い watermark に阻まれない。
             return Ok(Some(git::GitUpdate::Snapshot(Vec::new())));
         }
-        let deadline = std::time::Instant::now() + timeout;
+        if self.stream.take_resync() {
+            // Host の連番を消費しない再取得要求。cache の初期化完了を UI へ伝える。
+            return Ok(Some(git::GitUpdate::Snapshot(Vec::new())));
+        }
+        let deadline = web_time::Instant::now() + timeout;
         loop {
-            let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+            let remaining = deadline.saturating_duration_since(web_time::Instant::now());
             let event = match self.stream.recv_timeout(remaining).map_err(error)? {
                 Some(event) => event,
                 None => return Ok(None),
@@ -335,7 +347,7 @@ mod tests {
             _: &types::editor_core::WorkspaceId,
             operation: &str,
             payload: String,
-        ) -> Result<String, String> {
+        ) -> Result<String, GitError> {
             self.calls
                 .lock()
                 .unwrap()

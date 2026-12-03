@@ -4,6 +4,7 @@ use crate::{
     DocumentCloseResponse, DocumentCreateResponse, DocumentEditResponse, DocumentHistoryResponse,
     DocumentOpenResponse, DocumentSaveResponse, FileTreeResponse, ProtocolError, SnapshotResponse,
     WorkspaceCloseResponse, WorkspaceConnectResponse, WorkspaceListResponse,
+    WorkspaceSearchResponse,
 };
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -68,6 +69,8 @@ pub enum ResponseBody {
     WorkspaceViewUpdate(crate::WorkspaceViewUpdateResponse),
     #[serde(rename = "files.tree")]
     FileTree(FileTreeResponse),
+    #[serde(rename = "workspace.search")]
+    WorkspaceSearch(WorkspaceSearchResponse),
     #[serde(rename = "document.open")]
     DocumentOpen(DocumentOpenResponse),
     #[serde(rename = "document.create")]
@@ -124,6 +127,7 @@ impl ResponseBody {
             Self::WorkspaceViewUnsubscribe(_) => Some("workspace.view.unsubscribe"),
             Self::WorkspaceViewUpdate(_) => Some("workspace.view.update"),
             Self::FileTree(_) => Some("files.tree"),
+            Self::WorkspaceSearch(_) => Some("workspace.search"),
             Self::DocumentOpen(_) => Some("document.open"),
             Self::DocumentCreate(_) => Some("document.create"),
             Self::DocumentEdit(_) => Some("document.edit"),

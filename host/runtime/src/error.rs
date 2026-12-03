@@ -24,6 +24,10 @@ pub enum BackendStateError {
     UnknownExtension,
     /// 拡張イベントの topic など、要求の形式が不正。
     InvalidExtensionEvent,
+    /// 検索語が上限を超えている。
+    InvalidSearchQuery,
+    /// 検索 backend が失敗した。
+    Search,
     Operation(String),
 }
 
@@ -48,6 +52,8 @@ impl fmt::Display for BackendStateError {
             Self::InvalidExtensionEvent => {
                 formatter.write_str("extension event request is invalid")
             }
+            Self::InvalidSearchQuery => formatter.write_str("search query is too long"),
+            Self::Search => formatter.write_str("workspace search failed"),
         }
     }
 }

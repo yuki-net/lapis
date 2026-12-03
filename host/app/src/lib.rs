@@ -218,6 +218,7 @@ impl BackendHost {
             root.clone(),
             Arc::new(LocalWorkspaceRepository::new(root.clone())),
         )
+        .with_search(Arc::new(platform::LocalWorkspaceSearchBackend))
         .with_processes(self.inner.processes.clone());
         if let Some(directory) = &self.inner.state_directory {
             let path = directory

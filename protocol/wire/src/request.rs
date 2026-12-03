@@ -3,7 +3,8 @@ use serde::{Deserialize, Serialize};
 use crate::{
     DocumentCloseRequest, DocumentCreateRequest, DocumentEditRequest, DocumentHistoryRequest,
     DocumentOpenRequest, DocumentSaveRequest, FileTreeRequest, SnapshotRequest,
-    WorkspaceCloseRequest, WorkspaceConnectRequest, WorkspaceId, WorkspaceListRequest, capability,
+    WorkspaceCloseRequest, WorkspaceConnectRequest, WorkspaceId, WorkspaceListRequest,
+    WorkspaceSearchRequest, capability,
 };
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -68,6 +69,8 @@ pub enum RequestBody {
     WorkspaceViewUpdate(crate::WorkspaceViewUpdateRequest),
     #[serde(rename = "files.tree")]
     FileTree(FileTreeRequest),
+    #[serde(rename = "workspace.search")]
+    WorkspaceSearch(WorkspaceSearchRequest),
     #[serde(rename = "document.open")]
     DocumentOpen(DocumentOpenRequest),
     #[serde(rename = "document.create")]
@@ -122,6 +125,7 @@ impl RequestBody {
             Self::WorkspaceViewUnsubscribe(_) => "workspace.view.unsubscribe",
             Self::WorkspaceViewUpdate(_) => "workspace.view.update",
             Self::FileTree(_) => "files.tree",
+            Self::WorkspaceSearch(_) => "workspace.search",
             Self::DocumentOpen(_) => "document.open",
             Self::DocumentCreate(_) => "document.create",
             Self::DocumentEdit(_) => "document.edit",
@@ -167,7 +171,7 @@ impl RequestBody {
                 capability::WORKSPACE_SYNC
             }
             Self::WorkspaceViewUpdate(_) => capability::WORKBENCH_WRITE,
-            Self::FileTree(_) => capability::FILES_READ,
+            Self::FileTree(_) | Self::WorkspaceSearch(_) => capability::FILES_READ,
             Self::DocumentOpen(_) | Self::DocumentClose(_) => capability::DOCUMENTS_READ,
             Self::DocumentCreate(_)
             | Self::DocumentEdit(_)
@@ -212,6 +216,7 @@ impl RequestBody {
             Self::WorkspaceViewUnsubscribe(request) => Some(&request.workspace_id),
             Self::WorkspaceViewUpdate(request) => Some(&request.workspace_id),
             Self::FileTree(request) => Some(&request.workspace_id),
+            Self::WorkspaceSearch(request) => Some(&request.workspace_id),
             Self::DocumentOpen(request) => Some(&request.workspace_id),
             Self::DocumentCreate(request) => Some(&request.workspace_id),
             Self::SnapshotResync(request) => Some(&request.workspace_id),
@@ -319,6 +324,25 @@ mod tests {
         );
         assert_eq!(update.required_capability(), capability::WORKBENCH_WRITE);
         assert_eq!(update.workspace_id(), Some(&workspace_id));
+    }
+
+    #[test]
+    fn workspace_search_requires_file_read_and_names_its_workspace() {
+        let workspace_id = WorkspaceId::try_new("workspace-1").unwrap();
+        let request = RequestBody::WorkspaceSearch(crate::WorkspaceSearchRequest {
+            workspace_id: workspace_id.clone(),
+            query: "needle".to_owned(),
+        });
+
+        assert_eq!(request.method(), "workspace.search");
+        assert_eq!(request.required_capability(), capability::FILES_READ);
+        assert_eq!(request.workspace_id(), Some(&workspace_id));
+        let encoded = serde_json::to_string(&request).unwrap();
+        assert!(encoded.contains(r#""type":"workspace.search""#));
+        assert_eq!(
+            serde_json::from_str::<RequestBody>(&encoded).unwrap(),
+            request
+        );
     }
 
     #[test]
