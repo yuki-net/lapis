@@ -1,5 +1,5 @@
 //! ビルド済みの Web UI を配信する。`--dev` では `.rs` の変更で Wasm を作り直し、ブラウザーを再読み込みさせる。
-//! ページ配信と OIDC の受け口だけを持ち、WebTransport の接続先はページの invite が持つ。
+//! ページ配信と OIDC の受け口だけを持ち、WebSocket の接続先はページの invite が持つ。
 
 use std::{
     convert::Infallible,

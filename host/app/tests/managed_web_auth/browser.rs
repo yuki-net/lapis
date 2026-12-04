@@ -26,7 +26,7 @@ async fn browser_invitation_connects_and_reloads_on_tailscale_http() {
     let page = WebPage::start(&bind);
     let page_url = page.page_url.clone();
     let mut owner = host.owner().await;
-    let (quic, server_name, certificate_sha256) = host.quic_endpoint();
+    let web_address = host.web_address();
     let ResponseBody::HostInvite(invite) = request(
         &mut owner,
         "invite",
@@ -46,13 +46,8 @@ async fn browser_invitation_connects_and_reloads_on_tailscale_http() {
         .unwrap()
         .0;
     let invite_fragment = |token: &str| {
-        protocol_wire::InviteFragment::new(
-            format!("{page_host}:{}", quic.port()),
-            server_name.clone(),
-            certificate_sha256.clone(),
-            token,
-        )
-        .unwrap()
+        protocol_wire::InviteFragment::new(format!("{page_host}:{}", web_address.port()), token)
+            .unwrap()
     };
     let url = zeroize::Zeroizing::new(format!(
         "{page_url}{}",

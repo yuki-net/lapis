@@ -15,7 +15,7 @@
 
 ## Server側で実装済みの制御
 
-- `server.rs`・`quic.rs` と `tls.rs`: Remoteが有効化されていなければlistenしません。QUICはTLS 1.3のみを許可します。サーバーはブラウザーのセッション再開用に TLS early data を許可しますが、Client は 0-RTT を使いません（client-core の QUIC 接続は `enable_early_data = false`）。認証・認可・イベント配信は同じSession処理を使用します。WebSocket経路は廃止し、QUICとWebTransportだけを使います。
+- `connection.rs`・`quic.rs`・`websocket.rs` と `tls.rs`: Remoteが有効化されていなければlistenしません。QUICはTLS 1.3のみを許可し、0-RTT は使いません（client-core の QUIC 接続は `enable_early_data = false`）。WebSocket は Host の TCP 待受で平文のため TLS を使いません。認証・認可・イベント配信は transport に関係なく同じ `connection.rs` の Session 処理を使用します。
 - `auth.rs`: Pairing Tokenには有効期限があり、照合時に取り除くことで再使用を防ぎます。Remote credentialはClient・許可capability・期限に結び付き、失効させると関連sessionも無効になります。`workspace.switch` を持たないcredentialはWorkspaceにも固定し、`workspace.switch` を持つcredentialは接続ごとにWorkspaceを選べます。Client bindingは維持します。Workspaceを指定しなかった場合は固定先、無ければHostが解決するprimary Workspaceを使います。未登録のWorkspace、固定先との不一致、期限切れ、別Hostのcredentialは区別したerror codeで拒否します。
 - `auth.rs`: 認証済みsessionの有効性と、requestが要求するWorkspace・capabilityを検証します。
   `workspace.connect` だけは `workspace.switch` を持つ Session に限り接続中と別の Workspace を
@@ -28,27 +28,28 @@
 
 - ALPNは `snowfairy.v0`。Desktop は1接続につき bidi stream を2本開き、1本目を制御、2本目をイベント用とする。各方向で4 byte big-endianのpayload長に続けてUTF-8 JSONの `ClientMessage` / `ServerMessage` を送ります。要求・応答・認証・close は制御 stream、購読イベントはイベント stream へ送ります。イベント stream の中では順序が保たれますが、制御 stream の応答とイベント stream の event の間には順序がありません。そのため Client は event の `workspace_id` を接続中の Workspace と照合し、一致しない event は連番の基準を動かさず捨てます。サーバーはイベント stream の送信を専用 task と上限付き queue に分離し、遅い Client が制御通信を詰まらせないようにします。queue が詰まった接続は閉じ、snapshot 復帰へ委ねます。`EventBody::is_high_frequency()` は Terminal 出力など高頻度のイベントを識別する契約です。受信 frame の上限は Host の `max_message_size` と揃えます（1 frame あたり 1 MiB ではない）。
 - stream 本数は wire の互換性要件です。2 本目を開かない peer（多重 stream 以前の Desktop）とは接続を確立できません。Host は setup の timeout で接続を閉じますが、認証材料を受け取っていないため認証失敗としては数えません。この版の Host と Desktop は同時に更新する前提です。
-- WebTransport はブラウザーが開く単一の bidi stream へ両方を流し、単一 stream の制約をトランスポート境界内で吸収します。Desktop の多重 stream を Web 側へ要求しません。
+- WebSocket（ブラウザー）は単一の TCP 接続へ両方を流します。サーバーは制御（要求応答）とイベントを別の queue に分け、制御を先に書きます。大きな frame は 16 KiB の WebSocket メッセージへ分割し、区切りごとに制御 queue を先に掃くため、イベントが多くても応答が待たされません。分割した断片と制御 frame を取り違えないよう、Host から送るメッセージは先頭 1 byte の kind（`0` = 完全な frame、`1` = 分割中の frame の続き）で区別します。イベントの queue 上限を超えた接続は閉じ、snapshot 復帰へ委ねます。送信 task は Session の終了で abort し、close の書き込みだけは完了を待ってから打ち切ります。
 - 長さを検証してからpayloadを読み、受信の途中でイベント配信へ切り替わってもcodecに部分frameを保持します。message上限・認証timeout・idle timeout・送信timeoutと、endpointあたり128接続の上限を設けます。
 - Clientは利用者が信頼して渡した公開証明書とServer名を検証し、不一致を拒否します。証明書検証の省略や0-RTTでの認証・更新は行いません。
 - 切断時は認証sessionとattachmentのみを解除します。RuntimeのDocument・PTYはHostが所有し、再認証とWorkspace接続後にsnapshotから復元します。送信失敗後のstreamは再利用しません。
 - ウィンドウの生存・アクティブ判定は Client の UI が所有し、Host へ送りません。Host は接続（Session）の生存だけを見て、切断時に attachment と owner を解放します。同じ接続を共有する複数ウィンドウは同じ購読へ一斉配信を受け、再接続後の `snapshot.required` でまとめて復帰します。
 - Hostの秘密鍵と証明書は、`--state-directory` 指定時に `<state>/identity` へOSのユーザー保護で保存し、再起動後も同じ身元で待ち受けます。state directory未指定ではメモリ内に限ります。credential検証情報は state directory 指定時に保存し、再起動を跨ぐ実行資源の復元は実装していません。保存済みの同一性を読めない場合は作り直し、その場合だけ証明書が変わるため再接続にはペアリングを要します。
-- Hostは任意で、待受開始後に招待ファイル（接続先・server_name・Workspace ID・公開証明書DERに加えて1回限りのtoken）を書き出せます。tokenを含む機密として扱い、他の利用者が読めない場所へだけ置きます。Webへ渡す場合は、ページ URL のホスト・QUIC の `host:port`・server_name・証明書 SHA-256・token を1つの invite v2 URL の fragment にまとめ、ページサーバーへは接続先を問い合わせません。`0.0.0.0` / `::` で待ち受けた場合は `--advertise` または NIC の非 loopback アドレスを案内し、bind アドレスを広告しません。
+- Hostは任意で、待受開始後に招待ファイル（接続先・server_name・Workspace ID・公開証明書DERに加えて1回限りのtoken）を書き出せます。tokenを含む機密として扱い、他の利用者が読めない場所へだけ置きます。Webへ渡す場合は、ページ URL のホスト・WebSocket の `host:port`・token を1つの invite v2 URL の fragment にまとめ、ページサーバーへは接続先を問い合わせません。`0.0.0.0` / `::` で待ち受けた場合は `--advertise` または NIC の非 loopback アドレスを案内し、bind アドレスを広告しません。
 
 Desktopは招待ファイルから証明書と一回限りのtokenを取り込み、以後は証明書とcredentialを保存したprofileを使います。Windowsではユーザー単位DPAPI、Unixの開発・CIではprivate directory/fileで保護します。Local所有者情報は親子の匿名pipeだけで受け渡し、引数やログへ秘密を出しません。Local所有者の鍵はOSユーザーとHostの寿命に紐付き、Remote credentialとは期限を分けます。
 
 管理Local Hostは、起動した子プロセスのPIDとの一致と、Host自身が終了まで保持する`local-v1.lease`の排他ロックで起動と寿命を確認します。OSのprocess開始情報は取得できる場合のみ記録します。OSがロックを解放していれば、古いPIDの再利用先へアクセスできなくても起動し直せます。ロックが保持されている間は通信失敗だけで置換しません。ロック情報のない旧Local記録はPIDと開始情報で確認し、同一性を証明できない場合は誤置換を避けて明示的な再起動を案内します。
 
-### WebTransport（ブラウザーからの直接接続）
+### WebSocket（ブラウザーからの直接接続）
 
-Web のブラウザーは Host の QUIC endpoint へ WebTransport (HTTP/3) で直接接続します。中継プロセスはありません。これは QUIC 接続のトランスポート違いであり、認証・request/response・event 連番の契約は変わりません。
+Web のブラウザーは Host の WebSocket（`ws://<host>:<port>/snowfairy`）へ直接接続します。中継プロセスはありません。認証・request/response・event 連番の契約は QUIC と共通で、`host/remote/src/connection.rs` の同じ Session 処理へ合流します。
 
-- 1 WebTransport セッション = 1 認証済み Session（Desktop の 1 QUIC 接続と同じ扱い）。ブラウザーが bidi stream を 1 本開き、各フレームは QUIC と同じ「4 byte big-endian 長 + UTF-8 JSON」とします。空フレーム・サイズ超過・不正 JSON は 1 つの `PROTOCOL_ERROR` → 接続 close です。サーバー起点の stream や datagram は使いません。
-- ブラウザーは `WebTransportOptions.serverCertificateHashes` で自己署名証明書を信用します。制約: 署名鍵は ECDSA (P-256)、証明書の有効期間は 14 日以内、ハッシュはリーフ証明書 DER 全体の SHA-256 です。`window.isSecureContext` でのみ使えるため、loopback (`http://127.0.0.1` / `localhost`) は成立しますが、`http://100.x…` のような非 secure context では成立しません。遠隔からの WebTransport には `https` でのページ配信が必要です（Tailscale の MagicDNS 名 + `tailscale serve` によるページ配信など）。
-- 証明書は Host の身元（`<state>/identity`）と一体とし、WebTransport 用に別系統を持ちません。残存が 24 時間未満になったら再起動時に ECDSA の短期証明書へ作り直し、`host_id` が一致する限り保存済み profile の証明書差し替えを許して再 pairing を不要とします（`HOST_MISMATCH` は `host_id` 不一致の場合だけ）。
-- NAT 越えは行いません。同一端末は loopback で直結し、遠隔は Tailscale 経由（secure context が得られる経路）で直結します。P2P UDP ホールパンチングとリレーフォールバックはスコープ外です。
-- ページ配信（`snowfairy-web`）は接続先を配信せず、invite v2 の fragment（上の招待 URL）が QUIC の接続先・server name・証明書 SHA-256・token を持ちます。OIDC の `/auth/oidc/*` はページサーバー（`snowfairy-web`）が提供します。
+- 1 WebSocket 接続 = 1 認証済み Session（Desktop の 1 QUIC 接続と同じ扱い）。各フレームの payload は QUIC と同じ「4 byte big-endian 長 + UTF-8 JSON」です。Host から Client へは、メッセージの先頭 1 byte の kind（`0` = 完全な frame、`1` = 分割中の frame の続き、`protocol_wire::WEB_SOCKET_KIND_*`）の後に payload を置きます。16 KiB を超える frame は kind `1` のメッセージへ分割し、制御応答は分割の途中でも kind `0` の独立したメッセージとして挟まります。Client は kind `1` を長さの分だけ連結し、完成ごとに 1 frame として扱います（`client/core/src/browser.rs`）。Client から Host へは分割せず、kind を付けません。空フレーム・サイズ超過・不正 JSON は 1 つの `PROTOCOL_ERROR` → 接続 close です。受信メッセージの kind が不明、または分割中に kind `0` が来た場合は wire の破損として同じ扱いにします。
+- ポートは QUIC と同じ番号を TCP で待ち受けます（UDP が QUIC、TCP が WebSocket）。招待の `host:port` は 1 つで足ります。port 0 を指定した場合、QUIC が選んだ UDP の番号をそのまま使うと TCP 側が埋まっていることがあるため、TCP を待ち受けられなければ QUIC ごと捨てて選び直します（`host/remote/src/servers.rs`）。
+- Host は `wss://` の TLS 終端を持ちません。招待の fragment から組み立てる接続先も `ws://` だけで、`wss://` は前段の reverse proxy で終端する想定です。現行の Web クライアントは scheme を選ばないため、使うにはクライアント側の対応が別途必要です。ブラウザーは証明書を pin しないため、`serverCertificateHashes` の制約（ECDSA P-256・有効期間 14 日以内・secure context）は適用されません。`http://100.x…` のページからも `ws://` へ接続できます。
+- Host の証明書は Desktop の QUIC 用にだけ存在し、有効期間は実質無期限（10 年）です。期限に合わせた作り直しはせず、保存済みの同一性を読めない場合だけ作り直します。
+- NAT 越えは行いません。同一端末は loopback で直結し、遠隔は Tailscale 経由で直結します。P2P UDP ホールパンチングとリレーフォールバックはスコープ外です。
+- ページ配信（`snowfairy-web`）は接続先を配信せず、invite v2 の fragment（上の招待 URL）が WebSocket の接続先と token を持ちます。OIDC の `/auth/oidc/*` はページサーバー（`snowfairy-web`）が提供します。
 
 ## Clientの回復
 
@@ -245,7 +246,7 @@ Host は git を実行せず、Git の型・状態・UI を知らない。Git �
 ### Web Client の接続
 
 - Web は Desktop と同じ `snowfairy.git` の `host.extensions.dispatch` と `extension.event` を使う。Web の capability には `workspace.git.read` を含め、`workspace.git.write` は要求しない。
-- ブラウザーには同期で WebTransport を待つ手段が無いため、Web の Composition Root（`apps/web/wasm/src/git_host.rs`）が同じ event stream から読み取り結果を先に cache へ取り込み、同期 `GitConnection` は cache から返す。拡張の event 連番は保ったまま購読し、初期 cache の完了だけを Host 連番と独立した resync として UI へ伝える。
+- ブラウザーには同期で Host の応答を待つ手段が無いため、Web の Composition Root（`apps/web-wasm/src/git_host.rs`）が同じ event stream から読み取り結果を先に cache へ取り込み、同期 `GitConnection` は cache から返す。拡張の event 連番は保ったまま購読し、初期 cache の完了だけを Host 連番と独立した resync として UI へ伝える。
 - 先読みするのは repository・status・worktree・差分・Branch・履歴・Stash の読み取りだけとする。Stage・Commit・Branch 切替・Worktree 作成などの変更操作は同期 port に結果を載せられないため、`GitErrorKind::Unavailable` を返す。`GitErrorKind` は `Unavailable` を持ち、汎用の「未接続」文字列へ潰さない。
 - 既存の credential は `workspace.git.read` を持たないため、Web で Git を表示するには招待を発行し直す。Host 側の Git package の `workspace.git.read` 承認も従来どおり必要とする。
 
@@ -261,7 +262,7 @@ Host は git を実行せず、Git の型・状態・UI を知らない。Git �
   `unsupported` を返し、検索処理の失敗は `internal`、権限不足は `forbidden` として区別する。
   件数とファイルサイズの上限は既存 backend（`LocalWorkspaceSearchBackend` の 2,000 件、
   2 MiB）に従う。
-- Web は同期で WebTransport の応答を待てないため、`WorkspaceSearchBackend::start_search` が
+- Web は同期で Host の応答を待てないため、`WorkspaceSearchBackend::start_search` が
   検索を開始して結果の receiver を返し、UI の既存 `WorkspaceSearchSession` が既存の
   worker 待機で結果を受け取る。検索ごとに新しい thread やビジーループは作らない。
 - Host は検索の準備（Session・Workspace・backend の確定）だけを runtime worker で行い、

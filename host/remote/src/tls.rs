@@ -23,11 +23,6 @@ impl Tls13ServerConfig {
         let key_der = PrivateKeyDer::Pkcs8(certified_key.signing_key.serialize_der().into());
         Ok(tls13_server_config(vec![cert_der], key_der)?)
     }
-
-    #[cfg(test)]
-    pub(crate) fn from_test_config(config: ServerConfig) -> Self {
-        Self(Arc::new(config))
-    }
 }
 
 /// Client証明書には依存せず、TLS 1.3だけを許可するserver設定を構築する。

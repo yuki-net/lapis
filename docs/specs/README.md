@@ -17,7 +17,7 @@
 - [パネル内 UI ツリーの宣言と描画](panel-ui.md): パネル中身のノード・バインディング・イベント契約と、宣言ツリーで扱う範囲の境界。
 - [認証とセッション](auth.md): Host/Client の認証方式、OIDC 検証、Session の所有と失効。
 - [配布と更新の内部契約](release.md): package・署名付き manifest の schema、インストール layout、データ世代と署名鍵の扱い。
-- [リモート接続](remote.md): 信頼境界・QUIC/WebTransport の wire と接続寿命・認証済み Session の契約。Web のブラウザーからの WebTransport 直接接続の制約もここで扱う。
+- [リモート接続](remote.md): 信頼境界・QUIC/WebSocket の wire と接続寿命・認証済み Session の契約。Web のブラウザーからの WebSocket 直接接続の制約もここで扱う。
 
 ## タスクから探す索引
 
@@ -29,7 +29,7 @@
 | アプリ名・配布メタデータ | [アプリの同一性と名称定義](app-identity.md) | `protocol/types/`、[配布と更新の内部契約](release.md) | 表示名・実行ファイル名・保存先・クライアント名は app-identity、内部スラッグは固定 |
 | protocol / wire 契約 | [protocol](../../protocol/README.md) | `protocol/wire/`、[リモート接続の wire](remote.md) | 公開する request/response/event は `protocol-wire`、transport 固有 DTO は `protocol-wire` |
 | Host runtime・正規状態 | [host](../../host/README.md) | [責務と依存方向](architecture.md) | 正規状態と実行資源の寿命は `host/runtime` が持つ |
-| transport / QUIC / WebTransport | [リモート接続](remote.md) | `host/`、[protocol](../../protocol/README.md) | ALPN は `snowfairy.v0`、TLS 1.3 のみ。ブラウザーからの直接接続の制約も remote.md |
+| transport / QUIC / WebSocket | [リモート接続](remote.md) | `host/`、[protocol](../../protocol/README.md) | QUIC の ALPN は `snowfairy.v0`、TLS 1.3 のみ。ブラウザーは WebSocket（`ws://`）で直結する。直接接続の制約も remote.md |
 | 認証・credential・OIDC | [認証とセッション](auth.md) | [リモート接続の信頼境界](remote.md) | Token 方式と OIDC 方式を併存。capability と credential の失効は remote.md |
 | 設定 | [設定のスコープと所有者](settings.md) | `protocol/types/`（定義データが正本） | スコープは `User` / `Host` / `ProjectShared` / `ProjectLocal` |
 | client 状態 | [責務と依存方向](architecture.md) | [Desktop](../../apps/desktop/README.md)、`client/state/`、`client/runtime/` | 共有 state は `client/state`、設定の解決と保存は `client/runtime` |

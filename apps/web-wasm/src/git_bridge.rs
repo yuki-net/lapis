@@ -1,7 +1,7 @@
 //! Web の同期 Git port を、Git 拡張の dispatch と `extension.event` で満たす cache。
 //!
 //! Web の UI は Desktop と同じ同期 `GitConnection` を呼ぶ。ブラウザーには同期で
-//! WebTransport を待つ手段が無いため、読み取り結果はここで先に取り込み、
+//! Host の応答を待つ手段が無いため、読み取り結果はここで先に取り込み、
 //! dispatch は cache から返す。変更操作は同期 port に結果を載せられないので
 //! `GitErrorKind::Unavailable` を返す（黙って成功にしない）。
 #![cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]

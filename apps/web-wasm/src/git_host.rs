@@ -1,4 +1,4 @@
-//! Web の Composition Root。Desktop と同じ Git 拡張の契約を WebTransport で満たす。
+//! Web の Composition Root。Desktop と同じ Git 拡張の契約を Host 接続で満たす。
 //!
 //! 同期 port は `git_bridge` の cache が返し、dispatch と event 購読は認証済みの
 //! Host 接続をそのまま使う。Web 専用の Git 状態や UI は持たない。

@@ -3,5 +3,5 @@
 mod host_identity;
 mod protected;
 
-pub use host_identity::{Error, HostIdentity, certificate_lifetime};
+pub use host_identity::{Error, HostIdentity};
 pub use protected::protect;
