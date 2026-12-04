@@ -126,6 +126,18 @@ fn channel() -> Result<Rc<WebTerminalChannel>, TerminalError> {
     })
 }
 
+/// 接続の event 購読が届けた Terminal の状態変化を、端末ごとの投影へ渡す。
+///
+/// 認証済み接続に 1 本だけある channel へ配るため、接続が変わった後の遅れた
+/// 通知は宛先が見つからずに捨てられる。
+pub fn terminal_output(terminal_id: &protocol_wire::TerminalId, event: TerminalEvent) {
+    CHANNEL.with(|slot| {
+        if let Some(channel) = slot.borrow().as_ref() {
+            channel.push(terminal_id.as_str(), event);
+        }
+    });
+}
+
 /// UI の仮想 root 配下の path を、専用 wire の Workspace 相対 path へ変換する。
 fn parse_cwd(value: &str) -> Result<Option<ApiWorkspaceRelativePath>, String> {
     if value == "." || value.is_empty() {
@@ -227,8 +239,8 @@ impl TerminalBackend for ExtensionTerminalBackend {
         channel()?.terminate(id).map_err(TerminalError::new)
     }
 
-    fn poll(&self, id: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
-        channel()?.poll(id).map_err(TerminalError::new)
+    fn drain(&self, id: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
+        channel()?.drain(id).map_err(TerminalError::new)
     }
 
     fn changes(&self) -> Option<mpsc::UnboundedReceiver<()>> {

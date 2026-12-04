@@ -433,7 +433,7 @@ impl TerminalBackend for PrototypeBackend {
     fn resize(&self, _: &TerminalId, _: u16, _: u16) -> Result<(), TerminalError> {
         Err(TerminalError::new(UNAVAILABLE))
     }
-    fn poll(&self, _: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
+    fn drain(&self, _: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
         Err(TerminalError::new(UNAVAILABLE))
     }
     fn terminate(&self, _: &TerminalId) -> Result<(), TerminalError> {

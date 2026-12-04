@@ -213,6 +213,8 @@ pub(super) fn run_worker(mut state: BackendState, receiver: mpsc::Receiver<Comma
         if let Ok(events) = state.poll_external_changes() {
             publish_events(&mut subscribers, &mut watchers, events);
         }
+        let terminal_outputs = state.poll_terminal_output();
+        publish_events(&mut subscribers, &mut watchers, terminal_outputs);
     }
 }
 

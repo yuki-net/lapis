@@ -12,6 +12,7 @@ use protocol_wire::{
 
 use super::*;
 
+mod redaction;
 mod search;
 
 struct EmptyFiles;
@@ -151,6 +152,7 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
         sender,
         can_read_git: false,
         can_read_view: true,
+        can_read_terminal: true,
         git_extensions: vec!["resolved.git".into()],
     };
     assert!(sink.try_send(event));
@@ -166,6 +168,7 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
         sender,
         can_read_git: false,
         can_read_view: true,
+        can_read_terminal: true,
         git_extensions: vec!["resolved.git".into()],
     };
     assert!(
@@ -193,6 +196,7 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
         sender,
         can_read_git: false,
         can_read_view: true,
+        can_read_terminal: true,
         git_extensions: vec!["snowfairy.git".into(), "other.git".into()],
     };
     assert!(
@@ -220,6 +224,7 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
         sender,
         can_read_git: false,
         can_read_view: true,
+        can_read_terminal: true,
         git_extensions: Vec::new(),
     };
     assert!(
@@ -249,6 +254,7 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
         sender,
         can_read_git: false,
         can_read_view: true,
+        can_read_terminal: true,
         git_extensions: Vec::new(),
     };
     assert!(
@@ -269,54 +275,6 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
         receiver.try_recv().unwrap().body,
         EventBody::ExtensionEvent { .. }
     ));
-}
-
-#[test]
-fn view_events_are_redacted_without_workspace_sync_capability() {
-    let (sender, mut receiver) = tokio::sync::mpsc::channel(2);
-    let workspace_id = WorkspaceId::try_new("workspace").unwrap();
-    let event = EventEnvelope {
-        event_sequence: protocol_wire::EventSequence::new(8),
-        body: EventBody::WorkspaceViewChanged {
-            workspace_id: workspace_id.clone(),
-            revision: 3,
-            view: Some(shared_view()),
-        },
-    };
-
-    let redacting = TokioEventSink {
-        sender: sender.clone(),
-        can_read_git: true,
-        can_read_view: false,
-        git_extensions: Vec::new(),
-    };
-    assert!(redacting.try_send(event.clone()));
-    let received = receiver.try_recv().unwrap();
-    assert_eq!(received.event_sequence.value(), 8);
-    let EventBody::WorkspaceViewChanged {
-        workspace_id: id,
-        revision,
-        view,
-    } = received.body
-    else {
-        panic!("view event をそのまま配る")
-    };
-    assert_eq!(id, workspace_id);
-    assert_eq!(revision, 3);
-    assert!(view.is_none(), "権限のない Session には内容を伏せる");
-
-    let passing = TokioEventSink {
-        sender,
-        can_read_git: true,
-        can_read_view: true,
-        git_extensions: Vec::new(),
-    };
-    assert!(passing.try_send(event));
-    let received = receiver.try_recv().unwrap();
-    let EventBody::WorkspaceViewChanged { view, .. } = received.body else {
-        panic!("view event をそのまま配る")
-    };
-    assert_eq!(view, Some(shared_view()));
 }
 
 #[test]

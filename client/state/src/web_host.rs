@@ -9,7 +9,7 @@ mod config;
 mod conversation;
 mod documents;
 mod extension_events;
-mod extension_terminal;
+pub(crate) mod extension_terminal;
 mod extensions;
 mod repository;
 mod search;

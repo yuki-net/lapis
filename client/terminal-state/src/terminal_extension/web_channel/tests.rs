@@ -180,17 +180,17 @@ fn delta_event(revision: u64, text: &str) -> TerminalEvent {
     })
 }
 
-/// 端末ごとに Host ID を割り当て、poll のたびに進む差分を返す fake wire。
+/// 端末ごとに Host ID を割り当てる fake wire。
 fn scripted_wire(host_ids: &[&str]) -> Rc<FakeWire> {
-    let mut polls: HashMap<String, u64> = HashMap::new();
+    let mut started: HashMap<String, u64> = HashMap::new();
     let host_ids: Vec<String> = host_ids.iter().map(|id| id.to_string()).collect();
     FakeWire::new(None, move |request| match request {
         TerminalRequest::StartProfile { .. } => {
             let host_id = host_ids
-                .get(polls.len())
+                .get(started.len())
                 .cloned()
                 .unwrap_or_else(|| "host-x".into());
-            polls.insert(host_id.clone(), 0);
+            started.insert(host_id.clone(), 0);
             Ok(TerminalResponse::Started {
                 id: TerminalId::new(host_id),
             })
@@ -198,13 +198,6 @@ fn scripted_wire(host_ids: &[&str]) -> Rc<FakeWire> {
         TerminalRequest::Attach { id, .. } => Ok(TerminalResponse::Attached {
             snapshot: attached_snapshot(id.as_str(), 1, "attached"),
         }),
-        TerminalRequest::Poll { id, .. } => {
-            let revision = polls.entry(id.as_str().to_owned()).or_insert(1);
-            *revision += 1;
-            Ok(TerminalResponse::Events {
-                events: vec![delta_event(*revision, &format!("out-{}", id.as_str()))],
-            })
-        }
         _ => Ok(TerminalResponse::Completed),
     })
 }
@@ -220,7 +213,7 @@ fn snapshot_event_text(events: &[TerminalEvent]) -> String {
 }
 
 #[test]
-fn two_terminals_poll_independently_and_ui_polls_never_duplicate_wire_polls() {
+fn pushed_events_reach_each_terminal_without_any_read_request() {
     let harness = Harness::new();
     let wire = scripted_wire(&["host-a", "host-b"]);
     let channel = harness.channel(wire.clone());
@@ -244,36 +237,27 @@ fn two_terminals_poll_independently_and_ui_polls_never_duplicate_wire_polls() {
         1
     );
 
-    harness.tick();
-    harness.tick();
-    let polls_a =
-        wire.count(|r| matches!(r, TerminalRequest::Poll { id, .. } if id.as_str() == "host-a"));
-    let polls_b =
-        wire.count(|r| matches!(r, TerminalRequest::Poll { id, .. } if id.as_str() == "host-b"));
-    // UI 側の poll は wire の poll を増やさない（actor 内で 1 本に coalesce される）。
-    let events_a = channel.poll(&a).unwrap();
-    let events_again = channel.poll(&a).unwrap();
-    let events_b = channel.poll(&b).unwrap();
+    channel.push("host-a", delta_event(2, "out-a"));
+    channel.push("host-b", delta_event(2, "out-b"));
+    let events_a = channel.drain(&a).unwrap();
+    let events_again = channel.drain(&a).unwrap();
+    let events_b = channel.drain(&b).unwrap();
     assert!(events_again.is_empty());
-    assert_eq!(
-        wire.count(|r| matches!(r, TerminalRequest::Poll { id, .. } if id.as_str() == "host-a")),
-        polls_a
-    );
     // 端末ごとに独立した画面が届く。
-    assert!(snapshot_event_text(&events_a).contains("out-host-a"));
-    assert!(snapshot_event_text(&events_b).contains("out-host-b"));
-    assert!(!snapshot_event_text(&events_a).contains("out-host-b"));
+    assert!(snapshot_event_text(&events_a).contains("out-a"));
+    assert!(snapshot_event_text(&events_b).contains("out-b"));
+    assert!(!snapshot_event_text(&events_a).contains("out-b"));
     // 変更通知が UI へ届く。
     assert!(changes.try_recv().is_ok());
-    // 端末ごとに 1 tick に 1 回だけ wire の poll が走る。
-    assert_eq!(polls_a, 3);
-    assert_eq!(polls_b, 3);
+    // 出力の取得に要求は使わない。時間が進んでも新しい要求は出ない。
+    let before = wire.requests().len();
+    harness.tick();
+    assert_eq!(wire.requests().len(), before, "出力の取得要求は送らない");
 }
 
 #[test]
 fn owner_change_from_wire_and_claim_reaches_ui() {
     let harness = Harness::new();
-    let mut polls = 0;
     let wire = FakeWire::new(Some("session-me"), move |request| match request {
         TerminalRequest::StartProfile { .. } => Ok(TerminalResponse::Started {
             id: TerminalId::new("host-1"),
@@ -281,17 +265,6 @@ fn owner_change_from_wire_and_claim_reaches_ui() {
         TerminalRequest::Attach { id, .. } => Ok(TerminalResponse::Attached {
             snapshot: attached_snapshot(id.as_str(), 1, "attached"),
         }),
-        TerminalRequest::Poll { .. } => {
-            polls += 1;
-            let events = if polls == 2 {
-                vec![TerminalEvent::Owner {
-                    owner: Some("other-session".into()),
-                }]
-            } else {
-                Vec::new()
-            };
-            Ok(TerminalResponse::Events { events })
-        }
         _ => Ok(TerminalResponse::Completed),
     });
     let channel = harness.channel(wire.clone());
@@ -300,8 +273,13 @@ fn owner_change_from_wire_and_claim_reaches_ui() {
         .start(id.clone(), None, TerminalSize::new(8, 2), None)
         .unwrap();
     harness.run();
-    harness.tick();
-    let events = channel.poll(&id).unwrap();
+    channel.push(
+        "host-1",
+        TerminalEvent::Owner {
+            owner: Some("other-session".into()),
+        },
+    );
+    let events = channel.drain(&id).unwrap();
     assert!(events.iter().any(|event| matches!(
         event,
         TerminalEvent::Owner { owner: Some(owner) } if owner == "other-session"
@@ -313,7 +291,7 @@ fn owner_change_from_wire_and_claim_reaches_ui() {
         wire.count(|r| matches!(r, TerminalRequest::Claim { .. })),
         1
     );
-    let events = channel.poll(&id).unwrap();
+    let events = channel.drain(&id).unwrap();
     assert!(events.iter().any(|event| matches!(
         event,
         TerminalEvent::Owner { owner: Some(owner) } if owner == "session-me"
@@ -321,21 +299,15 @@ fn owner_change_from_wire_and_claim_reaches_ui() {
 }
 
 #[test]
-fn reattach_after_failure_resumes_polling() {
+fn delta_gap_reattaches_the_screen_instead_of_showing_a_broken_one() {
     let harness = Harness::new();
-    let mut polls = 0;
+    let mut attaches = 0;
     let wire = FakeWire::new(None, move |request| match request {
-        TerminalRequest::Attach { id, .. } => Ok(TerminalResponse::Attached {
-            snapshot: attached_snapshot(id.as_str(), 1, "attached"),
-        }),
-        TerminalRequest::Poll { .. } => {
-            polls += 1;
-            if polls == 1 {
-                return Err("接続が切れました".into());
-            }
-            Ok(TerminalResponse::Events {
-                events: vec![delta_event(polls as u64, "resumed")],
-            })
+        TerminalRequest::Attach { id, .. } => {
+            attaches += 1;
+            let mut snapshot = attached_snapshot(id.as_str(), 1, "attached");
+            snapshot.revision = if attaches == 1 { 1 } else { 3 };
+            Ok(TerminalResponse::Attached { snapshot })
         }
         _ => Ok(TerminalResponse::Completed),
     });
@@ -343,28 +315,21 @@ fn reattach_after_failure_resumes_polling() {
     let id = TerminalId::new("host-1");
     channel.attach(&id, None, TerminalSize::new(8, 2)).unwrap();
     harness.run();
-    // 1 回目の poll が失敗して terminal が Failed になる。
-    let events = channel.poll(&id).unwrap();
-    assert!(
-        events.iter().any(
-            |event| matches!(event, TerminalEvent::Failed(error) if error == "接続が切れました")
-        )
-    );
-    assert!(
-        channel.poll(&id).is_err(),
-        "終了した terminal は entry が消える"
-    );
-    // ページ再開後の re-attach で actor が作り直され、出力が再開する。
-    channel.attach(&id, None, TerminalSize::new(8, 2)).unwrap();
+    let _ = channel.drain(&id).unwrap();
+    // revision 2 が欠けた差分は適用せず、attach で取り直す。
+    channel.push("host-1", delta_event(3, "skipped"));
+    let events = channel.drain(&id).unwrap();
+    assert!(!snapshot_event_text(&events).contains("skipped"));
     harness.run();
-    harness.tick();
-    let events = channel.poll(&id).unwrap();
-    assert!(snapshot_event_text(&events).contains("resumed"));
     assert_eq!(
-        wire.count(|r| matches!(r, TerminalRequest::Attach { id: target, .. } if target.as_str() == "host-1")),
+        wire.count(|r| matches!(r, TerminalRequest::Attach { .. })),
         2,
-        "reconnect で attach が再送される"
+        "差分の欠落は attach で修復する"
     );
+    // 取り直した版から差分を重ねられる。
+    channel.push("host-1", delta_event(4, "resumed"));
+    let events = channel.drain(&id).unwrap();
+    assert!(snapshot_event_text(&events).contains("resumed"));
 }
 
 #[test]
@@ -378,13 +343,19 @@ fn stale_connection_stops_actors_without_failing_terminals() {
         .unwrap();
     harness.run();
     wire.set_current(false);
-    harness.tick();
-    // 接続が無効になった actor は静かに終了し、失敗イベントは積まない。
-    let events = channel.poll(&id).unwrap();
+    // 次の操作で接続が無効だと分かった actor は静かに終了し、失敗イベントは積まない。
+    channel.claim(&id).unwrap();
+    harness.run();
+    let events = channel.drain(&id).unwrap();
     assert!(
         events
             .iter()
             .all(|event| !matches!(event, TerminalEvent::Failed(_)))
+    );
+    assert_eq!(
+        wire.count(|r| matches!(r, TerminalRequest::Claim { .. })),
+        0,
+        "切断済みの接続へ要求を送らない"
     );
 }
 

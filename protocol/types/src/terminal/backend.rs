@@ -62,7 +62,11 @@ pub trait TerminalBackend: Send + Sync {
             "この接続ではTerminalの画面差分を生成できません",
         ))
     }
-    fn poll(&self, id: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError>;
+    /// Host が push した状態変化を取り出す。通信は行わない。
+    ///
+    /// 出力は接続の event 購読として届くため、ここで Host へ問い合わせない。
+    /// 取り出した順に適用し、版が飛んだ場合は `attach` の snapshot で復帰する。
+    fn drain(&self, id: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError>;
     fn terminate(&self, id: &TerminalId) -> Result<(), TerminalError>;
     /// OS の root PID。Resource Manager へ所有ツリーを登録するために使う。
     ///
@@ -71,19 +75,19 @@ pub trait TerminalBackend: Send + Sync {
         let _ = id;
         None
     }
-    /// この backend を束ねる接続自身の caller id。操作権の owner と比較して、
-    /// 自分が owner かどうかを判定する。分からない実装は `None` を返す。
+    /// この backend を束ねる接続自身の caller id。画面サイズの優先権の owner と
+    /// 比較して、自分が優先ウィンドウかを判定する。分からない実装は `None` を返す。
     fn caller_id(&self) -> Option<String> {
         None
     }
-    /// 入力できる操作権を取得する。他の Session が所有中なら奪う。
+    /// 画面サイズの優先権を取得する。他の Session が持っていても奪う。
     fn claim(&self, id: &TerminalId) -> Result<(), TerminalError> {
         let _ = id;
         Err(TerminalError::new(
             "この接続ではTerminalの操作権を取得できません",
         ))
     }
-    /// 操作権を手放す。
+    /// 画面サイズの優先権を手放す。
     fn release(&self, id: &TerminalId) -> Result<(), TerminalError> {
         let _ = id;
         Err(TerminalError::new(
@@ -93,7 +97,7 @@ pub trait TerminalBackend: Send + Sync {
 
     /// 画面や状態が変わったときに通知する。未対応の backend は `None`。
     ///
-    /// receiver は 1 度だけ取得できる。UI はこの通知を受けて `poll` を呼ぶ。
+    /// receiver は 1 度だけ取得できる。UI はこの通知を受けて `drain` を呼ぶ。
     fn changes(&self) -> Option<futures_channel::mpsc::UnboundedReceiver<()>> {
         None
     }

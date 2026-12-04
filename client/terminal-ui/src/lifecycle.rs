@@ -299,7 +299,7 @@ mod tests {
         ) -> Result<(), protocol_types::terminal::TerminalError> {
             Ok(())
         }
-        fn poll(
+        fn drain(
             &self,
             _: &protocol_types::terminal::TerminalId,
         ) -> Result<

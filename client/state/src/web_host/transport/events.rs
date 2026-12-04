@@ -62,6 +62,10 @@ pub(crate) async fn event_pump(
         // 分配し、どの event を取りこぼした場合も同じ位置で検出できるようにする。
         super::super::extension_events::forward(&event, generation);
         match event.body {
+            // Terminal の出力は要求への応答ではなく、接続の event として届く。
+            EventBody::TerminalOutput {
+                terminal_id, event, ..
+            } => super::super::extension_terminal::terminal_output(&terminal_id, event),
             EventBody::DocumentOwner { document_id, owner } => {
                 if let Some(state) = replica
                     .borrow_mut()
