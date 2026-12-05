@@ -239,76 +239,42 @@ fn extension_requests_require_the_matching_capability() {
     ));
 }
 
-/// dispatch は package の承認だけでなく、呼び出し元 Session の git 能力も要求する。
+/// 実行中の package が無い Host は dispatch を拒否する（fail-closed）。
+///
+/// 操作ごとの能力と resource は package の `dispatch` 宣言だけが決める。Host は
+/// 操作名を持たないため、検証済み manifest を持つ実行中 package が無ければ能力を
+/// 判定できず、dispatch を実行せずに失敗させる。拡張が返した診断文言も Client へ
+/// 渡さない。宣言を持つ package を導入した状態の能力判定は extensions route の
+/// e2e（`git_extension_e2e`）で確認する。
 #[test]
-fn git_dispatch_requires_the_session_capability() {
+fn git_dispatch_without_a_running_package_is_closed() {
     let env = env();
     let rt = runtime();
-    let dispatch = |operation: &str| {
-        RequestBody::HostExtensionDispatch(HostExtensionDispatchRequest {
-            id: "snowfairy.git".into(),
-            operation: operation.into(),
-            payload: "{}".into(),
-        })
-    };
-    let dispatch_action = |action: &str| {
-        RequestBody::HostExtensionDispatch(HostExtensionDispatchRequest {
-            id: "snowfairy.git".into(),
-            operation: "git.v1.action".into(),
-            payload: serde_json::json!({
-                "request": { "action": { "action": action, "path": "note.txt" } },
-            })
-            .to_string(),
-        })
-    };
-
-    // extensions.execute だけでは git の読み取りはできない。
     let (_executor_credential, executor) = grant(
         &env,
         Scope::Workspace,
         "git-executor",
-        &extension_capabilities(&[capability::EXTENSIONS_EXECUTE]),
+        &extension_capabilities(&[
+            capability::EXTENSIONS_EXECUTE,
+            "workspace.git.read",
+            "workspace.git.write",
+        ]),
     );
-    let denied = handle(&rt, &env, &executor, 1, dispatch("git.v1.status"));
-    assert!(
-        matches!(denied, ResponseBody::Error(ref error)
-            if error.detail.as_deref().is_some_and(|detail| detail.contains("workspace.git.read"))),
-        "read 能力の無い Session は status を dispatch できない: {denied:?}"
-    );
-    let denied = handle(&rt, &env, &executor, 2, dispatch("git.v1.create_worktree"));
-    assert!(
-        matches!(denied, ResponseBody::Error(ref error)
-            if error.detail.as_deref().is_some_and(|detail| detail.contains("workspace.git.write"))),
-        "write 能力の無い Session は worktree を作れない: {denied:?}"
-    );
-
-    // 能力を持つ Session は Session の関門を通過し、拡張の有無の判定へ進む。
-    let (_reader_credential, reader) = grant(
+    let denied = handle(
+        &rt,
         &env,
-        Scope::Workspace,
-        "git-reader",
-        &extension_capabilities(&[capability::EXTENSIONS_EXECUTE, "workspace.git.read"]),
+        &executor,
+        1,
+        RequestBody::HostExtensionDispatch(HostExtensionDispatchRequest {
+            id: "snowfairy.git".into(),
+            operation: "git.v1.status".into(),
+            payload: "{}".into(),
+        }),
     );
-    let passed = handle(&rt, &env, &reader, 3, dispatch("git.v1.status"));
     assert!(
-        matches!(passed, ResponseBody::Error(ref error)
-            if error.detail.as_deref().is_some_and(|detail| !detail.contains("workspace.git.read"))),
-        "能力を持つ Session は Session の関門を通過する: {passed:?}"
-    );
-
-    // read-only の action は read 承認だけで通る。
-    let diff = handle(&rt, &env, &reader, 4, dispatch_action("diff"));
-    assert!(
-        matches!(diff, ResponseBody::Error(ref error)
-            if error.detail.as_deref().is_some_and(|detail| !detail.contains("workspace.git.read"))),
-        "read-only action は read 承認で通過する: {diff:?}"
-    );
-    // 変更する action は write 承認を要求する。
-    let stage = handle(&rt, &env, &reader, 5, dispatch_action("stage"));
-    assert!(
-        matches!(stage, ResponseBody::Error(ref error)
-            if error.detail.as_deref().is_some_and(|detail| detail.contains("workspace.git.write"))),
-        "write 能力の無い Session は変更 action を dispatch できない: {stage:?}"
+        matches!(denied, ResponseBody::Error(ref error)
+            if error.detail.as_deref() == Some("拡張の操作に失敗しました")),
+        "実行中の package が無ければ拒否し、内部の文言は返さない: {denied:?}"
     );
 }
 

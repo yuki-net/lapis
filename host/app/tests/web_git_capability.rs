@@ -15,10 +15,17 @@ fn extension_capabilities(extra: &[&str]) -> CapabilitySet {
     CapabilitySet::try_new(capabilities).unwrap()
 }
 
-/// client/core/src/web_capabilities.rs の Web と同じ集合から
-/// `workspace.git.read` だけを差し替えて、Session の関門を確認する。
+/// 宣言が検証済みでない Host は、Session の capability に関わらず dispatch を閉じる。
+///
+/// 操作ごとの能力は package の `dispatch` 宣言から読む。Host は操作名を持たないため、
+/// 実行中 package の manifest が無ければ能力を判定できず、dispatch を実行しない。
+/// この場合 Client へは汎用の失敗文言だけを返し、拡張や Host の内部情報を渡さない。
+///
+/// `client/core/src/web_capabilities.rs` の Web の capability 集合で
+/// `workspace.git.read` を欠く Session が実際に拒否されることは、宣言を持つ package を
+/// 導入した extensions route の e2e で確認する。
 #[test]
-fn web_session_without_git_read_cannot_dispatch_git_status() {
+fn web_session_dispatch_is_closed_without_a_verified_declaration() {
     let env = env();
     let rt = runtime();
     let dispatch = RequestBody::HostExtensionDispatch(HostExtensionDispatchRequest {
@@ -26,7 +33,7 @@ fn web_session_without_git_read_cannot_dispatch_git_status() {
         operation: "git.v1.status".into(),
         payload: "{}".into(),
     });
-    let without_read = [
+    let web_without_read = [
         capability::WORKSPACES,
         capability::WORKSPACES_CONNECT,
         capability::WORKSPACES_SWITCH,
@@ -45,27 +52,12 @@ fn web_session_without_git_read_cannot_dispatch_git_status() {
         &env,
         Scope::Workspace,
         "web-without-git",
-        &extension_capabilities(&without_read),
+        &extension_capabilities(&web_without_read),
     );
-    let denied = handle(&rt, &env, &session, 1, dispatch.clone());
+    let denied = handle(&rt, &env, &session, 1, dispatch);
     assert!(
         matches!(denied, ResponseBody::Error(ref error)
-            if error.detail.as_deref().is_some_and(|detail| detail.contains("workspace.git.read"))),
-        "Web の capability でも read が無ければ拒否する: {denied:?}"
-    );
-
-    let mut with_read = without_read.to_vec();
-    with_read.push(capability::WORKSPACE_GIT_READ);
-    let (_credential, session) = grant(
-        &env,
-        Scope::Workspace,
-        "web-with-git",
-        &extension_capabilities(&with_read),
-    );
-    let passed = handle(&rt, &env, &session, 2, dispatch);
-    assert!(
-        matches!(passed, ResponseBody::Error(ref error)
-            if error.detail.as_deref().is_some_and(|detail| !detail.contains("workspace.git.read"))),
-        "read を持つ Web は Session の関門を通過する: {passed:?}"
+            if error.detail.as_deref() == Some("拡張の操作に失敗しました")),
+        "宣言が無ければ拒否し、内部の文言は返さない: {denied:?}"
     );
 }
