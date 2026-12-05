@@ -1,9 +1,11 @@
 //! 実行資源を組み立て、接続とは独立して Runtime を所有する Host。
 mod client;
+mod invitation;
 mod local;
 mod profile;
 mod remote_handler;
 pub use host_platform::HostIdentity;
+pub use invitation::InvitationMaterial;
 pub use local::run_managed_host;
 pub use profile::{
     HostInvitation, HostProfileInfo, host_profile_info, open_host_file, read_invitation,

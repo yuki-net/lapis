@@ -5,10 +5,22 @@ use zeroize::Zeroize;
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HostInviteRequest {}
 
-/// 認証情報はデバッグ出力へ含めない。
+/// 一回限りの招待。封筒（リンク）の組み立ては Client が行うため、Host は案内先と
+/// 証明書の指紋までを返す。認証情報はデバッグ出力へ含めない。
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HostInviteResponse {
+    /// 64 桁 hex の一回限りのトークン。
     pub token: String,
+    /// 案内する接続先（`host:port`）。待受アドレスそのものではない。
+    pub address: String,
+    pub server_name: String,
+    /// 証明書の SHA-256（hex）。DER をそのまま配らない。
+    pub certificate_sha256: String,
+    pub host_name: String,
+    /// 招待元の Workspace。
+    pub workspace_id: String,
+    /// トークンの期限（unix 秒）。
+    pub expires_at: u64,
 }
 
 /// Host が認識している端末を列挙する。
@@ -63,14 +75,24 @@ mod tests {
 
     #[test]
     fn invite_token_is_not_in_debug_output() {
-        let response = HostInviteResponse {
-            token: "secret-token".into(),
-        };
+        let response = sample();
         assert!(!format!("{response:?}").contains("secret-token"));
         let encoded = serde_json::to_string(&response).unwrap();
         assert_eq!(
             serde_json::from_str::<HostInviteResponse>(&encoded).unwrap(),
             response
         );
+    }
+
+    fn sample() -> HostInviteResponse {
+        HostInviteResponse {
+            token: "secret-token".into(),
+            address: "100.64.1.23:4787".into(),
+            server_name: "snowfairy-host".into(),
+            certificate_sha256: "ab".repeat(32),
+            host_name: "workstation".into(),
+            workspace_id: "workspace-1".into(),
+            expires_at: 1_700_000_000,
+        }
     }
 }

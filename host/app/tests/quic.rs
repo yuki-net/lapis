@@ -74,15 +74,21 @@ impl Fixture {
             PrivateKeyDer::Pkcs8(certified.signing_key.serialize_der().into()),
         )
         .unwrap();
+        let invitation = Arc::new(host_app::InvitationMaterial::new(cert.as_ref()));
         let server = QuicServer::bind(
             "127.0.0.1:0".parse().unwrap(),
             tls,
             auth.clone(),
-            Arc::new(host_app::HostRemoteHandler::new(host.clone()).with_auth(auth.clone())),
+            Arc::new(
+                host_app::HostRemoteHandler::new(host.clone())
+                    .with_auth(auth.clone())
+                    .with_invitation(invitation.clone()),
+            ),
             limits,
         )
         .await
         .unwrap();
+        invitation.set_address(server.listening_address().unwrap());
         Self {
             _root: root,
             _state: state,

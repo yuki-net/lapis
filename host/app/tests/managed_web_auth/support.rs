@@ -39,13 +39,10 @@ impl ManagedHost {
     }
 
     pub(super) async fn connect(&self) -> QuicClient {
-        let address: SocketAddr = self.bootstrap["address"].as_str().unwrap().parse().unwrap();
-        let certificate: Vec<u8> =
-            serde_json::from_value(self.bootstrap["certificate"].clone()).unwrap();
         QuicClient::connect(
-            address,
+            self.web_address(),
             "snowfairy-host",
-            certificate.into(),
+            self.certificate().into(),
             RemoteLimits::default(),
         )
         .await
@@ -75,6 +72,11 @@ impl ManagedHost {
     /// Host の待受アドレス。QUIC と WebSocket が同じ port を使う。
     pub(super) fn web_address(&self) -> SocketAddr {
         self.bootstrap["address"].as_str().unwrap().parse().unwrap()
+    }
+
+    /// Host が提示する公開証明書。招待の指紋と突き合わせる。
+    pub(super) fn certificate(&self) -> Vec<u8> {
+        serde_json::from_value(self.bootstrap["certificate"].clone()).unwrap()
     }
 }
 
