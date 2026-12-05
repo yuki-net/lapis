@@ -108,7 +108,7 @@ impl GitEvents {
                     let feature = feature.clone();
                     actions.request_input(
                         ExtensionInput::new(title, move |text, window, cx| {
-                            let _ = feature.update(cx, |git, cx| {
+                            feature.update(cx, |git, cx| {
                                 git.complete_input(request.clone(), text.to_owned(), window, cx)
                             });
                         }),

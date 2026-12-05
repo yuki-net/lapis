@@ -119,20 +119,16 @@ mod tests {
         let mut registry = bundled_registry();
         assert!(registry.state(id::FEATURE_EDITOR).running);
         assert!(!registry.state(id::FEATURE_FILES).loaded);
-        assert!(!registry.state(id::FEATURE_GIT).running);
+        assert!(!registry.state(id::FEATURE_RESOURCES).running);
 
         registry.activate(ActivationEvent::WorkspaceOpened);
         assert!(registry.state(id::FEATURE_FILES).running);
-        assert!(!registry.state(id::FEATURE_GIT).running);
+        assert!(!registry.state(id::FEATURE_RESOURCES).running);
 
-        registry.set_active_view(UiSlot::ToolDock, Some(ViewId::new(id::VIEW_GIT)));
-        assert!(registry.state(id::FEATURE_GIT).running);
-        registry.set_active_view(UiSlot::ToolDock, Some(ViewId::new(id::VIEW_FILES)));
-        assert!(!registry.state(id::FEATURE_GIT).running);
-        registry.set_active_view(UiSlot::ToolDock, Some(ViewId::new(id::VIEW_CHANGES)));
-        assert!(registry.state(id::FEATURE_GIT).running);
-        registry.set_active_view(UiSlot::ToolDock, Some(ViewId::new(id::VIEW_FILES)));
-        assert!(!registry.state(id::FEATURE_GIT).running);
+        registry.set_active_view(UiSlot::BottomDock, Some(ViewId::new(id::VIEW_RESOURCES)));
+        assert!(registry.state(id::FEATURE_RESOURCES).running);
+        registry.set_active_view(UiSlot::BottomDock, Some(ViewId::new(id::VIEW_TERMINAL)));
+        assert!(!registry.state(id::FEATURE_RESOURCES).running);
 
         registry.activate(ActivationEvent::CommandInvoked(CommandId::new(
             id::COMMAND_FIND_WORKSPACE,
@@ -168,8 +164,6 @@ mod tests {
         );
         for view in [
             id::VIEW_FILES,
-            id::VIEW_GIT,
-            id::VIEW_CHANGES,
             id::VIEW_RESOURCES,
             id::VIEW_SEARCH,
             id::VIEW_PROJECT_TASKS,
@@ -233,8 +227,6 @@ mod tests {
         for view in [
             id::VIEW_FILES,
             id::VIEW_SEARCH,
-            id::VIEW_GIT,
-            id::VIEW_CHANGES,
             id::VIEW_PROJECT_TASKS,
             id::VIEW_PREVIEW,
             id::VIEW_RESOURCES,
@@ -246,6 +238,30 @@ mod tests {
             );
         }
     }
+    /// Git のような外部拡張の宣言は本体の目録に含めず、Composition Root が渡す。
+    #[test]
+    fn extension_descriptors_join_the_registry_without_being_built_in() {
+        let view = ViewId::new("ext.example.view");
+        let mut registry = registry([FeatureDescriptor::bundled(
+            "ext.example",
+            [protocol_types::extension_ui::ActivationCondition::OnView(
+                view.clone(),
+            )],
+        )
+        .contributes(protocol_types::extension_ui::UiContribution::view(
+            view.as_str(),
+            UiSlot::ToolDock,
+            "view.git",
+            "git",
+            10,
+        ))]);
+        assert!(registry.descriptor("ext.example").is_some());
+        assert!(!registry.state("ext.example").running);
+
+        registry.set_active_view(UiSlot::ToolDock, Some(view));
+        assert!(registry.state("ext.example").running);
+    }
+
     #[test]
     fn settings_view_is_available_only_in_main_panel() {
         let registry = bundled_registry();

@@ -34,10 +34,13 @@ pub trait ExtensionActions {
     fn request_input(&self, input: ExtensionInput, window: &mut Window, cx: &mut App);
 }
 
+/// 追加入力の確定時に走る処理。
+type Submit = dyn FnMut(&str, &mut Window, &mut App);
+
 /// 拡張が本体へ求める追加入力。確定すると拡張自身の処理を呼ぶ。
 pub struct ExtensionInput {
     title: String,
-    submit: Box<dyn FnMut(&str, &mut Window, &mut App)>,
+    submit: Box<Submit>,
 }
 
 impl ExtensionInput {

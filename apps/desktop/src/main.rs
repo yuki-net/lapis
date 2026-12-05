@@ -204,7 +204,7 @@ fn main() {
     );
     let extension_dispatch: std::sync::Arc<dyn client_state::ExtensionDispatch> =
         std::sync::Arc::new(extension_dispatch::DesktopExtensionDispatch::new(
-            host.clone().into(),
+            host.clone(),
             !is_remote,
         ));
     let local_processes = host_local_process::LocalProcessRegistry::new(
