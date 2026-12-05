@@ -26,7 +26,7 @@ python -m tools.ci.watch --worktree           # 選ばれた route を並列実�
 - `.github/pull_request_template.md` に従う
 - CI を必ず通す
 - **保護パス**（`CODEOWNERS` に記載）を変更する場合は、maintainer のレビューが必要
-  - `tools/lints/`、`AGENTS.md`、`.github/`、`tools/ci/`、`tools/check*.py`、`Cargo.toml`、`Cargo.lock`、`protocol/`、`tools/release/` など
+  - `tools/lints/`、`AGENTS.md`、`.github/`、`tools/ci/`、`tools/check*.py`、`protocol/`、`tools/release/` など
 - AI を使って変更した場合は、PR にモデル名を書く
 
 ## ライセンス
