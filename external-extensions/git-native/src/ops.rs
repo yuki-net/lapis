@@ -75,6 +75,14 @@ struct WorktreeRequest {
     worktree_id: String,
 }
 
+/// Host の path 解決契約の要求。
+#[derive(Deserialize)]
+struct ResolveWorktreeRequest {
+    #[serde(flatten)]
+    common: Common,
+    resource_id: String,
+}
+
 #[derive(Deserialize)]
 struct WorktreeMutationRequest {
     #[serde(flatten)]
@@ -381,6 +389,22 @@ pub(crate) fn handle(
                 "worktree": snapshot,
                 "repository_root": request.common.root,
             }))
+        }
+        // Host の path 解決契約。Host は worktree の DTO を知らず、必要な項目だけを受ける。
+        operation if operation == protocol_types::extension_paths::RESOLVE_OPERATION => {
+            let request: ResolveWorktreeRequest =
+                serde_json::from_value(payload.clone()).map_err(|_| "invalid payload")?;
+            let root = root_of(&request.common)?;
+            let tree = worktree(state, &root, &request.resource_id)?;
+            let response = protocol_types::extension_paths::ResolveResponse {
+                repository_root: repository_root(&root)
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_owned(),
+                path: tree.path.to_string_lossy().into_owned(),
+                discarded: tree.state == ext_git_contract::WorktreeState::Discarded,
+            };
+            serde_json::to_value(response).map_err(|error| error.to_string())
         }
         WORKSPACE_EVENT_OPERATION => {
             let workspace_id = payload

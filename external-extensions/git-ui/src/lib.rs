@@ -24,9 +24,7 @@ pub use ext_git_state::{ExtensionGit, GitSession};
 pub use state::{GitEvent, GitFeature, GitInputRequest};
 
 /// 汎用 dispatch から Git Feature の Client 状態を作る。
-pub fn session(
-    dispatch: std::sync::Arc<dyn client_state::ExtensionDispatch>,
-) -> GitSession {
+pub fn session(dispatch: std::sync::Arc<dyn client_state::ExtensionDispatch>) -> GitSession {
     GitSession::new(std::sync::Arc::new(ExtensionGit::new(
         ext_git_state::GIT_EXTENSION_ID,
         dispatch,

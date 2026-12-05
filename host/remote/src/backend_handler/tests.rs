@@ -153,7 +153,7 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
         can_read_git: false,
         can_read_view: true,
         can_read_terminal: true,
-        git_extensions: vec!["resolved.git".into()],
+        path_extensions: vec!["resolved.git".into()],
     };
     assert!(sink.try_send(event));
     let received = receiver.try_recv().unwrap();
@@ -169,7 +169,7 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
         can_read_git: false,
         can_read_view: true,
         can_read_terminal: true,
-        git_extensions: vec!["resolved.git".into()],
+        path_extensions: vec!["resolved.git".into()],
     };
     assert!(
         sink.try_send(EventEnvelope {
@@ -197,7 +197,7 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
         can_read_git: false,
         can_read_view: true,
         can_read_terminal: true,
-        git_extensions: vec!["snowfairy.git".into(), "other.git".into()],
+        path_extensions: vec!["snowfairy.git".into(), "other.git".into()],
     };
     assert!(
         sink.try_send(EventEnvelope {
@@ -225,7 +225,7 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
         can_read_git: false,
         can_read_view: true,
         can_read_terminal: true,
-        git_extensions: Vec::new(),
+        path_extensions: Vec::new(),
     };
     assert!(
         sink.try_send(EventEnvelope {
@@ -255,7 +255,7 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
         can_read_git: false,
         can_read_view: true,
         can_read_terminal: true,
-        git_extensions: Vec::new(),
+        path_extensions: Vec::new(),
     };
     assert!(
         sink.try_send(EventEnvelope {

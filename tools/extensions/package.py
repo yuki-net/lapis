@@ -19,7 +19,7 @@ from tools.release.manifest import canonical_bytes
 def validate_manifest(metadata: object) -> None:
     """入力 manifest の schema を検証する。file の実在は package() が確認する。"""
     required = {"id", "version", "requires", "files"}
-    allowed = required | {"capabilities", "bundled"}
+    allowed = required | {"capabilities", "bundled", "dispatch"}
     if not isinstance(metadata, dict) or not required <= set(metadata) <= allowed:
         raise ValueError("extension.json の項目が不正です")
     if "bundled" in metadata and metadata["bundled"] is not True:
@@ -33,6 +33,8 @@ def validate_manifest(metadata: object) -> None:
     paths = metadata["files"]
     if not isinstance(paths, list) or not paths or len(paths) > 1023:
         raise ValueError("files は 1〜1023 個の path が必要です")
+    if "dispatch" in metadata:
+        validate_dispatch(metadata["dispatch"])
     if "capabilities" in metadata:
         capabilities = metadata["capabilities"]
         if (not isinstance(capabilities, list) or len(capabilities) > 64
@@ -50,6 +52,39 @@ def validate_manifest(metadata: object) -> None:
                     or (identifier, version) in seen):
                 raise ValueError("capability の ID または version が不正です")
             seen.add((identifier, version))
+
+
+def validate_dispatch(dispatch: object) -> None:
+    """dispatch 宣言を検証する。Host はこの宣言だけを読んで能力と resource を決める。"""
+    allowed = {"operations", "payload_capabilities", "default", "resource_fields"}
+    if not isinstance(dispatch, dict) or not set(dispatch) <= allowed:
+        raise ValueError("dispatch が不正です")
+    operations = dispatch.get("operations", {})
+    if (not isinstance(operations, dict) or len(operations) > 128
+            or any(not isinstance(key, str) or not isinstance(value, str)
+                   for key, value in operations.items())):
+        raise ValueError("dispatch.operations が不正です")
+    resources = dispatch.get("resource_fields", {})
+    if (not isinstance(resources, dict) or len(resources) > 64
+            or any(not isinstance(key, str) or not isinstance(value, str)
+                   for key, value in resources.items())):
+        raise ValueError("dispatch.resource_fields が不正です")
+    if "default" in dispatch and not isinstance(dispatch["default"], str):
+        raise ValueError("dispatch.default が不正です")
+    rules = dispatch.get("payload_capabilities", [])
+    if not isinstance(rules, list) or len(rules) > 64:
+        raise ValueError("dispatch.payload_capabilities が不正です")
+    for rule in rules:
+        if (not isinstance(rule, dict)
+                or set(rule) != {"operation", "pointer", "values", "capability"}
+                or not isinstance(rule["operation"], str)
+                or not isinstance(rule["pointer"], str)
+                or not rule["pointer"].startswith("/")
+                or not isinstance(rule["capability"], str)
+                or not isinstance(rule["values"], list)
+                or not rule["values"]
+                or any(not isinstance(value, str) for value in rule["values"])):
+            raise ValueError("dispatch.payload_capabilities が不正です")
 
 
 def package(source: Path, output: Path, *, seed: bytes | None, key_id: str | None) -> None:

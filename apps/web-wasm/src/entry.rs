@@ -19,7 +19,6 @@ use wasm_bindgen::prelude::*;
 
 use client_ui::{DesktopServices, InitialView};
 
-
 thread_local! {
     /// このページが接続した Host URL。設定の接続ページが読み取る。
     static CONNECTED_HOST_URL: RefCell<Option<String>> = const { RefCell::new(None) };

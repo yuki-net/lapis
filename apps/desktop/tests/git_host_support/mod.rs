@@ -3,6 +3,8 @@
 //! 本体の crate は拡張の型を参照しないため、この module も拡張の公開操作名と
 //! 汎用 port だけを使う。
 
+pub(crate) mod package;
+
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -96,15 +98,15 @@ impl TestGit {
         self.environments.clone()
     }
 
-    fn call(&self, workspace: &WorkspaceId, operation: &str, payload: serde_json::Value) -> serde_json::Value {
+    fn call(
+        &self,
+        workspace: &WorkspaceId,
+        operation: &str,
+        payload: serde_json::Value,
+    ) -> serde_json::Value {
         let result = self
             .dispatch
-            .dispatch(
-                workspace,
-                "snowfairy.git",
-                operation,
-                payload.to_string(),
-            )
+            .dispatch(workspace, "snowfairy.git", operation, payload.to_string())
             .expect("Git 拡張の dispatch");
         serde_json::from_str(&result).expect("Git 拡張の応答")
     }

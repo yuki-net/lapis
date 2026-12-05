@@ -14,16 +14,15 @@ use app_persistence::{LocalConversationRepository, LocalWorkspaceStateRepository
 use client_state::{ConversationSession, EditorSession, SourceRole, WorkspaceDialog};
 use client_terminal_state::TerminalSession;
 use host_app::BackendHost;
-use std::io::Write as _;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 mod git_host_support;
 
-use base64::{Engine as _, engine::general_purpose::STANDARD};
-use ed25519_dalek::{Signer as _, SigningKey};
-use sha2::Digest as _;
+use base64::Engine as _;
+use ed25519_dalek::SigningKey;
+use git_host_support::package::{STANDARD, TEST_KEY_ID, fixture, write_git_package};
 
 struct NoDialog;
 
@@ -39,89 +38,6 @@ impl WorkspaceDialog for NoDialog {
 fn terminal_test_backend(host: &BackendHost) -> Arc<dyn protocol_types::terminal::TerminalBackend> {
     let client: host_app::BackendClient = host.clone().into();
     client.terminals()
-}
-
-/// テスト用の署名鍵。リポジトリの鍵ではない。
-const TEST_KEY_ID: &str = "snowfairy-git-e2e-test";
-
-/// 実行環境に fixture があるか。無ければ実 git を実行せず None を返す。
-///
-/// extensions route は `LAPIS_REQUIRE_GIT_FIXTURE=1` を渡す。その環境で fixture が
-/// 無い場合は失敗させ、route が緑でも実際には何も実行していない状態を防ぐ。
-fn fixture() -> Option<(PathBuf, PathBuf)> {
-    let resolved = resolve_fixture();
-    if resolved.is_none() {
-        assert!(
-            std::env::var_os("LAPIS_REQUIRE_GIT_FIXTURE").is_none(),
-            "git 拡張の fixture がありません: LAPIS_GIT_EXTENSION_DLL / LAPIS_DEV_EXTENSION_HOST"
-        );
-        eprintln!("git 拡張の fixture が無いため、この環境では実 git を実行しません");
-    }
-    resolved
-}
-
-fn resolve_fixture() -> Option<(PathBuf, PathBuf)> {
-    if !cfg!(all(windows, target_arch = "x86_64")) {
-        return None;
-    }
-    let resolve = |name: &str| {
-        let value = std::env::var_os(name)?;
-        let path = PathBuf::from(value);
-        path.is_file().then_some(path)
-    };
-    Some((
-        resolve("LAPIS_GIT_EXTENSION_DLL")?,
-        resolve("LAPIS_DEV_EXTENSION_HOST")?,
-    ))
-}
-
-/// 署名済みの git 拡張 package を作る。native image は信頼済み鍵の署名が必要なため署名する。
-fn write_git_package(directory: &Path, image: &[u8], key: &SigningKey) -> PathBuf {
-    let manifest = serde_json::json!({
-        "schema": 2,
-        "kind": "extension",
-        "id": "snowfairy.git",
-        "version": "1.0.0",
-        "requires": [
-            {"contract": "snowfairy.extension", "minimum": "1.0.0", "maximum": "1.0.0"},
-            {"contract": "snowfairy.extension.lifecycle", "minimum": "1.0.0", "maximum": "1.0.0"},
-            {"contract": "snowfairy.extension.dispatch", "minimum": "1.0.0", "maximum": "1.0.0"},
-            {"contract": "snowfairy.extension.native-abi", "minimum": "1.0.0", "maximum": "1.0.0"},
-        ],
-        "capabilities": [
-            {"id": "workspace.git.read", "version": "1.0.0"},
-            {"id": "workspace.git.write", "version": "1.0.0"},
-        ],
-        "files": [{
-            "path": "native/windows-x86_64.dll",
-            "sha256": format!("{:x}", sha2::Sha256::digest(image)),
-        }],
-        "key_id": TEST_KEY_ID,
-    });
-    // 署名対象は signature を除いた manifest の正規化 bytes（key 順・区切り固定）。
-    let signature = key.sign(&serde_json::to_vec(&manifest).unwrap());
-    let manifest = serde_json::json!({
-        "schema": manifest["schema"],
-        "kind": manifest["kind"],
-        "id": manifest["id"],
-        "version": manifest["version"],
-        "requires": manifest["requires"],
-        "capabilities": manifest["capabilities"],
-        "files": manifest["files"],
-        "key_id": manifest["key_id"],
-        "signature": STANDARD.encode(signature.to_bytes()),
-    });
-    let path = directory.join("snowfairy-git.snowfairy");
-    let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
-    let options = zip::write::SimpleFileOptions::default();
-    zip.start_file("manifest.json", options).unwrap();
-    zip.write_all(&serde_json::to_vec(&manifest).unwrap())
-        .unwrap();
-    zip.start_file("native/windows-x86_64.dll", options)
-        .unwrap();
-    zip.write_all(image).unwrap();
-    zip.finish().unwrap();
-    path
 }
 
 /// git 拡張を導入・有効化し、両方の git 能力を承認した状態で起動した Host を返す。
@@ -466,11 +382,13 @@ fn conversation_worktree_roundtrip_preserves_drafts_terminals_and_source_identit
     tasks
         .set_worktree(&mut editor, Some(environments.as_ref()), Some(&tree))
         .unwrap();
-    let original_tree = git
-        .worktrees(editor.workspace_id().unwrap())
-        .remove(0);
+    let original_tree = git.worktrees(editor.workspace_id().unwrap()).remove(0);
     tasks
-        .set_worktree(&mut editor, Some(environments.as_ref()), Some(&original_tree))
+        .set_worktree(
+            &mut editor,
+            Some(environments.as_ref()),
+            Some(&original_tree),
+        )
         .unwrap();
     assert_eq!(editor.workspace_root(), Some(primary.as_path()));
     assert_eq!(editor.active_text().unwrap(), "primary draft");

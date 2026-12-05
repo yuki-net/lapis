@@ -22,7 +22,7 @@ pub struct BackendRemoteHandler {
     pending_subscriptions: Arc<Mutex<HashMap<SessionId, RemoteEventReceiver>>>,
     /// `workspace.git.read` を宣言した package id。イベントの伏せ字をこの集合で判定する。
     /// 空なら Git 拡張が無いものとして `git.*` topic を fail-closed で伏せる。
-    git_extensions: Vec<Arc<str>>,
+    path_extensions: Vec<Arc<str>>,
 }
 
 impl BackendRemoteHandler {
@@ -30,14 +30,14 @@ impl BackendRemoteHandler {
         Self {
             backend,
             pending_subscriptions: Arc::new(Mutex::new(HashMap::new())),
-            git_extensions: Vec::new(),
+            path_extensions: Vec::new(),
         }
     }
 
     /// Git 拡張として扱う package id を渡す。Host は起動時に `workspace.git.read` を
     /// 宣言した全 package を渡す。イベント redaction はこの集合の全てを対象にする。
-    pub fn with_git_extensions(mut self, ids: impl IntoIterator<Item = String>) -> Self {
-        self.git_extensions = ids.into_iter().map(Arc::from).collect();
+    pub fn with_path_extensions(mut self, ids: impl IntoIterator<Item = String>) -> Self {
+        self.path_extensions = ids.into_iter().map(Arc::from).collect();
         self
     }
 }
@@ -76,7 +76,7 @@ impl RemoteRequestHandler for BackendRemoteHandler {
                 .expect("valid capability"),
         );
         let pending_subscriptions = self.pending_subscriptions.clone();
-        let git_extensions = self.git_extensions.clone();
+        let path_extensions = self.path_extensions.clone();
         Box::pin(async move {
             let receiver = opens_workspace.then(|| {
                 let (sender, receiver) = tokio::sync::mpsc::channel(REMOTE_EVENT_QUEUE_CAPACITY);
@@ -86,7 +86,7 @@ impl RemoteRequestHandler for BackendRemoteHandler {
                         can_read_git,
                         can_read_view,
                         can_read_terminal,
-                        git_extensions,
+                        path_extensions,
                     }) as Arc<dyn BackendEventSink>,
                     receiver,
                 )
@@ -143,21 +143,21 @@ struct TokioEventSink {
     can_read_git: bool,
     can_read_view: bool,
     can_read_terminal: bool,
-    git_extensions: Vec<Arc<str>>,
+    path_extensions: Vec<Arc<str>>,
 }
 
 impl BackendEventSink for TokioEventSink {
     fn try_send(&self, mut event: EventEnvelope) -> bool {
-        // 拡張イベントは汎用だが、Git 拡張の内容は workspace.git.read の承認が
-        // ある Session にだけ渡す。連番は保ったまま内容だけを伏せる。
+        // 拡張イベントは汎用だが、path を解決する契約を宣言した拡張の内容は
+        // workspace.git.read の承認がある Session にだけ渡す。連番は保ったまま
+        // 内容だけを伏せる。
         if !self.can_read_git
             && let protocol_wire::EventBody::ExtensionEvent {
                 workspace_id,
                 extension_id,
-                topic,
                 ..
             } = &event.body
-            && is_git_extension_event(&self.git_extensions, extension_id, topic)
+            && is_path_extension_event(&self.path_extensions, extension_id)
         {
             event.body = protocol_wire::EventBody::WorkspaceChanged {
                 workspace_id: workspace_id.clone(),
@@ -190,16 +190,16 @@ impl BackendEventSink for TokioEventSink {
     }
 }
 
-/// このイベントが Git 拡張の内容か。`workspace.git.read` を宣言した package が
-/// 無ければ `git.*` topic を伏せる（fail-closed）。宣言がある場合は、宣言した
-/// 全ての id を対象にし、複数宣言でも redaction をすり抜けさせない。
-fn is_git_extension_event(git_extensions: &[Arc<str>], extension_id: &str, topic: &str) -> bool {
-    if git_extensions.is_empty() {
-        return topic.starts_with("git.");
+/// このイベントが path を解決する契約を宣言した拡張の内容か。
+///
+/// 宣言した全ての id を対象にし、複数宣言でも redaction をすり抜けさせない。
+fn is_path_extension_event(path_extensions: &[Arc<str>], extension_id: &str) -> bool {
+    if path_extensions.is_empty() {
+        return false;
     }
-    git_extensions
+    path_extensions
         .iter()
-        .any(|git| git.as_ref() == extension_id)
+        .any(|declared| declared.as_ref() == extension_id)
 }
 
 fn internal_error(request_id: protocol_wire::RequestId) -> ResponseEnvelope {

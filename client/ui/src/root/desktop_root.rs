@@ -164,7 +164,14 @@ impl DesktopRoot {
             .iter()
             .map(|extension| extension.descriptor())
             .collect::<Vec<_>>();
-        let shell = cx.new(|cx| Shell::new(editor.clone().into(), views, features::registry(descriptors), cx));
+        let shell = cx.new(|cx| {
+            Shell::new(
+                editor.clone().into(),
+                views,
+                features::registry(descriptors),
+                cx,
+            )
+        });
         let extension_terminal = services.extension_terminal;
         let terminal_backend = services.terminal.backend();
         // Terminal を設定の供給元として登録する。

@@ -62,7 +62,12 @@ impl ExtensionGit {
     ) -> Result<Value, GitError> {
         let result = self
             .dispatch
-            .dispatch(workspace, &self.extension_id, operation, payload.to_string())
+            .dispatch(
+                workspace,
+                &self.extension_id,
+                operation,
+                payload.to_string(),
+            )
             .map_err(|error| match error {
                 client_state::ExtensionDispatchError::Failed(message) => {
                     GitError::new(GitErrorKind::Io, message)

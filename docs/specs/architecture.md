@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | `apps/desktop/`（crate `app-desktop`） | Desktop の起動 entry・Composition Root・OS ネイティブの window 操作（`apps/desktop/src/window_platform.rs`） | 共通 UI の Window / Panel 実装、Host 上の実行資源 |
 | `apps/persistence/`（crate `app-persistence`） | Desktop の Conversation・Window 表示状態・設定の保存 | Backend の実行資源の復元・再起動 |
-| `client/state/`（crate `client-state`）・`client/ui/`（crate `client-ui`） | Client の Feature 実装、Resource への配線、表示 cache、同期通知の platform adapter（`SessionViewHandle` / `SyncNotifications`） | Host 上の実行資源、共通 Window / Panel の実装 |
+| `client/state/`（crate `client-state`）・`client/ui/`（crate `client-ui`） | Client の Feature 実装、Resource への配線、表示 cache、同期通知の platform adapter（`SessionViewHandle` / `SyncNotifications`）、拡張を呼ぶ汎用 port（`ExtensionDispatch`）と拡張の継ぎ目（`client-ui::composition`） | Host 上の実行資源、共通 Window / Panel の実装、個別拡張の実装 |
 | `client/runtime/`（crate `client-runtime`） | Client の worker（`ClientWorker` / `ResponseGate`）、設定の保存と購読（settings coordinator / sources）、拡張宣言の読み込み状態 | Feature の画面、Host の正規状態、同期通知の受信経路（`client/state` の port を呼ぶだけ） |
 | `client/shell/`（crate `client-shell`） | Window / Panel / Tab の状態、Dock 配置、Shell の描画。OS API は `platform::NativeWindowAdapter` の境界越しにだけ使う | Feature の実装、Host の正規状態、OS 固有処理の実装 |
 | `client/ui-kit/`（crate `client-ui-kit`） | 共通 Widget、Theme / Token、通知の表示基盤、本体の表示言語データと Localizer、同梱フォント（Cascadia Mono）とアイコン・テーマのアセット | Feature 固有の画面、Host の判断、言語コード・解決契約の正本（`protocol/types`） |
@@ -20,10 +20,10 @@
 | `protocol/types/` | アプリ共通の Transport 非依存の値・ドメイン規則・port。crate `protocol-types` のモジュール（`app_identity` / `document` / `workspace` / `workbench` / `settings` / `terminal` など）として持つ | GPUI、通信、外部プロセスの具体実装 |
 | `protocol/types/src/extension_ui/` | 拡張が公開する UI 宣言の語彙（配置・表示名・アイコン・表示条件、`UiContribution` / `FeatureDescriptor`） | GPUI の View・Entity 生成、表示状態の解決、Feature の実装 |
 | `protocol/wire/` | request/response/event、revision、認可可能な操作契約と transport 固有 DTO。crate `protocol-wire` のモジュールとして持つ | OS 実装、Client の画面構成 |
-| `external-extensions/git-contract/`（crate `ext-git-contract`）・`git-adapter/`（`ext-git-adapter`）・`git-native/`（`ext-git-native`、package id `snowfairy.git`）・`git-ui/`（`ext-git-ui`）・`git-state/`（`ext-git-state`） | Git 拡張の契約（値・操作・状態 DTO と `GitConnection` port）、git CLI 実装、native 拡張プロセスの実行コードと package 宣言、Client UI（`client-ui` は内部で `features::git` として参照する）、Client 状態（拡張ディスパッチの client adapter と `GitSession`） | 拡張の実装判断、Client の画面構成 |
+| `external-extensions/git-contract/`（crate `ext-git-contract`）・`git-adapter/`（`ext-git-adapter`）・`git-native/`（`ext-git-native`、package id `snowfairy.git`）・`git-ui/`（`ext-git-ui`）・`git-state/`（`ext-git-state`） | Git 拡張の契約（値・操作・状態 DTO と `GitConnection` port）、git CLI 実装、native 拡張プロセスの実行コードと package 宣言、Client UI、Client 状態（拡張ディスパッチの client adapter と `GitSession`）。本体・entry はこの領域を参照しない（#576） | 拡張の実装判断、Client の画面構成 |
+| `apps/extensions/`（crate `app-extensions`） | 導入する外部拡張の Client 実装の組み立て（`client-ui` の `composition::ClientExtension` 実装と、Desktop / Web の接続 adapter）。entry の代わりに `ext-*` を参照する唯一の場所 | 共通 UI の実装、Host の実装、拡張の内部判断 |
 | `protocol/types/src/terminal/` | Terminal の値・wire DTO（状態・delta・入力・snapshot）と `TerminalBackend` port の正本 | PTY 実装、Client の Window・Panel・Tab の正規状態 |
 | `protocol/terminal-renderer/` | Host と Client が共有する画面モデル（crate `protocol-terminal-renderer`）。PTY bytes を画面へ反映するネイティブエンジンと、wasm でもビルドできる portable エンジンを cfg で分ける。PTY・セッションは所有しない | PTY 実装、Host のセッション判断、Client の画面構成 |
-| `protocol/types/src/terminal_session_api.rs` | Terminal 拡張が公開するセッション操作の v1 DTO（`terminal.v1.*` の操作名と要求・応答。#462 で `extensions/terminal/api` から移動） | Host 内部型、PTY 実装、Client の画面モデル |
 | `host/bundled/` | バンドル拡張の同梱 package 宣言（`terminal/` の `extension.json` / `contributions.json` / `views.json`。設定・翻訳・表示。#462 で `extensions/terminal/` から移動し、ディレクトリごと廃止した） | 実行時の挙動（Host の組み込みが持つ）、Client の画面モデル・状態、PTY 実装 |
 | `client/core/`（crate `client-core`） | Client 共通の非同期要求・応答照合と接続世代、Host への QUIC 接続・自動再接続・購読配布。#493 で protocol から移し、#549 で Host 側 transport にあったクライアント接続処理を移した | UI、具体的な Host の server 実行 |
 | `host/runtime/`（crate `host-runtime`） | 正規状態、操作の直列化、購読・revision・実行資源の寿命。Workbench / Document / Workspace / Auth の値・検証・port は `src/domain/` のモジュールとして持つ（#494） | Window、Panel、focus |

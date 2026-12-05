@@ -90,35 +90,34 @@ impl GitEvents {
         cx: &mut gpui::Context<Self>,
     ) -> Self {
         let feature_to_subscribe = feature.clone();
-        let subscription =
-            cx.subscribe_in(
-                &feature_to_subscribe,
-                window,
-                move |_, _, event: &GitEvent, window, cx| match event {
-                    GitEvent::DiscardWorktree {
-                        workspace,
-                        worktree,
-                    } => actions.discard_worktree(workspace, worktree, window, cx),
-                    GitEvent::OpenWorktree {
-                        workspace,
-                        worktree,
-                    } => actions.open_worktree(workspace, worktree.as_ref(), window, cx),
-                    GitEvent::Input(request) => {
-                        let request = request.clone();
-                        let title = request.title().to_owned();
-                        let feature = feature.clone();
-                        actions.request_input(
-                            ExtensionInput::new(title, move |text, window, cx| {
-                                let _ = feature.update(cx, |git, cx| {
-                                    git.complete_input(request.clone(), text.to_owned(), window, cx)
-                                });
-                            }),
-                            window,
-                            cx,
-                        );
-                    }
-                },
-            );
+        let subscription = cx.subscribe_in(
+            &feature_to_subscribe,
+            window,
+            move |_, _, event: &GitEvent, window, cx| match event {
+                GitEvent::DiscardWorktree {
+                    workspace,
+                    worktree,
+                } => actions.discard_worktree(workspace, worktree, window, cx),
+                GitEvent::OpenWorktree {
+                    workspace,
+                    worktree,
+                } => actions.open_worktree(workspace, worktree.as_ref(), window, cx),
+                GitEvent::Input(request) => {
+                    let request = request.clone();
+                    let title = request.title().to_owned();
+                    let feature = feature.clone();
+                    actions.request_input(
+                        ExtensionInput::new(title, move |text, window, cx| {
+                            let _ = feature.update(cx, |git, cx| {
+                                git.complete_input(request.clone(), text.to_owned(), window, cx)
+                            });
+                        }),
+                        window,
+                        cx,
+                    );
+                }
+            },
+        );
         Self {
             _subscription: subscription,
         }

@@ -65,6 +65,10 @@ pub(super) fn parse_manifest(
             return Err(PackageError::Malformed("bundled は bool が必要です".into()));
         }
     };
+    let dispatch = match object.get("dispatch") {
+        None => None,
+        Some(value) => Some(parse_dispatch(value)?),
+    };
     let files = parse_files(&object["files"])?;
     Ok(PackageManifest {
         kind,
@@ -73,8 +77,152 @@ pub(super) fn parse_manifest(
         requires,
         capabilities,
         bundled,
+        dispatch,
         files,
     })
+}
+
+/// dispatch 操作ごとの能力と、Host が実行前に予約する resource の宣言。
+fn parse_dispatch(value: &Value) -> Result<PackageDispatchPolicy, PackageError> {
+    let object = value
+        .as_object()
+        .ok_or_else(|| PackageError::Malformed("dispatch は object が必要です".into()))?;
+    let allowed = [
+        "operations",
+        "payload_capabilities",
+        "default",
+        "resource_fields",
+    ];
+    reject_unknown_and_missing(object, &[], &allowed, "dispatch")?;
+    let operation = |value: &Value, field: &str| -> Result<String, PackageError> {
+        value
+            .as_str()
+            .filter(|value| valid_operation(value))
+            .map(str::to_owned)
+            .ok_or_else(|| PackageError::Malformed(format!("dispatch の {field} が不正です")))
+    };
+    let mut operations = BTreeMap::new();
+    if let Some(entries) = object.get("operations") {
+        let entries = entries
+            .as_object()
+            .filter(|entries| entries.len() <= 128)
+            .ok_or_else(|| {
+                PackageError::Malformed(
+                    "dispatch.operations は 128 件以下の object が必要です".into(),
+                )
+            })?;
+        for (key, value) in entries {
+            if !valid_operation(key) {
+                return Err(PackageError::Malformed(
+                    "dispatch の操作名が不正です".into(),
+                ));
+            }
+            let capability = value
+                .as_str()
+                .filter(|value| !value.is_empty())
+                .ok_or_else(|| PackageError::Malformed("dispatch の能力 ID が不正です".into()))?;
+            operations.insert(key.clone(), capability.to_owned());
+        }
+    }
+    let mut payload_capabilities = Vec::new();
+    if let Some(entries) = object.get("payload_capabilities") {
+        let entries = entries
+            .as_array()
+            .filter(|entries| entries.len() <= 64)
+            .ok_or_else(|| {
+                PackageError::Malformed(
+                    "dispatch.payload_capabilities は 64 件以下の配列が必要です".into(),
+                )
+            })?;
+        for entry in entries {
+            let entry = entry.as_object().ok_or_else(|| {
+                PackageError::Malformed("payload_capability は object が必要です".into())
+            })?;
+            let fields = ["operation", "pointer", "values", "capability"];
+            reject_unknown_and_missing(entry, &fields, &fields, "payload_capability")?;
+            let pointer = entry["pointer"]
+                .as_str()
+                .filter(|value| value.starts_with('/') && value.len() <= 128)
+                .ok_or_else(|| {
+                    PackageError::Malformed("payload_capability の pointer が不正です".into())
+                })?;
+            let values = entry["values"]
+                .as_array()
+                .filter(|values| !values.is_empty() && values.len() <= 32)
+                .ok_or_else(|| {
+                    PackageError::Malformed("payload_capability の values が不正です".into())
+                })?
+                .iter()
+                .map(|value| {
+                    value.as_str().map(str::to_owned).ok_or_else(|| {
+                        PackageError::Malformed("payload_capability の values が不正です".into())
+                    })
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            let capability = entry["capability"]
+                .as_str()
+                .filter(|value| !value.is_empty())
+                .ok_or_else(|| {
+                    PackageError::Malformed("payload_capability の能力 ID が不正です".into())
+                })?;
+            payload_capabilities.push(PayloadCapability {
+                operation: operation(&entry["operation"], "operation")?,
+                pointer: pointer.to_owned(),
+                values,
+                capability: capability.to_owned(),
+            });
+        }
+    }
+    let default = match object.get("default") {
+        None => None,
+        Some(value) => Some(
+            value
+                .as_str()
+                .filter(|value| !value.is_empty())
+                .ok_or_else(|| PackageError::Malformed("dispatch.default が不正です".into()))?
+                .to_owned(),
+        ),
+    };
+    let mut resource_fields = BTreeMap::new();
+    if let Some(entries) = object.get("resource_fields") {
+        let entries = entries
+            .as_object()
+            .filter(|entries| entries.len() <= 64)
+            .ok_or_else(|| {
+                PackageError::Malformed(
+                    "dispatch.resource_fields は 64 件以下の object が必要です".into(),
+                )
+            })?;
+        for (key, value) in entries {
+            if !valid_operation(key) {
+                return Err(PackageError::Malformed(
+                    "dispatch の操作名が不正です".into(),
+                ));
+            }
+            let field = value
+                .as_str()
+                .filter(|value| !value.is_empty() && value.len() <= 64)
+                .ok_or_else(|| {
+                    PackageError::Malformed("dispatch の resource field が不正です".into())
+                })?;
+            resource_fields.insert(key.clone(), field.to_owned());
+        }
+    }
+    Ok(PackageDispatchPolicy {
+        operations,
+        payload_capabilities,
+        default,
+        resource_fields,
+    })
+}
+
+/// 操作名は拡張が自由に決める。記号と長さだけを制限する。
+fn valid_operation(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 128
+        && value
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'-' | b'_'))
 }
 
 fn parse_capabilities(value: &Value) -> Result<Vec<PackageCapability>, PackageError> {

@@ -2,6 +2,7 @@ use crate::{
     app::{ConnectionIdentity, DesktopServices, InitialView},
     client_adapter::{ClientWorker, DocumentClient},
     commands::UiCommand,
+    composition::ClientExtension,
     features::{
         self,
         command_search::{DoubleShiftDetector, QuickSearch, QuickSearchEvent},
@@ -18,7 +19,6 @@ use crate::{
         update::UpdateFeature,
     },
     shell::main::Shell,
-    composition::ClientExtension,
     workbench::{ViewScope, WorkbenchState},
 };
 use client_state::EditorSession;

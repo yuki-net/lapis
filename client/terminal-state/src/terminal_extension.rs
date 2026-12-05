@@ -1,6 +1,8 @@
-//! Terminal 拡張の版付き DTO（v1）と、クライアント側の出力カーソル・描画器。
+//! PTY 出力の描画器と、順序を検証する出力カーソル。
 
-pub use protocol_types::terminal_session_api::v1;
+pub use protocol_types::terminal::{
+    Exit, MAX_READ_BYTES, MAX_READ_WAIT_MS, PtyFlavor, ReadRequest, ReadResponse,
+};
 
 #[cfg(any(target_arch = "wasm32", test))]
 pub mod web_channel;
@@ -42,7 +44,7 @@ pub struct NativeRenderer {
 #[cfg(not(target_arch = "wasm32"))]
 pub struct NativeOutput {
     pub delta: Option<protocol_types::terminal::TerminalDelta>,
-    pub exit: Option<v1::Exit>,
+    pub exit: Option<Exit>,
     pub read_error: Option<String>,
     pub write_error: Option<String>,
     pub owner: Option<String>,
@@ -57,7 +59,7 @@ pub struct PortableRenderer {
 pub struct PortableOutput {
     pub screen: protocol_types::terminal::TerminalScreen,
     pub reply: Vec<u8>,
-    pub exit: Option<v1::Exit>,
+    pub exit: Option<Exit>,
     pub read_error: Option<String>,
     pub write_error: Option<String>,
     pub owner: Option<String>,
@@ -65,19 +67,19 @@ pub struct PortableOutput {
 
 impl PortableRenderer {
     pub fn new(id: String, size: protocol_types::terminal::TerminalSize) -> Result<Self, String> {
-        Self::with_pty(id, size, v1::PtyFlavor::Posix)
+        Self::with_pty(id, size, PtyFlavor::Posix)
     }
 
     pub fn with_pty(
         id: String,
         size: protocol_types::terminal::TerminalSize,
-        pty: v1::PtyFlavor,
+        pty: PtyFlavor,
     ) -> Result<Self, String> {
         Ok(Self {
             cursor: OutputCursor::new(id),
             engine: protocol_terminal_renderer::portable::Renderer::with_conpty(
                 size,
-                pty == v1::PtyFlavor::Conpty,
+                pty == PtyFlavor::Conpty,
             )?,
         })
     }
@@ -86,7 +88,7 @@ impl PortableRenderer {
         &mut self,
         max_bytes: u32,
         timeout_ms: u32,
-    ) -> Result<(ReadTicket, v1::ReadRequest), ReadError> {
+    ) -> Result<(ReadTicket, ReadRequest), ReadError> {
         self.cursor.begin(max_bytes, timeout_ms)
     }
 
@@ -97,7 +99,7 @@ impl PortableRenderer {
     pub fn accept(
         &mut self,
         ticket: ReadTicket,
-        output: v1::ReadResponse,
+        output: ReadResponse,
     ) -> Result<PortableOutput, ReadError> {
         let output = self.cursor.accept(ticket, output)?;
         let reply = self.engine.process(&output.bytes);
@@ -136,14 +138,14 @@ impl NativeRenderer {
         id: String,
         size: protocol_types::terminal::TerminalSize,
         writer: Box<dyn std::io::Write + Send>,
-        pty_flavor: v1::PtyFlavor,
+        pty_flavor: PtyFlavor,
     ) -> Self {
         Self {
             cursor: OutputCursor::new(id),
             engine: protocol_terminal_renderer::TerminalEngine::with_conpty_quirks(
                 size,
                 writer,
-                pty_flavor == v1::PtyFlavor::Conpty,
+                pty_flavor == PtyFlavor::Conpty,
             ),
         }
     }
@@ -152,7 +154,7 @@ impl NativeRenderer {
         &mut self,
         max_bytes: u32,
         timeout_ms: u32,
-    ) -> Result<(ReadTicket, v1::ReadRequest), ReadError> {
+    ) -> Result<(ReadTicket, ReadRequest), ReadError> {
         self.cursor.begin(max_bytes, timeout_ms)
     }
 
@@ -163,7 +165,7 @@ impl NativeRenderer {
     pub fn accept(
         &mut self,
         ticket: ReadTicket,
-        output: v1::ReadResponse,
+        output: ReadResponse,
     ) -> Result<NativeOutput, ReadError> {
         let output = self.cursor.accept(ticket, output)?;
         let delta = if output.bytes.is_empty() {
@@ -240,18 +242,18 @@ impl OutputCursor {
         &mut self,
         max_bytes: u32,
         timeout_ms: u32,
-    ) -> Result<(ReadTicket, v1::ReadRequest), ReadError> {
+    ) -> Result<(ReadTicket, ReadRequest), ReadError> {
         if self.pending.is_some() {
             return Err(ReadError::Pending);
         }
-        if max_bytes == 0 || max_bytes > v1::MAX_READ_BYTES || timeout_ms > v1::MAX_READ_WAIT_MS {
+        if max_bytes == 0 || max_bytes > MAX_READ_BYTES || timeout_ms > MAX_READ_WAIT_MS {
             return Err(ReadError::InvalidRequest);
         }
         self.generation = self.generation.wrapping_add(1);
         self.pending = Some((self.generation, max_bytes, None));
         Ok((
             ReadTicket(self.generation),
-            v1::ReadRequest {
+            ReadRequest {
                 id: self.id.clone(),
                 offset: self.offset,
                 max_bytes,
@@ -269,8 +271,8 @@ impl OutputCursor {
     pub fn accept(
         &mut self,
         ticket: ReadTicket,
-        output: v1::ReadResponse,
-    ) -> Result<v1::ReadResponse, ReadError> {
+        output: ReadResponse,
+    ) -> Result<ReadResponse, ReadError> {
         let Some((generation, max_bytes, ready)) = self.pending else {
             return Err(ReadError::Stale);
         };

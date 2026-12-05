@@ -8,6 +8,7 @@ mod delta;
 mod error;
 mod input;
 mod model;
+mod pty_output;
 mod screen;
 #[cfg(test)]
 mod tests;
@@ -17,6 +18,9 @@ pub use delta::{TerminalDelta, TerminalRevision, TerminalRowUpdate, TerminalSnap
 pub use error::TerminalError;
 pub use input::{TerminalEvent, TerminalInput, TerminalKey, TerminalKeyEvent, TerminalModifiers};
 pub use model::{TerminalId, TerminalProfile, TerminalProfileId, TerminalProfiles, TerminalStatus};
+pub use pty_output::{
+    Exit, MAX_READ_BYTES, MAX_READ_WAIT_MS, PtyFlavor, ReadRequest, ReadResponse,
+};
 pub use screen::{
     MAX_SCROLLBACK_LINES, TerminalCell, TerminalColor, TerminalCursor, TerminalModes, TerminalRow,
     TerminalScreen, TerminalScrollbackDelta, TerminalSize,

@@ -1,7 +1,7 @@
 mod connection;
 mod desktop;
-mod extension_poll;
 mod extension_dispatch;
+mod extension_poll;
 mod install;
 mod update_fetch;
 mod updater;

@@ -28,8 +28,12 @@ impl HostExtensions {
                         && capability.version == semver::Version::new(1, 0, 0)
                         && declares_pty_contract(&package)
                 }
-                id if id == crate::extension_capabilities::READ_CAPABILITY
-                    || id == crate::extension_capabilities::WRITE_CAPABILITY =>
+                // dispatch の宣言が参照する能力は、Host が操作ごとに照合する。
+                id if package
+                    .manifest
+                    .dispatch
+                    .as_ref()
+                    .is_some_and(|policy| declares_capability(policy, id)) =>
                 {
                     loader.is_compatible(&package)
                 }
@@ -170,4 +174,17 @@ impl HostExtensions {
             *reason = Some(error.to_string());
         }
     }
+}
+
+/// dispatch の宣言が参照する能力か。
+fn declares_capability(policy: &host_extensions_entry::PackageDispatchPolicy, id: &str) -> bool {
+    policy
+        .operations
+        .values()
+        .any(|capability| capability == id)
+        || policy
+            .payload_capabilities
+            .iter()
+            .any(|rule| rule.capability == id)
+        || policy.default.as_deref() == Some(id)
 }

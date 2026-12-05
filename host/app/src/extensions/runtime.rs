@@ -21,17 +21,53 @@ impl HostExtensions {
         }))
     }
 
-    /// 起動時に検証した package から Git 拡張の identity を返す。
-    /// worktree の path 解決には `snowfairy.git` を使い、イベント redaction は宣言した
-    /// 全 package を対象にする。
-    pub(crate) fn git_extensions(
-        &self,
-    ) -> Result<crate::extensions_identity::GitExtensions, String> {
+    /// 起動時に検証した package から、path 解決の契約を宣言した拡張を返す。
+    pub(crate) fn path_extensions(&self) -> Result<crate::extension_paths::PathExtensions, String> {
         let packages = self
             .runtime_packages
             .lock()
             .map_err(|error| error.to_string())?;
-        Ok(crate::extensions_identity::git_extensions(&packages))
+        Ok(crate::extension_paths::path_extensions(&packages))
+    }
+
+    /// 実行中の package が宣言した dispatch の能力対応を返す。
+    pub(crate) fn dispatch_policy(
+        &self,
+        id: &str,
+    ) -> Result<Option<host_extensions_entry::PackageDispatchPolicy>, String> {
+        let packages = self
+            .runtime_packages
+            .lock()
+            .map_err(|error| error.to_string())?;
+        let package = packages.get(id).ok_or("拡張が実行されていません")?;
+        Ok(package.manifest.dispatch.clone())
+    }
+
+    /// 操作が必要とする能力。Host は操作名を持たず、宣言だけを読む。
+    pub(crate) fn required_capability(
+        &self,
+        request: &protocol_wire::HostExtensionDispatchRequest,
+    ) -> Result<Option<String>, String> {
+        let policy = self.dispatch_policy(&request.id)?;
+        Ok(policy.and_then(|policy| {
+            crate::dispatch_policy::required_capability(
+                &policy,
+                &request.operation,
+                &request.payload,
+            )
+        }))
+    }
+
+    /// 実行前に Host が使用中を確認する resource の ID。宣言が無ければ `None`。
+    pub(crate) fn resource_id(
+        &self,
+        id: &str,
+        operation: &str,
+        payload: &str,
+    ) -> Result<Option<String>, String> {
+        let policy = self.dispatch_policy(id)?;
+        Ok(policy
+            .and_then(|policy| crate::dispatch_policy::resource_id(&policy, operation, payload)))
     }
 
     /// 拡張 dispatch 操作の能力承認を照合する。既定では一切承認しない。

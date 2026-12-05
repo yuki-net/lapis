@@ -40,7 +40,11 @@ impl ExtensionActions for RootActions {
                         client.persist_view(view)?;
                         client
                             .conversation
-                            .set_worktree(&mut client.editor, client.git.as_deref(), worktree.as_ref())
+                            .set_worktree(
+                                &mut client.editor,
+                                client.git.as_deref(),
+                                worktree.as_ref(),
+                            )
                             .map_err(|error| error.to_string())
                     },
                     cx,

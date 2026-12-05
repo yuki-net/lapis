@@ -105,12 +105,28 @@ fn git_capabilities_default_to_unapproved_and_follow_extension_approval() {
             {"contract": "snowfairy.extension", "minimum": "1.0.0", "maximum": "1.0.0"},
             {"contract": host_extension_runtime::LIFECYCLE_CONTRACT, "minimum": "1.0.0", "maximum": "1.0.0"},
             {"contract": host_extension_runtime::DISPATCH_CONTRACT, "minimum": "1.0.0", "maximum": "1.0.0"},
+            {"contract": protocol_types::extension_paths::CONTRACT, "minimum": "1.0.0", "maximum": "1.0.0"},
         ],
         "capabilities": [
-            {"id": crate::extension_capabilities::READ_CAPABILITY, "version": "1.1.0"},
-            {"id": crate::extension_capabilities::WRITE_CAPABILITY, "version": "1.0.0"},
+            {"id": protocol_wire::capability::WORKSPACE_GIT_READ, "version": "1.1.0"},
+            {"id": protocol_wire::capability::WORKSPACE_GIT_WRITE, "version": "1.0.0"},
             {"id": "dev.unknown", "version": "1.0.0"},
         ],
+        "dispatch": {
+            "default": protocol_wire::capability::WORKSPACE_GIT_WRITE,
+            "operations": {
+                "git.v1.status": protocol_wire::capability::WORKSPACE_GIT_READ,
+            },
+            "payload_capabilities": [
+                {
+                    "operation": "git.v1.action",
+                    "pointer": "/request/action/action",
+                    "values": ["diff"],
+                    "capability": protocol_wire::capability::WORKSPACE_GIT_READ,
+                },
+            ],
+            "resource_fields": {"git.v1.discard_worktree": "worktree_id"},
+        },
         "files": [{"path": "extension.wasm", "sha256": format!("{:x}", sha2::Sha256::digest(component))}],
     });
     let path = state.path().join("git.snowfairy");
@@ -126,16 +142,16 @@ fn git_capabilities_default_to_unapproved_and_follow_extension_approval() {
     let (_, _, _, runtime_ids, failures, _) = extensions.startup_components();
     assert!(failures.is_empty(), "{failures:?}");
     assert_eq!(runtime_ids, ["snowfairy.git"]);
-    let git_extensions = extensions.git_extensions().unwrap();
-    assert_eq!(git_extensions.primary.as_deref(), Some("snowfairy.git"));
-    assert_eq!(git_extensions.declared, ["snowfairy.git"]);
+    let path_extensions = extensions.path_extensions().unwrap();
+    assert_eq!(path_extensions.resolver.as_deref(), Some("snowfairy.git"));
+    assert_eq!(path_extensions.declared, ["snowfairy.git"]);
 
     // 未承認が既定。workspace.git.read / write は拡張 package の能力承認として扱う。
     assert!(
         !extensions
             .operation_capability_granted(
                 "snowfairy.git",
-                crate::extension_capabilities::READ_CAPABILITY
+                protocol_wire::capability::WORKSPACE_GIT_READ
             )
             .unwrap()
     );
@@ -143,7 +159,7 @@ fn git_capabilities_default_to_unapproved_and_follow_extension_approval() {
         !extensions
             .operation_capability_granted(
                 "snowfairy.git",
-                crate::extension_capabilities::WRITE_CAPABILITY
+                protocol_wire::capability::WORKSPACE_GIT_WRITE
             )
             .unwrap()
     );
@@ -170,7 +186,7 @@ fn git_capabilities_default_to_unapproved_and_follow_extension_approval() {
         extensions
             .set_capability_approval(
                 "snowfairy.git",
-                crate::extension_capabilities::READ_CAPABILITY,
+                protocol_wire::capability::WORKSPACE_GIT_READ,
                 "1.1.0",
                 true,
                 "0".repeat(64).as_str(),
@@ -180,7 +196,7 @@ fn git_capabilities_default_to_unapproved_and_follow_extension_approval() {
     extensions
         .set_capability_approval(
             "snowfairy.git",
-            crate::extension_capabilities::READ_CAPABILITY,
+            protocol_wire::capability::WORKSPACE_GIT_READ,
             "1.1.0",
             true,
             &digest,
@@ -190,7 +206,7 @@ fn git_capabilities_default_to_unapproved_and_follow_extension_approval() {
         extensions
             .operation_capability_granted(
                 "snowfairy.git",
-                crate::extension_capabilities::READ_CAPABILITY
+                protocol_wire::capability::WORKSPACE_GIT_READ
             )
             .unwrap()
     );
@@ -198,7 +214,7 @@ fn git_capabilities_default_to_unapproved_and_follow_extension_approval() {
         !extensions
             .operation_capability_granted(
                 "snowfairy.git",
-                crate::extension_capabilities::WRITE_CAPABILITY
+                protocol_wire::capability::WORKSPACE_GIT_WRITE
             )
             .unwrap(),
         "承認は能力ごとに独立する"
@@ -207,7 +223,7 @@ fn git_capabilities_default_to_unapproved_and_follow_extension_approval() {
     let read = listed
         .capabilities
         .iter()
-        .find(|capability| capability.id == crate::extension_capabilities::READ_CAPABILITY)
+        .find(|capability| capability.id == protocol_wire::capability::WORKSPACE_GIT_READ)
         .unwrap();
     assert!(read.approved);
 
@@ -215,7 +231,7 @@ fn git_capabilities_default_to_unapproved_and_follow_extension_approval() {
     extensions
         .set_capability_approval(
             "snowfairy.git",
-            crate::extension_capabilities::READ_CAPABILITY,
+            protocol_wire::capability::WORKSPACE_GIT_READ,
             "1.1.0",
             false,
             &digest,
@@ -225,7 +241,7 @@ fn git_capabilities_default_to_unapproved_and_follow_extension_approval() {
         !extensions
             .operation_capability_granted(
                 "snowfairy.git",
-                crate::extension_capabilities::READ_CAPABILITY
+                protocol_wire::capability::WORKSPACE_GIT_READ
             )
             .unwrap()
     );
