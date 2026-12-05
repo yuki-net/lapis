@@ -7,6 +7,7 @@
 
 # lint 基盤・規約
 /tools/lints/                          @yuki-net/reviews
+/tools/checks/                         @yuki-net/reviews
 /AGENTS.md                             @yuki-net/reviews
 
 # CI・検査

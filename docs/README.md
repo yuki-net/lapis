@@ -30,7 +30,7 @@
 | --- | --- |
 | `apps/` / `client/` / `host/` / `protocol/` | 製品本体の実装。状態の所有と依存方向は [architecture.md](specs/architecture.md) に従う |
 | `external-extensions/` | 本体と分離した外部拡張の実装・サンプル。公開契約は `protocol/` に置き、本体は拡張内部を所有せず、Host / protocol はこの領域へ依存しない。Client の Composition Root が拡張の UI / state を組み立てる場合はある |
-| `tools/` | 運用ツール。`ci/`（path routing・route・検査）、`lints/`（カタログ・fixture）、`release/`（配布 CLI と信頼鍵）、`patches/`（vendor パッチ）、`dev-session/`（開発起動ランチャー）、拡張の packaging |
+| `tools/` | 運用ツール。`ci/`（path routing・route）、`checks/`（アーキテクチャ検査、1 検査 1 ファイル）、`lints/`（dylint ルール）、`release/`（配布 CLI と信頼鍵）、`patches/`（vendor パッチ）、`dev-session/`（開発起動ランチャー）、拡張の packaging |
 | `assets/` | 複数の実行ファイルが共有する実行時アセット。Windows アイコン（`lapis.ico`）と翻訳（`assets/locales/`） |
 | `docs/` | 内部向けの文書。`sites/docs/` の公開サイトとは読者と所有が異なるため統合しない（同じ仕様を複製しない） |
 | `sites/` | 公開できる静的サイト。サイトごとに `sites/<name>/` と CI route を持つ |

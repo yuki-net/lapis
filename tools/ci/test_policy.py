@@ -1,4 +1,4 @@
-"""保護パス判定（tools/ci/policy.py）のテスト。"""
+"""保護パス通知（tools/ci/policy.py）のテスト。規則の判定は tools/checks が持つ。"""
 
 import io
 import os
@@ -13,42 +13,6 @@ from tools.ci import policy
 def invoke(argv):
     with patch.object(sys, "argv", ["policy", *argv]):
         return policy.main()
-
-
-class ProtectedPathTests(unittest.TestCase):
-    def test_nested_paths_are_covered(self):
-        hits = policy.protected_hits([
-            "tools/lints/catalog/file-length.md",
-            "tools/lints/fixtures/file-length/fail/too_long.rs",
-            ".github/workflows/ci.yml",
-            "tools/ci/routes/host.py",
-            "tools/check_architecture.py",
-        ])
-        self.assertEqual(len(hits), 5)
-
-    def test_agent_and_policy_files_are_protected(self):
-        for path in (
-            "AGENTS.md",
-            "tools/architecture-exceptions.json",
-        ):
-            self.assertIsNotNone(policy.pattern_for(path), path)
-
-    def test_product_code_is_not_protected(self):
-        for path in (
-            "apps/desktop/src/main.rs",
-            "client/state/src/lib.rs",
-            "docs/ci.md",
-            "host/app/Cargo.toml",
-            "Cargo.lock",
-        ):
-            self.assertIsNone(policy.pattern_for(path), path)
-
-    def test_hits_keep_the_matching_pattern(self):
-        hits = policy.protected_hits(["tools/lints/README.md", "tools/ci/policy.py"])
-        self.assertEqual(hits, [
-            ("tools/lints/README.md", "tools/lints/*"),
-            ("tools/ci/policy.py", "tools/ci/*"),
-        ])
 
 
 class BaseResolutionTests(unittest.TestCase):

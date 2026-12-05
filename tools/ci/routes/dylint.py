@@ -1,7 +1,7 @@
 """Dylint route: HIR が要る自作 lint を本体 workspace 全体に掛ける。
 
-ルールの正本は `tools/lints/catalog`、ライブラリは `tools/lints/dylint`（nightly と
-rustc-dev が要るため本体から切り離した独立 workspace）。dylint はライブラリを
+ルールの実装と UI テストは `tools/lints/dylint`（nightly と rustc-dev が要るため本体から
+切り離した独立 workspace）。dylint はライブラリを
 ビルドした toolchain でしか check できないので、`rust-toolchain.toml` の channel を
 そのまま CI の toolchain にして両者を揃える。
 
@@ -29,11 +29,11 @@ LIBRARY = Path("tools/lints/dylint")
 DRIVER_PATH = "{root}/target/dylint-drivers"
 
 # cargo-dylint / dylint-link の版。ライブラリの `dylint_linting` と揃えないと
-# dylint が読み込みを拒否する（`tools/ci/test_catalog.py` が一致を検査する）。
+# dylint が読み込みを拒否する（`tools/ci/test_routes_dylint.py` が一致を検査する）。
 VERSION = "6.4.0"
 
-# CI を落とすルール。カタログの id をそのまま lint 名として渡せる
-# （`tools/ci/test_catalog.py` が dylint 実装のルールを全部含むことを検査する）。
+# CI を落とすルール。`src/<rule>.rs` の file 名（kebab-case）がそのまま lint 名になる
+# （`tools/ci/test_routes_dylint.py` が実装との一致を検査する）。
 RULES = ("ui-thread-blocking-io", "stale-async-write")
 
 

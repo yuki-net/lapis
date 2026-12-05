@@ -1,4 +1,0 @@
-tools/lints/README.md
-tools/ci/plan.py
-.github/workflows/ci.yml
-AGENTS.md

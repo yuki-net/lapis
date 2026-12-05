@@ -2,7 +2,7 @@
 
 機能を追加・移行する開発者が、状態の所有者と配置先を判断するための正本。
 
-tools/check_architecture.py は crate 間の依存方向に加え、クレートの配置（領域直下 1 階層）と package 名の規約、共通型領域（`protocol/`）での表示言語データの読み込み・埋め込み、Desktop Layout の旧識別子、Feature からの viewport / user-agent / file_dialog 参照、Feature のスクロール直書き、crate をまたぐ同名の公開型、crate 外への `#[path]` 直接参照、未登録の拡張ディレクトリを検査する。同名型を新たに増やす場合は重複として拒否される。
+アーキテクチャ検査（入口は `tools/check_architecture.py`、実装は `tools/checks/`）は crate 間の依存方向に加え、クレートの配置（領域直下 1 階層）と package 名の規約、共通型領域（`protocol/`）での表示言語データの読み込み・埋め込み、Desktop Layout の旧識別子、Feature からの viewport / user-agent / file_dialog 参照、Feature のスクロール直書き、crate をまたぐ同名の公開型、crate 外への `#[path]` 直接参照、未登録の拡張ディレクトリを検査する。同名型を新たに増やす場合は重複として拒否される。
 
 | 領域 | 所有するもの | 所有しないもの |
 | --- | --- | --- |
@@ -61,28 +61,28 @@ tools/check_architecture.py は crate 間の依存方向に加え、クレート
 - package 名は `<領域プレフィックス>-<フォルダ名>` に統一する。接頭辞はアプリ本体 `app-`、Client `client-`、Host `host-`、共通型・通信 `protocol-`、外部拡張 `ext-`、ツール `tool-`。アプリ本体の crate 名にブランド名を含めず、実行ファイル名だけブランド名を保つ。
 - `apps/web/`・`apps/mobile/`・`host/bundled/`・`external-extensions/examples/`・`external-extensions/language-ja/` は Cargo package ではないため、これらを含む領域は glob にせずクレートを明示列挙する（`client/*` と `protocol/*` は全ディレクトリがクレートなので glob のまま）。
 - 外部拡張は拡張単位の中間フォルダを作らず、`external-extensions/<拡張名>-<役割>/` にフラット化する（Git は `git-contract` / `git-adapter` / `git-native` / `git-ui` / `git-state`）。native package は `git-native/extension.json` と `git-native/native-build.json` を同じディレクトリに置く。workspace 解決を 1 階層に保ち、Dependabot の glob 制約にも依存しないため。
-- クレートの入れ子・命名規則は `tools/check_architecture.py` が検査する（#523）。例外は `tools/architecture-exceptions.json` への明示的な登録だけを認め、package 名の規約にだけ適用する（入れ子と未登録領域は層を決められないため例外にできない）。使われない登録が残っていれば検査は失敗する。
+- クレートの入れ子・命名規則は `tools/checks/crate_layout.py` が検査する（#523）。例外は `tools/architecture-exceptions.json` への明示的な登録だけを認め、package 名の規約にだけ適用する（入れ子と未登録領域は層を決められないため例外にできない）。使われない登録が残っていれば検査は失敗する。
 
 ### protocol のクレートとモジュール境界（#493）
 
 - アプリ共通の値・規則・port は `protocol/types`（crate `protocol-types`）のモジュールで分割する。通信契約は `protocol/wire`（crate `protocol-wire`）が `protocol-types` に依存し、request/response/event と transport 固有 DTO を持つ。逆方向の依存は作らない。
 - 画面モデルのようにターゲット固有の重い依存（vt100 / wezterm）を持つものは `protocol/terminal-renderer` として分ける。値と実装の境界が crate のまま必要な例として残す。
 - 拡張の公開契約（WIT / Native ABI / UI 宣言）は実装を持たない契約なので protocol に置く。配置の最終判断は外部拡張整理 Issue（#500）に委ねる。
-- クレート内のモジュール境界は依存検査で強制しない。`tools/check_architecture.py` は crate 間の層と、crate および統合 crate 内のモジュールをまたぐ同名公開型を検査し、モジュール分割はコンパイル時の参照とレビューで保つ。
+- クレート内のモジュール境界は依存検査で強制しない。アーキテクチャ検査は crate 間の層と、crate および統合 crate 内のモジュールをまたぐ同名公開型を検査し、モジュール分割はコンパイル時の参照とレビューで保つ。
 
 ### client のクレート構成と OS 境界（#495）
 
 - `client/` 配下は役割単位の 8 crate に固定する。`client/core`（共通通信の要求・応答照合）、`client/state`（GPUI 非依存の Client 状態）、`client/runtime`（worker・設定購読・拡張宣言の読み込み）、`client/shell`（Layout / Tab / Window のプレゼンテーション）、`client/ui`（Feature 画面）、`client/ui-kit`（Widget / Theme / Asset）、`client/terminal-state` / `client/terminal-ui`（Terminal の Client 実装）。
 - `client-state` は GPUI に依存させない。`client-runtime` / `client-shell` / `client-ui` は GPUI を使ってよいが、`client-state` への依存方向を逆転させない。
-- Wasm と Desktop の境界は crate ではなく cfg と注入で持つ。`client-shell` は OS API を直接参照せず、`platform::NativeWindowAdapter` を起動時に受け取る。Desktop entry（`apps/desktop/src/window_platform.rs`）が Windows 実装を登録し、未登録の wasm / 非 Windows は座標変換とネイティブ drag preview を行わない。`client-shell` / `client-runtime` / `client-state` / `client-core` / `client-ui-kit` の `windows` / `raw-window-handle` 依存は `tools/check_architecture.py` が拒否する。debug の Inspector / native smoke は `client-ui` の cfg 付き module に残るが、製品の window 操作を行うのは Desktop entry の adapter だけである。
+- Wasm と Desktop の境界は crate ではなく cfg と注入で持つ。`client-shell` は OS API を直接参照せず、`platform::NativeWindowAdapter` を起動時に受け取る。Desktop entry（`apps/desktop/src/window_platform.rs`）が Windows 実装を登録し、未登録の wasm / 非 Windows は座標変換とネイティブ drag preview を行わない。`client-shell` / `client-runtime` / `client-state` / `client-core` / `client-ui-kit` の `windows` / `raw-window-handle` 依存は `tools/checks/dependency.py` が拒否する。debug の Inspector / native smoke は `client-ui` の cfg 付き module に残るが、製品の window 操作を行うのは Desktop entry の adapter だけである。
 - UI アセット（アイコン・フォント・テーマ）は `client/ui-kit/assets` と `client/ui/assets` に残す。Web も Desktop と同じアセットを読む。
 - ディレクトリは `client/<役割>` の 1 階層に揃え、workspace は `client/*` の glob で列挙する。package 名は `client-<フォルダ名>`（`client-ui-kit` / `client-terminal-state` / `client-terminal-ui`）とし、Desktop 専用を意味する `desktop-*` は使わない。Terminal の Client crate も同じ階層へ平坦化し、workspace の `exclude` は `vendor/` だけにした。
-- クレート内のモジュール境界は依存検査で強制しない。`tools/check_architecture.py` は crate 間の層方向と、crate および統合 crate（`protocol-types` / `protocol-wire`）内の同名公開型を検査し、Client のモジュール分割はコンパイル時の参照とレビューで保つ。
+- クレート内のモジュール境界は依存検査で強制しない。アーキテクチャ検査は crate 間の層方向と、crate および統合 crate（`protocol-types` / `protocol-wire`）内の同名公開型を検査し、Client のモジュール分割はコンパイル時の参照とレビューで保つ。
 
 ### `protocol/types` の集約方針
 
 - ID は `protocol/types` に集約する（`ProjectId` / `WorkspaceId` / `ConversationId` / `DocumentId` / `TaskId` / `ExecutionId`）。複数機能が同じ ID を参照するため、機能別 crate へ分散させない。（`TaskId` / `ExecutionId` は現状 Git Worktree の ID として残る。Task 機能は #443/#444 で削除済み）
-- 表示言語の責務は分離する。`protocol/types` の `localization` は言語コード（`LocaleId`）・メッセージキー（`MessageId`）・現在言語の取得とフォールバック解決の公開契約（`ActiveLocale` / `resolve_with_fallback`）・言語パックの検証型だけを持ち、アプリ本体の翻訳文言データは埋め込まない。本体の同梱文言（`assets/locales/*`）と `Localizer` は `client/ui-kit/src/localization` が所有する。外部拡張は自分の locale pack を `ExtensionLocalizations` に登録して保持し、解決時はアプリが公開する現在言語コードと既定言語へのフォールバック規則を使う。未訳は選択言語→拡張/本体の既定言語→メッセージ ID の順で解決する。この分担は `tools/check_architecture.py` が検査し、共通型領域での言語リソースの読み込みと言語パックのデータ埋め込みは失敗する（#523）。
+- 表示言語の責務は分離する。`protocol/types` の `localization` は言語コード（`LocaleId`）・メッセージキー（`MessageId`）・現在言語の取得とフォールバック解決の公開契約（`ActiveLocale` / `resolve_with_fallback`）・言語パックの検証型だけを持ち、アプリ本体の翻訳文言データは埋め込まない。本体の同梱文言（`assets/locales/*`）と `Localizer` は `client/ui-kit/src/localization` が所有する。外部拡張は自分の locale pack を `ExtensionLocalizations` に登録して保持し、解決時はアプリが公開する現在言語コードと既定言語へのフォールバック規則を使う。未訳は選択言語→拡張/本体の既定言語→メッセージ ID の順で解決する。この分担は `tools/checks/dependency.py` が検査し、共通型領域での言語リソースの読み込みと言語パックのデータ埋め込みは失敗する（#523）。
 - アプリの表示名・実行ファイル名・package 名・保存先・クライアント名は `protocol/types` を正本とする。Desktop と Host は別アプリとして別の定数を持つ。拡張コントラクト ID・環境変数名・テーマ ID・プロトコル識別子は固定の内部識別子であり、アプリ名変更に追従させない（[アプリの同一性と名称定義](app-identity.md)）。
 - 状態・値・エラーは各機能の domain crate（`document` / `workspace` / `workbench` / `settings` など）が所有する。Git は `external-extensions/git-contract` が正本を持つ。機能をまたぐ移動は、複数 crate が同じ型を必要とする場合だけ行う。
 - 拡張へ自己完結させる機能は、型・port を自分の contract crate が正本として持つ。Terminal は値・wire DTO と `TerminalBackend` port を `protocol/types` が正本として持つ。正本が二重にならないよう、移動は正本の移送と同じ PR で完結させる。
@@ -159,7 +159,7 @@ tools/check_architecture.py は crate 間の依存方向に加え、クレート
 ## 依存の検査
 
 `python tools/check_architecture.py` は `cargo metadata --locked --no-deps` の全 workspace member と全 dependency（dev/build/target 条件を含む）を検査する。
-許可行列は `tools/check_architecture.py` が実行上の正本。models は models のみ、protocol は models、application は models、runtime は application/models/protocol、infrastructure は application/runtime/models、transport は runtime/protocol/models へ依存できる。各層内の依存も許可する。
+許可行列は `tools/checks/dependency.py` が実行上の正本。models は models のみ、protocol は models、application は models、runtime は application/models/protocol、infrastructure は application/runtime/models、transport は runtime/protocol/models へ依存できる。各層内の依存も許可する。
 Desktop の Composition Root は `apps/desktop/` として具体実装を組み立てる。Client 側の crate（`client/state`・`client/ui` 等）は models/protocol への依存に限定し、Backend の実装に直接依存させない。`client/ui` は `client/state` / `client/runtime` / `client/shell` / `client-ui-kit` と models/protocol へ依存できる。`client/state` は models/protocol のみ（と `client-core`）へ依存し、GPUI と OS 実装へ依存しない。Desktop 表示状態を保存する `app-persistence` は state/models のみへ依存できる。Backend からこれらの Client 実装への依存は dev-dependency も禁止する。
 Backend と共通契約から GPUI/native dialog への依存は禁止。
 

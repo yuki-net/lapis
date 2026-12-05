@@ -97,8 +97,9 @@ python -m tools.ci.watch --worktree
 
 ## 保護パス
 
-保護パスの正本は `tools/ci/policy.py` の `PROTECTED` と `.github/CODEOWNERS`。代表例:
+保護パスの正本は `tools/checks/protected_paths.py` の `PROTECTED` と `.github/CODEOWNERS`。代表例:
 
+- `tools/checks/`
 - `tools/lints/`
 - `tools/ci/`
 - `tools/check*.py`
