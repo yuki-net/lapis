@@ -81,6 +81,11 @@ class Route:
     rust_targets: str = ""
     rust: bool = False
     wasm_bindgen: str = ""
+    # cargo-dylint / dylint-link の版。空なら dylint を使わない route。
+    # ライブラリ（`tools/lints/dylint`）の `dylint_linting` と同じ版にする。
+    dylint: str = ""
+    # route が使う Rust toolchain。rustc_private を使う dylint だけ nightly にする。
+    toolchain: str = RUST_TOOLCHAIN
     # actions/cache ではなく rust-cache を使うか（Rust のビルドを含む route）。
     cache: bool = False
     # route の既定作業ディレクトリ（リポジトリルートからの相対パス）。
@@ -144,6 +149,8 @@ def requirements(route: Route) -> tuple[str, ...]:
         required.append("node")
     if route.wasm_bindgen:
         required.append("wasm-bindgen")
+    if route.dylint:
+        required.append("dylint")
     return tuple(required)
 
 

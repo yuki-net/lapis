@@ -38,6 +38,7 @@ PREREQUISITES = {
     "node": ("node", "--version"),
     "npm": ("npm", "--version"),
     "wasm-bindgen": ("wasm-bindgen", "--version"),
+    "dylint": ("cargo-dylint", "--version"),
 }
 
 # job の後処理（target/ のキャッシュ保存）に使う時間。step の既定上限は

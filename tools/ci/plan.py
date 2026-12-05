@@ -10,7 +10,7 @@ import json
 import sys
 
 from tools.ci.console import configure
-from tools.ci.model import RUNNERS, RUST_TOOLCHAIN, local_os, requirements
+from tools.ci.model import RUNNERS, local_os, requirements
 from tools.ci.paths import ALL_JOBS, changed_paths, jobs_for_paths, worktree_paths
 from tools.ci.routes import ORDER, ROUTES, job_name, route_for
 
@@ -20,14 +20,16 @@ DEFAULT_BASE = "origin/develop"
 def route_keys(paths: list[str] | None) -> list[str]:
     """変更 path から実行すべき route key を ORDER 順で返す。
 
-    Rust のコードが変わるなら、対象 route に加えて `format` と `lint` を
-    足す（整形・静的検査は全体に掛けるものなので、path 規則に書かない）。
+    Rust のコードが変わるなら、対象 route に加えて `format`・`lint`・`dylint`
+    を足す（整形・静的検査は全体に掛けるものなので、path 規則に書かない）。
+    dylint は本体 workspace 全体を解析するため、ルールを触っていない PR でも
+    本体コードの違反を検出する。
 
     paths が None（base が見つからない）場合は全 route を返す。
     """
     selected = ALL_JOBS if paths is None else jobs_for_paths(paths)
     if any(ROUTES[key].rust for key in selected):
-        selected = selected | {"format", "lint"}
+        selected = selected | {"format", "lint", "dylint"}
     return [key for key in ORDER if key in selected]
 
 
@@ -44,7 +46,7 @@ def entry_for(route, os_name: str) -> dict:
         "steps": len(route.steps) + len(route.platform_steps.get(os_name, ())),
         # 以降は ci.yml のセットアップ step の条件に使う。
         "checkout_depth": route.checkout_depth,
-        "toolchain": RUST_TOOLCHAIN,
+        "toolchain": route.toolchain,
         "python": route.python,
         "node": route.node,
         "node_cache": route.node_cache,
@@ -53,6 +55,7 @@ def entry_for(route, os_name: str) -> dict:
         "rust_components": route.rust_components,
         "rust_targets": route.rust_targets,
         "wasm_bindgen": route.wasm_bindgen,
+        "dylint": route.dylint,
         "cache": route.cache,
     }
 

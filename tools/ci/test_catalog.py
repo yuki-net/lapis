@@ -5,6 +5,7 @@ fail fixture が実際には落ちない——といった「静かに死ぬル�
 """
 
 import importlib
+import re
 import unittest
 from pathlib import Path
 
@@ -127,6 +128,26 @@ class CatalogTests(unittest.TestCase):
 
     def test_baseline_is_current(self):
         self.assertEqual(check_file_length(), [])
+
+    def test_dylint_route_fails_on_every_dylint_rule(self):
+        """dylint のルールを足したら CI で落とす対象にも入れる（warn のままだと素通り）。"""
+        from tools.ci.routes import dylint as route
+
+        implemented = {
+            name
+            for name, (fields, _) in catalog_entries().items()
+            if fields["implementation"].startswith(f"rust:{route.LIBRARY.as_posix()}/")
+        }
+        self.assertEqual(set(route.RULES), implemented)
+
+    def test_dylint_version_matches_the_library(self):
+        """cargo-dylint と dylint_linting の版がずれると、dylint はライブラリを読まない。"""
+        from tools.ci.routes import dylint as route
+
+        manifest = (ROOT / route.LIBRARY / "Cargo.toml").read_text(encoding="utf-8")
+        version = re.search(r'(?m)^dylint_linting\s*=\s*"([^"]+)"', manifest)
+        self.assertIsNotNone(version, "dylint_linting の版が読めない")
+        self.assertEqual(route.VERSION, version.group(1))
 
 
 if __name__ == "__main__":

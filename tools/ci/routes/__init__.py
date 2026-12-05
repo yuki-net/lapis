@@ -11,6 +11,7 @@ from tools.ci.model import OS_LABELS, RUNNERS, Route
 from tools.ci.routes import (
     desktop,
     dev_commands,
+    dylint,
     extensions,
     format as format_route,
     host,
@@ -26,6 +27,7 @@ ORDER = (
     "repository",
     "format",
     "lint",
+    "dylint",
     "dev_commands",
     "rust_core",
     "host",
@@ -41,6 +43,7 @@ ROUTES: dict[str, Route] = {
         repository,
         format_route,
         lint,
+        dylint,
         dev_commands,
         rust_core,
         host,
