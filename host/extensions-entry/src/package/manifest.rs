@@ -92,6 +92,7 @@ fn parse_dispatch(value: &Value) -> Result<PackageDispatchPolicy, PackageError> 
         "payload_capabilities",
         "default",
         "resource_fields",
+        "manage_operations",
     ];
     reject_unknown_and_missing(object, &[], &allowed, "dispatch")?;
     let operation = |value: &Value, field: &str| -> Result<String, PackageError> {
@@ -208,11 +209,32 @@ fn parse_dispatch(value: &Value) -> Result<PackageDispatchPolicy, PackageError> 
             resource_fields.insert(key.clone(), field.to_owned());
         }
     }
+    let mut manage_operations = Vec::new();
+    if let Some(entries) = object.get("manage_operations") {
+        let entries = entries
+            .as_array()
+            .filter(|entries| entries.len() <= 128)
+            .ok_or_else(|| {
+                PackageError::Malformed(
+                    "dispatch.manage_operations は 128 件以下の配列が必要です".into(),
+                )
+            })?;
+        for entry in entries {
+            let name = operation(entry, "manage_operations")?;
+            if manage_operations.contains(&name) {
+                return Err(PackageError::Malformed(
+                    "dispatch.manage_operations が重複しています".into(),
+                ));
+            }
+            manage_operations.push(name);
+        }
+    }
     Ok(PackageDispatchPolicy {
         operations,
         payload_capabilities,
         default,
         resource_fields,
+        manage_operations,
     })
 }
 

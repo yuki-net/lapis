@@ -26,7 +26,7 @@ manifest は `dispatch` で操作ごとの能力と、Host が実行前に予約
 
 `workspace.git.read` / `workspace.git.write` は拡張 package の能力承認として扱う（既定は未承認）。
 
-- 読み取り操作（`git.v1.repositories` / `status` / `diff` / `worktrees` / `worktree`）は package の `workspace.git.read` 承認と、呼び出し元 Session の `workspace.git.read` を要する。`git.v1.worktree` は Host の絶対 path を返すため、Remote ではさらに `host.manage` を要する。
+- 読み取り操作（`git.v1.repositories` / `status` / `diff` / `worktrees` / `worktree`）は package の `workspace.git.read` 承認と、呼び出し元 Session の `workspace.git.read` を要する。`git.v1.worktree` は Host の絶対 path を返すため、Remote ではさらに `host.manage` を要する。この要件は Host のコードではなく package の `dispatch.manage_operations`（`git.v1.worktree` / `host.path.v1.resolve`）で宣言する。
 - 書き込み操作（`git.v1.action` / `create_worktree` / `import_file` / `discard_worktree`）は package と Session の `workspace.git.write` を要し、「承認済みコマンド実行」として扱う。`git.v1.action` は payload の action が read-only（`diff` / `history` / `branches` / `stashes`）なら `workspace.git.read`、それ以外は `workspace.git.write` を要求する。
 - 実行時の確認は `host-app` の `dispatch_extension` で行い、未承認なら `{"kind":"forbidden"}` で拒否する（client には固定文言だけ返す）。承認の保存・照合は `host/extensions-entry` の `CapabilityApprovals` が持つ。
 - worktree の path を返す応答は Host が task ID・`repository_root`・破棄状態・実在するディレクトリであることを検証し、拡張の生のエラー詳細は Host のログだけに残す。

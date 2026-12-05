@@ -118,6 +118,9 @@ pub struct PackageDispatchPolicy {
     pub default: Option<String>,
     /// 実行前に Host が使用中を確認する resource。操作名 → payload の field 名。
     pub resource_fields: BTreeMap<String, String>,
+    /// Remote の Session に `host.manage` まで要求する操作。絶対 path を返す操作を
+    /// 拡張が宣言する。Host は操作名を知らない。
+    pub manage_operations: Vec<String>,
 }
 
 /// payload の中身で要求能力が変わる操作の宣言。

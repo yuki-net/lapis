@@ -51,7 +51,11 @@
     ],
     "resource_fields": {
       "git.v1.discard_worktree": "worktree_id"
-    }
+    },
+    "manage_operations": [
+      "git.v1.worktree",
+      "host.path.v1.resolve"
+    ]
   },
   "files": [
     "extension.wasm"

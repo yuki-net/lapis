@@ -45,7 +45,7 @@ R1〜R10 を、外部拡張を足すときに守る規則とする。
 | 4 | 未解消 | `ext-git-state` は `client-state` を参照する（dispatch port を `client-state` に置いたため） |
 | 5 | 解消 | entry は `ext-git-*` を参照しない。同期 port の能力差（Web は変更操作を `Unavailable`）は `ExtensionDispatchError::Unavailable` として port に載る |
 | 6 | 解消 | 操作 → capability の対応は package の manifest `dispatch` 宣言から読む。Host は操作名を持たない |
-| 7 | 解消 | path の解決は `snowfairy.extension.paths` 契約（`host.path.v1.resolve`）だけを使い、Host は git の応答型を写さない |
+| 7 | 解消 | path の解決は `snowfairy.extension.paths` 契約（`host.path.v1.resolve`）だけを使い、Host は git の応答型を写さない。絶対 path を返す操作は package の `dispatch.manage_operations` 宣言で `host.manage` を要求する |
 | 8・9 | 未着手 | `host-remote` / `host-web` → `client-core` は未変更。PKCE・credential・接続世代の移動は #586 の検査整備後にまとめる |
 | 10・11 | 未解消 | `client-state` / `client-runtime` の Terminal 型は `PersistedResource` 化していない |
 | 12 | 未解消 | Terminal の content type と Feature ID は宣言から引いていない |

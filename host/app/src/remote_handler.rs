@@ -228,8 +228,9 @@ impl RemoteRequestHandler for HostRemoteHandler {
                         {
                             return web_error(format!("{required} is not granted to this session"));
                         }
-                        // worktree の絶対 path は Host の管理操作だけが取得できる。
-                        if request.operation == protocol_types::extension_paths::RESOLVE_OPERATION
+                        // 絶対 path を返す操作は package の宣言（manage_operations）から読み、
+                        // Session に `host.manage` まで要求する。Host は操作名を持たない。
+                        if let Ok(true) = host.requires_manage(&request.id, &request.operation)
                             && !grant
                                 .capabilities()
                                 .iter()
@@ -406,10 +407,28 @@ fn public_dispatch_error(message: &str) -> String {
         Some("forbidden") => "この操作は承認されていません".to_owned(),
         Some("io") => "操作に失敗しました".to_owned(),
         Some(_) => "拡張の操作に失敗しました".to_owned(),
-        // Host が作った固定文言（未登録・未接続など）はそのまま返す。
-        None => message.to_owned(),
+        // Host が作った固定文言だけをそのまま返す。拡張が返した kind の無い文言には
+        // 診断情報が混ざり得るため、Client へは渡さない。
+        None if HOST_MESSAGES.contains(&message) => message.to_owned(),
+        None => "拡張の操作に失敗しました".to_owned(),
     }
 }
+
+/// Host 自身が作る dispatch の失敗文言。拡張の応答はここに含めない。
+const HOST_MESSAGES: &[&str] = &[
+    "path を解決できる拡張がありません",
+    "拡張の resource 応答が不正です",
+    "拡張の resource path が不正です",
+    "拡張の resource path がディレクトリではありません",
+    "拡張が Workspace 外の resource を返しました",
+    "拡張が Workspace そのものを resource として返しました",
+    "resource を破棄する拡張が path を解決できません",
+    "拡張が dispatch 契約を宣言していません",
+    "拡張ホストが停止しています",
+    "reserved extension operation",
+    "invalid extension payload",
+    "workspace not registered",
+];
 
 #[cfg(test)]
 mod tests {
@@ -433,5 +452,8 @@ mod tests {
             public_dispatch_error("拡張が dispatch 契約を宣言していません"),
             "拡張が dispatch 契約を宣言していません"
         );
+        // 拡張が返した kind の無い文言は、診断情報ごと伏せる。
+        let leaked = r"extension trapped at C:\secret\repo";
+        assert_eq!(public_dispatch_error(leaked), "拡張の操作に失敗しました");
     }
 }

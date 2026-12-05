@@ -14,10 +14,10 @@ pub use profile::{
 pub use remote_handler::HostRemoteHandler;
 mod document;
 pub use client::{BackendClient, ExtensionConnection, WebInvitation};
-#[cfg(windows)]
 mod dispatch_policy;
 mod extension_events;
 mod extension_paths;
+#[cfg(windows)]
 mod extension_pty;
 mod extension_routes;
 mod extensions;
@@ -278,6 +278,11 @@ impl BackendHost {
         request: &protocol_wire::HostExtensionDispatchRequest,
     ) -> Result<Option<String>, String> {
         self.inner.extensions.required_capability(request)
+    }
+
+    /// 絶対 path を返す操作か。package の宣言だけを見る。
+    pub(crate) fn requires_manage(&self, id: &str, operation: &str) -> Result<bool, String> {
+        self.inner.extensions.requires_manage(id, operation)
     }
 
     /// Workspace ID が Host に登録されているか。

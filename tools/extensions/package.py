@@ -56,7 +56,7 @@ def validate_manifest(metadata: object) -> None:
 
 def validate_dispatch(dispatch: object) -> None:
     """dispatch 宣言を検証する。Host はこの宣言だけを読んで能力と resource を決める。"""
-    allowed = {"operations", "payload_capabilities", "default", "resource_fields"}
+    allowed = {"operations", "payload_capabilities", "default", "resource_fields", "manage_operations"}
     if not isinstance(dispatch, dict) or not set(dispatch) <= allowed:
         raise ValueError("dispatch が不正です")
     operations = dispatch.get("operations", {})
@@ -69,6 +69,11 @@ def validate_dispatch(dispatch: object) -> None:
             or any(not isinstance(key, str) or not isinstance(value, str)
                    for key, value in resources.items())):
         raise ValueError("dispatch.resource_fields が不正です")
+    manage = dispatch.get("manage_operations", [])
+    if (not isinstance(manage, list) or len(manage) > 128
+            or any(not isinstance(name, str) for name in manage)
+            or len(set(manage)) != len(manage)):
+        raise ValueError("dispatch.manage_operations が不正です")
     if "default" in dispatch and not isinstance(dispatch["default"], str):
         raise ValueError("dispatch.default が不正です")
     rules = dispatch.get("payload_capabilities", [])
@@ -142,6 +147,9 @@ def package(source: Path, output: Path, *, seed: bytes | None, key_id: str | Non
     if "capabilities" in metadata:
         manifest["schema"] = 2
         manifest["capabilities"] = metadata["capabilities"]
+    if "dispatch" in metadata:
+        # 署名対象に含めるため、署名の前に manifest へ写す。Host はこの宣言だけを読む。
+        manifest["dispatch"] = metadata["dispatch"]
     if metadata.get("bundled") is True:
         # 署名対象に含めるため、署名の前に manifest へ写す。
         manifest["bundled"] = True

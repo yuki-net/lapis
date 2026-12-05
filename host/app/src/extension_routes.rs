@@ -132,7 +132,13 @@ impl crate::HostInner {
         }
         // 宣言された resource 破棄は、Host が他 Session の未保存 Document と PTY を
         // 確認してから拡張へ渡す。予約は dispatch の完了（早期 return を含む）で必ず解く。
-        let _reserved = self.reserve_resource_removal(&request, session, workspace)?;
+        // path 解決そのものは Host 内部の操作であり、resource の予約対象にしない。
+        // resolver が resolve を resource_fields に宣言すると無限再帰になる。
+        let _reserved = if request.operation == RESOLVE_OPERATION {
+            None
+        } else {
+            self.reserve_resource_removal(&request, session, workspace)?
+        };
         let host = self
             .extension_host
             .as_ref()
@@ -201,6 +207,11 @@ impl crate::HostInner {
         else {
             return Ok(None);
         };
+        // path は破棄する package 自身に解決させる。別 package の resolver に問い合わせると、
+        // 同じ resource ID が別の path を指し、使用中確認が削除対象からずれる。
+        if self.path_resolver.as_deref() != Some(request.id.as_str()) {
+            return Err("resource を破棄する拡張が path を解決できません".to_owned());
+        }
         let root = self.resolve_resource_path(session, workspace, &resource_id)?;
         self.service
             .reserve_worktree_removal(root.clone())

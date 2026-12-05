@@ -113,7 +113,11 @@ impl TestGit {
 
     pub(crate) fn create_worktree(&self, workspace: &WorkspaceId) -> TaskId {
         let value = self.call(workspace, "git.v1.create_worktree", serde_json::json!({}));
-        TaskId::new(value["worktree"]["task_id"].as_str().expect("worktree id"))
+        TaskId::new(
+            value["worktree"]["worktree_id"]
+                .as_str()
+                .expect("worktree id"),
+        )
     }
 
     pub(crate) fn worktrees(&self, workspace: &WorkspaceId) -> Vec<TaskId> {

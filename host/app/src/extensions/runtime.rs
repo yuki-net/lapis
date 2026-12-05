@@ -59,6 +59,15 @@ impl HostExtensions {
     }
 
     /// 実行前に Host が使用中を確認する resource の ID。宣言が無ければ `None`。
+    /// 呼び出し元 Session に `host.manage` まで要求する操作か。
+    pub(crate) fn requires_manage(&self, id: &str, operation: &str) -> Result<bool, String> {
+        let policy = self.dispatch_policy(id)?;
+        Ok(
+            policy
+                .is_some_and(|policy| crate::dispatch_policy::requires_manage(&policy, operation)),
+        )
+    }
+
     pub(crate) fn resource_id(
         &self,
         id: &str,
