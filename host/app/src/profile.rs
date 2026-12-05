@@ -1,6 +1,6 @@
 use crate::{BackendClient, local::Record};
 use host_platform::protect;
-use host_remote::QuicConnectionConfig;
+use host_remote::{ClientConnectionError, QuicConnectionConfig};
 use protocol_wire::*;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -142,7 +142,9 @@ pub fn open_host_file(
             // 保存済みprofileで繋げない場合は、新しい招待でのペアリングへ進む。
             let reused = read_profile(&existing).and_then(|record| {
                 let root = remote_root(directory, &record)?;
-                let backend = BackendClient::remote(root.clone(), record.config()?)?;
+                let config = record.config()?;
+                verify_saved_credential(&config)?;
+                let backend = BackendClient::remote(root.clone(), config)?;
                 Ok((backend, root))
             });
             match reused {
@@ -220,6 +222,23 @@ pub fn open_host_file(
     let root = remote_root(directory, &record)?;
     let backend = BackendClient::remote(root.clone(), record.config()?)?;
     Ok((backend, root, profile))
+}
+
+/// 保存済み credential が Host に拒否された場合だけ失敗させる。
+///
+/// Host へ到達できないだけなら保存済み profile を使い続ける。招待からの
+/// ペアリングへ進むのは、credential の失効・期限切れが確定したときだけ。
+fn verify_saved_credential(config: &QuicConnectionConfig) -> Result<(), Error> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    match runtime.block_on(config.verify()) {
+        Ok(_) => Ok(()),
+        Err(ClientConnectionError::Rejected(reason)) => {
+            Err(format!("保存済みcredentialが拒否されました: {reason}").into())
+        }
+        Err(_) => Ok(()),
+    }
 }
 
 /// 招待ファイルを読み込み、検証する。
