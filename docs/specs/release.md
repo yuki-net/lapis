@@ -98,7 +98,7 @@ per-user 配置とし、管理者権限を要求しない。初回は package �
 - DB / data は `<install root>/data/<generation>/` に置き、世代番号で分ける。世代を上げるのは `breaking: true` の release（軸B）のときだけ。軸A（通常の version up）は同じ世代の directory を使い続ける。
 - 世代の pointer は `<install root>/data/current.json` の `{"schema": 1, "generation": n}`。version ごとの世代は `<install root>/data/versions.json` に残し、旧 version を旧世代で起動できるようにする。
 - 新しい世代を用意する場合も、旧世代の directory を自動削除しない。世代の切り替えと旧世代の削除は別の操作とする。
-- 失うと再登録が要るもの（Host 接続 credential、OIDC token、DPAPI 保護 profile など）は data 世代の外、`credentials/` に置く。世代交代で credential を失わせない。
+- 失うと再登録が要るもの（Host 接続 credential、DPAPI 保護 profile など）は data 世代の外、`credentials/` に置く。世代交代で credential を失わせない。
 - credentials の暗号化・保存形式は各機能の所有（[認証とセッション](auth.md)）であり、この layout は置き場所だけを決める。
 
 ## GitHub Releases への配置制約

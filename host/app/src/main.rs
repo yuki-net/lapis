@@ -80,17 +80,11 @@ fn run() -> Result<(), Error> {
         AuthConfig::new(
             PairingLifetime::new(3600)?,
             CredentialLifetime::new(CREDENTIAL_LIFETIME_SECONDS)?,
-        )
-        .with_auto_approve_oidc_devices(auto_approve_oidc_devices()),
+        ),
         AuthPolicy::new(host_app::supported_capabilities()),
     );
     auth.set_workspace_resolver(Arc::new(host.clone()));
     let auth = Arc::new(Mutex::new(auth));
-    if let Some(oidc) = host_app::oidc_from_env()? {
-        auth.lock()
-            .map_err(|_| "authentication unavailable")?
-            .enable_oidc(oidc.verifier, oidc.client);
-    }
     let mut credential_store = match &credentials_path {
         Some(path) => match CredentialStore::open(path) {
             Ok(store) => {
@@ -215,9 +209,4 @@ fn run() -> Result<(), Error> {
         }
         Ok::<_, Error>(())
     })
-}
-
-fn auto_approve_oidc_devices() -> bool {
-    std::env::var("SNOWFAIRY_AUTO_APPROVE_OIDC_DEVICES")
-        .is_ok_and(|value| value == "1" || value.eq_ignore_ascii_case("true"))
 }

@@ -77,10 +77,8 @@ impl<C: Clock, R: RandomSource> RemoteAuth<C, R> {
 
     /// Session の端末 ID。失効済みの credential は返さない。
     pub fn session_client_id(&self, session_id: &SessionId) -> Option<&str> {
-        match self.sessions.get(session_id)? {
-            SessionOwner::Credential(id) => Some(self.credentials.get(id)?.client_id.as_str()),
-            SessionOwner::Oidc(session) => Some(&session.client_id),
-        }
+        let SessionOwner::Credential(id) = self.sessions.get(session_id)?;
+        Some(self.credentials.get(id)?.client_id.as_str())
     }
 
     /// 保存済み device をすべて返す。
@@ -114,7 +112,7 @@ impl<C: Clock, R: RandomSource> RemoteAuth<C, R> {
         true
     }
 
-    /// device を失効させ、その Client の credential と OIDC Session を破棄する。
+    /// device を失効させ、その Client の credential と Session を破棄する。
     pub fn revoke_device(&mut self, device_id: &str) -> bool {
         let now = self.clock.now_unix_seconds();
         let Some(client_id) = self
@@ -131,10 +129,7 @@ impl<C: Clock, R: RandomSource> RemoteAuth<C, R> {
         }
         self.credentials
             .retain(|_, record| record.client_id.as_str() != client_id);
-        self.sessions.retain(|_, owner| match owner {
-            SessionOwner::Credential(_) => true,
-            SessionOwner::Oidc(session) => session.client_id != client_id,
-        });
+        // credential を失効させた Client の Session は次の要求で弾かれるため、ここでは残す。
         true
     }
 
@@ -148,13 +143,15 @@ impl<C: Clock, R: RandomSource> RemoteAuth<C, R> {
         Ok(revoked)
     }
 
-    /// 明示的な pairing token で接続した Client を承認済み device として登録する。
+    /// pairing token で接続した Client を承認済み device として登録する。
+    ///
+    /// 招待の受け取り自体が所有者の承認なので、新しい device は承認済みで作る。
+    /// 承認待ちのまま保存された device は、承認されるまで接続を拒否し続ける。
     pub fn ensure_token_device(&mut self, hello: &HelloRequest) -> Result<(), AuthError> {
         self.ensure_device(
             &hello.client_id,
             &hello.client_name,
             &kind_label(hello.client_kind),
-            true,
         )
     }
 
@@ -163,7 +160,6 @@ impl<C: Clock, R: RandomSource> RemoteAuth<C, R> {
         client_id: &ClientId,
         name: &str,
         kind: &str,
-        auto_approve: bool,
     ) -> Result<(), AuthError> {
         let now = self.clock.now_unix_seconds();
         if let Some(device) = self.devices.get_mut(client_id.as_str()) {
@@ -177,30 +173,20 @@ impl<C: Clock, R: RandomSource> RemoteAuth<C, R> {
         if self.devices.len() >= MAX_DEVICES {
             return Err(AuthError::CapacityReached);
         }
-        let status = if auto_approve {
-            DeviceStatus::Approved
-        } else {
-            DeviceStatus::Pending
-        };
         let id = self.generate_device_id()?;
         let device = StoredDevice {
-            id: id.clone(),
+            id,
             client_id: client_id.as_str().to_owned(),
             name: name.to_owned(),
             kind: kind.to_owned(),
-            status,
+            status: DeviceStatus::Approved,
             created_at: now,
             last_seen_at: now,
-            approved_at: (status == DeviceStatus::Approved).then_some(now),
+            approved_at: Some(now),
             revoked_at: None,
         };
         self.devices.insert(device.client_id.clone(), device);
-        if status == DeviceStatus::Pending {
-            eprintln!("New device pending approval: {id} ({name})");
-            Err(AuthError::DeviceApprovalRequired)
-        } else {
-            Ok(())
-        }
+        Ok(())
     }
 
     pub(super) fn generate_device_id(&mut self) -> Result<String, AuthError> {

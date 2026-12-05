@@ -48,7 +48,7 @@ Web のブラウザーは Host の QUIC endpoint へ WebTransport (HTTP/3) で�
 - ブラウザーは `WebTransportOptions.serverCertificateHashes` で自己署名証明書を信用します。制約: 署名鍵は ECDSA (P-256)、証明書の有効期間は 14 日以内、ハッシュはリーフ証明書 DER 全体の SHA-256 です。`window.isSecureContext` でのみ使えるため、loopback (`http://127.0.0.1` / `localhost`) は成立しますが、`http://100.x…` のような非 secure context では成立しません。遠隔からの WebTransport には `https` でのページ配信が必要です（Tailscale の MagicDNS 名 + `tailscale serve` によるページ配信など）。
 - 証明書は Host の身元（`<state>/identity`）と一体とし、WebTransport 用に別系統を持ちません。残存が 24 時間未満になったら再起動時に ECDSA の短期証明書へ作り直し、`host_id` が一致する限り保存済み profile の証明書差し替えを許して再 pairing を不要とします（`HOST_MISMATCH` は `host_id` 不一致の場合だけ）。
 - NAT 越えは行いません。同一端末は loopback で直結し、遠隔は Tailscale 経由（secure context が得られる経路）で直結します。P2P UDP ホールパンチングとリレーフォールバックはスコープ外です。
-- ページ配信（`snowfairy-web`）は接続先を配信せず、invite v2 の fragment（上の招待 URL）が QUIC の接続先・server name・証明書 SHA-256・token を持ちます。OIDC の `/auth/oidc/*` はページサーバー（`snowfairy-web`）が提供します。
+- ページ配信（`snowfairy-web`）は接続先も認証情報も配信しません。invite v2 の fragment（上の招待 URL）が QUIC の接続先・server name・証明書 SHA-256・pairing token を持ち、認証はページから Host へ直接行います。
 
 ## Clientの回復
 

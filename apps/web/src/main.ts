@@ -119,14 +119,6 @@ function writeLocal(key: string, value: string) {
   }
 }
 
-function readSession(key: string): string | null {
-  try {
-    return sessionStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
 function saveEndpoint(hostUrl: string, invite: { host: string; name: string; sha256: string }) {
   writeLocal(
     `${STORAGE.endpoint}${hostUrl}`,
@@ -157,14 +149,6 @@ function readEndpoint(hostUrl: string): Endpoint | null {
 function removeEndpoint(hostUrl: string) {
   try {
     localStorage.removeItem(`${STORAGE.endpoint}${hostUrl}`);
-  } catch {
-    // 保存領域へアクセスできない場合は何もしない。
-  }
-}
-
-function removeSession(key: string) {
-  try {
-    sessionStorage.removeItem(key);
   } catch {
     // 保存領域へアクセスできない場合は何もしない。
   }
@@ -416,10 +400,6 @@ function saveConnection(info: ConnectionInfo, url: string): { path: string; regi
   };
 }
 
-function lastHost(registry: Registry): SavedHost | undefined {
-  return [...registry.hosts].sort((left, right) => right.updated_at - left.updated_at)[0];
-}
-
 function allCandidates(registry: Registry): Candidate[] {
   return registry.hosts.flatMap((host) =>
     host.workspaces.map((workspace) => ({ host, workspace })),
@@ -531,22 +511,6 @@ function showLoginError(error: unknown) {
   element.textContent = `接続できません: ${String(error)}`;
 }
 
-function setLoginBusy(busy: boolean) {
-  const form = document.querySelector<HTMLFormElement>("#login");
-  if (form === null) {
-    return;
-  }
-  for (const element of form.elements) {
-    if (element instanceof HTMLInputElement || element instanceof HTMLButtonElement) {
-      element.disabled = busy;
-    }
-  }
-  const button = form.querySelector<HTMLButtonElement>("button[type=submit]");
-  if (button !== null) {
-    button.textContent = busy ? "接続中…" : "接続";
-  }
-}
-
 type ConnectionInfoPayload = ConnectionInfo | null;
 
 function readConnectionInfo(): ConnectionInfoPayload {
@@ -566,7 +530,6 @@ async function launch(
   url: string | null,
   workspace: string | null,
   token: string | null,
-  idToken: string | null,
 ) {
   // 新しい招待は端末の再登録でも使う。失敗時に既存 credential の ID を壊さない。
   const clientId = selectClientId(token, localStorage.getItem(STORAGE.clientId), createClientId);
@@ -589,7 +552,6 @@ async function launch(
     workspace,
     token,
     credential,
-    idToken,
     clientId,
     endpoint?.host ?? null,
     endpoint?.name ?? null,
@@ -602,7 +564,6 @@ async function launch(
     localStorage.setItem(credentialKey, fresh);
   }
   localStorage.setItem(STORAGE.clientId, clientId);
-  if (token !== null && url !== null) clearOidcToken(url);
 
   const deadline = performance.now() + 20_000;
   while (!is_ready()) {
@@ -656,97 +617,22 @@ async function connect(
   if (url !== hostIdentity(location.href)) {
     throw new Error("以前の接続先は使用できません。新しい招待リンクを開いてください");
   }
-  const idToken = token === "" ? readOidcToken(url) : null;
-  try {
-    await launch(backend, url, workspace, token === "" ? null : token, idToken);
-  } catch (error) {
-    if (idToken === null) {
-      throw error;
-    }
-    clearOidcToken(url);
-    if (token === "" && !hasCredential(url)) {
-      throw error;
-    }
-    await launch(backend, url, workspace, token === "" ? null : token, null);
-  }
+  await launch(backend, url, workspace, token === "" ? null : token);
 }
 
 async function launchDemo(backend: string) {
-  await launch(backend, null, null, null, null);
-}
-
-function bridgeOrigin(hostUrl: string): string | null {
-  try {
-    const url = new URL(hostUrl);
-    if (url.protocol === "ws:") {
-      url.protocol = "http:";
-    } else if (url.protocol === "wss:") {
-      url.protocol = "https:";
-    } else if (url.protocol !== "http:" && url.protocol !== "https:") {
-      return null;
-    }
-    return url.origin;
-  } catch {
-    return null;
-  }
-}
-
-function oidcStorageKey(hostUrl: string): string | null {
-  const origin = bridgeOrigin(hostUrl);
-  return origin === null ? null : `snowfairy.oidc.${origin}`;
-}
-
-function readOidcToken(hostUrl: string): string | null {
-  const key = oidcStorageKey(hostUrl);
-  if (key === null) {
-    return null;
-  }
-  return readSession(key);
-}
-
-function writeOidcToken(hostUrl: string, token: string): boolean {
-  const key = oidcStorageKey(hostUrl);
-  if (key === null) {
-    return false;
-  }
-  try {
-    sessionStorage.setItem(key, token);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function clearOidcToken(hostUrl: string) {
-  const key = oidcStorageKey(hostUrl);
-  if (key === null) {
-    return;
-  }
-  removeSession(key);
+  await launch(backend, null, null, null);
 }
 
 function hasCredential(url: string): boolean {
   return readLocal(url) !== null;
 }
 
-function defaultLoginUrl(registry: Registry): string {
-  return lastHost(registry)?.url ?? readLocal(STORAGE.url) ?? hostIdentity(location.href);
-}
-
-function defaultLoginWorkspace(registry: Registry): string {
-  return readLocal(STORAGE.workspace) ?? lastHost(registry)?.workspaces[0]?.id ?? "";
-}
-
 function noticeHtml(notice: string | null): string {
   return notice === null ? "" : `<p class="login-notice">${escapeHtml(notice)}</p>`;
 }
 
-function showLogin(
-  _defaultUrl: string,
-  defaultWorkspace: string,
-  notice: string | null,
-  error?: unknown,
-) {
+function showLogin(notice: string | null, error?: unknown) {
   root!.classList.remove("error");
   root!.hidden = false;
   root!.innerHTML = `
@@ -759,7 +645,6 @@ function showLogin(
         <input name="invite" type="url" required autocomplete="off" placeholder="http://.../#/connect?host=...&name=...&sha256=...&token=..." />
       </label>
       <button type="submit">接続</button>
-      <button type="button" class="secondary" id="oidc-login">OIDC でログイン</button>
       <p class="login-error" id="login-error" hidden></p>
       <a class="login-demo" href="/">Workspace 一覧に戻る</a>
     </form>
@@ -803,75 +688,6 @@ function showLogin(
     }
     location.assign(invitation.href);
   });
-
-  form.querySelector<HTMLButtonElement>("#oidc-login")?.addEventListener("click", () => {
-    const url = hostIdentity(location.href);
-    // boot() が保存済みパスから渡した Workspace を再ログインでも維持する。
-    const workspace = defaultWorkspace;
-    const token = "";
-    const origin = bridgeOrigin(url);
-    if (origin === null) {
-      showLoginError("Host URL が不正です");
-      return;
-    }
-    const popup = window.open(
-      `${origin}/auth/oidc/start`,
-      "snowfairy-oidc",
-      "popup,width=520,height=680",
-    );
-    if (popup === null) {
-      showLoginError("ポップアップがブロックされました。ブラウザーの設定を確認してください");
-      return;
-    }
-    setLoginBusy(true);
-
-    let settled = false;
-    let closedTimer = 0;
-    const cleanup = () => {
-      window.removeEventListener("message", onMessage);
-      window.clearInterval(closedTimer);
-    };
-    function onMessage(event: MessageEvent) {
-      if (event.origin !== origin || event.source !== popup) {
-        return;
-      }
-      const data = event.data as { type?: unknown; idToken?: unknown } | null;
-      if (
-        data === null ||
-        typeof data !== "object" ||
-        data.type !== "snowfairy.oidc" ||
-        typeof data.idToken !== "string" ||
-        data.idToken === ""
-      ) {
-        return;
-      }
-      settled = true;
-      cleanup();
-      if (!writeOidcToken(url, data.idToken)) {
-        setLoginBusy(false);
-        showLoginError("ID Token を保存できません。ブラウザーの保存領域を確認してください");
-        try {
-          popup?.close();
-        } catch {
-          // 既に閉じている場合は何もしない。
-        }
-        return;
-      }
-      void connect(url, workspace, token, backend()).catch((connectError) => {
-        setLoginBusy(false);
-        showLoginError(connectError);
-      });
-    }
-    closedTimer = window.setInterval(() => {
-      if (popup.closed && !settled) {
-        settled = true;
-        cleanup();
-        setLoginBusy(false);
-        showLoginError("ログインがキャンセルされました");
-      }
-    }, 500);
-    window.addEventListener("message", onMessage);
-  });
 }
 
 function candidateMarkup(candidate: Candidate, index: number): string {
@@ -912,7 +728,7 @@ function attachCandidateLinks(notice: string | null) {
       }
       event.preventDefault();
       void connect(url, workspace, "", backend).catch((error) => {
-        showLogin(url, workspace, notice, error);
+        showLogin(notice, error);
       });
     });
   }
@@ -921,7 +737,7 @@ function attachCandidateLinks(notice: string | null) {
 function showWorkspaceList(registry: Registry, notice: string | null) {
   const candidates = allCandidates(registry);
   if (candidates.length === 0) {
-    showLogin(defaultLoginUrl(registry), defaultLoginWorkspace(registry), notice);
+    showLogin(notice);
     return;
   }
   root!.classList.remove("error");
@@ -957,8 +773,6 @@ function showWorkspaceList(registry: Registry, notice: string | null) {
       try {
         localStorage.removeItem(url);
         removeEndpoint(url);
-        const oidcKey = oidcStorageKey(url);
-        if (oidcKey !== null) sessionStorage.removeItem(oidcKey);
         if (localStorage.getItem(STORAGE.url) === url) {
           localStorage.removeItem(STORAGE.url);
           localStorage.removeItem(STORAGE.workspace);
@@ -976,7 +790,7 @@ function showWorkspaceList(registry: Registry, notice: string | null) {
     });
   }
   root!.querySelector<HTMLButtonElement>("#show-login")?.addEventListener("click", () => {
-    showLogin(defaultLoginUrl(registry), defaultLoginWorkspace(registry), notice);
+    showLogin(notice);
   });
 }
 
@@ -1015,14 +829,14 @@ async function handleInviteFragment(backend: string): Promise<void> {
   clearFragment();
   const url = hostIdentity(location.href);
   if (!invite.valid) {
-    showLogin(url, "", "招待リンクの形式が正しくありません。Desktop から新しい招待を発行してください。");
+    showLogin("招待リンクの形式が正しくありません。Desktop から新しい招待を発行してください。");
     return;
   }
   saveEndpoint(url, invite);
   try {
     await connect(url, "", invite.token, backend);
   } catch (error) {
-    showLogin(url, "", "招待リンクで接続できませんでした。token は URL から削除済みです。", error);
+    showLogin("招待リンクで接続できませんでした。token は URL から削除済みです。", error);
   }
 }
 
@@ -1057,14 +871,14 @@ async function boot() {
     const resolved = resolveSavedPath(segments, registry);
     if (resolved.kind === "resolved") {
       const { host, workspace } = resolved.candidate;
-      if (!hasCredential(host.url) && readOidcToken(host.url) === null) {
-        showLogin(host.url, workspace.id, legacy ? LEGACY_WARNING : null);
+      if (!hasCredential(host.url)) {
+        showLogin(legacy ? LEGACY_WARNING : null);
         return;
       }
       try {
         await connect(host.url, workspace.id, "", backend);
       } catch (error) {
-        showLogin(host.url, workspace.id, legacy ? LEGACY_WARNING : null, error);
+        showLogin(legacy ? LEGACY_WARNING : null, error);
       }
       return;
     }
@@ -1079,8 +893,6 @@ async function boot() {
     }
     if (resolved.candidates.length === 0) {
       showLogin(
-        defaultLoginUrl(registry),
-        defaultLoginWorkspace(registry),
         legacy ? LEGACY_WARNING : "この URL の Workspace は保存されていません。Host に接続してください。",
       );
       return;

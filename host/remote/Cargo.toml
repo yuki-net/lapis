@@ -14,9 +14,7 @@ host-runtime = { path = "../runtime" }
 bytes = "1"
 getrandom.workspace = true
 http = "1"
-jsonwebtoken = { version = "11", features = ["aws_lc_rs"] }
 rcgen.workspace = true
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
 rustls.workspace = true
 quinn.workspace = true
 tokio-util.workspace = true
@@ -26,14 +24,12 @@ serde_json.workspace = true
 sha2.workspace = true
 subtle.workspace = true
 tokio = { workspace = true, features = ["macros"] }
-url = "2"
 web-transport-proto = "0.6"
 web-transport-quinn = "0.13"
 zeroize.workspace = true
 
 [dev-dependencies]
 protocol-types = { path = "../../protocol/types" }
-time = { version = "0.3", default-features = false, features = ["std"] }
 tempfile.workspace = true
 
 

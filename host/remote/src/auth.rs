@@ -3,15 +3,14 @@ use std::{collections::HashMap, error::Error, fmt, marker::PhantomData, sync::Ar
 use host_runtime::DeviceStatus;
 pub use host_runtime::{StoredCredential, StoredDevice};
 use protocol_wire::{
-    AuthMethod, AuthRequired, CapabilityId, CapabilitySet, ClientId, HelloRequest,
-    OidcClientConfig, RequestBody, SessionId, WorkspaceId,
+    AuthMethod, AuthRequired, CapabilityId, CapabilitySet, ClientId, HelloRequest, RequestBody,
+    SessionId, WorkspaceId,
 };
 
 use crate::{
     authorization::{AuthorizationError, SessionGrant},
     clock::{Clock, SystemClock},
     credential::{CredentialHandle, CredentialId, CredentialRecord},
-    oidc::OidcVerifier,
     pairing::{PairingToken, secret_from_token},
     random::{OsRandom, RandomError, RandomSource},
     secret::{SECRET_BYTES, constant_time_digest_matches, digest},
@@ -64,7 +63,6 @@ impl NonZeroSeconds {
 pub struct AuthConfig {
     pub pairing_lifetime: PairingLifetime,
     pub credential_lifetime: CredentialLifetime,
-    auto_approve_oidc_devices: bool,
 }
 
 impl AuthConfig {
@@ -72,18 +70,7 @@ impl AuthConfig {
         Self {
             pairing_lifetime,
             credential_lifetime,
-            auto_approve_oidc_devices: false,
         }
-    }
-
-    /// OIDC の新規 Device を Host 所有者の承認なしで許可する。
-    pub fn with_auto_approve_oidc_devices(mut self, value: bool) -> Self {
-        self.auto_approve_oidc_devices = value;
-        self
-    }
-
-    pub fn auto_approve_oidc_devices(self) -> bool {
-        self.auto_approve_oidc_devices
     }
 }
 
@@ -145,7 +132,6 @@ pub enum AuthError {
     HostMismatch,
     CapacityReached,
     Random(RandomError),
-    OidcUnavailable,
     DeviceApprovalRequired,
     DeviceRevoked,
     PersistenceUnavailable,
@@ -168,7 +154,6 @@ impl fmt::Display for AuthError {
             Self::HostMismatch => formatter.write_str("credential belongs to another host"),
             Self::CapacityReached => formatter.write_str("authentication capacity reached"),
             Self::Random(_) => formatter.write_str("authentication secret generation failed"),
-            Self::OidcUnavailable => formatter.write_str("OIDC token is invalid or unavailable"),
             Self::DeviceApprovalRequired => formatter.write_str("device approval is required"),
             Self::DeviceRevoked => formatter.write_str("device has been revoked"),
             Self::PersistenceUnavailable => {
@@ -254,18 +239,9 @@ fn hex_decode(value: &str) -> Option<[u8; SECRET_BYTES]> {
     Some(output)
 }
 
-/// Session の所有者。Token credential と OIDC subject を混在させる。
+/// Session の所有者。credential ごとに 1 つの Session を発行する。
 enum SessionOwner {
     Credential(CredentialId),
-    Oidc(OidcSession),
-}
-
-struct OidcSession {
-    subject: String,
-    client_id: String,
-    workspace_id: WorkspaceId,
-    capabilities: CapabilitySet,
-    expires_at: u64,
 }
 
 /// credential と端末状態を同一 transaction で保存する。
@@ -286,8 +262,6 @@ pub struct RemoteAuth<C = SystemClock, R = OsRandom> {
     random: R,
     config: AuthConfig,
     policy: AuthPolicy,
-    oidc: Option<Arc<OidcVerifier>>,
-    oidc_client: Option<OidcClientConfig>,
     resolver: Option<Arc<dyn WorkspaceResolver>>,
     enabled: bool,
     pairings: HashMap<[u8; SECRET_BYTES], PendingPairing>,

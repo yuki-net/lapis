@@ -27,9 +27,8 @@ pub struct AppIdentity {
     pub package_name: &'static str,
     /// ユーザーごとのデータ領域に置く保存先ディレクトリ名。保存先を持たないアプリは `None`。
     pub data_directory: Option<&'static str>,
-    /// Host の Hello で名乗るクライアント名。保存先や OIDC のクライアント ID ではない。
-    /// Hello を送らないアプリは `None`。Web の OIDC クライアント ID は起動時に
-    /// `SNOWFAIRY_WEB_OIDC_CLIENT_ID` で渡す。
+    /// Host の Hello で名乗るクライアント名。保存先や認証 credential の識別子ではない。
+    /// Hello を送らないアプリは `None`。
     pub client_name: Option<&'static str>,
 }
 

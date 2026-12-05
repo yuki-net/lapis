@@ -7,9 +7,9 @@ use std::{
 use protocol_wire::{
     AuthMethod, AuthRequired, AuthenticateRequest, CREDENTIAL_EXPIRED, CURRENT_PROTOCOL,
     ClientMessage, ErrorCode, FORBIDDEN, HOST_MISMATCH, HelloRequest, HelloResponse, INTERNAL,
-    INVALID_REQUEST, OidcRequest, PROTOCOL_ERROR, PairRequest, PairedResponse, ProtocolError,
-    ProtocolRange, RATE_LIMITED, RequestBody, RequestEnvelope, RequestId, ResponseBody,
-    ResponseEnvelope, ServerMessage, UNAUTHORIZED, WORKSPACE_MISMATCH, WORKSPACE_UNAVAILABLE,
+    INVALID_REQUEST, PROTOCOL_ERROR, PairRequest, PairedResponse, ProtocolError, ProtocolRange,
+    RATE_LIMITED, RequestBody, RequestEnvelope, RequestId, ResponseBody, ResponseEnvelope,
+    ServerMessage, UNAUTHORIZED, WORKSPACE_MISMATCH, WORKSPACE_UNAVAILABLE,
 };
 
 use crate::{
@@ -60,7 +60,6 @@ impl ConnectionSession {
             (false, ClientMessage::Hello(hello)) => self.hello(hello, auth),
             (false, ClientMessage::Pair(request)) => self.pair(request, auth).await,
             (false, ClientMessage::Authenticate(request)) => self.authenticate(request, auth).await,
-            (false, ClientMessage::Oidc(request)) => self.oidc(request, auth, handler),
             (false, ClientMessage::Request(_)) => SessionReply {
                 message: protocol_error(UNAUTHORIZED),
                 close: true,
@@ -71,10 +70,7 @@ impl ConnectionSession {
             }
             (
                 true,
-                ClientMessage::Hello(_)
-                | ClientMessage::Pair(_)
-                | ClientMessage::Authenticate(_)
-                | ClientMessage::Oidc(_),
+                ClientMessage::Hello(_) | ClientMessage::Pair(_) | ClientMessage::Authenticate(_),
             ) => SessionReply {
                 message: protocol_error(PROTOCOL_ERROR),
                 close: true,
@@ -92,7 +88,6 @@ impl ConnectionSession {
             .map(|auth| auth.auth_required())
             .unwrap_or(AuthRequired {
                 methods: vec![AuthMethod::Token],
-                oidc: None,
             });
         SessionReply {
             message: ServerMessage::AuthRequired(required),
@@ -221,50 +216,6 @@ impl ConnectionSession {
         }
     }
 
-    fn oidc(
-        &mut self,
-        request: OidcRequest,
-        auth: &SharedRemoteAuth,
-        handler: &dyn RemoteRequestHandler,
-    ) -> SessionReply {
-        if !self.hello_matches(&request.hello) {
-            return protocol_rejected();
-        }
-        let protocol = match negotiate(&request.hello) {
-            Ok(protocol) => protocol,
-            Err(_) => return protocol_rejected(),
-        };
-        let workspace_id = match request.workspace_id.clone() {
-            Some(workspace_id) => workspace_id,
-            None => match handler.default_workspace() {
-                Some(workspace_id) => workspace_id,
-                None => return authentication_rejected(),
-            },
-        };
-        let (grant, subject) = match auth
-            .lock()
-            .map_err(|_| AuthError::OidcUnavailable)
-            .and_then(|mut auth| {
-                auth.authenticate_oidc(
-                    request.id_token(),
-                    &request.hello,
-                    &workspace_id,
-                    &request.hello.requested_capabilities,
-                )
-            }) {
-            Ok(result) => result,
-            Err(_) => return authentication_rejected(),
-        };
-        let mut hello = server_hello(protocol, &grant, auth);
-        hello.subject = Some(subject);
-        self.hello = None;
-        self.grant = Some(grant);
-        SessionReply {
-            message: ServerMessage::Authenticated(hello),
-            close: false,
-        }
-    }
-
     async fn handle_request(
         &mut self,
         request: RequestEnvelope,
@@ -335,9 +286,6 @@ impl ConnectionSession {
             && let RequestBody::WorkspaceConnect(connect) = &request.body
         {
             self.grant = Some(grant.with_workspace(connect.workspace_id.clone()));
-            if let Ok(mut auth) = auth.lock() {
-                auth.commit_workspace_switch(grant.session_id(), &connect.workspace_id);
-            }
         }
         SessionReply {
             message: ServerMessage::Response(response),
@@ -369,7 +317,6 @@ fn server_hello(
         protocol,
         session_id: grant.session_id().clone(),
         granted_capabilities: grant.capabilities().clone(),
-        subject: None,
         host_id,
         workspace_id: Some(grant.workspace_id().clone()),
     }

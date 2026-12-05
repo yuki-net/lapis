@@ -42,10 +42,7 @@ pub fn run_managed_host(root: &Path, directory: &Path) -> Result<(), Error> {
             // Local所有者の鍵はOSユーザーとこのHostの寿命に紐付く。
             // Remoteへ配布する招待・credentialの期限とは分ける。
             CredentialLifetime::new(u64::MAX)?,
-        )
-        // managed Host は OS ユーザーが所有するローカル実行環境なので、
-        // 初回の OIDC Device を所有者承認なしで許可する。
-        .with_auto_approve_oidc_devices(true),
+        ),
         AuthPolicy::new(owner_capabilities.clone()),
     );
     let credential_store =
@@ -54,17 +51,6 @@ pub fn run_managed_host(root: &Path, directory: &Path) -> Result<(), Error> {
     auth.import_devices(credential_store.load_devices()?);
     auth.set_workspace_resolver(Arc::new(host.clone()));
     auth.enable();
-    match crate::oidc_from_env() {
-        Ok(Some(oidc)) => auth.enable_oidc(oidc.verifier, oidc.client),
-        Ok(None) => {}
-        Err(error) => {
-            eprintln!("OIDC設定エラー: {error}");
-            let mut stdout = io::stdout().lock();
-            writeln!(stdout, "error: OIDC設定エラー: {error}")?;
-            stdout.flush()?;
-            return Err(format!("OIDC設定エラー: {error}").into());
-        }
-    }
     let mut random = [0u8; 16];
     getrandom::fill(&mut random)?;
     let client = format!(
@@ -114,7 +100,6 @@ pub fn run_managed_host(root: &Path, directory: &Path) -> Result<(), Error> {
                 client,
                 credential: Some(credential.id().as_str().to_owned()),
                 secret: Some(credential.secret_bytes().to_vec()),
-                id_token: None,
             };
             serde_json::to_writer(io::stdout().lock(), &record)?;
             println!();

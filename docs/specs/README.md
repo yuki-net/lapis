@@ -15,7 +15,7 @@
 - [設定のスコープと所有者](settings.md): 設定値の所有者・保存先・解決順と、設定 UI が定義データから画面を作る規則。
 - [パネル外 UI の宣言と配置](chrome.md): バー・メニュー・コマンドの宣言スキーマ、利用者配置、ウィンドウ操作オーバーレイとバー表示制御。
 - [パネル内 UI ツリーの宣言と描画](panel-ui.md): パネル中身のノード・バインディング・イベント契約と、宣言ツリーで扱う範囲の境界。
-- [認証とセッション](auth.md): Host/Client の認証方式、OIDC 検証、Session の所有と失効。
+- [認証とセッション](auth.md): Host/Client の認証方式、credential の検証、Session の所有と失効。
 - [配布と更新の内部契約](release.md): package・署名付き manifest の schema、インストール layout、データ世代と署名鍵の扱い。
 - [リモート接続](remote.md): 信頼境界・QUIC/WebTransport の wire と接続寿命・認証済み Session の契約。Web のブラウザーからの WebTransport 直接接続の制約もここで扱う。
 
@@ -30,7 +30,7 @@
 | protocol / wire 契約 | [protocol](../../protocol/README.md) | `protocol/wire/`、[リモート接続の wire](remote.md) | 公開する request/response/event は `protocol-wire`、transport 固有 DTO は `protocol-wire` |
 | Host runtime・正規状態 | [host](../../host/README.md) | [責務と依存方向](architecture.md) | 正規状態と実行資源の寿命は `host/runtime` が持つ |
 | transport / QUIC / WebTransport | [リモート接続](remote.md) | `host/`、[protocol](../../protocol/README.md) | ALPN は `snowfairy.v0`、TLS 1.3 のみ。ブラウザーからの直接接続の制約も remote.md |
-| 認証・credential・OIDC | [認証とセッション](auth.md) | [リモート接続の信頼境界](remote.md) | Token 方式と OIDC 方式を併存。capability と credential の失効は remote.md |
+| 認証・credential | [認証とセッション](auth.md) | [リモート接続の信頼境界](remote.md) | Pairing token と登録済み credential の 2 系統。capability と credential の失効は remote.md |
 | 設定 | [設定のスコープと所有者](settings.md) | `protocol/types/`（定義データが正本） | スコープは `User` / `Host` / `ProjectShared` / `ProjectLocal` |
 | client 状態 | [責務と依存方向](architecture.md) | [Desktop](../../apps/desktop/README.md)、`client/state/`、`client/runtime/` | 共有 state は `client/state`、設定の解決と保存は `client/runtime` |
 | terminal | [責務と依存方向](architecture.md)（terminal の項） | `protocol/types/`、`host/local-terminal/`、`client/terminal-state/`、`client/terminal-ui/`、`host/bundled/terminal/` | バンドル拡張として Host 内部にあり、PTY の寿命は Host の責務 |

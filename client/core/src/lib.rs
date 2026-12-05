@@ -8,7 +8,6 @@ use protocol_wire::{
     ResponseBody, ServerMessage,
 };
 
-pub mod pkce;
 pub mod web_capabilities;
 pub mod workbench;
 

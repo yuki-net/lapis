@@ -33,7 +33,6 @@ app-persistence = { path = "../persistence" }
 host-remote = { path = "../../host/remote" }
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
 tempfile.workspace = true
-getrandom.workspace = true
 rfd.workspace = true
 sysinfo.workspace = true
 

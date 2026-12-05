@@ -22,7 +22,7 @@ Host なしのデモ:
 http://127.0.0.1:4747/?demo=1
 ```
 
-OIDC が設定された Host では「OIDC でログイン」から IdP のログインを開けます。取得した ID Token は `sessionStorage` に置き、再読み込み時の再接続に使います。
+接続は Desktop が発行した招待リンクだけで行います。初回は招待の pairing token で credential を取得し、以後は `localStorage` に保存した credential で再接続します。
 
 旧形式の `?url=` / `?workspace=` / `?token=` や、`#/invite?token=...` の fragment は接続に使いません。Desktop から新しい招待を発行してください。
 

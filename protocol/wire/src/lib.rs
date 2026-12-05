@@ -91,8 +91,8 @@ pub use protocol_types::terminal::{
     TerminalProfiles, TerminalScreen, TerminalSize, TerminalSnapshot, TerminalStatus,
 };
 pub use remote_wire::{
-    AuthMethod, AuthRequired, AuthenticateRequest, ClientMessage, InvalidSecretHex,
-    OidcClientConfig, OidcRequest, PairRequest, PairedResponse, ServerMessage,
+    AuthMethod, AuthRequired, AuthenticateRequest, ClientMessage, InvalidSecretHex, PairRequest,
+    PairedResponse, ServerMessage,
 };
 pub use request::RequestBody;
 pub use response::ResponseBody;

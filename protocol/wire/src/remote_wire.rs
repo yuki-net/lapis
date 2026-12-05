@@ -14,10 +14,9 @@ const SECRET_BYTES: usize = 32;
 /// Host が提示する認証方式。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-/// 接続時の認証方式。
+/// 接続時の認証方式。初回の pairing token と登録済み credential の両方を `Token` で表す。
 pub enum AuthMethod {
     Token,
-    Oidc,
 }
 
 /// 接続直後に Host が返す認証方式の一覧。
@@ -25,19 +24,6 @@ pub enum AuthMethod {
 /// Host が要求する認証方式の提示。
 pub struct AuthRequired {
     pub methods: Vec<AuthMethod>,
-    /// ネイティブ Client が OIDC ログインに使う公開設定。
-    /// 未設定・旧 Host では省略される。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub oidc: Option<OidcClientConfig>,
-}
-
-/// OIDC Provider の公開情報。秘密情報は含めない。
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-/// OIDC Device 承認に必要な Client 設定。
-pub struct OidcClientConfig {
-    pub issuer: String,
-    pub client_id: String,
-    pub scopes: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -50,8 +36,6 @@ pub enum ClientMessage {
     Pair(PairRequest),
     #[serde(rename = "auth.authenticate")]
     Authenticate(AuthenticateRequest),
-    #[serde(rename = "auth.oidc")]
-    Oidc(OidcRequest),
     #[serde(rename = "request")]
     Request(RequestEnvelope),
 }
@@ -132,45 +116,6 @@ impl AuthenticateRequest {
 
     pub fn take_secret(&mut self) -> Result<[u8; SECRET_BYTES], InvalidSecretHex> {
         self.secret.take_bytes()
-    }
-}
-
-/// OIDC Provider が発行した ID Token を Host へ提示する。
-#[derive(Serialize, Deserialize)]
-/// OIDC Device 承認の要求。
-pub struct OidcRequest {
-    pub hello: HelloRequest,
-    /// 未指定の場合は Host が最初の Workspace を選ぶ。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub workspace_id: Option<WorkspaceId>,
-    id_token: String,
-}
-
-impl OidcRequest {
-    pub fn new(hello: HelloRequest, workspace_id: WorkspaceId, id_token: String) -> Self {
-        Self {
-            hello,
-            workspace_id: Some(workspace_id),
-            id_token,
-        }
-    }
-
-    pub fn new_auto(hello: HelloRequest, id_token: String) -> Self {
-        Self {
-            hello,
-            workspace_id: None,
-            id_token,
-        }
-    }
-
-    pub fn id_token(&self) -> &str {
-        &self.id_token
-    }
-}
-
-impl Drop for OidcRequest {
-    fn drop(&mut self) {
-        self.id_token.zeroize();
     }
 }
 

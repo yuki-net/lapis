@@ -1,21 +1,6 @@
 use host_app::BackendClient;
-use protocol_wire::{
-    CURRENT_PROTOCOL, ClientId, ClientKind, HelloRequest, ProtocolRange, WorkspaceId,
-};
 use std::{ffi::OsString, path::PathBuf};
 type Error = Box<dyn std::error::Error + Send + Sync>;
-
-fn create_oidc_client_id() -> Result<String, Error> {
-    let mut random = [0u8; 16];
-    getrandom::fill(&mut random)?;
-    Ok(format!(
-        "desktop-{}",
-        random
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect::<String>()
-    ))
-}
 
 pub(super) fn open_picker(directory: PathBuf) -> Result<(), String> {
     let mut command =
@@ -72,67 +57,6 @@ impl Startup {
             host_file
         };
         if let Some(path) = host_file {
-            if path.extension().is_none_or(|extension| extension != "host") {
-                let invitation = host_app::read_invitation(&path)?;
-                if invitation.token.is_empty() {
-                    let client = create_oidc_client_id()?;
-                    let hello = HelloRequest {
-                        protocol: ProtocolRange::exact(CURRENT_PROTOCOL),
-                        client_id: ClientId::try_new(&client)?,
-                        client_name: protocol_types::app_identity::DESKTOP
-                            .hello_client_name()
-                            .to_owned(),
-                        client_kind: ClientKind::Desktop,
-                        requested_capabilities: host_app::supported_capabilities(),
-                    };
-                    let redirect_uri = std::env::var("SNOWFAIRY_DESKTOP_OIDC_REDIRECT_URI")
-                        .unwrap_or_else(|_| "http://127.0.0.1:53682/auth/callback".to_owned());
-                    let session = host_remote::login_desktop_oidc(host_remote::DesktopOidcLogin {
-                        address: invitation.address,
-                        server_name: invitation.server_name.clone(),
-                        certificate: invitation.certificate.clone().into(),
-                        hello,
-                        workspace_id: if invitation.workspace_id.trim().is_empty() {
-                            None
-                        } else {
-                            Some(WorkspaceId::try_new(&invitation.workspace_id)?)
-                        },
-                        redirect_uri,
-                    })?;
-                    let workspace_id = session
-                        .workspace_id
-                        .as_ref()
-                        .map(|workspace| workspace.as_str().to_owned())
-                        .unwrap_or_else(|| invitation.workspace_id.clone());
-                    let (backend, root, profile) = host_app::write_oidc_profile(
-                        &directory.join("hosts"),
-                        host_app::OidcProfile {
-                            address: invitation.address,
-                            server_name: invitation.server_name.clone(),
-                            certificate: invitation.certificate.clone(),
-                            workspace_id,
-                            name: invitation.name.clone(),
-                            host_id: session.host_id,
-                            client,
-                            account: session.subject,
-                            id_token: session.id_token.to_string(),
-                        },
-                    )?;
-                    eprintln!("OIDCでHostに接続しました: {}", profile.display());
-                    let connection = host_app::host_profile_info(&profile)?;
-                    let connector_directory = directory.clone();
-                    let directory = directory
-                        .join("views")
-                        .join(profile.file_stem().ok_or("Host profile名が不正です")?);
-                    return Ok(Some(Self {
-                        backend,
-                        root: Some(root),
-                        directory,
-                        connector_directory,
-                        connection: Some(connection),
-                    }));
-                }
-            }
             let (backend, root, profile) =
                 host_app::open_host_file(&path, &directory.join("hosts"))?;
             eprintln!("Host接続profile: {}", profile.display());

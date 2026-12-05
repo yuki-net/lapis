@@ -1,8 +1,7 @@
 use protocol_wire::{
     AuthenticateRequest, CREDENTIAL_EXPIRED, CURRENT_PROTOCOL, CapabilityId, CapabilitySet,
-    ClientId, ClientKind, ClientMessage, CredentialId, HOST_MISMATCH, HelloRequest, OidcRequest,
-    PairRequest, ProtocolRange, ServerMessage, WORKSPACE_MISMATCH, WORKSPACE_UNAVAILABLE,
-    WorkspaceId,
+    ClientId, ClientKind, ClientMessage, CredentialId, HOST_MISMATCH, HelloRequest, PairRequest,
+    ProtocolRange, ServerMessage, WORKSPACE_MISMATCH, WORKSPACE_UNAVAILABLE, WorkspaceId,
 };
 use zeroize::Zeroize;
 
@@ -38,13 +37,11 @@ pub struct WebClientConnectOptions<'a> {
     pub client_kind: ClientKind,
     pub token: Option<&'a str>,
     pub credential: Option<&'a str>,
-    pub id_token: Option<&'a str>,
     pub capabilities: &'a [&'a str],
 }
 
-/// WebTransport 経由で Host へ接続し、OIDC / credential / pairing のいずれかで認証を完了する。
+/// WebTransport 経由で Host へ接続し、credential または pairing token で認証を完了する。
 ///
-/// OIDC Token が指定された場合は他の方式へ暗黙にフォールバックしない。
 /// `credential` が失敗し `token` もある場合はpairingへフォールバックする。
 /// 返り値の `Some` はpairing直後のcredential JSON。
 pub async fn connect_web_client(
@@ -58,45 +55,31 @@ pub async fn connect_web_client(
         client_kind,
         token,
         credential,
-        id_token,
         capabilities,
     } = options;
     let hello = client_hello(client_id, client_name, client_kind, capabilities)?;
-    let can_retry_pair = id_token.is_none() && credential.is_some() && token.is_some();
-    let auth = if let Some(id_token) = id_token {
-        match workspace.clone() {
-            Some(workspace) => ClientMessage::Oidc(OidcRequest::new(
-                hello.clone(),
-                workspace,
-                id_token.to_owned(),
-            )),
-            None => ClientMessage::Oidc(OidcRequest::new_auto(hello.clone(), id_token.to_owned())),
+    let can_retry_pair = credential.is_some() && token.is_some();
+    let auth = match credential {
+        Some(credential) => {
+            let stored: SavedCredential = serde_json::from_str(credential)
+                .map_err(|_| "credentialの形式が不正です".to_owned())?;
+            let id =
+                CredentialId::parse(stored.id).map_err(|_| "credential IDが不正です".to_owned())?;
+            let mut secret = decode_hex(&stored.secret)?;
+            let request = match workspace.clone() {
+                Some(workspace) => AuthenticateRequest::new(hello.clone(), workspace, &id, &secret),
+                None => AuthenticateRequest::new_auto(hello.clone(), &id, &secret),
+            }
+            .with_host_id(stored.host_id);
+            secret.zeroize();
+            ClientMessage::Authenticate(request)
         }
-    } else {
-        match credential {
-            Some(credential) => {
-                let stored: SavedCredential = serde_json::from_str(credential)
-                    .map_err(|_| "credentialの形式が不正です".to_owned())?;
-                let id = CredentialId::parse(stored.id)
-                    .map_err(|_| "credential IDが不正です".to_owned())?;
-                let mut secret = decode_hex(&stored.secret)?;
-                let request = match workspace.clone() {
-                    Some(workspace) => {
-                        AuthenticateRequest::new(hello.clone(), workspace, &id, &secret)
-                    }
-                    None => AuthenticateRequest::new_auto(hello.clone(), &id, &secret),
-                }
-                .with_host_id(stored.host_id);
-                secret.zeroize();
-                ClientMessage::Authenticate(request)
-            }
-            None => {
-                let token = token.ok_or_else(|| "pairing tokenが必要です".to_owned())?;
-                let mut secret = decode_hex(token)?;
-                let request = PairRequest::new(hello.clone(), &secret);
-                secret.zeroize();
-                ClientMessage::Pair(request)
-            }
+        None => {
+            let token = token.ok_or_else(|| "pairing tokenが必要です".to_owned())?;
+            let mut secret = decode_hex(token)?;
+            let request = PairRequest::new(hello.clone(), &secret);
+            secret.zeroize();
+            ClientMessage::Pair(request)
         }
     };
     let (connection, response) =

@@ -7,8 +7,6 @@ impl<C: Clock, R: RandomSource> RemoteAuth<C, R> {
             random,
             config,
             policy,
-            oidc: None,
-            oidc_client: None,
             resolver: None,
             enabled: false,
             pairings: HashMap::new(),
@@ -18,12 +16,6 @@ impl<C: Clock, R: RandomSource> RemoteAuth<C, R> {
             persistence: None,
             _marker: PhantomData,
         }
-    }
-
-    /// OIDC を有効化する。Token 方式は引き続き利用できる。
-    pub fn enable_oidc(&mut self, verifier: Arc<OidcVerifier>, client: OidcClientConfig) {
-        self.oidc = Some(verifier);
-        self.oidc_client = Some(client);
     }
 
     /// 認証時に Workspace の既定値と存在確認を委譲する。
@@ -56,20 +48,10 @@ impl<C: Clock, R: RandomSource> RemoteAuth<C, R> {
             .and_then(|resolver| resolver.host_id())
     }
 
-    /// 現在の接続で提示する認証方式。
-    pub fn methods(&self) -> Vec<AuthMethod> {
-        if self.oidc.is_some() {
-            vec![AuthMethod::Token, AuthMethod::Oidc]
-        } else {
-            vec![AuthMethod::Token]
-        }
-    }
-
-    /// 接続直後に Client へ返す認証要件。
+    /// 接続直後に Client へ返す認証要件。pairing token と credential の両方を `Token` で表す。
     pub fn auth_required(&self) -> AuthRequired {
         AuthRequired {
-            methods: self.methods(),
-            oidc: self.oidc_client.clone(),
+            methods: vec![AuthMethod::Token],
         }
     }
 

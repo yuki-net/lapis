@@ -335,9 +335,9 @@ fn main() {
 
 fn connection_hint(error: &dyn std::fmt::Display) -> String {
     let error = error.to_string();
-    // OIDC の Token が期限切れの場合は、招待を開き直して再ログインする。
+    // credential が失効・期限切れの場合は、Owner が発行した招待を開き直して再ペアリングする。
     if error.contains("認証が拒否") || error.contains("UNAUTHORIZED") {
-        format!("{error}（OIDC の場合は Host の招待ファイルを開き直して再ログインしてください）")
+        format!("{error}（Host の招待ファイルを開き直して再ペアリングしてください）")
     } else {
         error
     }
@@ -380,10 +380,10 @@ mod tests {
     use std::path::Path;
 
     #[test]
-    fn connection_hint_mentions_relogin_for_auth_rejection() {
+    fn connection_hint_mentions_repairing_for_auth_rejection() {
         assert!(
             connection_hint(&"Hostの認証が拒否されました")
-                .contains("招待ファイルを開き直して再ログイン")
+                .contains("招待ファイルを開き直して再ペアリング")
         );
         assert_eq!(connection_hint(&"別のエラー"), "別のエラー");
     }

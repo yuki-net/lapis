@@ -49,6 +49,21 @@ pub(crate) fn setup() -> RemoteAuth<TestClock, TestRandom> {
     )
 }
 
+/// 承認待ちのまま保存された device。承認されるまで接続を拒否する。
+pub(crate) fn pending_device(client_id: &str) -> StoredDevice {
+    StoredDevice {
+        id: format!("device-{client_id}"),
+        client_id: client_id.to_owned(),
+        name: "Web".to_owned(),
+        kind: "desktop".to_owned(),
+        status: DeviceStatus::Pending,
+        created_at: 100,
+        last_seen_at: 100,
+        approved_at: None,
+        revoked_at: None,
+    }
+}
+
 pub(crate) fn ids() -> (ClientId, WorkspaceId) {
     (
         ClientId::try_new("client-1").unwrap(),

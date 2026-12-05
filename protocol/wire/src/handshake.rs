@@ -28,9 +28,6 @@ pub struct HelloResponse {
     pub protocol: ProtocolVersion,
     pub session_id: SessionId,
     pub granted_capabilities: CapabilitySet,
-    /// OIDC で認証した場合の検証済み `sub`。Token 方式では省略する。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub subject: Option<String>,
     /// Host の永続的な同一性。state directory を持たない Host では省略する。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub host_id: Option<String>,

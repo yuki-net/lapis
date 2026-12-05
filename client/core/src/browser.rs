@@ -139,7 +139,7 @@ impl BrowserConnection {
     ) -> Result<(Self, ServerMessage), String> {
         let pairing = match &auth {
             ClientMessage::Pair(_) => true,
-            ClientMessage::Authenticate(_) | ClientMessage::Oidc(_) => false,
+            ClientMessage::Authenticate(_) => false,
             _ => return Err("認証要求が必要です".into()),
         };
         let url = endpoint

@@ -21,12 +21,11 @@ fn host_is_resolved_from_debug_release_and_test_directories() {
 mod remote_namespace_tests {
     use std::sync::Arc;
 
-    use host_remote::{QuicAuth, QuicConnectionConfig};
+    use host_remote::{CredentialHandle, CredentialId, QuicConnectionConfig};
     use protocol_wire::{
         CURRENT_PROTOCOL, ClientId, ClientKind, HelloRequest, ProtocolRange, WorkspaceId,
     };
     use rustls::pki_types::CertificateDer;
-    use zeroize::Zeroizing;
 
     use super::super::{BackendClient, Source};
 
@@ -45,7 +44,10 @@ mod remote_namespace_tests {
             },
             workspace_id: Some(WorkspaceId::try_new("workspace-1").unwrap()),
             host_id: None,
-            auth: QuicAuth::Oidc(Arc::new(Zeroizing::new("id-token".to_owned()))),
+            credential: Arc::new(CredentialHandle::from_parts(
+                CredentialId::parse("0123456789abcdef0123456789abcdef").unwrap(),
+                &mut [0xab; 32],
+            )),
         };
         BackendClient {
             source: Source::Quic {
