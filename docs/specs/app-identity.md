@@ -28,7 +28,7 @@
 - 拡張コントラクト ID（`snowfairy.core`、`snowfairy.git` など）と拡張 package の ID
 - 環境変数名（`SNOWFAIRY_*`）とコマンドラインオプション名
 - テーマ ID（`snowfairy.dark`、`snowfairy.white`）と構文テーマ ID（`snowfairy`。受理する別名は `snowfairy.dark` / `snowfairy.light`）
-- プロトコル識別子（ALPN `snowfairy.v0`、Host の server name `snowfairy-host`、WebTransport の URL path `/snowfairy` など）
+- プロトコル識別子（ALPN `snowfairy.v0`、Host の server name `snowfairy-host`、WebSocket の URL path `/snowfairy` など）
 - 拡張 package の拡張子 `.snowfairy`、install layout の `current.json` / `versions/` / `staging/` / `data/`、保存ファイル名（`settings.json`、`session-v1.txt` など）
 - Web の `localStorage` key（`snowfairy.*`）と、Host へ送る client kind / client ID のうちプロトコルが定める値
 - コマンド ID・view ID・tracing target・named pipe 名などの内部スラッグ（`snowfairy.command.*`、`snowfairy::theme`、`snowfairy-host-bootstrap` など）

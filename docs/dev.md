@@ -82,32 +82,32 @@ Tailscale アドレスの `http://` はブラウザー上では secure context �
 
 1. `Run Host` を起動し、コンソールで `pair-user` を実行して token を控えます（1時間・1回限り）。
 2. `Run Web` を起動すると、`open http://127.0.0.1:4747/` が標準エラーへ出ます。その URL を開きます。接続先と token は URL に含まれません。
-3. ブラウザーの入力欄は招待リンクだけです。`http://127.0.0.1:4747/#/connect?host=<host:port>&name=<server name>&sha256=<cert hash>&token=<token>` の形で、Host の接続情報と一回限りの token を 1 つの URL にまとめて貼り付けます。Host URL・Workspace ID・pairing token を個別に入力する欄はありません。Web は URL の接続先へ WebTransport で直接接続し、Workspace は Host が決めます。
+3. ブラウザーの入力欄は招待リンクだけです。`http://127.0.0.1:4747/#/connect?host=<host:port>&token=<token>` の形で、Host の接続先と一回限りの token を 1 つの URL にまとめて貼り付けます。Host URL・Workspace ID・pairing token を個別に入力する欄はありません。Web は URL の接続先へ WebSocket で直接接続し、Workspace は Host が決めます。
 4. token は読み取り後に URL から消えます。接続すると `/<host>/<workspace>` のパスで Workspace が開き、credential がブラウザーの `localStorage` に保存されます。次回は一覧から選ぶか、同じ URL を開くだけで接続できます。
 
 `?demo=1` を付けると Host なしのサンプル Workspace で UI だけを確認できます。
 
-Desktop からは設定 → 接続 → Web 接続でページ URL を確認・編集できます（未設定なら `http://localhost:4747/`）。「招待リンクをコピー」で `#/connect?host=<host:port>&name=<server name>&sha256=<cert hash>&token=<token>` 形式の接続 URL を取得でき、これをブラウザーで開くか入力欄へ貼り付けます。ページを開くときは fragment を除いたページ URL を使います。接続先の解決はブラウザーが行うため、Host URL の入力は不要です。
+Desktop からは設定 → 接続 → Web 接続でページ URL を確認・編集できます（未設定なら `http://localhost:4747/`）。「招待リンクをコピー」で `#/connect?host=<host:port>&token=<token>` 形式の接続 URL を取得でき、これをブラウザーで開くか入力欄へ貼り付けます。ページを開くときは fragment を除いたページ URL を使います。接続先の解決はブラウザーが行うため、Host URL の入力は不要です。
 
 ### 通信の経路
 
-ブラウザーは Host の QUIC エンドポイントへ WebTransport (HTTP/3) で直接接続します。中継プロセスはありません。
+ブラウザーは Host の WebSocket エンドポイントへ直接接続します。中継プロセスはありません。
 
-- ページ配信は `snowfairy-web`（TCP `4747`）が行います。接続先と証明書ハッシュはページへ配信せず、Desktop が発行する invite v2 の fragment が持ちます。
-- 接続は同じ Host の UDP ポートへ直接張ります。証明書は ECDSA・13 日で、`serverCertificateHashes` により配信されたハッシュだけを信頼します。
-- 遠隔接続は Tailscale の telnet 内に限定します。`http://100.x` は secure context ではないため、WebTransport を使う遠隔接続は `https` 配信が必要です。
+- ページ配信は `snowfairy-web`（TCP `4747`）が行います。接続先はページへ配信せず、Desktop が発行する invite v2 の fragment が持ちます。
+- 接続は同じ Host の TCP ポートへ直接張ります。QUIC（UDP）と同じポート番号です。Host は TLS 終端を持たず、招待の fragment から組み立てる接続先も `ws://` だけです。`wss://` は前段の reverse proxy で終端する想定ですが、現行の Web クライアントは scheme を選ばないため、使うにはクライアント側の対応が別途必要です。
+- 遠隔接続は Tailscale の tailnet 内に限定します。`http://100.x` のページからそのまま `ws://` へ接続できます。証明書の pin は行わないため、secure context も `https` 配信も要りません。
 
 ### ポートの決め方
 
 | 用途 | 値 | 理由 |
 | --- | --- | --- |
 | ページ配信 | `4747` 固定 | `Run Web` は `--listen 127.0.0.1:4747 --dist apps/web/dist` で配信する。ブラウザーはこの URL だけを開く |
-| Host（QUIC） | `4787` 固定 | Desktop の保存済み profile と Workspace ID が変わらないようにする |
+| Host（QUIC / WebSocket） | `4787` 固定 | Desktop の保存済み profile と Workspace ID が変わらないようにする。UDP を QUIC、TCP を WebSocket が使う |
 
 外部公開は `--host`（ページ）で行います。
 
 - `snowfairy-web --host` は `0.0.0.0:4747` で待ち受けます。
-- WebTransport の接続先は Host の UDP 待受で、ページと同じ端末から到達できる必要があります。
+- WebSocket の接続先は Host の TCP 待受で、ページと同じ端末から到達できる必要があります。
 
 外部公開時は起動ログに接続候補が出ます。
 

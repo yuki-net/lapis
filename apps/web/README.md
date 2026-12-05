@@ -14,8 +14,8 @@ Desktop と同じ Rust/GPUI の UI を WebAssembly でブラウザーに表示�
 - 一覧の「このブラウザーから接続情報を削除」はローカルの端末トークンと対応表を消します。Host 側の端末失効は Desktop の設定で行います。
 - Workspace の切替はアプリ内の Workspace メニューから行います。同じ接続のまま `workspace.close` → `workspace.connect` を実行し、ページ遷移・再接続はしません。URL も `history.replaceState` で `/<host>/<workspace>` に追従します。`workspace.switch` がない接続では切替メニューを表示しません。
 - ページの生存中は Workspace ごとの表示状態を保持します。一度開いた Workspace に戻ると、保持した状態を復元してから `snapshot.resync` と Workbench の再取得で差分を反映します。保持は接続中の Workspace 一覧数を上限とし、超えた分は古いものから破棄して次回は snapshot から復帰します。`localStorage` へは保存しません。
-- 招待リンクは `#/connect?host=<host:port>&name=<server name>&sha256=<cert hash>&token=<token>` の形式です。ホストは `https://<host:port>/snowfairy` へ WebTransport で直接接続し、Workspace は Host が決定します。token は fragment のみに置き、読み取り後にアドレスから消します。
-- Host / Workspace の改名時にできる旧ラベル（alias）は registry に保存しますが、解決に使うのは **7 日間**だけです。期限を過ぎた alias は保存時に破棄し、古いラベルから別物の接続先へ誤って開かないようにします。
+- 招待リンクは `#/connect?host=<host:port>&token=<token>` の形式です。ホストは `ws://<host:port>/snowfairy` へ WebSocket で直接接続し、Workspace は Host が決定します。token は fragment のみに置き、読み取り後にアドレスから消します。接続先は `host_id` 単位で `localStorage` へ保存し、再読み込み後の再接続に使います。
+- Host / Workspace の改名時にできる旧ラベル（alias）は `localStorage` 内の registry に保存しますが、解決に使うのは **7 日間**だけです。期限を過ぎた alias は読み込み時に破棄し、古いラベルから別物の接続先へ誤って開かないようにします。
 
 ## Host の表示と切替（Web 専用）
 
@@ -23,7 +23,7 @@ Desktop と同じ Rust/GPUI の UI を WebAssembly でブラウザーに表示�
 
 - ボタンには接続中の `host_name` を出す。値は Host のネゴシエーション応答（`auth.required` / `auth.accepted`）から受け取り、`host_id` は内部識別子としてだけ使う。
 - パネルには接続済み Host の一覧と新規接続の導線を出す。行を選ぶとその Host のページへ移動して、保存済みの端末トークンで再接続する。
-- 新規接続は「招待リンク」と「接続先・証明書 SHA-256・招待トークンの手入力」の 2 経路。手入力は `#/connect?...` を組み立てて同じ接続処理へ渡すため、`name`（server name）は `snowfairy-host` を使う。証明書ハッシュは招待に含まれるので、手入力でも必要になる。
+- 新規接続は「招待リンク」と「接続先・招待トークンの手入力」の 2 経路。手入力は `#/connect?host=<host:port>&token=<token>` を組み立てて同じ接続処理へ渡す。
 - 接続先の異なる Host へはページを読み直して接続する。GPUI の接続はページの寿命と一体のため、Host の切替は Workspace 切替と違ってアプリ内では行わない。
 
 Host なしのデモ:
@@ -102,4 +102,4 @@ WebGPU が使えない環境では `?backend=webgl` を付けてください。
 
 ## 結合検証
 
-ブラウザーは WebTransport で Host へ直接接続します。Host 側の受け入れとセッション処理は `host/remote` のテスト、別プロセスのページからの招待接続は `host/app/tests/managed_web_auth.rs` の ignored test（`SNOWFAIRY_TEST_WEB_EXECUTABLE`・`SNOWFAIRY_TEST_WEB_DIST` にビルド済み `snowfairy-web` と `dist`、`SNOWFAIRY_TEST_CHROME` に Chrome を指定）で検証します。ブラウザーからの手動確認手順は [開発時の起動](../../docs/dev.md) を参照してください。
+ブラウザーは WebSocket で Host へ直接接続します。Host 側の受け入れとセッション処理は `host/remote` のテスト、別プロセスのページからの招待接続は `host/app/tests/managed_web_auth.rs` の ignored test（`SNOWFAIRY_TEST_WEB_EXECUTABLE`・`SNOWFAIRY_TEST_WEB_DIST` にビルド済み `snowfairy-web` と `dist`、`SNOWFAIRY_TEST_CHROME` に Chrome を指定）で検証します。ブラウザーからの手動確認手順は [開発時の起動](../../docs/dev.md) を参照してください。

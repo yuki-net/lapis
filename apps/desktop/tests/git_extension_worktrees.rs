@@ -449,7 +449,7 @@ fn conversation_worktree_roundtrip_preserves_drafts_terminals_and_source_identit
         .unwrap();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     loop {
-        terminal.refresh().unwrap();
+        terminal.drain().unwrap();
         if terminal.terminals()[0]
             .screen
             .plain_text()

@@ -27,7 +27,8 @@ impl WebAccessControl for LocalWebAccess {
     fn invite(&self, root: &Path, page_url: &str) -> Result<zeroize::Zeroizing<String>, String> {
         let workspace = self.workspace(root)?;
         let page_url = page_url.trim();
-        // ブラウザーが見るホストはページ URL のホスト。QUIC の port は Host の接続先から取る。
+        // ブラウザーが見るホストはページ URL のホスト。WebSocket の port は Host の
+        // 接続先から取る。QUIC（UDP）と WebSocket（TCP）は同じ port 番号を使う。
         let (page_host, _) = split_host_port(page_url).ok_or("Web のページ URL が不正です")?;
         let Some(connection) = self.0.local_connection(root) else {
             return Err("Local Host の接続情報がありません".into());
@@ -38,8 +39,6 @@ impl WebAccessControl for LocalWebAccess {
             .map_err(|error| error.to_string())?;
         let invite = protocol_wire::InviteFragment::new(
             format!("{page_host}:{}", connection.address.port()),
-            connection.server_name.clone(),
-            protocol_wire::sha256(&connection.certificate),
             token.as_str(),
         )?;
         Ok(zeroize::Zeroizing::new(format!(

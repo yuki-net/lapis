@@ -37,7 +37,7 @@ impl TerminalFeature {
                         feature.root = None;
                         feature.terminals.clear();
                         feature.message = error;
-                        feature.message_from_poll = false;
+                        feature.message_from_drain = false;
                     }
                 }
                 cx.notify();
@@ -49,7 +49,7 @@ impl TerminalFeature {
             self.root = None;
             self.terminals.clear();
             self.message = error;
-            self.message_from_poll = false;
+            self.message_from_drain = false;
             cx.notify();
             return;
         }
@@ -98,16 +98,14 @@ impl TerminalFeature {
     /// Host の変更通知を受けたときに、この実体の表示を更新する。
     /// Shell が1本の通知を全タブへ配るため、複数タブでも購読は1回で済む。
     ///
-    /// 通知は出力の発見経路なので 100ms 間隔のまま受け取る。非表示タブでは
-    /// poll だけを間引き、表示に戻ったとき `sync_tab_presence` が追いつく。
+    /// 通知は実際に状態が変わったときだけ届く。非表示タブも取りこぼすと画面が
+    /// 古くなるため、表示状態に関わらず取り込む。
     pub(crate) fn note_change(&mut self, cx: &mut gpui::Context<Self>) {
         if self.profiles_retry {
             self.profiles_retry = false;
             self.load_profiles(cx);
         }
-        if self.hidden_poll.admit(self.tab_visible) {
-            self.poll(cx);
-        }
+        self.drain_events(cx);
     }
 
     /// ターミナルタブが見えているかを Feature へ伝える。見えたら既定 profile で1回だけ自動起動する。
@@ -122,14 +120,10 @@ impl TerminalFeature {
         // 表示中は、コンテキスト切替などで未起動に戻ったときも1回だけ起動を試みる。
         // 表示領域のサイズが未確定なら、初回描画後の次フレームに任せる。
         if visible {
-            // 非表示中に間引いていた通知を数え直し、次の通知は必ず poll する。
-            self.hidden_poll.reset();
             self.ensure_auto_start(cx);
             if became_visible {
-                // 非表示中の出力へ、表示に戻った時点で一度に追いつく。
-                // 通知は Terminal が動いている間しか来ないため、終了直後に
-                // 表示へ戻しても最後の画面を残さないよう、ここで確認する。
-                self.poll(cx);
+                // 表示に戻った時点で、まだ取り出していない変化を一度に追いつく。
+                self.drain_events(cx);
             }
         }
     }
@@ -200,7 +194,7 @@ impl TerminalFeature {
                     }
                     Err(error) => feature.message = error,
                 }
-                feature.message_from_poll = false;
+                feature.message_from_drain = false;
                 // 閉じる応答より前にタブを開き直した場合も、表示中のタブを空のまま残さない。
                 // reset_after_close は固定参照も消すため、Terminal が残っていなければ
                 // 改めて既定 profile の自動起動を行う。
@@ -213,7 +207,7 @@ impl TerminalFeature {
         if let Err(error) = admitted {
             self.requests.finish_action(token);
             self.message = error;
-            self.message_from_poll = false;
+            self.message_from_drain = false;
             self.reset_after_close();
             cx.notify();
         }
@@ -303,11 +297,11 @@ impl TerminalFeature {
                             cx.emit(TerminalFeatureEvent::Started(id));
                         }
                         feature.message = result.err().unwrap_or_default();
-                        feature.message_from_poll = false;
+                        feature.message_from_drain = false;
                     }
                     Err(error) => {
                         feature.message = error;
-                        feature.message_from_poll = false;
+                        feature.message_from_drain = false;
                     }
                 }
                 // 起動を試みた後は、タブを閉じるかコンテキストが変わるまで自動起動を繰り返さない。
@@ -318,7 +312,7 @@ impl TerminalFeature {
         if let Err(error) = admitted {
             self.requests.finish_action(token);
             self.message = error;
-            self.message_from_poll = false;
+            self.message_from_drain = false;
             self.auto_start = AutoStart::Finished;
             cx.notify();
         }

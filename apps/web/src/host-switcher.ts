@@ -11,7 +11,7 @@ import { displayHostName, type SavedHost } from "./hosts.js";
 export type HostSwitcherAction =
   | { kind: "switch"; hostId: string }
   | { kind: "invite"; value: string }
-  | { kind: "manual"; host: string; sha256: string; token: string }
+  | { kind: "manual"; host: string; token: string }
   | { kind: "forget"; hostId: string };
 
 export type HostSwitcherOptions = {
@@ -79,7 +79,7 @@ function panelMarkup(options: HostSwitcherOptions): string {
           <label>
             <span>招待リンク</span>
             <input name="invite" type="text" autocomplete="off"
-              placeholder="http://.../#/connect?host=...&name=...&sha256=...&token=..." />
+              placeholder="http://.../#/connect?host=...&token=..." />
           </label>
           <button type="submit" data-testid="host-switcher-invite-submit">招待で接続</button>
         </form>
@@ -87,10 +87,6 @@ function panelMarkup(options: HostSwitcherOptions): string {
           <label>
             <span>接続先（IP またはドメイン:ポート）</span>
             <input name="host" type="text" autocomplete="off" placeholder="100.64.1.23:4787" />
-          </label>
-          <label>
-            <span>証明書 SHA-256</span>
-            <input name="sha256" type="text" autocomplete="off" placeholder="64 桁の hex" />
           </label>
           <label>
             <span>招待トークン</span>
@@ -186,7 +182,6 @@ export function mountHostSwitcher(options: HostSwitcherOptions): void {
       options.onAction({
         kind: "manual",
         host: String(data.get("host") ?? "").trim(),
-        sha256: String(data.get("sha256") ?? "").trim(),
         token: String(data.get("token") ?? "").trim(),
       });
     });

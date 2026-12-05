@@ -1,5 +1,31 @@
-use super::*;
+//! QUIC と WebSocket が共有する接続ループ。
+//!
+//! 認証・要求処理・イベント配信は transport に依存しない。transport ごとに違うのは
+//! `RemoteSocket` の読み書きと idle の扱いだけで、Session の扱いは共通にする。
 
+use std::{
+    net::SocketAddr,
+    sync::Arc,
+    time::{Duration, Instant as StdInstant},
+};
+
+use protocol_wire::{
+    ClientMessage, ErrorCode, EventEnvelope, INTERNAL, PROTOCOL_ERROR, ProtocolError, ResponseBody,
+    ResponseEnvelope, ServerMessage, UNAUTHORIZED,
+};
+use tokio::time::{Instant as TokioInstant, timeout};
+
+use crate::{
+    RemoteEventReceiver, RemoteLimits, RemoteRequestHandler, protocol_error,
+    rate_limit::AuthenticationAttemptLimiter,
+    session::{ConnectionSession, SharedRemoteAuth},
+    socket::{Outgoing, RemoteSocket},
+};
+
+/// 同時接続の上限。transport ごとに同じ値を使う。
+pub(crate) const MAX_CONNECTIONS: usize = 128;
+
+/// 接続ごとの認証・認可・イベント配信の状態。
 #[derive(Clone)]
 pub(crate) struct EndpointState {
     pub(crate) auth: SharedRemoteAuth,
@@ -8,44 +34,31 @@ pub(crate) struct EndpointState {
     pub(crate) authentication_attempts: AuthenticationAttemptLimiter,
 }
 
-pub(super) async fn run_server(
-    config: RemoteServerConfig,
-    auth: SharedRemoteAuth,
-    handler: Arc<dyn RemoteRequestHandler>,
-    handle: Handle<SocketAddr>,
-    started: mpsc::SyncSender<Result<SocketAddr, String>>,
-) -> Result<(), String> {
-    let state = EndpointState {
-        auth,
-        handler,
-        limits: config.limits,
-        authentication_attempts: AuthenticationAttemptLimiter::new(
-            config.limits.authentication_rate_limit(),
-        ),
-    };
-    let app = Router::new().with_state(state);
-    let rustls = RustlsConfig::from_config(config.tls.into_inner());
-    let listening_handle = handle.clone();
-    let mut server = Box::pin(
-        axum_server::bind_rustls(config.bind_address, rustls)
-            .handle(handle)
-            .serve(app.into_make_service_with_connect_info::<SocketAddr>()),
-    );
-
-    tokio::select! {
-        result = &mut server => {
-            let result = result.map_err(|error| error.to_string());
-            let _ = started.send(result.as_ref().map(|_| config.bind_address).map_err(Clone::clone));
-            result
-        }
-        address = listening_handle.listening() => {
-            let address = address.ok_or_else(|| "remote server stopped before listening".to_owned())?;
-            let _ = started.send(Ok(address));
-            server.await.map_err(|error| error.to_string())
+impl EndpointState {
+    pub(crate) fn new(
+        auth: SharedRemoteAuth,
+        handler: Arc<dyn RemoteRequestHandler>,
+        limits: RemoteLimits,
+    ) -> Self {
+        Self {
+            auth,
+            handler,
+            limits,
+            authentication_attempts: AuthenticationAttemptLimiter::new(
+                limits.authentication_rate_limit(),
+            ),
         }
     }
 }
 
+/// wire の frame を読む codec。受信 frame の上限は message 上限と揃える。
+pub(crate) fn codec(limits: RemoteLimits) -> tokio_util::codec::length_delimited::Builder {
+    let mut builder = tokio_util::codec::LengthDelimitedCodec::builder();
+    builder.max_frame_length(limits.max_message_size().bytes());
+    builder
+}
+
+/// 1 接続を Session として処理する。返り値は接続が終了した理由を持たない。
 pub(crate) async fn handle_socket(
     mut socket: RemoteSocket,
     state: EndpointState,
@@ -62,8 +75,9 @@ pub(crate) async fn handle_socket(
     let mut events: Option<RemoteEventReceiver> = None;
 
     loop {
-        // 購読中の QUIC/WebTransport は transport 層の idle timeout に任せる。
-        let transport_managed_idle = events.is_some();
+        // 購読中の QUIC は transport 層の idle timeout に任せる。WebSocket は
+        // transport が idle を判定しないため、常にここで監視する。
+        let transport_managed_idle = events.is_some() && socket.manages_idle();
         let deadline = if !connection.session.is_authenticated() {
             Some(authentication_deadline)
         } else if transport_managed_idle {
@@ -128,14 +142,8 @@ pub(crate) async fn handle_socket(
                 }
                 // イベントは高頻度データ用 stream に集約し、応答との追い越しで
                 // event 連番が欠落しないようにする。制御 stream は要求応答だけを運ぶ。
-                // WebTransport は同じ writer を使うため、送信完了にも期限を設ける。
-                let message = ServerMessage::Event(event);
-                let sent = timeout(
-                    state.limits.request_timeout().duration(),
-                    socket.send_bulk(&message),
-                )
-                .await;
-                if !matches!(sent, Ok(Ok(()))) {
+                if socket.send_bulk(&ServerMessage::Event(event)).is_err() {
+                    // 送信待ちが上限に達した。snapshot 復帰へ委ねる。
                     break;
                 }
                 // event 送信も活動とみなす。

@@ -2,18 +2,18 @@ use std::{net::SocketAddr, sync::Arc, time::Instant};
 
 use quinn::crypto::rustls::QuicServerConfig;
 use tokio::task::{JoinHandle, JoinSet};
-use tokio_util::codec::LengthDelimitedCodec;
 
 use crate::{
     RemoteLimits, RemoteRequestHandler, SharedRemoteAuth, Tls13ServerConfig,
-    rate_limit::AuthenticationAttemptLimiter,
-    server::{EndpointState, handle_socket},
-    socket::RemoteSocket,
-    webtransport::{self, SessionError},
+    connection::{EndpointState, MAX_CONNECTIONS, codec, handle_socket},
+    socket::{RemoteSocket, bulk_writer},
 };
 
 pub const QUIC_PROTOCOL: &[u8] = protocol_wire::REMOTE_QUIC_PROTOCOL;
 type Error = Box<dyn std::error::Error + Send + Sync>;
+
+/// QUIC の接続確立を待つ上限。Desktop は接続直後に stream を開く。
+const SETUP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// 呼出元のTokio runtime上で動作する。接続終了はHostの終了を意味しない。
 pub struct QuicServer {
@@ -37,32 +37,18 @@ impl QuicServer {
             return Err("remote access is disabled".into());
         }
         let mut tls = (*tls.into_inner()).clone();
-        tls.alpn_protocols = vec![
-            QUIC_PROTOCOL.to_vec(),
-            webtransport::ALPN.as_bytes().to_vec(),
-        ];
-        // WebTransport は 0-RTT の再開を前提にしないが、ブラウザーは TLS 1.3 の
-        // セッション再開情報を期待するため、early data は許可する。
-        tls.max_early_data_size = u32::MAX;
+        tls.alpn_protocols = vec![QUIC_PROTOCOL.to_vec()];
         let mut config =
             quinn::ServerConfig::with_crypto(Arc::new(QuicServerConfig::try_from(tls)?));
         let mut transport = quinn::TransportConfig::default();
-        // Desktop は 1 本の bidi stream を使い、ブラウザーの WebTransport は
-        // 制御・QPACK・CONNECT の uni/bidi stream を開くため、両方を許可する。
+        // Desktop は制御・イベント用に bidi stream を 2 本開く。余裕を持たせる。
         transport.max_concurrent_bidi_streams(8u32.into());
         transport.max_concurrent_uni_streams(8u32.into());
         transport.max_idle_timeout(Some(limits.idle_timeout().duration().try_into()?));
         config.transport_config(Arc::new(transport));
         let endpoint = quinn::Endpoint::server(config, address)?;
         let listener = endpoint.clone();
-        let state = EndpointState {
-            auth,
-            handler,
-            limits,
-            authentication_attempts: AuthenticationAttemptLimiter::new(
-                limits.authentication_rate_limit(),
-            ),
-        };
+        let state = EndpointState::new(auth, handler, limits);
         let task = tokio::spawn(async move {
             let mut connections = JoinSet::new();
             loop {
@@ -70,7 +56,7 @@ impl QuicServer {
                     incoming = listener.accept() => {
                         let Some(incoming) = incoming else { break };
                         let peer = incoming.remote_address();
-                        if connections.len() >= 128 || !state.authentication_attempts.allows(peer.ip(), Instant::now()) {
+                        if connections.len() >= MAX_CONNECTIONS || !state.authentication_attempts.allows(peer.ip(), Instant::now()) {
                             incoming.refuse();
                             continue;
                         }
@@ -111,26 +97,8 @@ impl Drop for QuicServer {
     }
 }
 
-fn codec(limits: RemoteLimits) -> tokio_util::codec::length_delimited::Builder {
-    let mut builder = LengthDelimitedCodec::builder();
-    builder.max_frame_length(limits.max_message_size().bytes());
-    builder
-}
-
-/// 1 接続の最初の stream で経路を決める。
-///
-/// Desktop は接続直後に bidi stream を 1 本開く。ブラウザーの WebTransport は
-/// 接続直後に制御用の uni stream を開くため、どちらが先に来たかで経路を選ぶ。
-/// 経路を選んだら、その接続ではもう一方の形式を扱わない。
-/// 1 接続の経路を ALPN で決める。
-///
-/// Desktop は `snowfairy.v0`、ブラウザーの WebTransport は `h3` を交渉する。
-/// ALPN が違えば同じ QUIC endpoint でも取り違えが起きない。
-/// 決定後は経路ごとに stream を消費するため、ここで Tls13ServerConfig に
-/// 両方の ALPN を提示しておく必要がある。
 async fn accept_connection(incoming: quinn::Incoming, state: EndpointState, peer: SocketAddr) {
-    let setup = webtransport::SETUP_TIMEOUT;
-    let connection = match tokio::time::timeout(setup, incoming).await {
+    let connection = match tokio::time::timeout(SETUP_TIMEOUT, incoming).await {
         Ok(Ok(connection)) => connection,
         _ => {
             state
@@ -139,19 +107,7 @@ async fn accept_connection(incoming: quinn::Incoming, state: EndpointState, peer
             return;
         }
     };
-    let negotiated = connection
-        .handshake_data()
-        .and_then(|data| data.downcast::<quinn::crypto::rustls::HandshakeData>().ok())
-        .and_then(|data| data.protocol);
-    if negotiated.as_deref() == Some(webtransport::ALPN.as_bytes()) {
-        if serve_webtransport(connection, &state, peer).await.is_err() {
-            state
-                .authentication_attempts
-                .record_failure(peer.ip(), Instant::now());
-        }
-        return;
-    }
-    let streams = tokio::time::timeout(setup, async {
+    let streams = tokio::time::timeout(SETUP_TIMEOUT, async {
         let (control_send, control_recv) = connection.accept_bi().await?;
         let (bulk_send, bulk_recv) = connection.accept_bi().await?;
         Ok::<_, quinn::ConnectionError>((control_send, control_recv, bulk_send, bulk_recv))
@@ -167,7 +123,7 @@ async fn accept_connection(incoming: quinn::Incoming, state: EndpointState, peer
     // 高頻度 stream はサーバーから Client への一方向にだけ使う。受信側は
     // Client が閉じたことを検出するために保持する。
     let _ = bulk_recv;
-    let bulk = crate::socket::bulk_writer(codec(state.limits).new_write(bulk_send));
+    let bulk = bulk_writer(codec(state.limits).new_write(bulk_send));
     handle_socket(
         RemoteSocket::Quic {
             connection,
@@ -179,25 +135,4 @@ async fn accept_connection(incoming: quinn::Incoming, state: EndpointState, peer
         peer,
     )
     .await;
-}
-
-/// ブラウザーの WebTransport 接続を、1 セッション = 1 Session として処理する。
-///
-/// セッションの寿命は Desktop と同じ規則で管理し、切断時は attachment だけを
-/// 解除する。再接続は新しい接続で行う。
-async fn serve_webtransport(
-    connection: quinn::Connection,
-    state: &EndpointState,
-    peer: SocketAddr,
-) -> Result<(), SessionError> {
-    let (reader, writer) = webtransport::accept(connection).await?;
-    let reader = Box::new(codec(state.limits).new_read(reader));
-    let writer = Box::new(codec(state.limits).new_write(writer));
-    handle_socket(
-        RemoteSocket::WebTransport { reader, writer },
-        state.clone(),
-        peer,
-    )
-    .await;
-    Ok(())
 }

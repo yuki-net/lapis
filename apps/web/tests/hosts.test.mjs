@@ -14,7 +14,7 @@ import {
   upsertHost,
 } from "../src/hosts.ts";
 
-const endpoint = (host) => ({ host, name: "snowfairy-host", sha256: "07".repeat(32) });
+const endpoint = (host) => ({ host });
 
 function registryWith(hostId, hostName, address, credential = null) {
   const registry = emptyRegistry();

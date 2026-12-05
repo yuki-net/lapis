@@ -23,7 +23,7 @@ use protocol_types::terminal::{TerminalError, TerminalInput};
 
 use appearance::{terminal_caret, terminal_font_family, terminal_number, terminal_profile};
 use requests::{AutoStart, TerminalRequests};
-use sessions::{PollProjection, TerminalSessions};
+use sessions::{DrainProjection, TerminalSessions};
 
 /// Terminal Resourceの変化。Shellは受信してタブをResource参照へ更新する。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,47 +34,14 @@ pub enum TerminalFeatureEvent {
     NewTabRequested,
 }
 
-/// 非表示タブで変更通知を何回に1回 poll するか。100ms 通知でおよそ 2Hz になる。
-const HIDDEN_POLL_INTERVAL: u32 = 5;
-
-/// 非表示タブの poll 間引き。
-///
-/// 時間ではなく通知回数だけを数える。Host は Terminal が動いている間 100ms ごとに
-/// 通知するため、回数で間引けば時計に依存せず決定的に検証できる。
-#[derive(Default)]
-pub(super) struct HiddenPollThrottle {
-    skipped: u32,
-}
-
-impl HiddenPollThrottle {
-    /// 通知 1 回を受け取り、poll すべきかを返す。表示中は常に poll する。
-    pub(super) fn admit(&mut self, visible: bool) -> bool {
-        if visible {
-            self.skipped = 0;
-            return true;
-        }
-        self.skipped = self.skipped.wrapping_add(1);
-        if self.skipped < HIDDEN_POLL_INTERVAL {
-            return false;
-        }
-        self.skipped = 0;
-        true
-    }
-
-    /// 表示に戻ったときに数え直す。次の通知は必ず poll する。
-    pub(super) fn reset(&mut self) {
-        self.skipped = 0;
-    }
-}
-
 pub struct TerminalFeature {
     worker: client_runtime::client_adapter::ClientWorker<TerminalSessions>,
     live_sessions: Arc<AtomicBool>,
     extension_settings: Option<client_state::ExtensionContributionSession>,
     pub(super) terminals: Vec<protocol_types::terminal::TerminalSnapshot>,
-    /// 各 Terminal の操作権。表示に使う。
+    /// 各 Terminal の画面サイズの優先権。フィット表示の判定に使う。
     pub(super) owners: HashMap<String, Option<String>>,
-    /// この Client 自身の caller id。owner と比較して非 owner かを判定する。
+    /// この Client 自身の caller id。owner と比較して優先ウィンドウかを判定する。
     pub(super) caller_id: Option<String>,
     /// 表示文言の解決に使うロケール。設定の locale 変更で切り替える。
     pub(super) locale: client_ui_kit::localization::Localizer,
@@ -126,9 +93,7 @@ pub struct TerminalFeature {
     pub(super) pending_auto_start: bool,
     /// ターミナルタブが画面に出ているか。表示の切り替えだけでは終了しない。
     tab_visible: bool,
-    /// 非表示タブの poll 間引き。通知回数だけを数える。
-    hidden_poll: HiddenPollThrottle,
-    /// 投影を適用した回数。変化のない poll が投影しないことを検証する。
+    /// 投影を適用した回数。変化のない通知が投影しないことを検証する。
     #[cfg(test)]
     pub(super) projections: usize,
     /// Host の profile 一覧を読み終えたか。読み終えるまで既定 profile は決めない。
@@ -152,14 +117,16 @@ pub struct TerminalFeature {
     conversation: ConversationId,
     requests: TerminalRequests,
     pub(super) message: String,
-    message_from_poll: bool,
+    message_from_drain: bool,
     pub(super) scroll: client_ui_kit::components::ScrollState,
+    /// 幅優先権のないウィンドウでの拡大段階。0 は全画面フィット。
+    pub(super) zoom: u8,
 }
 
 impl gpui::EventEmitter<TerminalFeatureEvent> for TerminalFeature {}
 impl TerminalFeature {
-    /// より新しい版だけを画面へ適用する。古い action / poll の結果で上書きしない。
-    /// 端末一覧と操作権を同じ版で投影する。古い版なら両方とも捨てる。
+    /// より新しい版だけを画面へ適用する。古い action / 取り込みの結果で上書きしない。
+    /// 端末一覧と優先権を同じ版で投影する。古い版なら両方とも捨てる。
     fn apply_projection(
         &mut self,
         version: u64,
@@ -353,7 +320,6 @@ impl TerminalFeature {
             auto_start: AutoStart::Idle,
             pending_auto_start: false,
             tab_visible: false,
-            hidden_poll: HiddenPollThrottle::default(),
             #[cfg(test)]
             projections: 0,
             profiles_loaded: false,
@@ -368,8 +334,9 @@ impl TerminalFeature {
             conversation,
             requests: TerminalRequests::default(),
             message: String::new(),
-            message_from_poll: false,
+            message_from_drain: false,
             scroll: client_ui_kit::components::ScrollState::new(),
+            zoom: 0,
         };
         if let Some(coordinator) = coordinator {
             cx.observe(&coordinator, |feature, coordinator, cx| {
@@ -473,20 +440,34 @@ impl TerminalFeature {
             .resolve(&client_ui_kit::localization::MessageId::new(key))
     }
 
-    /// アクティブな Terminal の操作権を持つ別の Client。自分が owner なら `None`。
-    pub(super) fn foreign_owner(&self) -> Option<String> {
+    /// 画面サイズの優先権を持つ別の Client。自分が優先ウィンドウなら `None`。
+    ///
+    /// 入力は優先権と無関係に全ウィンドウから行える。優先権が無い間は PTY の
+    /// 画面サイズを変えず、受け取った画面を全体フィットで表示する。
+    pub(super) fn foreign_priority(&self) -> Option<String> {
         let id = self.active_id()?;
         let owner = self.owners.get(id.as_str()).cloned().flatten()?;
         (self.caller_id.as_deref() != Some(owner.as_str())).then_some(owner)
     }
 
-    /// 非 owner 時にヘッダへ出す案内。(本文, 補足, 取り戻すボタンの文言)。
-    pub(super) fn owner_notice(&self) -> Option<(String, String, String)> {
-        let owner = self.foreign_owner()?;
-        Some((
-            self.t("terminal.owner.notice").replace("{owner}", &owner),
-            self.t("terminal.owner.paused"),
-            self.t("terminal.owner.takeover"),
-        ))
+    /// 平常時は何も出さない。Host 切断やプロセス終了のときだけ案内を出す。
+    pub(super) fn notice(&self) -> Option<String> {
+        let id = self.active_id()?;
+        let terminal = self.terminals.iter().find(|terminal| terminal.id == id)?;
+        if !self.message.is_empty() {
+            return Some(self.message.clone());
+        }
+        match terminal.status {
+            protocol_types::terminal::TerminalStatus::Running => None,
+            protocol_types::terminal::TerminalStatus::Disconnected => {
+                Some(self.t("terminal.notice.disconnected"))
+            }
+            protocol_types::terminal::TerminalStatus::Exited => {
+                Some(self.t("terminal.notice.exited"))
+            }
+            protocol_types::terminal::TerminalStatus::Failed => {
+                Some(self.t("terminal.notice.failed"))
+            }
+        }
     }
 }

@@ -7,10 +7,6 @@ impl TerminalFeature {
 
     pub(crate) fn send_input(&mut self, input: TerminalInput, cx: &mut gpui::Context<Self>) {
         let Some(id) = self.active_id() else { return };
-        // 非 owner の間は入力しない（Host 側も拒否する）。案内の表示中に未送信入力を溜めない。
-        if self.foreign_owner().is_some() {
-            return;
-        }
         match input {
             TerminalInput::Text(text) => {
                 self.queue_mut(&id).enqueue_text(text);
@@ -138,7 +134,7 @@ impl TerminalFeature {
             Err(error) => {
                 self.message = error.clone();
                 self.input_error = Some((id.clone(), error));
-                self.message_from_poll = false;
+                self.message_from_drain = false;
                 if self.input_recovery {
                     // 再同期後の再送も失敗したため、自動再試行を止める。
                     // 未送信入力は保持し、次の入力で再開する。
@@ -179,7 +175,7 @@ impl TerminalFeature {
         let admitted = self.worker.submit(
             cx,
             |sessions| {
-                let outcome = sessions.refresh().map_err(|error| error.to_string());
+                let outcome = sessions.drain().map_err(|error| error.to_string());
                 Ok((
                     outcome,
                     sessions.version(),
@@ -205,14 +201,14 @@ impl TerminalFeature {
                             feature.apply_projection(version, terminals, owners);
                             feature.input_recovery = false;
                             feature.message = error;
-                            feature.message_from_poll = false;
+                            feature.message_from_drain = false;
                             cx.notify();
                             return;
                         }
                         Err(error) => {
                             feature.input_recovery = false;
                             feature.message = error;
-                            feature.message_from_poll = false;
+                            feature.message_from_drain = false;
                             cx.notify();
                             return;
                         }
@@ -227,7 +223,7 @@ impl TerminalFeature {
             self.resyncing_inputs = false;
             self.input_recovery = false;
             self.message = error;
-            self.message_from_poll = false;
+            self.message_from_drain = false;
             cx.notify();
         }
     }

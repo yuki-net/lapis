@@ -18,7 +18,7 @@ mod workspace_store;
 
 pub use credentials::{CredentialStore, CredentialStoreError};
 pub use host_name::host_name;
-pub use identity::{Error, HostIdentity, certificate_lifetime, protect};
+pub use identity::{Error, HostIdentity, protect};
 use protocol_types::workspace::WorkspaceRepository;
 use protocol_types::workspace::{
     FileEntry, SearchError, SearchHit, WorkspaceError, WorkspaceSearchBackend,

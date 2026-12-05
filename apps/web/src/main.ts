@@ -48,6 +48,7 @@ const STORAGE = {
   legacyRegistry: "snowfairy.registry.v1",
   legacyUrl: "snowfairy.url",
   legacyWorkspace: "snowfairy.workspace",
+  // Host URL ごとの WebSocket 接続先。旧形式の移行にだけ読む。
   legacyEndpoint: "snowfairy.endpoint.",
 };
 const LEGACY_WARNING =
@@ -146,11 +147,7 @@ function isEndpoint(value: unknown): value is HostEndpoint {
     return false;
   }
   const record = value as Record<string, unknown>;
-  return (
-    typeof record.host === "string" &&
-    typeof record.name === "string" &&
-    typeof record.sha256 === "string"
-  );
+  return typeof record.host === "string";
 }
 
 function readLegacyEndpoint(hostUrl: string): HostEndpoint | null {
@@ -408,8 +405,6 @@ async function launch(
     idToken,
     clientId,
     target.endpoint.host,
-    target.endpoint.name,
-    target.endpoint.sha256,
   );
   if (token !== null && (fresh === undefined || fresh === null || fresh === "")) {
     throw new Error("招待から credential を保存できませんでした");
@@ -527,7 +522,7 @@ async function connect(
 
 async function launchDemo(backend: string) {
   await init();
-  await start(backend, null, null, null, null, null, createClientId(), null, null, null);
+  await start(backend, null, null, null, null, null, createClientId(), null);
   const deadline = performance.now() + 20_000;
   while (!is_ready()) {
     if (document.body.dataset.snowfairy === "error") {
@@ -625,7 +620,7 @@ function showLogin(
       ${noticeHtml(notice)}
       <label>
         <span>招待リンク</span>
-        <input name="invite" type="url" required autocomplete="off" placeholder="http://.../#/connect?host=...&name=...&sha256=...&token=..." />
+        <input name="invite" type="url" required autocomplete="off" placeholder="http://.../#/connect?host=...&token=..." />
       </label>
       <button type="submit">接続</button>
       <button type="button" class="secondary" id="oidc-login">OIDC でログイン</button>
@@ -892,11 +887,7 @@ async function handleInviteFragment(backend: string): Promise<void> {
     showLogin(address, "", "招待リンクの形式が正しくありません。Desktop から新しい招待を発行してください。");
     return;
   }
-  const endpoint: HostEndpoint = {
-    host: invite.host,
-    name: invite.name,
-    sha256: invite.sha256,
-  };
+  const endpoint: HostEndpoint = { host: invite.host };
   try {
     await connect(backend, { address, endpoint, hostId: null }, "", invite.token);
   } catch (error) {
@@ -918,8 +909,8 @@ function openConnectFragment(fragment: string): void {
 }
 
 /** 手入力から招待 fragment を組み立てる。検証は fragment の parser に任せる。 */
-function manualFragment(host: string, sha256: string, token: string): string | null {
-  const fragment = `#/connect?host=${encodeURIComponent(host)}&name=snowfairy-host&sha256=${encodeURIComponent(sha256)}&token=${encodeURIComponent(token)}`;
+function manualFragment(host: string, token: string): string | null {
+  const fragment = `#/connect?host=${encodeURIComponent(host)}&token=${encodeURIComponent(token)}`;
   return parseInviteFragment(fragment)?.valid === true ? fragment : null;
 }
 
@@ -976,11 +967,9 @@ function handleHostSwitcherAction(action: HostSwitcherAction) {
       return;
     }
     case "manual": {
-      const fragment = manualFragment(action.host, action.sha256, action.token);
+      const fragment = manualFragment(action.host, action.token);
       if (fragment === null) {
-        showHostSwitcherError(
-          "接続先は host:port、証明書とトークンは 64 桁の hex で入力してください",
-        );
+        showHostSwitcherError("接続先は host:port、招待トークンは 64 桁の hex で入力してください");
         return;
       }
       openConnectFragment(fragment);

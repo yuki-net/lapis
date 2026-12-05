@@ -8,9 +8,8 @@
 export type WorkspaceChoice = { id: string; name: string };
 
 export type HostEndpoint = {
+  /** WebSocket の `host:port`。 */
   host: string;
-  name: string;
-  sha256: string;
 };
 
 export type SavedHost = {
@@ -20,7 +19,7 @@ export type SavedHost = {
   host_name: string;
   /** ページを配信している URL（同一 origin の公開入口）。 */
   address: string;
-  /** WebTransport の接続先と証明書ハッシュ。 */
+  /** WebSocket の接続先。 */
   endpoint: HostEndpoint;
   /** 保存済みの端末トークン。JSON 文字列のまま保持する。 */
   credential: string | null;
@@ -66,12 +65,7 @@ function isWorkspaceChoice(value: unknown): value is WorkspaceChoice {
 }
 
 function isEndpoint(value: unknown): value is HostEndpoint {
-  return (
-    isRecord(value) &&
-    typeof value.host === "string" &&
-    typeof value.name === "string" &&
-    typeof value.sha256 === "string"
-  );
+  return isRecord(value) && typeof value.host === "string";
 }
 
 function isSavedHost(value: unknown): value is SavedHost {

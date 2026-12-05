@@ -1,8 +1,8 @@
 #[derive(Default)]
 pub(super) struct TerminalRequests {
     pub(super) gate: client_runtime::client_adapter::ResponseGate,
-    poll_gate: client_runtime::client_adapter::ResponseGate,
-    poll_pending: bool,
+    drain_gate: client_runtime::client_adapter::ResponseGate,
+    drain_pending: bool,
     pub(super) pending_actions: usize,
     pub(super) context_unavailable: bool,
 }
@@ -31,32 +31,32 @@ impl TerminalRequests {
         self.gate.accept(token)
     }
 
-    pub(super) fn begin_poll(&mut self) -> Option<client_runtime::client_worker::RequestToken> {
-        // 応答は受理だけなので、進行中の action が画面取得を妨げない。
-        // poll は専用の gate を使い、action の結果を上書きしない。
-        if self.context_unavailable || self.poll_pending {
+    pub(super) fn begin_drain(&mut self) -> Option<client_runtime::client_worker::RequestToken> {
+        // 取り込みは応答を伴わないので、進行中の action が妨げにならない。
+        // 専用の gate を使い、action の結果を上書きしない。
+        if self.context_unavailable || self.drain_pending {
             return None;
         }
-        self.poll_pending = true;
-        Some(self.poll_gate.issue())
+        self.drain_pending = true;
+        Some(self.drain_gate.issue())
     }
 
-    pub(super) fn finish_poll(
+    pub(super) fn finish_drain(
         &mut self,
         token: client_runtime::client_worker::RequestToken,
     ) -> bool {
-        // 古い応答で新しい poll の pending を解除しない。
-        if !self.poll_gate.accept(token) {
+        // 古い通知で新しい取り込みの pending を解除しない。
+        if !self.drain_gate.accept(token) {
             return false;
         }
-        self.poll_pending = false;
+        self.drain_pending = false;
         true
     }
 
-    /// context の切替などで、進行中の action と poll の両方を破棄する。
+    /// context の切替などで、進行中の action と取り込みの両方を破棄する。
     pub(super) fn invalidate(&mut self) {
         self.gate.invalidate();
-        self.poll_gate.invalidate();
-        self.poll_pending = false;
+        self.drain_gate.invalidate();
+        self.drain_pending = false;
     }
 }

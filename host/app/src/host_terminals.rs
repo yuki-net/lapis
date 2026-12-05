@@ -3,14 +3,15 @@
 //! in-process Host は同じ process の `TerminalService` を直接呼び、リモート接続は
 //! `RequestBody::Terminal` を送る。要求は Workspace と Workspace 相対 path だけを
 //! 運び、応答の snapshot は Client 側の path へ戻してから UI へ渡す。
+//!
+//! 画面の出力は要求への応答ではなく `terminal.output` event として届く。この接続は
+//! Workspace を購読し、届いた変化を Terminal ごとに溜めて `drain` で UI に渡す。
+//! 購読が切れたら繋ぎ直し、`attach` の snapshot から表示を復帰させる。
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
-    },
+    sync::{Arc, Mutex},
     time::Duration,
 };
 
@@ -23,8 +24,12 @@ use protocol_wire::{
 
 use crate::{BackendClient, BackendHost, features::Connections};
 
+use push::{Pushed, rebase_snapshot, unexpected};
+
 /// in-process Host の Terminal を操作する呼び出し元。Desktop は 1 process で共有する。
 const EMBEDDED: &str = "embedded";
+/// 購読を繋ぎ直すまでの間隔。
+const RESUBSCRIBE_DELAY: Duration = Duration::from_millis(500);
 
 struct Located {
     workspace: WorkspaceId,
@@ -37,47 +42,30 @@ pub(super) struct HostTerminals {
     host: BackendClient,
     connections: Connections,
     embedded: Option<Arc<TerminalService>>,
-    /// Terminal は Workspace を引数に取らない操作を持つため、開始・attach で対応を覚える。
-    sessions: Mutex<BTreeMap<String, Located>>,
-    /// 稼働中の Terminal 数。changes() の通知を続けるかの判断にだけ使う。
-    count: Arc<AtomicUsize>,
-    notification_pending: Arc<AtomicBool>,
+    pushed: Arc<Pushed>,
+    /// 購読を始めた Workspace。同じ Workspace を二重に購読しない。
+    subscribed: Mutex<BTreeSet<String>>,
     changes: Mutex<Option<futures_channel::mpsc::UnboundedReceiver<()>>>,
+    /// 購読スレッドの寿命。この値が落ちたらスレッドは終了する。
     _lifetime: Arc<()>,
 }
 
 impl HostTerminals {
     pub fn new(host: BackendClient) -> Self {
         let embedded = host.embedded_host().map(BackendHost::terminals_service);
-        let count = Arc::new(AtomicUsize::new(0));
-        let pending = Arc::new(AtomicBool::new(false));
-        let lifetime = Arc::new(());
-        let weak = Arc::downgrade(&lifetime);
-        let thread_count = Arc::clone(&count);
-        let thread_pending = Arc::clone(&pending);
-        let (sender, receiver) = futures_channel::mpsc::unbounded();
-        // UI は changes() を購読して poll する。Wire には通知を載せないため、
-        // Terminal が存在する間だけ 100ms 間隔で 1 回分の通知を送る。
-        std::thread::spawn(move || {
-            while weak.upgrade().is_some() {
-                if thread_count.load(Ordering::Acquire) > 0
-                    && !thread_pending.swap(true, Ordering::AcqRel)
-                    && sender.unbounded_send(()).is_err()
-                {
-                    break;
-                }
-                std::thread::sleep(Duration::from_millis(100));
-            }
-        });
+        let (notify, receiver) = futures_channel::mpsc::unbounded();
         Self {
             connections: Connections::new(host.clone()),
             host,
             embedded,
-            sessions: Mutex::new(BTreeMap::new()),
-            count,
-            notification_pending: pending,
+            pushed: Arc::new(Pushed {
+                sessions: Mutex::new(BTreeMap::new()),
+                outputs: Mutex::new(BTreeMap::new()),
+                notify,
+            }),
+            subscribed: Mutex::new(BTreeSet::new()),
             changes: Mutex::new(Some(receiver)),
-            _lifetime: lifetime,
+            _lifetime: Arc::new(()),
         }
     }
 
@@ -118,10 +106,10 @@ impl HostTerminals {
         id: &TerminalId,
         located: &Located,
     ) -> Result<(), protocol_types::terminal::TerminalError> {
-        let mut sessions = self.sessions.lock().map_err(|_| {
+        let mut sessions = self.pushed.sessions.lock().map_err(|_| {
             protocol_types::terminal::TerminalError::new("Terminal state lock failed")
         })?;
-        let previous = sessions.insert(
+        sessions.insert(
             id.as_str().to_owned(),
             Located {
                 workspace: located.workspace.clone(),
@@ -129,14 +117,12 @@ impl HostTerminals {
                 relative: None,
             },
         );
-        if previous.is_none() {
-            self.count.fetch_add(1, Ordering::Release);
-        }
         Ok(())
     }
 
     fn session(&self, id: &TerminalId) -> Result<Located, protocol_types::terminal::TerminalError> {
-        self.sessions
+        self.pushed
+            .sessions
             .lock()
             .map_err(|_| {
                 protocol_types::terminal::TerminalError::new("Terminal state lock failed")
@@ -171,33 +157,6 @@ impl HostTerminals {
             )),
             _ => Err(unexpected()),
         }
-    }
-}
-
-fn unexpected() -> protocol_types::terminal::TerminalError {
-    protocol_types::terminal::TerminalError::new("Unexpected terminal response")
-}
-
-/// Host が送る Workspace 相対 path を Client の path へ戻す。
-fn client_path(root: &Path, relative: &Path) -> PathBuf {
-    if relative.as_os_str().is_empty() {
-        root.to_owned()
-    } else {
-        root.join(relative)
-    }
-}
-
-fn rebase_snapshot(mut snapshot: TerminalSnapshot, root: &Path) -> TerminalSnapshot {
-    snapshot.cwd = client_path(root, &snapshot.cwd);
-    snapshot
-}
-
-fn rebase_event(event: TerminalEvent, root: &Path) -> TerminalEvent {
-    match event {
-        TerminalEvent::Snapshot(snapshot) => {
-            TerminalEvent::Snapshot(rebase_snapshot(snapshot, root))
-        }
-        other => other,
     }
 }
 
@@ -246,6 +205,7 @@ impl protocol_types::terminal::TerminalBackend for HostTerminals {
             }
         };
         self.remember(&id, &located)?;
+        self.subscribe(located.workspace.clone());
         Ok(id)
     }
 
@@ -309,7 +269,7 @@ impl protocol_types::terminal::TerminalBackend for HostTerminals {
     ) -> Result<TerminalSnapshot, protocol_types::terminal::TerminalError> {
         let located = self.locate(cwd)?;
         let snapshot = match &self.embedded {
-            Some(service) => service.attach(located.workspace.as_str(), EMBEDDED, id)?,
+            Some(service) => service.attach(located.workspace.as_str(), id)?,
             None => {
                 let response = self.request(
                     &located.workspace,
@@ -326,6 +286,7 @@ impl protocol_types::terminal::TerminalBackend for HostTerminals {
             }
         };
         self.remember(id, &located)?;
+        self.subscribe(located.workspace.clone());
         Ok(snapshot)
     }
 
@@ -365,31 +326,17 @@ impl protocol_types::terminal::TerminalBackend for HostTerminals {
         }
     }
 
-    fn poll(
+    fn drain(
         &self,
         id: &TerminalId,
     ) -> Result<Vec<TerminalEvent>, protocol_types::terminal::TerminalError> {
-        self.notification_pending.store(false, Ordering::Release);
-        let located = self.session(id)?;
-        match &self.embedded {
-            Some(service) => service.poll(located.workspace.as_str(), EMBEDDED, id),
-            None => {
-                let response = self.request(
-                    &located.workspace,
-                    TerminalRequest::Poll {
-                        workspace_id: located.workspace.clone(),
-                        id: id.clone(),
-                    },
-                )?;
-                let TerminalResponse::Events { events } = response else {
-                    return Err(unexpected());
-                };
-                Ok(events
-                    .into_iter()
-                    .map(|event| rebase_event(event, &located.root))
-                    .collect())
-            }
-        }
+        let mut outputs = self.pushed.outputs.lock().map_err(|_| {
+            protocol_types::terminal::TerminalError::new("Terminal state lock failed")
+        })?;
+        Ok(outputs
+            .get_mut(id.as_str())
+            .map(std::mem::take)
+            .unwrap_or_default())
     }
 
     fn terminate(&self, id: &TerminalId) -> Result<(), protocol_types::terminal::TerminalError> {
@@ -401,11 +348,7 @@ impl protocol_types::terminal::TerminalBackend for HostTerminals {
                 id: id.clone(),
             }),
         }?;
-        if let Ok(mut sessions) = self.sessions.lock()
-            && sessions.remove(id.as_str()).is_some()
-        {
-            self.count.fetch_sub(1, Ordering::Release);
-        }
+        self.pushed.forget(id.as_str());
         Ok(())
     }
 
@@ -459,6 +402,7 @@ impl HostTerminals {
     }
 }
 
+mod push;
 mod remote;
 #[cfg(test)]
 mod tests;

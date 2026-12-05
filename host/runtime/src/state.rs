@@ -119,9 +119,14 @@ pub struct BackendState {
     ///
     /// Host の起動時に確定し、以後は Host の再起動まで変えない。
     extension_publishers: HashSet<String>,
+    /// Host の Terminal が観測した状態変化。worker が event へ変換して配る。
+    terminal_outputs: Option<std::sync::mpsc::Receiver<protocol_types::terminal::TerminalOutput>>,
     next_document_id: u64,
     document_epoch: u128,
 }
+
+/// 1 回の worker ループで配る Terminal 出力の上限。出力が続いても他の要求を止めない。
+const MAX_TERMINAL_OUTPUTS_PER_POLL: usize = 64;
 
 /// 拡張イベントの topic の上限。dispatch の操作名と同じ長さの予算。
 pub(crate) const MAX_EXTENSION_TOPIC_BYTES: usize = 256;

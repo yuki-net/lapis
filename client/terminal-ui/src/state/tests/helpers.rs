@@ -43,8 +43,8 @@ pub(super) struct Backend {
     pub(super) input_calls: AtomicUsize,
     /// 0 始まりの input 呼び出し番号。一度だけ失敗させる。
     pub(super) fail_input_calls: Mutex<Vec<usize>>,
-    pub(super) polls: AtomicUsize,
-    pub(super) fail_poll_for: Mutex<Option<String>>,
+    pub(super) drains: AtomicUsize,
+    pub(super) fail_drain_for: Mutex<Option<String>>,
     /// 起動時に要求された profile。自動起動と例外操作の検証に使う。
     pub(super) started_profiles: Mutex<Vec<Option<protocol_types::terminal::TerminalProfileId>>>,
     /// 起動時に要求された列数・行数。初回起動サイズの検証に使う。
@@ -74,8 +74,8 @@ impl Default for Backend {
             sent_inputs: Mutex::new(Vec::new()),
             input_calls: AtomicUsize::new(0),
             fail_input_calls: Mutex::new(Vec::new()),
-            polls: AtomicUsize::new(0),
-            fail_poll_for: Mutex::new(None),
+            drains: AtomicUsize::new(0),
+            fail_drain_for: Mutex::new(None),
             started_profiles: Mutex::new(Vec::new()),
             started_sizes: Mutex::new(Vec::new()),
             attach_calls: AtomicUsize::new(0),
@@ -159,10 +159,10 @@ impl TerminalBackend for Backend {
     fn resize(&self, _: &TerminalId, _: u16, _: u16) -> Result<(), TerminalError> {
         Ok(())
     }
-    fn poll(&self, id: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
-        self.polls.fetch_add(1, Ordering::Relaxed);
-        if self.fail_poll_for.lock().unwrap().as_deref() == Some(id.as_str()) {
-            return Err(TerminalError::new("poll failed"));
+    fn drain(&self, id: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
+        self.drains.fetch_add(1, Ordering::Relaxed);
+        if self.fail_drain_for.lock().unwrap().as_deref() == Some(id.as_str()) {
+            return Err(TerminalError::new("drain failed"));
         }
         Ok(self
             .events
@@ -183,7 +183,7 @@ impl TerminalBackend for Backend {
         if self.fail_claim.load(Ordering::Relaxed) {
             return Err(TerminalError::new("claim failed"));
         }
-        // claim が通ると Host は次の poll で自分を owner として通知する。
+        // claim が通ると Host は自分の caller id を owner として通知する。
         self.events
             .lock()
             .unwrap()

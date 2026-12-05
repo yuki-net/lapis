@@ -12,6 +12,22 @@ pub(crate) struct TerminalMetrics {
     pub font_size: Pixels,
 }
 
+impl TerminalMetrics {
+    /// 表示だけを拡大・縮小した寸法。PTY のサイズ計算には使わない。
+    pub(super) fn scaled(&self, factor: f32) -> Self {
+        if !factor.is_finite() || (factor - 1.0).abs() < f32::EPSILON {
+            return self.clone();
+        }
+        let scale = |value: Pixels| px(value.to_f64() as f32 * factor);
+        Self {
+            cell_width: scale(self.cell_width),
+            row_height: scale(self.row_height),
+            font_family: self.font_family.clone(),
+            font_size: scale(self.font_size),
+        }
+    }
+}
+
 impl TerminalFeature {
     /// フォント計測からセル幅・行高を求める。失敗時は既定値にフォールバックする。
     pub(super) fn metrics(&self, window: &Window) -> TerminalMetrics {
@@ -45,7 +61,12 @@ impl TerminalFeature {
     }
 
     /// 表示領域の大きさに合わせて PTY のサイズを更新する。
+    ///
+    /// 優先権のないウィンドウは PTY のサイズを変えず、全体フィットで表示する。
     pub(super) fn fit_to_viewport(&mut self, size: gpui::Size<Pixels>, cx: &mut Context<Self>) {
+        if self.foreign_priority().is_some() {
+            return;
+        }
         let Some((columns, rows)) = self.desired_size(size) else {
             return;
         };
@@ -60,6 +81,34 @@ impl TerminalFeature {
         self.resize(columns, rows, cx);
     }
 }
+
+/// 優先権のないウィンドウで、受け取った画面を全体表示するための倍率。
+///
+/// `zoom` は 0 が「全体をフィット」、`MAX_ZOOM_STEP` が「横幅いっぱい」。
+/// 横幅を超えると横スクロールが必要になるため、拡大は横幅までに留める。
+pub(super) fn fit_scale(
+    metrics: &TerminalMetrics,
+    viewport: gpui::Size<Pixels>,
+    screen: &protocol_types::terminal::TerminalScreen,
+    zoom: u8,
+) -> f32 {
+    let width = viewport.width.to_f64() as f32;
+    let height = viewport.height.to_f64() as f32;
+    let columns = f32::from(screen.size.columns);
+    let rows = f32::from(screen.size.rows);
+    if width <= 0.0 || height <= 0.0 || columns <= 0.0 || rows <= 0.0 {
+        return 1.0;
+    }
+    let screen_width = columns * metrics.cell_width.to_f64() as f32;
+    let screen_height = rows * metrics.row_height.to_f64() as f32;
+    let fit = (width / screen_width).min(height / screen_height);
+    let width_fit = width / screen_width;
+    let step = f32::from(zoom.min(MAX_ZOOM_STEP)) / f32::from(MAX_ZOOM_STEP);
+    fit + (width_fit - fit) * step
+}
+
+/// 拡大段階の上限。これ以上は横幅を超えるため、横スクロールが必要になる。
+pub(crate) const MAX_ZOOM_STEP: u8 = 4;
 
 /// trueのとき、呼出側はlayout後のframe callbackを予約する。
 pub(super) fn follow_output(

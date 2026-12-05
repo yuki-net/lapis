@@ -42,7 +42,7 @@ route が選ばれても、その中の step が変更 path に無関係なこ�
 
 - `pull_request`（すべての PR。stacked PR も検証する）、`push`（`develop` / `main`）、`workflow_dispatch`（`full` 入力あり）で起動する。
 - PR の **base ブランチで範囲を変える**: `main` への PR は全 route・全 OS、それ以外は変更 path から選択で **Linux 優先**（`--prefer-os linux`。Linux 実装が無い route だけ元の OS）。手動実行は base が無いので全 route。
-- Rust のビルドキャッシュは `Swatinem/rust-cache`、`shared-key: rust-<os>` で同じ OS の route が `target/` を共有する。**PR では保存しない**（PR のキャッシュは他の PR から見えない）。キャッシュの実在は `gh api repos/<owner>/<repo>/actions/caches` で確認できる。
+- Rust のビルドキャッシュは `Swatinem/rust-cache`。キーは OS ではなく route 単位で、Desktop は `rust-<os>-desktop`、それ以外の同じ OS の route は `rust-<os>` を共有する。1 つのキーを複数の route が共有すると、先に終わった route の `target/` だけが保存され、最後に走る Desktop の成果物が一度も入らない。全 route の分離は容量が増えるため、Desktop だけ独立させている。**PR では保存しない**（PR のキャッシュは他の PR から見えない）。キャッシュの実在は `gh api repos/<owner>/<repo>/actions/caches` で確認できる。
 
 ## 保護パス（policy）
 

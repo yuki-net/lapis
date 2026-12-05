@@ -1,7 +1,7 @@
 use super::TerminalFeature;
 use super::canvas::{TerminalColors, TerminalElement};
 use client_ui_kit::{
-    components::{ScrollAxis, action_button, scroll_viewport},
+    components::{ScrollAxis, scroll_viewport},
     theme,
 };
 use gpui::{Context, Render, Window, canvas, div, point, prelude::*, px};
@@ -25,18 +25,37 @@ impl Render for TerminalFeature {
             client_ui_kit::gpui_compat::focus(window, &self.focus, cx);
         }
         let active = self.active_id();
-        let metrics = self.metrics(window);
+        // 優先権のないウィンドウは PTY の大きさを変えず、受け取った画面を全体フィットで示す。
+        let priority = self.foreign_priority().is_none();
+        let base_metrics = self.metrics(window);
+        let viewport = self.scroll.handle().bounds().size;
+        let scale = self.active_screen().map_or(1.0, |screen| {
+            if priority {
+                1.0
+            } else {
+                fit_scale(&base_metrics, viewport, screen, self.zoom)
+            }
+        });
+        let metrics = base_metrics.scaled(scale);
         // visible_outputの更新に必要な値だけを先に取得
         let screen_for_cursor = self.active_screen().map(|s| {
             let mut cursor = s.cursor;
-            cursor.row = cursor
-                .row
-                .saturating_add(u16::try_from(s.scrollback.len()).unwrap_or(u16::MAX));
+            if priority {
+                cursor.row = cursor
+                    .row
+                    .saturating_add(u16::try_from(s.scrollback.len()).unwrap_or(u16::MAX));
+            }
             cursor
         });
         let total_rows = self
             .active_screen()
-            .map(|s| s.scrollback.len() + s.rows.len())
+            .map(|s| {
+                if priority {
+                    s.scrollback.len() + s.rows.len()
+                } else {
+                    s.rows.len()
+                }
+            })
             .unwrap_or(0);
 
         let output = self
@@ -49,7 +68,7 @@ impl Render for TerminalFeature {
         if follow_output(
             &mut self.visible_output,
             output,
-            self.focus.is_focused(window),
+            priority && self.focus.is_focused(window),
             screen_for_cursor.map(|cursor| cursor.row),
             &handle,
             handle.bounds().size.height,
@@ -106,8 +125,8 @@ impl Render for TerminalFeature {
         };
         let focus = self.focus.clone();
         // 表示領域に合わせて PTY のサイズを追従させる。layout 確定後の次フレームで反映する。
-        self.last_metrics = Some(metrics.clone());
-        let viewport = self.scroll.handle().bounds().size;
+        // 拡大率は描画だけに使い、PTY のサイズ計算には素の寸法を使う。
+        self.last_metrics = Some(base_metrics);
         let desired = self.desired_size(viewport);
         if let Some(size) = desired {
             // 初回起動をこのサイズで行えるよう、確定した表示領域を記録する。
@@ -127,15 +146,8 @@ impl Render for TerminalFeature {
         }
         let cell_width = metrics.cell_width;
         let row_height = metrics.row_height;
-        // 非 owner のときだけ操作権の案内を出す。自分が owner なら何も出さない。
-        let owner_notice = self.owner_notice();
-        // タブは1セッションだけを持つ。複数セッションの一覧は出さない。
-        let active_status = active.as_ref().and_then(|id| {
-            self.terminals
-                .iter()
-                .find(|terminal| &terminal.id == id)
-                .map(|terminal| terminal.status)
-        });
+        // 平常時は何も出さない。Host 切断やプロセス終了のときだけ最小限の案内を出す。
+        let notice = self.notice();
         let discovered = self.discovered.clone();
         let context_open = self.context_menu;
         let context_anchor = self.context_anchor;
@@ -148,57 +160,21 @@ impl Render for TerminalFeature {
             .track_focus(&self.focus)
             .key_context("Terminal")
             .on_key_down(cx.listener(Self::key_down))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_1()
-                    .px_1()
-                    .border_b_1()
-                    .border_color(theme::colors(cx).border_default)
-                    .child(
-                        div()
-                            .px_2()
-                            .text_size(px(11.0))
-                            .text_color(theme::colors(cx).text_secondary)
-                            .child(match active_status {
-                                Some(status) => status_label(status).to_owned(),
-                                None => "ターミナル".to_owned(),
-                            }),
-                    )
-                    .child(div().flex_1())
-                    .when_some(owner_notice, |el, (notice, paused, takeover)| {
-                        el.child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap_2()
-                                .child(
-                                    div()
-                                        .text_size(px(10.0))
-                                        .text_color(theme::colors(cx).text_warning)
-                                        .child(notice),
-                                )
-                                .child(
-                                    div()
-                                        .text_size(px(10.0))
-                                        .text_color(theme::colors(cx).text_secondary)
-                                        .child(paused),
-                                )
-                                .child(
-                                    action_button(takeover, true, cx)
-                                        .debug_selector(|| "terminal-takeover".into())
-                                        .on_click(cx.listener(|this, _, _, cx| this.take_over(cx))),
-                                ),
-                        )
-                    })
-                    .child(
-                        div()
-                            .text_size(px(10.0))
-                            .text_color(theme::colors(cx).text_tertiary)
-                            .child(self.message.clone()),
-                    ),
-            )
+            .when_some(notice, |view, notice| {
+                view.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .px_2()
+                        .py_1()
+                        .border_b_1()
+                        .border_color(theme::colors(cx).border_default)
+                        .text_size(px(10.0))
+                        .text_color(theme::colors(cx).text_warning)
+                        .debug_selector(|| "terminal-notice".into())
+                        .child(notice),
+                )
+            })
             .child(
                 scroll_viewport(
                     "terminal-output",
@@ -214,7 +190,9 @@ impl Render for TerminalFeature {
                         .on_mouse_down(
                             gpui::MouseButton::Left,
                             cx.listener(|this, _, window, cx| {
-                                client_ui_kit::gpui_compat::focus(window, &this.focus, cx)
+                                client_ui_kit::gpui_compat::focus(window, &this.focus, cx);
+                                // 最後にフォーカスしたウィンドウへ幅の優先権を移す。
+                                this.take_over(cx);
                             }),
                         )
                         .on_mouse_down(
@@ -283,7 +261,7 @@ impl Render for TerminalFeature {
 mod menu;
 mod metrics;
 
-use self::menu::status_label;
+pub(crate) use self::metrics::MAX_ZOOM_STEP;
 pub(super) use self::metrics::TerminalMetrics;
 use self::metrics::*;
 

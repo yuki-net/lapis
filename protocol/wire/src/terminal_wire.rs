@@ -6,7 +6,7 @@
 //! Workspace 相対 path へ直してから送る。
 
 use protocol_types::terminal::{
-    TerminalEvent, TerminalId, TerminalInput, TerminalProfileId, TerminalProfiles, TerminalSnapshot,
+    TerminalId, TerminalInput, TerminalProfileId, TerminalProfiles, TerminalSnapshot,
 };
 use serde::{Deserialize, Serialize};
 
@@ -66,11 +66,6 @@ pub enum TerminalRequest {
         columns: u16,
         rows: u16,
     },
-    #[serde(rename = "poll")]
-    Poll {
-        workspace_id: WorkspaceId,
-        id: TerminalId,
-    },
     #[serde(rename = "terminate")]
     Terminate {
         workspace_id: WorkspaceId,
@@ -99,7 +94,6 @@ impl TerminalRequest {
             | Self::Attach { workspace_id, .. }
             | Self::Input { workspace_id, .. }
             | Self::Resize { workspace_id, .. }
-            | Self::Poll { workspace_id, .. }
             | Self::Terminate { workspace_id, .. }
             | Self::Claim { workspace_id, .. }
             | Self::Release { workspace_id, .. } => workspace_id,
@@ -124,7 +118,6 @@ impl TerminalRequest {
             Self::Attach { id, .. }
             | Self::Input { id, .. }
             | Self::Resize { id, .. }
-            | Self::Poll { id, .. }
             | Self::Terminate { id, .. }
             | Self::Claim { id, .. }
             | Self::Release { id, .. } => Some(id),
@@ -141,14 +134,13 @@ pub enum TerminalResponse {
     Profiles { profiles: TerminalProfiles },
     Sessions { sessions: Vec<TerminalSnapshot> },
     Attached { snapshot: TerminalSnapshot },
-    Events { events: Vec<TerminalEvent> },
     Completed,
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use protocol_types::terminal::{TerminalDelta, TerminalScreen, TerminalSize, TerminalStatus};
+    use protocol_types::terminal::{TerminalScreen, TerminalSize, TerminalStatus};
     use std::path::Path;
 
     fn workspace() -> WorkspaceId {
@@ -216,20 +208,13 @@ mod tests {
             screens
         );
 
-        let events = TerminalResponse::Events {
-            events: vec![TerminalEvent::Delta(TerminalDelta {
-                revision: 1,
-                size: TerminalSize::new(80, 24),
-                changed_rows: Vec::new(),
-                cursor: Default::default(),
-                modes: Default::default(),
-                scrollback: None,
-            })],
+        let attached = TerminalResponse::Attached {
+            snapshot: snapshot(),
         };
         assert_eq!(
-            serde_json::from_str::<TerminalResponse>(&serde_json::to_string(&events).unwrap())
+            serde_json::from_str::<TerminalResponse>(&serde_json::to_string(&attached).unwrap())
                 .unwrap(),
-            events
+            attached
         );
     }
 
@@ -273,10 +258,6 @@ mod tests {
                 id: TerminalId::new("terminal-1"),
                 columns: 100,
                 rows: 30,
-            },
-            TerminalRequest::Poll {
-                workspace_id: workspace_id.clone(),
-                id: TerminalId::new("terminal-1"),
             },
             TerminalRequest::Terminate {
                 workspace_id: workspace_id.clone(),

@@ -69,6 +69,12 @@ impl RemoteRequestHandler for BackendRemoteHandler {
             &protocol_wire::CapabilityId::try_new(protocol_wire::capability::WORKSPACE_SYNC)
                 .expect("valid capability"),
         );
+        // Terminal の出力は要求への応答ではなく event で届くため、`terminal` request と
+        // 同じ capability を持たない Session には内容を伏せる。
+        let can_read_terminal = grant.capabilities().contains(
+            &protocol_wire::CapabilityId::try_new(protocol_wire::capability::WORKSPACE_TERMINAL)
+                .expect("valid capability"),
+        );
         let pending_subscriptions = self.pending_subscriptions.clone();
         let git_extensions = self.git_extensions.clone();
         Box::pin(async move {
@@ -79,6 +85,7 @@ impl RemoteRequestHandler for BackendRemoteHandler {
                         sender,
                         can_read_git,
                         can_read_view,
+                        can_read_terminal,
                         git_extensions,
                     }) as Arc<dyn BackendEventSink>,
                     receiver,
@@ -135,6 +142,7 @@ struct TokioEventSink {
     sender: tokio::sync::mpsc::Sender<EventEnvelope>,
     can_read_git: bool,
     can_read_view: bool,
+    can_read_terminal: bool,
     git_extensions: Vec<Arc<str>>,
 }
 
@@ -168,6 +176,14 @@ impl BackendEventSink for TokioEventSink {
                 workspace_id: workspace_id.clone(),
                 revision: *revision,
                 view: None,
+            };
+        }
+        // Terminal の画面内容は workspace.terminal を持つ Session にだけ渡す。
+        if !self.can_read_terminal
+            && let protocol_wire::EventBody::TerminalOutput { workspace_id, .. } = &event.body
+        {
+            event.body = protocol_wire::EventBody::WorkspaceChanged {
+                workspace_id: workspace_id.clone(),
             };
         }
         self.sender.try_send(event).is_ok()
