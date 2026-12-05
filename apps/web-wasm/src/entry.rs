@@ -26,17 +26,6 @@ thread_local! {
     static CONNECTED_HOST_URL: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
-/// ブラウザーで開いているページから表示情報を作る。
-/// 接続先はページが WebSocket で直接取得するため、Host URL の表示は持たない。
-fn web_access() -> Option<client_state::WebAccess> {
-    let page = web_sys::window()?.location().href().ok();
-    let workspace = client_state::web_host::connection_info().map(|info| info.workspace_id);
-    Some(client_state::WebAccess::from_urls(
-        page.as_deref(),
-        workspace,
-    ))
-}
-
 thread_local! {
     static APPLICATION: RefCell<Option<gpui_preview::ApplicationHandle>> = const { RefCell::new(None) };
     static READY: Cell<bool> = const { Cell::new(false) };
@@ -265,9 +254,6 @@ pub(crate) fn host_sessions() -> Result<(EditorSession, DesktopServices), String
     services = services.with_session_view(client_state::SessionViewHandle::new(
         client_state::web_host::session_view_watch(),
     ));
-    // 設定の接続ページは、このページ自身と接続した Host URL から作る。
-    // Workspace 切替で Root を作り直す経路も同じ入口を通るため、ここで設定する。
-    let services = services.with_web_access(web_access);
     Ok((session, services))
 }
 

@@ -6,7 +6,7 @@ use crate::settings::definition::{
 use crate::settings::definition::{
     OptionSource, SettingControl, TERMINAL_CARET_SHAPE, TERMINAL_DEFAULT_PROFILE,
     TERMINAL_FONT_FAMILY, TERMINAL_FONT_SIZE, TERMINAL_LINE_HEIGHT, UI_LOCALE, UI_SYNTAX_THEME,
-    UI_THEME, UPDATE_MODE, UPDATE_SOURCE, UPDATE_SOURCE_LOCATION, WEB_PAGE_URL,
+    UI_THEME, UPDATE_MODE, UPDATE_SOURCE, UPDATE_SOURCE_LOCATION,
 };
 use crate::settings::update::{UpdateMode, UpdateSource};
 use crate::settings::value::SettingValue;
@@ -159,40 +159,6 @@ fn update_options_name_every_stored_value() {
     assert_eq!(
         options(UPDATE_SOURCE),
         ["github", "local", "server"].map(ToOwned::to_owned)
-    );
-}
-
-/// 接続ページはナビの葉として到達でき、保存値はページ URL だけが持つ。
-#[test]
-fn connection_page_is_a_feature_leaf_with_only_the_page_url_setting() {
-    let catalog = catalog();
-    let page = catalog.page(CONNECTION_WEB_PAGE).expect("接続ページがある");
-    assert_eq!(
-        page.content,
-        SettingPageContent::Feature(FeaturePage::WebConnection)
-    );
-    assert_eq!(
-        (page.category, page.group),
-        (Some("connection"), Some("connection.local"))
-    );
-    assert_eq!(
-        catalog
-            .settings_of(CONNECTION_WEB_PAGE)
-            .map(|definition| definition.key)
-            .collect::<Vec<_>>(),
-        vec![WEB_PAGE_URL]
-    );
-    let definition = catalog.definition(WEB_PAGE_URL).expect("定義がある");
-    assert_eq!(definition.control, SettingControl::Text);
-    assert_eq!(definition.scopes, USER);
-    assert!(definition.default.is_none());
-    assert!(
-        catalog
-            .categories()
-            .iter()
-            .flat_map(|category| category.groups.iter())
-            .any(|group| group.pages.contains(&CONNECTION_WEB_PAGE)),
-        "接続ページは分類ツリーの葉として並ぶ"
     );
 }
 

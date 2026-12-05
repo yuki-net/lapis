@@ -69,13 +69,8 @@ impl DesktopRoot {
         let preview = cx.new(|_| PreviewFeature::new());
         // 設定画面より先に供給元の置き場を用意する。Settings はここだけを購読する。
         SettingsSources::init(cx);
-        let settings = cx.new(|cx| {
-            SettingsFeature::with_web_access(
-                cx,
-                services.web_access.clone(),
-                services.web_access_control.clone(),
-            )
-        });
+        let settings =
+            cx.new(|cx| SettingsFeature::with_web_access(cx, services.web_access_control.clone()));
         #[cfg(target_family = "wasm")]
         let extension_contributions = client_state::web_host::extension_contributions();
         let locale_contributions = extension_contributions.clone();

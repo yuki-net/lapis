@@ -7,7 +7,7 @@ use protocol_types::localization::LocaleId;
 use protocol_types::settings::definition::{
     DefinitionCatalog, SettingKey, TERMINAL_CARET_SHAPE, TERMINAL_DEFAULT_PROFILE,
     TERMINAL_FONT_FAMILY, TERMINAL_FONT_SIZE, TERMINAL_LINE_HEIGHT, UI_LOCALE, UI_SYNTAX_THEME,
-    UI_THEME, UPDATE_MODE, UPDATE_SOURCE, UPDATE_SOURCE_LOCATION, WEB_PAGE_URL,
+    UI_THEME, UPDATE_MODE, UPDATE_SOURCE, UPDATE_SOURCE_LOCATION,
 };
 use protocol_types::settings::document::SettingsDocument;
 use protocol_types::settings::scope::{SettingsContext, SettingsScope};
@@ -211,14 +211,6 @@ impl ResolvedSettings {
     /// 配布元の location。local は folder の path、server は URL。
     pub fn update_source_location(&self) -> Option<String> {
         self.text(UPDATE_SOURCE_LOCATION)
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-            .map(ToOwned::to_owned)
-    }
-
-    /// 別プロセスの Web ページの URL。未設定・空白は `None`（既定は利用側が決める）。
-    pub fn web_page_url(&self) -> Option<String> {
-        self.text(WEB_PAGE_URL)
             .map(str::trim)
             .filter(|value| !value.is_empty())
             .map(ToOwned::to_owned)

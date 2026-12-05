@@ -40,7 +40,6 @@ impl SettingsFeature {
     /// 供給元の種類から、この起動構成で実際に使えるかを引く。
     fn page_provider_available(&self, provider: PageProvider) -> bool {
         match provider {
-            PageProvider::WebAccess => self.web_access().is_some(),
             PageProvider::WebControl => self.web.is_some(),
             PageProvider::ExtensionSettings => self.extension_settings_available(),
         }

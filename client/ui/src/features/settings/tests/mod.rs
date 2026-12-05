@@ -64,24 +64,6 @@ impl WebAccessControl for TestWeb {
         Ok(())
     }
 }
-fn web_feature(
-    cx: &mut gpui::TestAppContext,
-    workspace_id: Option<String>,
-) -> gpui::Entity<SettingsFeature> {
-    cx.update(|cx| {
-        theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
-        let settings = client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap();
-        SettingsCoordinator::init(settings, cx);
-        let source: crate::app::WebAccessSource = Arc::new(move || {
-            Some(
-                client_state::WebAccess::new(4747, Vec::new(), workspace_id.clone())
-                    .with_loopback_fallback(),
-            )
-        });
-        cx.new(|cx| SettingsFeature::with_web_access(cx, Some(source), None))
-    })
-}
-
 mod availability;
 mod extensions_a;
 mod extensions_b;

@@ -28,9 +28,6 @@ pub const TERMINAL_DEFAULT_PROFILE: SettingKey = SettingKey::new("terminal.defau
 pub const UPDATE_MODE: SettingKey = SettingKey::new("update.mode");
 pub const UPDATE_SOURCE: SettingKey = SettingKey::new("update.source");
 pub const UPDATE_SOURCE_LOCATION: SettingKey = SettingKey::new("update.source-location");
-/// 別プロセスで起動した Web ページ（`snowfairy-web`）の URL。未設定なら既定ポートの loopback。
-pub const WEB_PAGE_URL: SettingKey = SettingKey::new("web.page-url");
-
 /// 選択候補の供給元。値そのものではなく、UI が所有する一覧を指す。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OptionSource {
@@ -124,15 +121,13 @@ pub enum PageAvailability {
 /// ページの表示条件が参照する供給元。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PageProvider {
-    WebAccess,
     WebControl,
     ExtensionSettings,
 }
 
 impl PageProvider {
     /// 宣言と評価器が扱う全供給元。追加時は評価器の網羅 match も更新する。
-    pub const ALL: &'static [PageProvider] =
-        &[Self::WebAccess, Self::WebControl, Self::ExtensionSettings];
+    pub const ALL: &'static [PageProvider] = &[Self::WebControl, Self::ExtensionSettings];
 }
 
 /// ページを開いたときの動作。
@@ -146,7 +141,6 @@ pub enum PageAction {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FeaturePage {
     /// 現在の Web 接続情報。
-    WebConnection,
     /// Web の招待と端末管理。
     WebDevices,
     /// 拡張が提供する設定。

@@ -24,9 +24,6 @@ const ALL_SCOPES: &[ScopeKind] = &[
 
 static CATALOG: OnceLock<DefinitionCatalog> = OnceLock::new();
 
-/// Web 接続情報を表示するページ。ページ URL の保存値だけを持つ。
-pub const CONNECTION_WEB_PAGE: &str = "connection.web";
-
 /// 定義データはプロセスで1つだけ構築する。
 pub fn catalog() -> &'static DefinitionCatalog {
     CATALOG.get_or_init(build)

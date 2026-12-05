@@ -141,7 +141,7 @@ fn host_web_search_spans_title_description_and_actions(cx: &mut gpui::TestAppCon
             client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap(),
             cx,
         );
-        cx.new(|cx| SettingsFeature::with_web_access(cx, None, Some(control)))
+        cx.new(|cx| SettingsFeature::with_web_access(cx, Some(control)))
     });
     for query in ["web devices", "snowfairy"] {
         feature.update(cx, |feature, _| feature.query = query.to_owned());
@@ -164,7 +164,7 @@ fn appended_pages_keep_the_declared_order(cx: &mut gpui::TestAppContext) {
             client_state::SettingsSession::load(Arc::new(MemorySettings)).unwrap(),
             cx,
         );
-        let feature = cx.new(|cx| SettingsFeature::with_web_access(cx, None, Some(control)));
+        let feature = cx.new(|cx| SettingsFeature::with_web_access(cx, Some(control)));
         let (session, _) = view_session(PAGE_VIEW_TERMINAL_GRID, true);
         feature.update(cx, |feature, cx| {
             feature.set_extension_contributions(Some(session), cx)

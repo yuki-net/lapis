@@ -299,10 +299,7 @@ fn main() {
         let local: Arc<dyn protocol_types::process::ProcessRegistry> = local_processes;
         Some(local)
     }))
-    .with_host_connector(move || connection::open_picker(startup.connector_directory.clone()))
-    // 設定の接続ページは Web ページの URL だけを表示する。ページ自体は別プロセスの
-    // `snowfairy-web` が配信し、その URL は設定値（未設定なら既定ポートの loopback）を使う。
-    .with_web_access(|| Some(web_access::local_web_access()));
+    .with_host_connector(move || connection::open_picker(startup.connector_directory.clone()));
     if !is_remote {
         desktop_services = desktop_services
             .with_web_access_control(Arc::new(web_access::LocalWebAccess(host.clone())));
