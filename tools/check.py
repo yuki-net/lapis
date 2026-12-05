@@ -16,10 +16,10 @@ STAGES = ("architecture", "format", "check", "test", "lint", "build")
 # surface → cargo scopeのマップ
 SURFACE_SCOPES = {
     "repository": [],  # repositoryはcargoコマンドを使わない
-    "rust_core": ["--workspace", "--all-targets", "--exclude", "app-desktop", "--exclude", "client-ui", "--exclude", "ext-git-ui", "--exclude", "host-app", "--exclude", "client-ui-kit", "--exclude", "client-runtime", "--exclude", "client-shell", "--exclude", "client-terminal-ui"],
+    "rust_core": ["--workspace", "--all-targets", "--exclude", "app-desktop", "--exclude", "app-extensions", "--exclude", "client-ui", "--exclude", "ext-git-ui", "--exclude", "host-app", "--exclude", "client-ui-kit", "--exclude", "client-runtime", "--exclude", "client-shell", "--exclude", "client-terminal-ui"],
     "host": ["-p", "host-app", "--all-targets"],
-    "desktop": ["-p", "app-desktop", "--all-targets", "-p", "client-ui", "-p", "ext-git-ui", "-p", "app-launcher", "-p", "client-ui-kit", "-p", "client-runtime", "-p", "client-shell", "-p", "client-terminal-ui"],
-    "backend": ["--workspace", "--all-targets", "--exclude", "app-desktop", "--exclude", "client-ui", "--exclude", "ext-git-ui", "--exclude", "client-ui-kit", "--exclude", "client-runtime", "--exclude", "client-shell", "--exclude", "client-terminal-ui"],
+    "desktop": ["-p", "app-desktop", "--all-targets", "-p", "app-extensions", "-p", "client-ui", "-p", "ext-git-ui", "-p", "app-launcher", "-p", "client-ui-kit", "-p", "client-runtime", "-p", "client-shell", "-p", "client-terminal-ui"],
+    "backend": ["--workspace", "--all-targets", "--exclude", "app-desktop", "--exclude", "app-extensions", "--exclude", "client-ui", "--exclude", "ext-git-ui", "--exclude", "client-ui-kit", "--exclude", "client-runtime", "--exclude", "client-shell", "--exclude", "client-terminal-ui"],
 }
 
 

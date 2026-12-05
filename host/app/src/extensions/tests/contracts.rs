@@ -86,6 +86,7 @@ fn git_capabilities_default_to_unapproved_and_follow_extension_approval() {
     for name in [
         host_extension_runtime::LIFECYCLE_CONTRACT,
         host_extension_runtime::DISPATCH_CONTRACT,
+        protocol_types::extension_paths::CONTRACT,
     ] {
         contracts.add_version(
             ContractId::try_new(name).unwrap(),
