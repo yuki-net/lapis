@@ -36,6 +36,24 @@ impl BackendClient {
         }
     }
 
+    /// Local Host が案内できる接続先アドレスの候補を取得する。招待は発行しない。
+    pub fn web_addresses(
+        &self,
+        workspace: WorkspaceId,
+    ) -> Result<Vec<String>, BackendServiceError> {
+        if !matches!(&self.source, Source::Local(_)) {
+            return Err(BackendServiceError::Unavailable);
+        }
+        match self
+            .connect_workspace(workspace)?
+            .request(RequestBody::HostAddressList(
+                protocol_wire::HostAddressListRequest {},
+            ))? {
+            ResponseBody::HostAddressList(response) => Ok(response.addresses),
+            _ => Err(BackendServiceError::Unavailable),
+        }
+    }
+
     /// Local Host の認証済み端末を取得する。呼び出しは worker で行う。
     pub fn managed_devices(
         &self,

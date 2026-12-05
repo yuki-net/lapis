@@ -4,6 +4,9 @@ use super::*;
 struct CountingWeb(std::sync::atomic::AtomicUsize);
 
 impl WebAccessControl for CountingWeb {
+    fn addresses(&self, _: &std::path::Path) -> Result<Vec<String>, String> {
+        Ok(Vec::new())
+    }
     fn invite(&self, _: &std::path::Path, _: &str) -> Result<zeroize::Zeroizing<String>, String> {
         Ok(zeroize::Zeroizing::new(String::new()))
     }
@@ -107,7 +110,7 @@ fn search_driven_page_change_runs_the_open_action_once(cx: &mut gpui::TestAppCon
 }
 
 #[gpui::test]
-fn web_invitation_uses_the_configured_page_url(cx: &mut gpui::TestAppContext) {
+fn web_invitation_uses_the_selected_address(cx: &mut gpui::TestAppContext) {
     let control = Arc::new(TestWeb::default());
     let feature = cx.update(|cx| {
         theme::init(&ThemeId::new("snowfairy.dark"), None, cx);
@@ -132,57 +135,42 @@ fn web_invitation_uses_the_configured_page_url(cx: &mut gpui::TestAppContext) {
         }
     };
     wait(cx);
-    // 未設定なら既定ポートの loopback がページ URL になる。
+    // 候補の先頭が既定で選ばれる。
     cx.update(|cx| {
-        assert_eq!(feature.read(cx).web_page_url(), "http://localhost:4747/");
-        feature.update(cx, |feature, cx| {
-            feature.web_request(WebOperation::Invite, cx)
-        })
+        let web = feature.read(cx).web.as_ref().unwrap();
+        assert_eq!(web.addresses, ["100.64.1.2:4787", "127.0.0.1:4787"]);
+        assert_eq!(web.selected.as_deref(), Some("100.64.1.2:4787"));
+    });
+    // 選び直した接続先で招待を発行する。
+    feature.update(cx, |feature, cx| {
+        if let Some(web) = &mut feature.web {
+            web.selected = Some("127.0.0.1:4787".to_owned());
+        }
+        feature.web_request(WebOperation::Invite, cx);
     });
     wait(cx);
     cx.update(|cx| {
         assert_eq!(
-            feature.read(cx).web.as_ref().unwrap().connection_url.as_deref(),
+            feature
+                .read(cx)
+                .web
+                .as_ref()
+                .unwrap()
+                .connection_url
+                .as_deref(),
             Some(
                 format!(
-                    "http://localhost:4747/#/connect?host=127.0.0.1:4787&name=snowfairy-host&sha256={}&token={}",
-                    "0".repeat(64),
-                    "ab".repeat(32)
+                    "snowfairy://connect?host=127.0.0.1:4787&token={}&sha256={}",
+                    "ab".repeat(32),
+                    "0".repeat(64)
                 )
                 .as_str()
             )
         );
         assert_eq!(
             control.0.lock().unwrap().as_slice(),
-            ["http://localhost:4747/".to_owned()]
+            ["127.0.0.1:4787".to_owned()]
         );
-    });
-    // 保存したページ URL があればそちらが使われる。
-    feature.update(cx, |feature, cx| {
-        feature.choose(
-            protocol_types::settings::WEB_PAGE_URL,
-            SettingValue::text("http://100.64.1.23:4747/"),
-            cx,
-        );
-    });
-    wait_for_settings(cx);
-    cx.update(|cx| {
-        assert_eq!(feature.read(cx).web_page_url(), "http://100.64.1.23:4747/");
-        feature.update(cx, |feature, cx| {
-            feature.web_request(WebOperation::Invite, cx)
-        })
-    });
-    wait(cx);
-    cx.update(|cx| {
-        let connection_url = feature
-            .read(cx)
-            .web
-            .as_ref()
-            .unwrap()
-            .connection_url
-            .clone()
-            .expect("招待が発行されている");
-        assert!(connection_url.starts_with("http://100.64.1.23:4747/#/connect?"));
     });
 }
 

@@ -11,6 +11,7 @@ mod navigation;
 #[cfg(test)]
 mod tests;
 mod web;
+mod web_connection;
 
 use super::settings_coordinator::SettingsCoordinator;
 use crate::client_adapter::ClientWorker;
@@ -154,6 +155,9 @@ impl SettingsFeature {
         let web = web_control.map(|control| WebState {
             worker: ClientWorker::new(control),
             devices: Vec::new(),
+            addresses: Vec::new(),
+            selected: None,
+            open_addresses: false,
             connection_url: None,
             busy: false,
             generation: 0,

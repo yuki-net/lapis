@@ -1,15 +1,16 @@
 use super::*;
 use crate::client_adapter::ClientWorker;
+use crate::components::{Icon, IconName};
 use client_state::{HostDevice, WEB_PAGE_PORT, WebAccessControl};
 use client_ui_kit::theme;
 use gpui::{Context, div, px};
 use std::sync::Arc;
 
 /// 値のコピー操作。`operation` があれば値を直接コピーせず、その操作へ委ねる。
-struct WebValueCopy {
-    label: &'static str,
-    copied_label: &'static str,
-    operation: Option<WebOperation>,
+pub(super) struct WebValueCopy {
+    pub(super) label: &'static str,
+    pub(super) copied_label: &'static str,
+    pub(super) operation: Option<WebOperation>,
 }
 
 #[derive(Clone)]
@@ -21,13 +22,19 @@ pub(super) enum WebOperation {
 
 struct WebResult {
     devices: Result<Vec<HostDevice>, String>,
+    addresses: Result<Vec<String>, String>,
     invitation: Option<zeroize::Zeroizing<String>>,
 }
 
 pub(super) struct WebState {
     pub(super) worker: ClientWorker<Arc<dyn WebAccessControl>>,
     pub(super) devices: Vec<HostDevice>,
-    /// 直近に発行した invite v2 の接続 URL。ページ URL とは別に保持する。
+    /// 招待リンクに入れられる接続先の候補。Host が返す。
+    pub(super) addresses: Vec<String>,
+    /// 候補のうち選ばれている 1 本。招待リンクにはこれだけを入れる。
+    pub(super) selected: Option<String>,
+    pub(super) open_addresses: bool,
+    /// 直近に発行した招待リンク。再コピーのために保持する。
     pub(super) connection_url: Option<String>,
     pub(super) busy: bool,
     pub(super) generation: u64,
@@ -46,11 +53,11 @@ impl SettingsFeature {
         let Some(root) = self.root.clone() else {
             return;
         };
-        let page_url = self.web_page_url();
         let Some(web) = &mut self.web else { return };
         if web.busy {
             return;
         }
+        let address = web.selected.clone();
         web.busy = true;
         web.message.clear();
         let generation = web.generation;
@@ -60,15 +67,19 @@ impl SettingsFeature {
             move |access| {
                 let invitation = match operation {
                     WebOperation::Refresh => None,
-                    WebOperation::Invite => Some(access.invite(&root, &page_url)?),
+                    WebOperation::Invite => {
+                        let address = address.as_deref().ok_or("接続先が選ばれていません")?;
+                        Some(access.invite(&root, address)?)
+                    }
                     WebOperation::Revoke(id) => {
                         access.revoke(&root, &id)?;
                         None
                     }
                 };
-                // 操作自体が成功していれば、端末一覧の取得失敗で招待を捨てない。
+                // 操作自体が成功していれば、一覧の取得失敗で招待を捨てない。
                 Ok(WebResult {
                     devices: access.devices(&root),
+                    addresses: access.addresses(&root),
                     invitation,
                 })
             },
@@ -83,6 +94,20 @@ impl SettingsFeature {
                     Ok(result) => {
                         match result.devices {
                             Ok(devices) => web.devices = devices,
+                            Err(error) => web.message = error,
+                        }
+                        match result.addresses {
+                            Ok(addresses) => {
+                                web.addresses = addresses;
+                                // 候補が入れ替わったら、選択中の 1 本が残っているか確かめる。
+                                if !web
+                                    .addresses
+                                    .iter()
+                                    .any(|address| Some(address) == web.selected.as_ref())
+                                {
+                                    web.selected = web.addresses.first().cloned();
+                                }
+                            }
                             Err(error) => web.message = error,
                         }
                         if let Some(invitation) = result.invitation {
@@ -135,6 +160,91 @@ impl SettingsFeature {
             })
     }
 
+    /// 接続先の候補から 1 本を選ぶ。招待リンクには選んだ 1 本だけを入れる。
+    fn render_web_address_picker(
+        &self,
+        web: &WebState,
+        enabled: bool,
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
+        let selected = web
+            .selected
+            .clone()
+            .unwrap_or_else(|| self.t("settings.web.address.unset"));
+        let options = web.addresses.clone();
+        let open = web.open_addresses;
+        let current = web.selected.clone();
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(
+                div()
+                    .text_size(px(12.0))
+                    .text_color(theme::colors(cx).text_tertiary)
+                    .child(self.t("settings.web.address")),
+            )
+            .child(
+                div()
+                    .id("web-address")
+                    .debug_selector(|| "web-address".into())
+                    .w_full()
+                    .px_3()
+                    .py_2()
+                    .rounded(px(4.0))
+                    .border_1()
+                    .border_color(theme::colors(cx).border_default)
+                    .bg(theme::colors(cx).background_secondary)
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .text_size(px(12.0))
+                    .text_color(theme::colors(cx).text_primary)
+                    .child(selected)
+                    .child(Icon::new(IconName::ChevronDown))
+                    .when(enabled, |row| {
+                        row.focusable()
+                            .cursor_pointer()
+                            .hover(|style| style.bg(theme::colors(cx).button_background_hover))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                if let Some(web) = &mut this.web {
+                                    web.open_addresses = !web.open_addresses;
+                                }
+                                cx.notify();
+                            }))
+                    }),
+            )
+            .when(open, |column| {
+                column.children(options.into_iter().enumerate().map(|(index, address)| {
+                    let chosen = current.as_deref() == Some(address.as_str());
+                    let label = address.clone();
+                    div()
+                        .id(("web-address-option", index))
+                        .debug_selector(move || format!("web-address-option-{index}"))
+                        .px_3()
+                        .py_2()
+                        .rounded(px(4.0))
+                        .bg(if chosen {
+                            theme::colors(cx).button_background_selected
+                        } else {
+                            theme::colors(cx).background_secondary
+                        })
+                        .hover(|style| style.bg(theme::colors(cx).button_background_hover))
+                        .cursor_pointer()
+                        .text_size(px(12.0))
+                        .text_color(theme::colors(cx).text_primary)
+                        .child(label)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if let Some(web) = &mut this.web {
+                                web.selected = Some(address.clone());
+                                web.open_addresses = false;
+                            }
+                            cx.notify();
+                        }))
+                }))
+            })
+    }
+
     /// Web 招待と端末管理のページ。ページ配信の開始/停止は持たない。
     pub(super) fn render_web_page(&self, cx: &mut Context<Self>) -> gpui::Div {
         let Some(web) = &self.web else { return div() };
@@ -157,6 +267,7 @@ impl SettingsFeature {
                     .text_color(theme::colors(cx).text_tertiary)
                     .child(self.t("settings.web.description")),
             )
+            .child(self.render_web_address_picker(web, available, cx))
             .child(
                 div()
                     .flex()
@@ -172,10 +283,21 @@ impl SettingsFeature {
                         "web-invite",
                         "settings.web.invite",
                         WebOperation::Invite,
-                        available,
+                        available && web.selected.is_some(),
                         cx,
                     )),
             )
+            .child(self.render_web_value_row(
+                "web-invite-url",
+                "settings.web.invite-url",
+                web.connection_url.clone(),
+                WebValueCopy {
+                    label: "settings.web.copy-invite-url",
+                    copied_label: "settings.web.copied",
+                    operation: None,
+                },
+                cx,
+            ))
             .child(div().text_size(px(12.0)).child(web.message.clone()))
             .child(
                 div()
@@ -230,142 +352,7 @@ impl SettingsFeature {
         self.web_access.as_ref()?.as_ref()()
     }
 
-    /// 表示中のページ URL をクリップボードへ書き、画面にも知らせる。
-    fn copy_web_url(&mut self, value: String, copied_key: &'static str, cx: &mut Context<Self>) {
-        if value.is_empty() {
-            return;
-        }
-        cx.write_to_clipboard(gpui::ClipboardItem::new_string(value));
-        self.web_message = self.t(copied_key);
-        cx.notify();
-    }
-
-    /// 現在の接続情報を示すページ。ページ URL は設定値（Web では開いている URL）。
-    ///
-    /// コピーは invite を発行して接続 URL（ページ URL + fragment）をコピーする。
-    pub(super) fn render_web_connection_page(&self, cx: &mut Context<Self>) -> gpui::Div {
-        let mut container = div()
-            .w_full()
-            .min_w(px(0.0))
-            .flex()
-            .flex_col()
-            .gap_4()
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(
-                        div()
-                            .text_size(px(16.0))
-                            .font_weight(gpui::FontWeight::BOLD)
-                            .text_color(theme::colors(cx).text_primary)
-                            .child(self.t("settings.page.connection.web")),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(12.0))
-                            .text_color(theme::colors(cx).text_tertiary)
-                            .child(self.t("settings.page.connection.web.description")),
-                    ),
-            );
-        let Some(access) = self.web_access() else {
-            return container.child(
-                div()
-                    .text_size(px(12.0))
-                    .text_color(theme::colors(cx).text_tertiary)
-                    .child(self.t("settings.web.unavailable")),
-            );
-        };
-        // Web では実際に開いているページ URL をそのまま使う。Desktop は設定値から組み立てる。
-        let page_url = access.page_url(None).unwrap_or_else(|| self.web_page_url());
-
-        // Desktop ではページ URL を設定値として編集できる。
-        if self.web.is_some()
-            && let Some(definition) = protocol_types::settings::catalog()
-                .definition(protocol_types::settings::WEB_PAGE_URL)
-        {
-            container = container.child(self.render_field(definition, cx));
-        }
-
-        container = container.child(self.render_web_value_row(
-            "web-page-url",
-            "settings.web.page-url",
-            Some(page_url.clone()),
-            WebValueCopy {
-                label: "settings.web.copy-page-url",
-                copied_label: "settings.web.copied",
-                operation: self.web.as_ref().map(|_| WebOperation::Invite),
-            },
-            cx,
-        ));
-
-        container = container.child(
-            div()
-                .flex()
-                .items_center()
-                .flex_wrap()
-                .gap_2()
-                .child(
-                    div()
-                        .id("web-open-browser")
-                        .debug_selector(|| "web-open-browser".into())
-                        .px_3()
-                        .py_2()
-                        .rounded(px(6.0))
-                        .border_1()
-                        .border_color(theme::colors(cx).border_default)
-                        .bg(theme::colors(cx).background_secondary)
-                        .text_size(px(12.0))
-                        .text_color(theme::colors(cx).text_primary)
-                        .child(self.t("settings.web.open"))
-                        .cursor_pointer()
-                        .hover(|style| style.bg(theme::colors(cx).button_background_hover))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            cx.open_url(&page_url);
-                            this.web_message = this.t("settings.web.opened");
-                            cx.notify();
-                        })),
-                )
-                .child(
-                    div()
-                        .text_size(px(11.0))
-                        .text_color(theme::colors(cx).text_tertiary)
-                        .child(self.web_message.clone()),
-                ),
-        );
-
-        // Desktop は接続中の Workspace をそのまま初回入力の候補として出す。
-        if let Some(workspace_id) = access.workspace_id.or_else(|| self.workspace_id.clone()) {
-            container = container.child(self.render_web_value_row(
-                "web-workspace-id",
-                "settings.web.workspace-id",
-                Some(workspace_id),
-                WebValueCopy {
-                    label: "settings.web.copy-bridge-url",
-                    copied_label: "settings.web.copied",
-                    operation: None,
-                },
-                cx,
-            ));
-        }
-        container
-            .child(
-                div()
-                    .text_size(px(11.0))
-                    .text_color(theme::colors(cx).text_tertiary)
-                    .child(self.t("settings.web.hint")),
-            )
-            .children(
-                self.render_text_edit_panel(
-                    protocol_types::settings::catalog::CONNECTION_WEB_PAGE,
-                    cx,
-                ),
-            )
-    }
-
-    /// 値・コピー・動作の3点を1行に並べる。値が無いときはボタンを無効にする。
-    fn render_web_value_row(
+    pub(super) fn render_web_value_row(
         &self,
         id: &'static str,
         label: &'static str,

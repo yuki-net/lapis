@@ -35,20 +35,26 @@ fn wait_for_settings(cx: &mut gpui::TestAppContext) {
         std::thread::yield_now();
     }
 }
-/// 招待は渡されたページ URL に fragment を付けて返す。受け取ったページ URL を記録する。
+/// 招待は渡された接続先を含むリンクを返す。受け取った接続先を記録する。
 #[derive(Default)]
 struct TestWeb(std::sync::Mutex<Vec<String>>);
 impl WebAccessControl for TestWeb {
+    fn addresses(&self, _: &std::path::Path) -> Result<Vec<String>, String> {
+        Ok(vec![
+            "100.64.1.2:4787".to_owned(),
+            "127.0.0.1:4787".to_owned(),
+        ])
+    }
     fn invite(
         &self,
         _: &std::path::Path,
-        page_url: &str,
+        address: &str,
     ) -> Result<zeroize::Zeroizing<String>, String> {
-        self.0.lock().unwrap().push(page_url.to_owned());
+        self.0.lock().unwrap().push(address.to_owned());
         Ok(zeroize::Zeroizing::new(format!(
-            "{page_url}#/connect?host=127.0.0.1:4787&name=snowfairy-host&sha256={}&token={}",
-            "0".repeat(64),
-            "ab".repeat(32)
+            "snowfairy://connect?host={address}&token={}&sha256={}",
+            "ab".repeat(32),
+            "0".repeat(64)
         )))
     }
     fn devices(&self, _: &std::path::Path) -> Result<Vec<HostDevice>, String> {
