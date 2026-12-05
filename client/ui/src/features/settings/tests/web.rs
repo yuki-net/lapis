@@ -30,7 +30,7 @@ fn selecting_a_page_with_the_refresh_action_reloads_web_devices(cx: &mut gpui::T
             cx,
         );
         let control: Arc<dyn WebAccessControl> = control.clone();
-        let feature = cx.new(|cx| SettingsFeature::with_web_access(cx, None, Some(control)));
+        let feature = cx.new(|cx| SettingsFeature::with_web_access(cx, Some(control)));
         feature.update(cx, |feature, cx| {
             feature.set_workspace(Some(PathBuf::from("workspace")), None, cx);
         });
@@ -69,7 +69,7 @@ fn search_driven_page_change_runs_the_open_action_once(cx: &mut gpui::TestAppCon
             cx,
         );
         let control: Arc<dyn WebAccessControl> = control.clone();
-        let feature = cx.new(|cx| SettingsFeature::with_web_access(cx, None, Some(control)));
+        let feature = cx.new(|cx| SettingsFeature::with_web_access(cx, Some(control)));
         feature.update(cx, |feature, cx| {
             feature.set_workspace(Some(PathBuf::from("workspace")), None, cx);
         });
@@ -119,7 +119,7 @@ fn web_invitation_uses_the_selected_address(cx: &mut gpui::TestAppContext) {
             cx,
         );
         let control: Arc<dyn WebAccessControl> = control.clone();
-        let feature = cx.new(|cx| SettingsFeature::with_web_access(cx, None, Some(control)));
+        let feature = cx.new(|cx| SettingsFeature::with_web_access(cx, Some(control)));
         feature.update(cx, |feature, cx| {
             feature.set_workspace(Some(PathBuf::from("workspace")), None, cx);
             feature.select_page("host.web", cx);
@@ -186,7 +186,7 @@ fn web_management_page_can_be_opened_from_settings_navigation(cx: &mut gpui::Tes
     });
     let (feature, visual) = {
         let control: Arc<dyn WebAccessControl> = Arc::new(TestWeb::default());
-        cx.add_window_view(|_, cx| SettingsFeature::with_web_access(cx, None, Some(control)))
+        cx.add_window_view(|_, cx| SettingsFeature::with_web_access(cx, Some(control)))
     };
     feature.read_with(visual, |feature, _| {
         assert!(feature.web.is_some(), "Web service missing")

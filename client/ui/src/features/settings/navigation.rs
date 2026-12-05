@@ -24,7 +24,6 @@ impl SettingsFeature {
             return false;
         }
         self.page = page;
-        self.web_message.clear();
         if protocol_types::settings::catalog()
             .page(page)
             .and_then(|page| page.on_open)
@@ -363,9 +362,6 @@ impl SettingsFeature {
         let catalog = protocol_types::settings::catalog();
         if let Some(page) = catalog.page(page_id) {
             match page.content {
-                protocol_types::settings::SettingPageContent::Feature(
-                    protocol_types::settings::FeaturePage::WebConnection,
-                ) if self.web_access().is_some() => return self.render_web_connection_page(cx),
                 protocol_types::settings::SettingPageContent::Feature(
                     protocol_types::settings::FeaturePage::WebDevices,
                 ) => return self.render_web_page(cx),

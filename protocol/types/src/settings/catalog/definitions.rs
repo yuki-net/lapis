@@ -2,7 +2,6 @@ use crate::settings::definition::{
     OptionSource, SettingControl, SettingDefinition, TERMINAL_CARET_SHAPE,
     TERMINAL_DEFAULT_PROFILE, TERMINAL_FONT_FAMILY, TERMINAL_FONT_SIZE, TERMINAL_LINE_HEIGHT,
     UI_LOCALE, UI_SYNTAX_THEME, UI_THEME, UPDATE_MODE, UPDATE_SOURCE, UPDATE_SOURCE_LOCATION,
-    WEB_PAGE_URL,
 };
 use crate::settings::scope::ScopeKind;
 use crate::settings::syntax::SyntaxTheme;
@@ -10,8 +9,8 @@ use crate::settings::update::{UpdateMode, UpdateSource};
 use crate::settings::value::{SettingValue, ValueKind};
 
 use super::{
-    ALL_SCOPES, CONNECTION_WEB_PAGE, USER, USER_HOST_PROJECT_SHARED, caret_options, syntax_options,
-    update_mode_options, update_source_options,
+    ALL_SCOPES, USER, USER_HOST_PROJECT_SHARED, caret_options, syntax_options, update_mode_options,
+    update_source_options,
 };
 
 pub(super) fn settings() -> Vec<SettingDefinition> {
@@ -121,16 +120,6 @@ pub(super) fn settings() -> Vec<SettingDefinition> {
             page: "update.channel",
             label: "settings.field.update-source-location",
             description: Some("settings.field.update-source-location.description"),
-            control: SettingControl::Text,
-            value_kind: ValueKind::Text,
-            scopes: USER,
-            default: None,
-        },
-        SettingDefinition {
-            key: WEB_PAGE_URL,
-            page: CONNECTION_WEB_PAGE,
-            label: "settings.field.web-page-url",
-            description: Some("settings.field.web-page-url.description"),
             control: SettingControl::Text,
             value_kind: ValueKind::Text,
             scopes: USER,

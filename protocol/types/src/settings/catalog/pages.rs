@@ -39,16 +39,6 @@ pub(super) fn categories() -> Vec<SettingCategory> {
                 pages: &["language.locale"],
             }],
         },
-        // 接続ページはカタログの葉として並べ、画面側が現在の接続情報を表示する。
-        SettingCategory {
-            id: "connection",
-            label: "settings.category.connection",
-            groups: &[SettingGroup {
-                id: "connection.local",
-                label: "settings.group.connection.web",
-                pages: &["connection.web"],
-            }],
-        },
         SettingCategory {
             id: "update",
             label: "settings.category.update",
@@ -117,18 +107,6 @@ pub(super) fn pages() -> Vec<SettingPage> {
             description: None,
             content: SettingPageContent::Settings,
             availability: PageAvailability::Always,
-            on_open: None,
-        },
-        SettingPage {
-            id: "connection.web",
-            category: Some("connection"),
-            group: Some("connection.local"),
-            label: "settings.page.connection.web",
-            description: Some("settings.page.connection.web.description"),
-            content: SettingPageContent::Feature(FeaturePage::WebConnection),
-            availability: PageAvailability::Provided {
-                provider: PageProvider::WebAccess,
-            },
             on_open: None,
         },
         SettingPage {

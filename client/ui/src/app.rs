@@ -22,9 +22,6 @@ pub(crate) fn shortcut_label(
         .unwrap_or_default()
 }
 
-pub type WebAccessSource =
-    std::sync::Arc<dyn Fn() -> Option<client_state::WebAccess> + Send + Sync>;
-
 #[cfg(not(target_family = "wasm"))]
 pub type ExtensionManager = std::sync::Arc<
     dyn Fn(protocol_types::editor_core::WorkspaceId, String, bool) -> Result<(), String>
@@ -53,8 +50,6 @@ pub struct DesktopServices {
     pub(crate) conversation: ConversationSession,
     pub(crate) settings: SettingsSession,
     pub(crate) process: ProcessSession,
-    /// ローカル Web の接続情報を集める経路。Web を使わない構成では `None`。
-    pub(crate) web_access: Option<WebAccessSource>,
     /// Desktop からの Web 招待発行と端末管理。リモート接続では `None`。
     pub(crate) web_access_control: Option<std::sync::Arc<dyn client_state::WebAccessControl>>,
     pub(crate) workbench_watch: Option<client_state::WorkbenchWatch>,
@@ -126,7 +121,6 @@ impl DesktopServices {
             conversation,
             settings,
             process: ProcessSession::unavailable(),
-            web_access: None,
             web_access_control: None,
             workbench_watch: None,
             updater: None,
@@ -159,15 +153,6 @@ impl DesktopServices {
     }
     pub fn with_connection_identity(mut self, connection: ConnectionIdentity) -> Self {
         self.connection = Some(connection);
-        self
-    }
-    /// ローカル Web の接続情報を、表示のたびに集め直す供給元を設定する。
-    /// 起動構成によっては表示できないため、供給元自体が `None` を返してよい。
-    pub fn with_web_access(
-        mut self,
-        access: impl Fn() -> Option<client_state::WebAccess> + Send + Sync + 'static,
-    ) -> Self {
-        self.web_access = Some(std::sync::Arc::new(access));
         self
     }
     pub fn with_host_connector(
@@ -333,7 +318,6 @@ pub(crate) struct WindowFactory {
     settings: SettingsSession,
     process: ProcessSession,
     updater: Option<UpdaterHandle>,
-    web_access: Option<WebAccessSource>,
     web_access_control: Option<std::sync::Arc<dyn client_state::WebAccessControl>>,
     session_view: Option<SessionViewHandle>,
     #[cfg(not(target_family = "wasm"))]
@@ -363,7 +347,6 @@ impl WindowFactory {
             settings: services.settings.clone(),
             process: services.process.clone(),
             updater: services.updater.clone(),
-            web_access: services.web_access.clone(),
             web_access_control: services.web_access_control.clone(),
             session_view: services.session_view.clone(),
             #[cfg(not(target_family = "wasm"))]
@@ -390,7 +373,6 @@ impl WindowFactory {
         services.connection = self.connection;
         services.process = self.process;
         services.updater = self.updater;
-        services.web_access = self.web_access;
         services.web_access_control = self.web_access_control;
         services.session_view = self.session_view;
         #[cfg(not(target_family = "wasm"))]

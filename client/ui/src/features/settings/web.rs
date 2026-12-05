@@ -1,7 +1,7 @@
 use super::*;
 use crate::client_adapter::ClientWorker;
 use crate::components::{Icon, IconName};
-use client_state::{HostDevice, WEB_PAGE_PORT, WebAccessControl};
+use client_state::{HostDevice, WebAccessControl};
 use client_ui_kit::theme;
 use gpui::{Context, div, px};
 use std::sync::Arc;
@@ -42,13 +42,6 @@ pub(super) struct WebState {
 }
 
 impl SettingsFeature {
-    /// Web ページの URL。設定値が無ければ既定ポートの loopback を返す。
-    pub(super) fn web_page_url(&self) -> String {
-        self.values
-            .web_page_url()
-            .unwrap_or_else(|| format!("http://localhost:{WEB_PAGE_PORT}/"))
-    }
-
     pub(super) fn web_request(&mut self, operation: WebOperation, cx: &mut Context<Self>) {
         let Some(root) = self.root.clone() else {
             return;
@@ -360,11 +353,6 @@ impl SettingsFeature {
         content
     }
 
-    /// 現在の接続情報。供給元が無い、または取得できない場合は `None`。
-    pub(super) fn web_access(&self) -> Option<client_state::WebAccess> {
-        self.web_access.as_ref()?.as_ref()()
-    }
-
     pub(super) fn render_web_value_row(
         &self,
         id: &'static str,
@@ -433,12 +421,15 @@ impl SettingsFeature {
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         if let Some(operation) = copy.operation.clone() {
                                             this.web_request(operation, cx);
-                                        } else {
-                                            this.copy_web_url(
+                                        } else if !copy_value.is_empty() {
+                                            let message = this.t(copy.copied_label);
+                                            cx.write_to_clipboard(gpui::ClipboardItem::new_string(
                                                 copy_value.clone(),
-                                                copy.copied_label,
-                                                cx,
-                                            );
+                                            ));
+                                            if let Some(web) = &mut this.web {
+                                                web.message = message;
+                                            }
+                                            cx.notify();
                                         }
                                     }))
                             }),

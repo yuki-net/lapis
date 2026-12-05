@@ -11,7 +11,6 @@ mod navigation;
 #[cfg(test)]
 mod tests;
 mod web;
-mod web_connection;
 
 use super::settings_coordinator::SettingsCoordinator;
 use crate::client_adapter::ClientWorker;
@@ -52,11 +51,8 @@ pub(crate) struct SettingsFeature {
     /// Desktop からの Web 招待発行と端末管理。リモート接続や Web 構成では `None`。
     web: Option<WebState>,
     /// ローカル Web の接続情報を都度集める供給元。無い構成では接続ページを出さない。
-    web_access: Option<crate::app::WebAccessSource>,
     /// 接続中の Workspace ID。Web の初回接続で入力する値として表示する。
     workspace_id: Option<String>,
-    /// コピーやブラウザー起動の結果を一時的に示す。
-    web_message: String,
     extension: Option<client_state::ExtensionContributionSession>,
     extension_worker: Option<ClientWorker<client_state::ExtensionContributionSession>>,
     extension_generation: u64,
@@ -108,13 +104,12 @@ impl gpui::EventEmitter<ResolvedSettings> for SettingsFeature {}
 impl SettingsFeature {
     #[cfg(test)]
     pub(crate) fn new(cx: &mut Context<Self>) -> Self {
-        Self::with_web_access(cx, None, None)
+        Self::with_web_access(cx, None)
     }
 
     /// 接続情報の供給元と Web 公開管理を受け取って作る。テストは同じ入口を使う。
     pub(crate) fn with_web_access(
         cx: &mut Context<Self>,
-        web_access: Option<crate::app::WebAccessSource>,
         web_control: Option<Arc<dyn WebAccessControl>>,
     ) -> Self {
         let coordinator = SettingsCoordinator::shared(cx);
@@ -186,9 +181,7 @@ impl SettingsFeature {
             last_scroll_offset: px(0.0),
             editing: None,
             web,
-            web_access,
             workspace_id: None,
-            web_message: String::new(),
             extension: None,
             extension_worker: None,
             extension_generation: 0,
