@@ -18,24 +18,61 @@ export function hostIdentity(pageUrl: string): string {
 export type InviteFragment = {
   host: string;
   token: string;
+  /** 証明書の SHA-256 指紋。リンクに載っていれば保持する。 */
+  sha256: string;
   valid: boolean;
 };
 
+/** アプリ用の scheme。Desktop と同じ query を受ける。 */
+const SCHEME_PREFIX = "snowfairy://connect";
 const INVITE_PREFIX = "#/connect";
+const KNOWN_KEYS = ["host", "token", "sha256"];
 
-/** fragment のみを読み、旧形式や重複パラメータを受け付けない。 */
+/** ページの fragment だけを受け付ける。 */
 export function parseInviteFragment(hash: string): InviteFragment | null {
   if (!hash.startsWith(INVITE_PREFIX)) return null;
-  const params = new URLSearchParams(hash.slice(INVITE_PREFIX.length).replace(/^\?/, ""));
+  return parseInviteQuery(hash.slice(INVITE_PREFIX.length));
+}
+
+/**
+ * アプリ用の scheme とページの fragment のどちらも受け付ける。
+ *
+ * 発行するリンクは 1 本で、Desktop アプリは scheme として開き、Web クライアントは
+ * 同じ query をここで受け取ってページの fragment として扱う。
+ */
+export function parseInviteLink(input: string): InviteFragment | null {
+  const trimmed = input.trim();
+  if (trimmed.startsWith(SCHEME_PREFIX)) {
+    return parseInviteQuery(trimmed.slice(SCHEME_PREFIX.length));
+  }
+  return parseInviteFragment(trimmed);
+}
+
+/**
+ * 解析済みの招待をページの fragment へ戻す。
+ *
+ * Desktop が発行する scheme の query と同じ表記にするため、値は encode しない。
+ */
+export function inviteFragment(invite: InviteFragment): string {
+  const query = [`host=${invite.host}`, `token=${invite.token}`];
+  if (invite.sha256 !== "") query.push(`sha256=${invite.sha256}`);
+  return `${INVITE_PREFIX}?${query.join("&")}`;
+}
+
+/** query の形（`?host=…&token=…&sha256=…`）を読む。 */
+function parseInviteQuery(query: string): InviteFragment | null {
+  const params = new URLSearchParams(query.replace(/^\?/, ""));
   const keys = [...params.keys()];
   const host = (params.get("host") ?? "").trim();
   const token = (params.get("token") ?? "").trim();
+  const sha256 = (params.get("sha256") ?? "").trim().toLowerCase();
   const valid =
-    keys.length === 2 &&
-    ["host", "token"].every((key) => params.getAll(key).length === 1) &&
+    keys.every((key) => KNOWN_KEYS.includes(key)) &&
+    KNOWN_KEYS.every((key) => params.getAll(key).length <= 1) &&
     validHostPort(host) &&
-    /^[0-9a-f]{64}$/i.test(token);
-  return { host, token, valid };
+    /^[0-9a-f]{64}$/i.test(token) &&
+    (sha256 === "" || /^[0-9a-f]{64}$/.test(sha256));
+  return { host, token, sha256, valid };
 }
 
 function validHostPort(value: string): boolean {

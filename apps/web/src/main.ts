@@ -28,7 +28,9 @@ import {
 } from "./host-switcher.js";
 import {
   hostIdentity,
+  inviteFragment,
   parseInviteFragment,
+  parseInviteLink,
   selectClientId,
   type InviteFragment,
 } from "./invite.js";
@@ -536,7 +538,7 @@ function showLogin(notice: string | null, error?: unknown) {
       ${noticeHtml(notice)}
       <label>
         <span>招待リンク</span>
-        <input name="invite" type="url" required autocomplete="off" placeholder="http://.../#/connect?host=...&token=..." />
+        <input name="invite" type="text" required autocomplete="off" placeholder="snowfairy://connect?host=...&token=...&sha256=..." />
       </label>
       <button type="submit">接続</button>
       <p class="login-error" id="login-error" hidden></p>
@@ -557,30 +559,20 @@ function showLogin(notice: string | null, error?: unknown) {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const value = String(new FormData(form).get("invite") ?? "").trim();
-    let invitation: URL;
-    try {
-      invitation = new URL(value);
-    } catch {
+    // 発行するリンクは 1 本で、scheme でも fragment でも同じ query として扱う。
+    const invite = parseInviteLink(value);
+    if (invite === null) {
       showLoginError("招待リンクを入力してください");
       return;
     }
-    if (!["http:", "https:"].includes(invitation.protocol) || !parseInviteFragment(invitation.hash)?.valid) {
+    if (!invite.valid) {
       showLoginError("招待リンクの形式が正しくありません");
       return;
     }
-    // 同じ接続元への招待は fragment だけの遷移になり再読み込みされないため、
-    // URL を差し替えたうえで同じ文書のまま接続処理を実行する。
-    if (
-      invitation.origin === location.origin &&
-      invitation.pathname === location.pathname &&
-      invitation.search === location.search &&
-      invitation.hash.startsWith("#/connect")
-    ) {
-      history.replaceState(null, "", `${location.pathname}${location.search}${invitation.hash}`);
-      void handleInviteFragment(backend());
-      return;
-    }
-    location.assign(invitation.href);
+    // 同じ文書のまま繋ぐため、fragment を差し替えてから接続処理を実行する。
+    const fragment = inviteFragment(invite);
+    history.replaceState(null, "", `${location.pathname}${location.search}${fragment}`);
+    void handleInviteFragment(backend());
   });
 
 }
@@ -788,33 +780,22 @@ function handleHostSwitcherAction(action: HostSwitcherAction) {
       return;
     }
     case "invite": {
-      let invitation: URL;
-      try {
-        invitation = new URL(action.value);
-      } catch {
+      const invite = parseInviteLink(action.value);
+      if (invite === null) {
         showHostSwitcherError("招待リンクを入力してください");
         return;
       }
-      if (!["http:", "https:"].includes(invitation.protocol)) {
+      if (!invite.valid) {
         showHostSwitcherError("招待リンクの形式が正しくありません");
         return;
       }
-      if (parseInviteFragment(invitation.hash)?.valid !== true) {
-        showHostSwitcherError("招待リンクの形式が正しくありません");
-        return;
-      }
-      // 同一 origin・同一パスなら fragment だけの遷移になり、接続済みの GPUI が残る。
-      // 別 origin は replaceState できないため、そのまま location.assign へ渡す。
-      if (
-        invitation.origin === location.origin &&
-        invitation.pathname === location.pathname &&
-        invitation.search === location.search
-      ) {
-        history.replaceState(null, "", invitation.href);
-        location.reload();
-        return;
-      }
-      location.assign(invitation.href);
+      // fragment だけの遷移にして、接続済みの GPUI を読み直す。
+      history.replaceState(
+        null,
+        "",
+        `${location.pathname}${location.search}${inviteFragment(invite)}`,
+      );
+      location.reload();
       return;
     }
     case "manual": {
