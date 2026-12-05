@@ -15,6 +15,7 @@
 - [設定のスコープと所有者](settings.md): 設定値の所有者・保存先・解決順と、設定 UI が定義データから画面を作る規則。
 - [パネル外 UI の宣言と配置](chrome.md): バー・メニュー・コマンドの宣言スキーマ、利用者配置、ウィンドウ操作オーバーレイとバー表示制御。
 - [パネル内 UI ツリーの宣言と描画](panel-ui.md): パネル中身のノード・バインディング・イベント契約と、宣言ツリーで扱う範囲の境界。
+- [拡張・Git・Terminal・パネル UI の境界と逆流ポイント](extension-boundary.md): 拡張の 3 形態、依存ルール、逆流ポイントの全件と解消方針、Terminal の役割分担。
 - [認証とセッション](auth.md): Host/Client の認証方式、OIDC 検証、Session の所有と失効。
 - [配布と更新の内部契約](release.md): package・署名付き manifest の schema、インストール layout、データ世代と署名鍵の扱い。
 - [リモート接続](remote.md): 信頼境界・QUIC/WebSocket の wire と接続寿命・認証済み Session の契約。Web のブラウザーからの WebSocket 直接接続の制約もここで扱う。
@@ -36,6 +37,7 @@
 | terminal | [責務と依存方向](architecture.md)（terminal の項） | `protocol/types/`、`host/local-terminal/`、`client/terminal-state/`、`client/terminal-ui/`、`host/bundled/terminal/` | バンドル拡張として Host 内部にあり、PTY の寿命は Host の責務 |
 | git 拡張 | [external-extensions/git](../../external-extensions/git.md) | [責務と依存方向](architecture.md)（#446 / #491 の経緯）、`external-extensions/git-contract/` | 切り離し可能な native 拡張（package id `snowfairy.git`）。型・状態・UI は拡張領域だけが持つ |
 | extensions API | [protocol/extension-api](../../protocol/extension-api/README.md) | [拡張の入口](../../host/extensions-entry/README.md)、[extension-runtime](../../host/extension-runtime/README.md)、[拡張の例](../../external-extensions/examples/external-extension/README.md) | native ABI v1 と WIT v1。署名検証は導入の既定で必須 |
+| 拡張の境界・依存追加 | [拡張・Git・Terminal・パネル UI の境界](extension-boundary.md) | [責務と依存方向](architecture.md)、`tools/check_architecture.py` | 依存ルールと逆流ポイントの一覧は extension-boundary.md。検査が強制しない規則もここで判断する |
 | CI / 開発コマンド | [CI の検証](../ci.md) | [開発時の起動](../dev.md)、`tools/ci/paths.py` | 変更 path → route の対応の正本は `tools/ci/paths.py` |
 | docs / 公開サイト | [sites/docs](../../sites/docs/README.md) | [docs の分類](../README.md) | 利用者に見える仕様はサイト、内部契約はこのディレクトリ |
 | 配布・更新 | [配布と更新の内部契約](release.md) | [リリース手順](../releases.md) | manifest や layout の field 一覧は `tools/release/` の実装が正本 |
