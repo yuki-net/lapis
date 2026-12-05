@@ -164,3 +164,5 @@ Desktop の Composition Root は `apps/desktop/` として具体実装を組み�
 Backend と共通契約から GPUI/native dialog への依存は禁止。
 
 既存違反は `tools/architecture-exceptions.json` の完全一致した crate 対（crate 内のモジュールを限定する `crate::module` を含む）と理由に限定する。未使用例外も失敗するため、削除した違反を再導入する余地を残さない。新規違反を「移行中」として追加しない。
+
+層の粗さで行列を通過する違反（外部拡張と Client の相互依存、Host から切り離し可能な拡張への知識など）は検査では止まらない。拡張・Git・Terminal・パネル UI の境界と逆流ポイントは [拡張・Git・Terminal・パネル UI の境界](extension-boundary.md) を正本とし、依存を足す前にそこで判断する。
