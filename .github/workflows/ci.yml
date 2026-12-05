@@ -108,13 +108,16 @@ jobs:
       # route が共有すると、先に終わった 1 本の target/ だけが保存され、最後に
       # 走る Desktop は自分のビルド成果物を一度もキャッシュに持てない（毎回
       # 600 クレート以上をコンパイルし直す）。全 route を分けると容量が増える
-      # ため、まず Desktop だけ `-desktop` を足して軽い route と分ける。
+      # ため、Desktop だけ `-desktop` を足して軽い route と分ける。
+      # dylint は独自の toolchain（nightly）で check し、成果物は target/dylint/
+      # 配下にしか無い。他の route のキャッシュを復元しても当たらないので
+      # `-dylint` で分ける。
       # target 配下（--target-dir で分けたものも含む）はすべて target/ の
       # 内側なので、これだけで足りる。
       - uses: Swatinem/rust-cache@v2
         if: matrix.route.cache
         with:
-          shared-key: rust-${{ matrix.route.os }}${{ matrix.route.job == 'desktop' && '-desktop' || '' }}
+          shared-key: rust-${{ matrix.route.os }}${{ matrix.route.job == 'desktop' && '-desktop' || matrix.route.job == 'dylint' && '-dylint' || '' }}
           # PR では保存しない。develop / main のキャッシュを全 PR が読む。
           save-if: ${{ github.event_name != 'pull_request' }}
 
@@ -127,6 +130,13 @@ jobs:
           echo "### ${{ matrix.route.name }} cache" >> "$GITHUB_STEP_SUMMARY"
           echo "- target: $(du -sh target 2>/dev/null | cut -f1 || echo none)" >> "$GITHUB_STEP_SUMMARY"
           echo "- rlib: $(find target -name '*.rlib' 2>/dev/null | wc -l)" >> "$GITHUB_STEP_SUMMARY"
+
+      # dylint は cargo の subcommand なので、版を揃えた 2 つを入れる。版は
+      # route（tools/ci/routes/dylint.py）が持ち、ここには書かない。cargo-dylint は
+      # 1.98 以降を要求するため、route の toolchain（nightly）で入れる。
+      - name: Install dylint
+        if: matrix.route.dylint
+        run: cargo install --locked cargo-dylint@${{ matrix.route.dylint }} dylint-link@${{ matrix.route.dylint }}
 
       - name: Run ${{ matrix.route.name }}
         working-directory: ${{ github.workspace }}

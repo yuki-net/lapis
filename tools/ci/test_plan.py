@@ -24,7 +24,9 @@ class PlanTests(unittest.TestCase):
     def test_route_keys_follow_order(self):
         self.assertEqual(plan.route_keys(None), list(ORDER))
         keys = plan.route_keys(["apps/desktop/src/main.rs"])
-        self.assertEqual(keys, [key for key in ORDER if key in {"desktop", "format", "lint"}])
+        self.assertEqual(
+            keys, [key for key in ORDER if key in {"desktop", "format", "lint", "dylint"}]
+        )
         self.assertEqual(keys, sorted(keys, key=ORDER.index))
 
     def test_unknown_path_selects_every_route(self):
@@ -109,12 +111,23 @@ class PlanTests(unittest.TestCase):
         for entry in plan.matrix(list(ORDER)):
             self.assertNotIn("shell", entry)
 
-    def test_matrix_carries_the_pinned_toolchain(self):
-        """toolchain は jobs.py の定数を matrix で運び、YAML に直書きしない。"""
+    def test_matrix_carries_the_route_toolchain(self):
+        """toolchain は route から matrix で運び、YAML に直書きしない。
+
+        既定は CI の固定値で、rustc_private を使う dylint だけが nightly を持つ。
+        """
         workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("toolchain: ${{ matrix.route.toolchain }}", workflow)
         for entry in plan.matrix(list(ORDER)):
-            self.assertEqual(entry["toolchain"], RUST_TOOLCHAIN)
+            self.assertEqual(entry["toolchain"], route_for(entry["job"]).toolchain)
+        self.assertEqual(route_for("lint").toolchain, RUST_TOOLCHAIN)
+        self.assertNotEqual(route_for("dylint").toolchain, RUST_TOOLCHAIN)
+
+    def test_workflow_installs_dylint_from_the_matrix_version(self):
+        """dylint の導入版も route から来る（YAML に版を直書きしない）。"""
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("if: matrix.route.dylint", workflow)
+        self.assertIn("cargo-dylint@${{ matrix.route.dylint }}", workflow)
 
     def test_lint_collects_diagnostics_instead_of_failing_early(self):
         """lint は -D warnings で止めず、JSON 診断を集めてから失敗させる。"""
@@ -185,8 +198,8 @@ class PlanTests(unittest.TestCase):
         reachable = set()
         for _, jobs in PATH_RULES:
             reachable.update(jobs)
-        # format / lint は path 規則ではなく rust route から自動で足す。
-        reachable.update({"format", "lint"})
+        # format / lint / dylint は path 規則ではなく rust route から自動で足す。
+        reachable.update({"format", "lint", "dylint"})
         self.assertEqual(reachable, set(ROUTES))
 
     def test_cli_outputs_match_the_library(self):

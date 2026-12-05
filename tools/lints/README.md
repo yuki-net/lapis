@@ -39,12 +39,18 @@ tools/lints/
 
 fixture は `<id>.rs` と同名の `.stderr` を対で置く。dylint のルールは `dylint/` の
 UI テストがこの fixture をそのまま読み、`fail` は警告、`pass` は警告なしを検証する。
-`cargo dylint --all` の CI 配線は別 Issue。ローカルでは次の 2 つで検証できる。
+CI では `dylint` route が本体 workspace 全体に `cargo dylint --all` を掛け、違反で落ちる
+（warn のままでは素通りするため、`DYLINT_RUSTFLAGS` で自作ルールだけ error に上げている）。
+ローカルでは次の 2 つで検証できる。
 
 ```sh
 cd tools/lints/dylint && cargo test   # UI テスト（fixture の fail/pass）
 cd tools/lints/dylint && cargo dylint --all
 ```
+
+CI と同じ条件で本体 workspace に当てるには `python -m tools.ci.run dylint`。
+`cargo-dylint` / `dylint-link` が無ければ skip する。版と toolchain は
+`tools/ci/routes/dylint.py` と `dylint/rust-toolchain.toml` が正本。
 
 Windows で repo の path が長いと link が `LNK1104` で落ちる。その場合は
 `CARGO_TARGET_DIR` に短い path を渡す。
