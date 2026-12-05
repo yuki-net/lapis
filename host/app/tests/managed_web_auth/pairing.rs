@@ -1,5 +1,6 @@
 use host_remote::*;
 use protocol_wire::*;
+use sha2::Digest;
 
 use super::support::*;
 
@@ -18,6 +19,18 @@ async fn managed_host_persists_web_pairing_and_revocation_across_crashes() {
     else {
         panic!("invite")
     };
+    // 案内先は実際に待ち受けたアドレスで、証明書の指紋は提示した DER と一致する。
+    assert_eq!(
+        invite.address.parse::<std::net::SocketAddr>().unwrap(),
+        host.web_address()
+    );
+    assert_eq!(
+        invite.certificate_sha256,
+        format!("{:x}", sha2::Sha256::digest(host.certificate()))
+    );
+    assert_eq!(invite.server_name, "snowfairy-host");
+    assert!(!invite.host_name.trim().is_empty());
+    assert!(invite.expires_at > 0);
     let mut token = zeroize::Zeroizing::new([0u8; 32]);
     for (i, byte) in token.iter_mut().enumerate() {
         *byte = u8::from_str_radix(&invite.token[i * 2..i * 2 + 2], 16).unwrap();

@@ -1,16 +1,17 @@
-use crate::BackendHost;
+use crate::{BackendHost, InvitationMaterial};
 use host_remote::{
     BackendRemoteHandler, RemoteRequestHandler, RemoteResponseFuture, RemoteSubscriptionFuture,
     SessionGrant, SharedRemoteAuth,
 };
 use host_runtime::{BackendServiceError, BackendSession, BackendStateError};
 use protocol_wire::*;
-use std::path::Path;
+use std::{path::Path, sync::Arc};
 
 pub struct HostRemoteHandler {
     host: BackendHost,
     inner: BackendRemoteHandler,
     auth: Option<SharedRemoteAuth>,
+    invitation: Option<Arc<InvitationMaterial>>,
 }
 impl HostRemoteHandler {
     pub fn new(host: BackendHost) -> Self {
@@ -20,12 +21,19 @@ impl HostRemoteHandler {
             host,
             inner,
             auth: None,
+            invitation: None,
         }
     }
 
     /// managed Host が所有する認証サービスを管理操作へ公開する。
     pub fn with_auth(mut self, auth: SharedRemoteAuth) -> Self {
         self.auth = Some(auth);
+        self
+    }
+
+    /// 待受開始後に確定した案内先を、招待の材料として公開する。
+    pub fn with_invitation(mut self, invitation: Arc<InvitationMaterial>) -> Self {
+        self.invitation = Some(invitation);
         self
     }
 }
@@ -73,6 +81,7 @@ impl RemoteRequestHandler for HostRemoteHandler {
         }
         let host = self.host.clone();
         let auth = self.auth.clone();
+        let invitation = self.invitation.clone();
         Box::pin(async move {
             let id = request.request_id.clone();
             // 拡張の宣言は通常の Client が表示に使う。`host.manage` は要求せず、
@@ -185,22 +194,24 @@ impl RemoteRequestHandler for HostRemoteHandler {
                         }
                     }
                     RequestBody::HostInvite(_) => {
-                        let Some(auth) = auth else {
+                        let (Some(auth), Some(invitation)) = (auth, invitation) else {
                             return error(UNSUPPORTED);
                         };
                         let Ok(mut auth) = auth.lock() else {
                             return error(INTERNAL);
                         };
-                        match auth.begin_user_session_pairing(grant.workspace_id().clone()) {
-                            Ok(token) => {
-                                use std::fmt::Write;
-                                let mut encoded = String::with_capacity(64);
-                                for byte in token.secret_bytes() {
-                                    write!(encoded, "{byte:02x}").expect("string formatting");
-                                }
-                                ResponseBody::HostInvite(HostInviteResponse { token: encoded })
-                            }
-                            Err(_) => error(INTERNAL),
+                        let Ok(token) =
+                            auth.begin_user_session_pairing(grant.workspace_id().clone())
+                        else {
+                            return error(INTERNAL);
+                        };
+                        let Some(expires_at) = auth.pairing_expires_at(&token) else {
+                            return error(INTERNAL);
+                        };
+                        match invitation.response(&token, grant.workspace_id().as_str(), expires_at)
+                        {
+                            Some(response) => ResponseBody::HostInvite(response),
+                            None => error(INTERNAL),
                         }
                     }
                     RequestBody::HostExtensions(_) => match host.extensions() {

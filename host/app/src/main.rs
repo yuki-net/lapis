@@ -145,12 +145,16 @@ fn run() -> Result<(), Error> {
     runtime.block_on(async {
         let limits = RemoteLimits::default();
         let handler = Arc::new(host_app::HostRemoteHandler::new(host.clone()));
+        // 案内先は待受開始後に確定するため、材料を先に作り bind 後に埋める。
+        let invitation_material =
+            Arc::new(host_app::InvitationMaterial::new(identity.certificate.as_ref()));
         // Desktop は QUIC、ブラウザーは同じアドレスの TCP へ WebSocket で直結する。
         // port 0 のときは両方が空くまで選び直す。
         let servers = RemoteServers::bind(options.listen, tls, auth.clone(), handler, limits).await?;
         // listenに失敗した起動が稼働中Hostの証明書を置き換えない。
         write_public_certificate(&options.certificate, identity.certificate.as_ref(), options.replace_certificate)?;
         let address = resolve_advertise(servers.listening_address()?, options.advertise)?;
+        invitation_material.set_address(address);
         println!("address={address} server_name=snowfairy-host workspace={}", workspace.as_str());
         // Desktop用の招待は1回限りのtokenを含むため、起動のたびに作り直す。
         if let Some(path) = &options.invitation {
@@ -158,21 +162,17 @@ fn run() -> Result<(), Error> {
                 .lock()
                 .map_err(|_| "authentication unavailable")?
                 .begin_pairing(workspace.clone())?;
-            let invitation = host_app::HostInvitation {
-                version: 1,
+            let invitation = invitation_material.invitation(
                 address,
-                server_name: "snowfairy-host".to_owned(),
-                certificate: identity.certificate.as_ref().to_vec(),
-                workspace_id: workspace.as_str().to_owned(),
-                name: options
+                workspace.as_str(),
+                options
                     .workspace
                     .file_name()
                     .unwrap_or_default()
                     .to_string_lossy()
                     .into_owned(),
-                host_name: host_platform::host_name().to_owned(),
-                token: token.secret_bytes().to_vec(),
-            };
+                token.secret_bytes().to_vec(),
+            );
             host_app::write_invitation_replacing(path, &invitation)?;
             println!("invitation={}", path.display());
         }

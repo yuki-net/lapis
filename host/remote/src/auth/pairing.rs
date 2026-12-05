@@ -51,6 +51,15 @@ impl<C: Clock, R: RandomSource> RemoteAuth<C, R> {
         Err(AuthError::Random(RandomError))
     }
 
+    /// 発行済みトークンの期限（unix 秒）。未発行・失効済みなら `None`。
+    ///
+    /// 招待の材料へ載せる期限を、照合と同じ時計から取る。
+    pub fn pairing_expires_at(&self, token: &PairingToken) -> Option<u64> {
+        self.pairings
+            .get(&digest(secret_from_token(token)))
+            .map(|pairing| pairing.expires_at)
+    }
+
     pub fn complete_pairing(
         &mut self,
         token: &PairingToken,

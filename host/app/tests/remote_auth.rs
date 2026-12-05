@@ -77,6 +77,19 @@ fn owner_can_invite_and_manage_devices_but_cannot_revoke_itself() {
     };
     assert_eq!(invite.token.len(), 64);
     assert!(invite.token.chars().all(|c| c.is_ascii_hexdigit()));
+    // 封筒を組み立てる材料が欠けず、案内先が wildcard の bind アドレスにならない。
+    let announced: std::net::SocketAddr = invite.address.parse().expect("announced address");
+    assert_eq!(Some(announced), env.invitation.address());
+    assert!(!announced.ip().is_unspecified());
+    assert_eq!(invite.server_name, env.invitation.server_name());
+    assert_eq!(
+        invite.certificate_sha256,
+        env.invitation.certificate_sha256()
+    );
+    assert_eq!(invite.certificate_sha256.len(), 64);
+    assert_eq!(invite.host_name, env.invitation.host_name());
+    assert_eq!(invite.workspace_id, env.workspace.as_str());
+    assert!(invite.expires_at > 0);
 
     let (_other_credential, _other_grant) = grant(
         &env,
