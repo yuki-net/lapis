@@ -19,7 +19,6 @@ use wasm_bindgen::prelude::*;
 
 use client_ui::{DesktopServices, InitialView};
 
-use crate::git_host::WebGitHost;
 
 thread_local! {
     /// このページが接続した Host URL。設定の接続ページが読み取る。
@@ -191,12 +190,12 @@ where
     }
     let settings = SettingsSession::load(backend.clone()).map_err(|error| error.to_string())?;
     let services = DesktopServices::new(
-        Arc::new(WebGitHost),
         TerminalSession::new(backend.clone()),
         WorkspaceSearchSession::new(backend.clone()),
         conversation,
         settings,
-    );
+    )
+    .with_extensions(|| vec![app_extensions::web_git()]);
     run(session, services, backend_preference);
     Ok(())
 }
@@ -234,12 +233,12 @@ pub(crate) fn host_sessions() -> Result<(EditorSession, DesktopServices), String
     let terminal: Arc<dyn TerminalBackend> =
         Arc::new(client_state::web_host::ExtensionTerminalBackend);
     let mut services = DesktopServices::new(
-        Arc::new(WebGitHost),
         TerminalSession::new(terminal),
         WorkspaceSearchSession::new(backend.clone()),
         conversation,
         settings,
     )
+    .with_extensions(|| vec![app_extensions::web_git()])
     .with_extension_terminal(true)
     // Host から確定した Workbench を UI へ live 反映する。
     .with_workbench_watch(workbench_watch);

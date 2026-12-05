@@ -3,6 +3,7 @@
 # Cargo package ではないページ資材・設計メモなので、apps は glob にしない。
 members = [
     "apps/desktop",
+    "apps/extensions",
     "apps/launcher",
     "apps/persistence",
     "apps/web-wasm",

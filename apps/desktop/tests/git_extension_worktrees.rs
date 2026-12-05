@@ -253,17 +253,16 @@ fn unused_worktree_can_be_removed_after_switching_back_and_catalog_save_must_suc
         fail: Default::default(),
     });
     let mut tasks = ConversationSession::new(repository.clone(), editor.snapshot());
-    let session = git_host_support::git_session(&host);
-    let connection = session.backend();
-    let environments = session.worktree_environments();
+    let git = git_host_support::TestGit::new(&host);
+    let environments = git.environments();
     let workspace = editor.workspace_id().unwrap().clone();
-    let tree = connection.create_worktree(&workspace).unwrap().worktree_id;
-    let path = connection.open_worktree(&workspace, &tree).unwrap();
+    let tree = git.create_worktree(&workspace);
+    let path = git.open_worktree(&workspace, &tree);
     tasks
-        .set_worktree(&mut editor, environments.as_ref(), Some(&tree))
+        .set_worktree(&mut editor, Some(environments.as_ref()), Some(&tree))
         .unwrap();
     tasks
-        .set_worktree(&mut editor, environments.as_ref(), None)
+        .set_worktree(&mut editor, Some(environments.as_ref()), None)
         .unwrap();
     assert_eq!(tasks.active_record().unwrap().parked_sources.len(), 1);
     repository
@@ -271,7 +270,7 @@ fn unused_worktree_can_be_removed_after_switching_back_and_catalog_save_must_suc
         .store(true, std::sync::atomic::Ordering::SeqCst);
     assert!(
         tasks
-            .discard_worktree(&mut editor, environments.as_ref(), &tree)
+            .discard_worktree(&mut editor, Some(environments.as_ref()), &tree)
             .is_err()
     );
     assert!(path.is_dir());
@@ -282,7 +281,7 @@ fn unused_worktree_can_be_removed_after_switching_back_and_catalog_save_must_suc
     std::fs::write(path.join("untracked.txt"), "keep").unwrap();
     assert!(
         tasks
-            .discard_worktree(&mut editor, environments.as_ref(), &tree)
+            .discard_worktree(&mut editor, Some(environments.as_ref()), &tree)
             .is_err()
     );
     assert!(path.is_dir());
@@ -291,7 +290,7 @@ fn unused_worktree_can_be_removed_after_switching_back_and_catalog_save_must_suc
     assert_eq!(restored.active_record().unwrap().parked_sources.len(), 1);
     std::fs::remove_file(path.join("untracked.txt")).unwrap();
     tasks
-        .discard_worktree(&mut editor, environments.as_ref(), &tree)
+        .discard_worktree(&mut editor, Some(environments.as_ref()), &tree)
         .unwrap();
     assert!(!path.exists());
     assert!(tasks.active_record().unwrap().parked_sources.is_empty());
@@ -385,14 +384,11 @@ fn conversation_worktree_roundtrip_preserves_drafts_terminals_and_source_identit
     let task = tasks
         .create_conversation(&mut editor, &project, primary.clone(), Some(sub.clone()))
         .unwrap();
-    let session = git_host_support::git_session(&host);
-    let connection = session.backend();
-    let environments = session.worktree_environments();
-    let trees = connection
-        .worktrees(editor.workspace_id().unwrap())
-        .unwrap();
+    let git = git_host_support::TestGit::new(&host);
+    let environments = git.environments();
+    let trees = git.worktrees(editor.workspace_id().unwrap());
     assert_eq!(trees.len(), 1);
-    let tree = trees[0].worktree_id.clone();
+    let tree = trees[0].clone();
     editor.open_path(primary.join("note.ts")).unwrap();
     editor.replace_range(0..4, "primary draft").unwrap();
     let primary_document = editor.active_document_id().cloned();
@@ -402,7 +398,7 @@ fn conversation_worktree_roundtrip_preserves_drafts_terminals_and_source_identit
         .capture(&mut editor, Default::default(), terminal.terminals())
         .unwrap();
     tasks
-        .set_worktree(&mut editor, environments.as_ref(), Some(&tree))
+        .set_worktree(&mut editor, Some(environments.as_ref()), Some(&tree))
         .unwrap();
     assert_eq!(editor.workspace_root(), Some(tree_path.as_path()));
     assert_eq!(tasks.active_id(), &task);
@@ -415,7 +411,7 @@ fn conversation_worktree_roundtrip_preserves_drafts_terminals_and_source_identit
     tasks.switch_source(&mut editor, SourceRole::Sub).unwrap();
     assert!(
         tasks
-            .set_worktree(&mut editor, environments.as_ref(), Some(&tree))
+            .set_worktree(&mut editor, Some(environments.as_ref()), Some(&tree))
             .is_err()
     );
     assert_eq!(editor.workspace_root(), Some(sub.as_path()));
@@ -424,7 +420,7 @@ fn conversation_worktree_roundtrip_preserves_drafts_terminals_and_source_identit
         .unwrap();
     assert_eq!(editor.active_text().unwrap(), "worktree draft");
     tasks
-        .set_worktree(&mut editor, environments.as_ref(), None)
+        .set_worktree(&mut editor, Some(environments.as_ref()), None)
         .unwrap();
     assert_eq!(editor.active_document_id(), primary_document.as_ref());
     assert_eq!(editor.active_text().unwrap(), "primary draft");
@@ -432,7 +428,7 @@ fn conversation_worktree_roundtrip_preserves_drafts_terminals_and_source_identit
     let saved = tasks.active_record().unwrap().clone();
     assert!(
         tasks
-            .discard_worktree(&mut editor, environments.as_ref(), &tree)
+            .discard_worktree(&mut editor, Some(environments.as_ref()), &tree)
             .is_err()
     );
     assert!(tree_path.is_dir());
@@ -464,24 +460,22 @@ fn conversation_worktree_roundtrip_preserves_drafts_terminals_and_source_identit
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     tasks
-        .set_worktree(&mut editor, environments.as_ref(), Some(&tree))
+        .set_worktree(&mut editor, Some(environments.as_ref()), Some(&tree))
         .unwrap();
     assert_eq!(editor.active_document_id(), tree_document.as_ref());
     tasks
-        .set_worktree(&mut editor, environments.as_ref(), Some(&tree))
+        .set_worktree(&mut editor, Some(environments.as_ref()), Some(&tree))
         .unwrap();
-    let original_tree = connection
+    let original_tree = git
         .worktrees(editor.workspace_id().unwrap())
-        .unwrap()
-        .remove(0)
-        .worktree_id;
+        .remove(0);
     tasks
-        .set_worktree(&mut editor, environments.as_ref(), Some(&original_tree))
+        .set_worktree(&mut editor, Some(environments.as_ref()), Some(&original_tree))
         .unwrap();
     assert_eq!(editor.workspace_root(), Some(primary.as_path()));
     assert_eq!(editor.active_text().unwrap(), "primary draft");
     tasks
-        .set_worktree(&mut editor, environments.as_ref(), Some(&tree))
+        .set_worktree(&mut editor, Some(environments.as_ref()), Some(&tree))
         .unwrap();
     let reloaded = ConversationSession::new(repository, Default::default());
     assert!(reloaded.load_error().is_none());

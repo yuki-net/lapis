@@ -1,4 +1,5 @@
 mod app;
+pub mod composition;
 #[cfg(target_family = "wasm")]
 extern crate gpui_preview as gpui;
 pub(crate) use client_runtime::client_adapter;

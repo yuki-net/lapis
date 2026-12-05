@@ -12,38 +12,6 @@ use protocol_types::editor_core::{TaskId, WorkspaceId};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-/// 状態変化を購読するストリーム。実装はアプリの接続が持つ。
-pub trait GitEventStream: Send {
-    fn recv_timeout(
-        &mut self,
-        timeout: Duration,
-    ) -> Result<Option<protocol_wire::EventEnvelope>, String>;
-
-    /// Host の連番とは独立した再取得要求。Web の同期 cache が初期化できたことを伝える。
-    ///
-    /// Host の event 連番を飛ばさないため、擬似 event ではなく購読の状態として返す。
-    fn take_resync(&mut self) -> bool {
-        false
-    }
-}
-
-/// Git 拡張を呼ぶための接続。workspace ごとの dispatch と event 購読を提供する。
-pub trait GitHost: Send + Sync {
-    /// 失敗理由は `GitErrorKind` を保つ。Web のように同期 port で受けられない操作は
-    /// `GitErrorKind::Unavailable` を返し、汎用の「未接続」文字列に潰さない。
-    fn dispatch(
-        &self,
-        workspace: &WorkspaceId,
-        operation: &str,
-        payload: String,
-    ) -> Result<String, GitError>;
-    fn subscribe(&self, workspace: &WorkspaceId) -> Result<Box<dyn GitEventStream>, String>;
-    /// Host の絶対 path を Client に返してよいか。Remote は許可しない。
-    fn allows_worktree_paths(&self) -> bool {
-        true
-    }
-}
-
 /// 拡張が公開する operation 名。Web の同期 cache も同じ名前で呼ぶ。
 pub const OP_REPOSITORIES: &str = "git.v1.repositories";
 pub const OP_STATUS: &str = "git.v1.status";
@@ -72,14 +40,17 @@ fn parse<T: DeserializeOwned>(value: &Value, field: &str) -> Result<T, GitError>
 
 pub struct ExtensionGit {
     extension_id: String,
-    host: std::sync::Arc<dyn GitHost>,
+    dispatch: std::sync::Arc<dyn client_state::ExtensionDispatch>,
 }
 
 impl ExtensionGit {
-    pub fn new(extension_id: impl Into<String>, host: std::sync::Arc<dyn GitHost>) -> Self {
+    pub fn new(
+        extension_id: impl Into<String>,
+        dispatch: std::sync::Arc<dyn client_state::ExtensionDispatch>,
+    ) -> Self {
         Self {
             extension_id: extension_id.into(),
-            host,
+            dispatch,
         }
     }
 
@@ -90,8 +61,16 @@ impl ExtensionGit {
         payload: Value,
     ) -> Result<Value, GitError> {
         let result = self
-            .host
-            .dispatch(workspace, operation, payload.to_string())?;
+            .dispatch
+            .dispatch(workspace, &self.extension_id, operation, payload.to_string())
+            .map_err(|error| match error {
+                client_state::ExtensionDispatchError::Failed(message) => {
+                    GitError::new(GitErrorKind::Io, message)
+                }
+                client_state::ExtensionDispatchError::Unavailable(message) => {
+                    GitError::new(GitErrorKind::Unavailable, message)
+                }
+            })?;
         serde_json::from_str(&result).map_err(|_| error("Git 拡張の応答が不正です"))
     }
 }
@@ -101,7 +80,10 @@ impl ext_git_contract::GitConnection for ExtensionGit {
         &self,
         workspace: &WorkspaceId,
     ) -> Result<Box<dyn ext_git_contract::GitSubscription>, GitError> {
-        let stream = self.host.subscribe(workspace).map_err(error)?;
+        let stream = self
+            .dispatch
+            .subscribe(workspace, &self.extension_id)
+            .map_err(error)?;
         Ok(Box::new(ExtensionGitSubscription {
             stream,
             extension_id: self.extension_id.clone(),
@@ -150,7 +132,7 @@ impl ext_git_contract::GitConnection for ExtensionGit {
         workspace: &WorkspaceId,
         worktree: &TaskId,
     ) -> Result<std::path::PathBuf, GitError> {
-        if !self.host.allows_worktree_paths() {
+        if !self.dispatch.allows_host_paths() {
             return Err(error("Worktreeの作業環境切替に対応していません"));
         }
         let value = self.call(
@@ -245,7 +227,7 @@ impl ext_git_contract::GitConnection for ExtensionGit {
 }
 
 struct ExtensionGitSubscription {
-    stream: Box<dyn GitEventStream>,
+    stream: Box<dyn client_state::ExtensionEventStream>,
     extension_id: String,
     initial: bool,
     watermark: Option<u64>,

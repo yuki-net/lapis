@@ -1,26 +1,24 @@
-//! Git 拡張への接続。Desktop の Composition Root として、汎用の拡張 dispatch と
-//! Workspace event 購読を Git 拡張の client 実装へ渡す。
+//! 拡張 dispatch への Desktop の接続。
+//!
+//! 本体の wire 契約は拡張の操作名を知らない。Composition Root は認証済み接続を
+//! 汎用の dispatch port として渡すだけにする。
 
 use std::time::Duration;
 
-use ext_git_contract::{GitError, GitErrorKind};
-use ext_git_state::{GitEventStream, GitHost};
+use client_state::{ExtensionDispatch, ExtensionDispatchError, ExtensionEventStream};
 use host_app::BackendClient;
 use protocol_wire::{HostExtensionDispatchRequest, WorkspaceId};
 
-/// 本体の wire 契約を使わず、Git 拡張の v1 操作だけを呼ぶ。
-pub(crate) struct DesktopGitHost {
+pub(crate) struct DesktopExtensionDispatch {
     client: BackendClient,
-    extension_id: String,
-    allow_worktree_paths: bool,
+    allow_host_paths: bool,
 }
 
-impl DesktopGitHost {
-    pub(crate) fn new(client: BackendClient, allow_worktree_paths: bool) -> Self {
+impl DesktopExtensionDispatch {
+    pub(crate) fn new(client: BackendClient, allow_host_paths: bool) -> Self {
         Self {
             client,
-            extension_id: ext_git_state::GIT_EXTENSION_ID.to_owned(),
-            allow_worktree_paths,
+            allow_host_paths,
         }
     }
 }
@@ -31,53 +29,51 @@ fn api_workspace(
     WorkspaceId::try_from(workspace).map_err(|error| error.to_string())
 }
 
-fn io_error(message: impl Into<String>) -> GitError {
-    GitError::new(GitErrorKind::Io, message)
-}
-
-impl GitHost for DesktopGitHost {
+impl ExtensionDispatch for DesktopExtensionDispatch {
     fn dispatch(
         &self,
         workspace: &protocol_types::editor_core::WorkspaceId,
+        extension: &str,
         operation: &str,
         payload: String,
-    ) -> Result<String, GitError> {
-        let workspace = api_workspace(workspace).map_err(io_error)?;
+    ) -> Result<String, ExtensionDispatchError> {
+        let workspace = api_workspace(workspace).map_err(ExtensionDispatchError::failed)?;
         self.client
             .dispatch_extension(
                 workspace,
                 HostExtensionDispatchRequest {
-                    id: self.extension_id.clone(),
+                    id: extension.to_owned(),
                     operation: operation.to_owned(),
                     payload,
                 },
             )
             .map(|response| response.result)
-            .map_err(|error| io_error(error.to_string()))
+            .map_err(|error| ExtensionDispatchError::failed(error.to_string()))
     }
 
     fn subscribe(
         &self,
         workspace: &protocol_types::editor_core::WorkspaceId,
-    ) -> Result<Box<dyn GitEventStream>, String> {
+        _: &str,
+    ) -> Result<Box<dyn ExtensionEventStream>, String> {
         let workspace = api_workspace(workspace)?;
         let receiver = self
             .client
             .subscribe_workspace(workspace)
             .map_err(|error| error.to_string())?;
-        Ok(Box::new(DesktopGitEvents { receiver }))
+        Ok(Box::new(DesktopExtensionEvents { receiver }))
     }
 
-    fn allows_worktree_paths(&self) -> bool {
-        self.allow_worktree_paths
+    fn allows_host_paths(&self) -> bool {
+        self.allow_host_paths
     }
 }
 
-struct DesktopGitEvents {
+struct DesktopExtensionEvents {
     receiver: host_runtime::BackendEventReceiver,
 }
 
-impl GitEventStream for DesktopGitEvents {
+impl ExtensionEventStream for DesktopExtensionEvents {
     fn recv_timeout(
         &mut self,
         timeout: Duration,
@@ -86,7 +82,7 @@ impl GitEventStream for DesktopGitEvents {
             Ok(event) => Ok(Some(event)),
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Ok(None),
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
-                Err("Git event stream disconnected".to_owned())
+                Err("拡張の event 購読が切断されました".to_owned())
             }
         }
     }

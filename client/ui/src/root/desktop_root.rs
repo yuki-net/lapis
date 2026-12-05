@@ -29,12 +29,27 @@ impl DesktopRoot {
         let initial_locale = services.settings.settings().locale();
         let document_connection = Some(session.document_connection());
         let initial_workspace = session.workspace_id().cloned();
-        let git_session = features::git::session(services.git.clone());
+        // 外部拡張の Client 実装を組み立てる。本体は拡張の型を知らない。
+        let actions: std::sync::Arc<dyn crate::composition::ExtensionActions> =
+            std::sync::Arc::new(extensions::RootActions::new(cx.entity().downgrade()));
+        let mut extensions = (services.extensions)();
+        let mut extension_views = Vec::new();
+        let mut extension_picker = None;
+        for extension in extensions.iter_mut() {
+            let built = extension.build(actions.clone(), window, cx);
+            extension_views.extend(built.views);
+            if built.picker.is_some() {
+                extension_picker = built.picker;
+            }
+        }
+        let worktrees = extensions
+            .iter()
+            .find_map(|extension| extension.worktree_environments());
         #[cfg_attr(target_family = "wasm", allow(unused_mut))]
         let mut document_client = DocumentClient::new(
             session,
             services.conversation,
-            git_session.worktree_environments(),
+            worktrees,
             session_view.clone(),
         );
         #[cfg(not(target_family = "wasm"))]
@@ -60,8 +75,6 @@ impl DesktopRoot {
         let editor =
             cx.new(|cx| Editor::new_with_subscription(worker.clone(), document_connection, cx));
         let files = cx.new(|_| FilesFeature::new());
-        let git = cx.new(|cx| GitFeature::new(git_session, cx));
-        let changes = cx.new(|cx| ChangesFeature::new(git.clone(), cx));
         let resources =
             cx.new(|_| ResourceManagerFeature::new(process_worker, initial_workspace.clone()));
         let search = cx.new(|cx| SearchFeature::new(services.search, cx));
@@ -104,7 +117,7 @@ impl DesktopRoot {
                             if let Some(PathRequest::CloseSave(sender)) = root.path_request.take() {
                                 let _ = sender.send(Err("保存をキャンセルしました".into()));
                             }
-                            root.git_input = None;
+                            root.extension_input = None;
                             root.shell
                                 .update(cx, |shell, cx| shell.close_zone(ZonePosition::Right, cx));
                         }
@@ -114,10 +127,8 @@ impl DesktopRoot {
                                 .update(cx, |shell, cx| shell.close_zone(ZonePosition::Right, cx));
                         }
                         QuickSearchEvent::SubmitText(text) => {
-                            if let Some(request) = root.git_input.take() {
-                                root.git.update(cx, |git, cx| {
-                                    git.complete_input(request, text, window, cx)
-                                });
+                            if let Some(mut input) = root.extension_input.take() {
+                                input.submit(&text, window, cx);
                             }
                             root.shell
                                 .update(cx, |shell, cx| shell.close_zone(ZonePosition::Right, cx));
@@ -139,10 +150,8 @@ impl DesktopRoot {
                 });
             })
         });
-        let views = HashMap::<ViewId, AnyView>::from([
+        let mut views = HashMap::<ViewId, AnyView>::from([
             (id::VIEW_FILES.into(), files.clone().into()),
-            (id::VIEW_GIT.into(), git.clone().into()),
-            (id::VIEW_CHANGES.into(), changes.into()),
             (id::VIEW_RESOURCES.into(), resources.clone().into()),
             (id::VIEW_SEARCH.into(), search.clone().into()),
             (id::VIEW_PROJECT_TASKS.into(), conversation.clone().into()),
@@ -150,16 +159,13 @@ impl DesktopRoot {
             (id::VIEW_SETTINGS.into(), settings.clone().into()),
             (id::VIEW_COMMAND_SEARCH.into(), quick_search.clone().into()),
         ]);
-        let shell = cx.new(|cx| {
-            Shell::new(
-                editor.clone().into(),
-                views,
-                features::bundled_registry(),
-                cx,
-            )
-        });
+        views.extend(extension_views);
+        let descriptors = extensions
+            .iter()
+            .map(|extension| extension.descriptor())
+            .collect::<Vec<_>>();
+        let shell = cx.new(|cx| Shell::new(editor.clone().into(), views, features::registry(descriptors), cx));
         let extension_terminal = services.extension_terminal;
-        let branch_picker = cx.new(|cx| features::git::BranchPicker::new(git.clone(), window, cx));
         let terminal_backend = services.terminal.backend();
         // Terminal を設定の供給元として登録する。
         let terminal_settings = features::terminal::register_settings_source(cx);
@@ -179,7 +185,7 @@ impl DesktopRoot {
                 },
             });
         shell.update(cx, |shell, cx| {
-            shell.branch_picker = Some(branch_picker.into());
+            shell.branch_picker = extension_picker;
             shell.set_locale(initial_locale.clone(), cx);
             if let Some(update) = update.clone() {
                 update.update(cx, |update, cx| {
@@ -231,7 +237,6 @@ impl DesktopRoot {
             &shell,
             &files,
             &search,
-            &git,
             &conversation,
             &editor,
             window,
@@ -293,7 +298,7 @@ impl DesktopRoot {
             terminal_view: ViewId::new(id::VIEW_TERMINAL),
             editor,
             files,
-            git,
+            extensions,
             resources,
             search,
             conversation,
@@ -308,7 +313,7 @@ impl DesktopRoot {
             universal_search_open: false,
             universal_previous_focus: None,
             path_request: None,
-            git_input: None,
+            extension_input: None,
             _subscriptions: subscriptions,
             double_shift: DoubleShiftDetector::default(),
             worker,

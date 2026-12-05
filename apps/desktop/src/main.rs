@@ -1,7 +1,7 @@
 mod connection;
 mod desktop;
 mod extension_poll;
-mod git_host;
+mod extension_dispatch;
 mod install;
 mod update_fetch;
 mod updater;
@@ -202,8 +202,11 @@ fn main() {
         std::sync::Arc::new(app_persistence::LocalDeclarationCacheRepository::user_default()),
         cache_scope,
     );
-    let git_host: std::sync::Arc<dyn ext_git_state::GitHost> =
-        std::sync::Arc::new(git_host::DesktopGitHost::new(host.clone(), !is_remote));
+    let extension_dispatch: std::sync::Arc<dyn client_state::ExtensionDispatch> =
+        std::sync::Arc::new(extension_dispatch::DesktopExtensionDispatch::new(
+            host.clone().into(),
+            !is_remote,
+        ));
     let local_processes = host_local_process::LocalProcessRegistry::new(
         protocol_types::process::ProcessOrigin::Desktop,
     );
@@ -238,12 +241,15 @@ fn main() {
         });
     let poll_cache = declaration_cache.clone();
     let mut desktop_services = client_ui::DesktopServices::new(
-        git_host,
         terminal_session,
         search_session,
         conversation_session,
         settings_session.clone(),
     )
+    .with_extensions({
+        let dispatch = extension_dispatch.clone();
+        move || vec![app_extensions::git(dispatch.clone())]
+    })
     .with_declaration_cache(declaration_cache)
     .with_extension_terminal(true)
     .with_workbench_watch(workbench_watch)

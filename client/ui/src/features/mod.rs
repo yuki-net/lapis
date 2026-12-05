@@ -11,14 +11,19 @@ pub(crate) mod search;
 pub(crate) mod settings;
 pub(crate) use client_runtime::{settings_coordinator, settings_sources};
 pub(crate) use client_terminal_ui as terminal;
-pub(crate) use ext_git_ui as git;
 pub(crate) mod update;
 
 pub mod id {
     pub use client_shell::ids::*;
 }
 
+/// 本体の組み込み宣言だけを登録した目録。
 pub fn bundled_registry() -> FeatureRegistry {
+    registry([])
+}
+
+/// 組み込み宣言と、Composition Root が組み立てた拡張の宣言を登録する。
+pub fn registry(extensions: impl IntoIterator<Item = FeatureDescriptor>) -> FeatureRegistry {
     let mut registry = FeatureRegistry::default();
     let shell = FeatureDescriptor::core(id::FEATURE_SHELL)
         .contributes(
@@ -73,7 +78,6 @@ pub fn bundled_registry() -> FeatureRegistry {
         conversation::descriptor(),
         files::descriptor(),
         search::descriptor(),
-        git::descriptor(),
         preview::descriptor(),
         terminal::descriptor(),
         resource_manager::descriptor(),
@@ -94,7 +98,7 @@ pub fn bundled_registry() -> FeatureRegistry {
         ));
         descriptors
     };
-    for descriptor in descriptors {
+    for descriptor in descriptors.into_iter().chain(extensions) {
         registry
             .register(descriptor)
             .expect("built-in feature IDs are unique");

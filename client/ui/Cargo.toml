@@ -20,7 +20,6 @@ web-time = "1.1"
 serde.workspace = true
 zeroize.workspace = true
 client-state = { path = "../state" }
-ext-git-ui = { path = "../../external-extensions/git-ui" }
 client-terminal-state = { path = "../terminal-state" }
 client-terminal-ui = { path = "../terminal-ui" }
 client-runtime = { path = "../runtime" }

@@ -1,62 +1,64 @@
 //! 実 git 拡張を汎用 dispatch / event 購読だけで呼ぶテスト用の接続。
+//!
+//! 本体の crate は拡張の型を参照しないため、この module も拡張の公開操作名と
+//! 汎用 port だけを使う。
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use client_state::{ExtensionDispatch, ExtensionDispatchError, ExtensionEventStream};
 use host_app::BackendHost;
+use protocol_types::editor_core::{TaskId, WorkspaceId};
 
-/// テスト用の Git 拡張接続。本体の wire 契約は使わず、汎用 dispatch と event 購読だけを使う。
-struct TestGitHost {
+/// テスト用の拡張接続。本体の wire 契約は使わず、汎用 dispatch と event 購読だけを使う。
+pub(crate) struct TestExtensionDispatch {
     client: host_app::BackendClient,
 }
 
-impl ext_git_state::GitHost for TestGitHost {
+impl ExtensionDispatch for TestExtensionDispatch {
     fn dispatch(
         &self,
-        workspace: &protocol_types::editor_core::WorkspaceId,
+        workspace: &WorkspaceId,
+        extension: &str,
         operation: &str,
         payload: String,
-    ) -> Result<String, ext_git_contract::GitError> {
-        let workspace = protocol_wire::WorkspaceId::try_from(workspace).map_err(|e| {
-            ext_git_contract::GitError::new(ext_git_contract::GitErrorKind::Io, e.to_string())
-        })?;
+    ) -> Result<String, ExtensionDispatchError> {
+        let workspace = protocol_wire::WorkspaceId::try_from(workspace)
+            .map_err(|error| ExtensionDispatchError::failed(error.to_string()))?;
         self.client
             .dispatch_extension(
                 workspace,
                 protocol_wire::HostExtensionDispatchRequest {
-                    id: ext_git_state::GIT_EXTENSION_ID.to_owned(),
+                    id: extension.to_owned(),
                     operation: operation.to_owned(),
                     payload,
                 },
             )
             .map(|response| response.result)
-            .map_err(|error| {
-                ext_git_contract::GitError::new(
-                    ext_git_contract::GitErrorKind::Io,
-                    error.to_string(),
-                )
-            })
+            .map_err(|error| ExtensionDispatchError::failed(error.to_string()))
     }
 
     fn subscribe(
         &self,
-        workspace: &protocol_types::editor_core::WorkspaceId,
-    ) -> Result<Box<dyn ext_git_state::GitEventStream>, String> {
+        workspace: &WorkspaceId,
+        _: &str,
+    ) -> Result<Box<dyn ExtensionEventStream>, String> {
         let workspace =
-            protocol_wire::WorkspaceId::try_from(workspace).map_err(|e| e.to_string())?;
+            protocol_wire::WorkspaceId::try_from(workspace).map_err(|error| error.to_string())?;
         let receiver = self
             .client
             .subscribe_workspace(workspace)
             .map_err(|error| error.to_string())?;
-        Ok(Box::new(TestGitEvents { receiver }))
+        Ok(Box::new(TestExtensionEvents { receiver }))
     }
 }
 
-struct TestGitEvents {
+struct TestExtensionEvents {
     receiver: host_runtime::BackendEventReceiver,
 }
 
-impl ext_git_state::GitEventStream for TestGitEvents {
+impl ExtensionEventStream for TestExtensionEvents {
     fn recv_timeout(
         &mut self,
         timeout: Duration,
@@ -71,10 +73,60 @@ impl ext_git_state::GitEventStream for TestGitEvents {
     }
 }
 
-pub fn git_session(host: &BackendHost) -> ext_git_state::GitSession {
-    let client: host_app::BackendClient = host.clone().into();
-    ext_git_state::GitSession::new(Arc::new(ext_git_state::ExtensionGit::new(
-        ext_git_state::GIT_EXTENSION_ID,
-        Arc::new(TestGitHost { client }),
-    )))
+/// Git 拡張を組み立て、Worktree の作成・一覧と作業環境の port を提供する。
+pub(crate) struct TestGit {
+    dispatch: Arc<dyn ExtensionDispatch>,
+    environments: Arc<dyn client_state::WorktreeEnvironments>,
+}
+
+impl TestGit {
+    pub(crate) fn new(host: &BackendHost) -> Self {
+        let client: host_app::BackendClient = host.clone().into();
+        let dispatch: Arc<dyn ExtensionDispatch> = Arc::new(TestExtensionDispatch { client });
+        let environments = app_extensions::git(dispatch.clone())
+            .worktree_environments()
+            .expect("Git 拡張は Worktree の作業環境を提供する");
+        Self {
+            dispatch,
+            environments,
+        }
+    }
+
+    pub(crate) fn environments(&self) -> Arc<dyn client_state::WorktreeEnvironments> {
+        self.environments.clone()
+    }
+
+    fn call(&self, workspace: &WorkspaceId, operation: &str, payload: serde_json::Value) -> serde_json::Value {
+        let result = self
+            .dispatch
+            .dispatch(
+                workspace,
+                "snowfairy.git",
+                operation,
+                payload.to_string(),
+            )
+            .expect("Git 拡張の dispatch");
+        serde_json::from_str(&result).expect("Git 拡張の応答")
+    }
+
+    pub(crate) fn create_worktree(&self, workspace: &WorkspaceId) -> TaskId {
+        let value = self.call(workspace, "git.v1.create_worktree", serde_json::json!({}));
+        TaskId::new(value["worktree"]["task_id"].as_str().expect("worktree id"))
+    }
+
+    pub(crate) fn worktrees(&self, workspace: &WorkspaceId) -> Vec<TaskId> {
+        let value = self.call(workspace, "git.v1.worktrees", serde_json::json!({}));
+        value["worktrees"]
+            .as_array()
+            .expect("worktree list")
+            .iter()
+            .map(|worktree| TaskId::new(worktree["worktree_id"].as_str().expect("worktree id")))
+            .collect()
+    }
+
+    pub(crate) fn open_worktree(&self, workspace: &WorkspaceId, tree: &TaskId) -> PathBuf {
+        self.environments
+            .open_worktree(workspace, tree)
+            .expect("Worktree の作業環境")
+    }
 }

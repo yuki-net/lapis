@@ -8,7 +8,6 @@ use crate::{
         conversation::ConversationFeature,
         editor::{Editor, EditorEvent},
         files::FilesFeature,
-        git::{ChangesFeature, GitEvent, GitFeature, GitInputRequest},
         id,
         preview::PreviewFeature,
         resource_manager::{ProcessWorker, ResourceManagerFeature},
@@ -19,6 +18,7 @@ use crate::{
         update::UpdateFeature,
     },
     shell::main::Shell,
+    composition::ClientExtension,
     workbench::{ViewScope, WorkbenchState},
 };
 use client_state::EditorSession;
@@ -32,6 +32,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 mod background;
 mod command;
 mod conversation;
+mod extensions;
 mod session_view;
 mod snapshot;
 #[cfg(test)]
@@ -111,7 +112,8 @@ pub(crate) struct DesktopRoot {
     terminal_view: ViewId,
     pub(crate) editor: Entity<Editor>,
     files: Entity<FilesFeature>,
-    git: Entity<GitFeature>,
+    /// Composition Root が組み立てた外部拡張。本体は具体型を知らない。
+    extensions: Vec<Box<dyn ClientExtension>>,
     resources: Entity<ResourceManagerFeature>,
     search: Entity<SearchFeature>,
     conversation: Entity<ConversationFeature>,
@@ -136,7 +138,7 @@ pub(crate) struct DesktopRoot {
     universal_search_open: bool,
     universal_previous_focus: Option<gpui::FocusHandle>,
     path_request: Option<PathRequest>,
-    git_input: Option<GitInputRequest>,
+    extension_input: Option<crate::composition::ExtensionInput>,
     _subscriptions: Vec<Subscription>,
     double_shift: DoubleShiftDetector,
     pub(crate) worker: ClientWorker<DocumentClient>,
