@@ -1,5 +1,38 @@
 import init, { connectionInfo, is_ready, start } from "./generated/wasm/snowfairy_ui.js";
-import { hostIdentity, parseInviteFragment, selectClientId, type InviteFragment } from "./invite.js";
+import {
+  adoptHostId,
+  allCandidates,
+  displayHostName,
+  findHostById,
+  isLegacyAlias,
+  isLegacySelection,
+  mostRecentHost,
+  normalizePathKey,
+  parseRegistry,
+  rememberSelection,
+  removeHost,
+  resolveSavedPath,
+  serializeRegistry,
+  upsertHost,
+  type HostEndpoint,
+  type LegacyRegistry,
+  type Registry,
+  type SavedHost,
+  type WorkspaceChoice,
+  migrateRegistry,
+} from "./hosts.js";
+import {
+  mountHostSwitcher,
+  showHostSwitcherError,
+  unmountHostSwitcher,
+  type HostSwitcherAction,
+} from "./host-switcher.js";
+import {
+  hostIdentity,
+  parseInviteFragment,
+  selectClientId,
+  type InviteFragment,
+} from "./invite.js";
 
 const APP_NAME = "Snowfairy Web";
 
@@ -11,17 +44,17 @@ if (root === null) {
 root.innerHTML = `<section class="loading" role="status"><strong>${APP_NAME}</strong><span>Desktop UI を読み込んでいます…</span></section>`;
 
 const STORAGE = {
-  url: "snowfairy.url",
-  workspace: "snowfairy.workspace",
-  clientId: "snowfairy.clientId",
-  registry: "snowfairy.registry.v1",
-  // Host URL ごとの WebSocket 接続先。ページの再読み込みでも invite の値を使い続ける。
-  endpoint: "snowfairy.endpoint.",
+  registry: "snowfairy.registry.v2",
+  // 旧形式。`host_id` 単位の registry へ移したら読まない。
+  legacyClientId: "snowfairy.clientId",
+  legacyRegistry: "snowfairy.registry.v1",
+  legacyUrl: "snowfairy.url",
+  legacyWorkspace: "snowfairy.workspace",
+  // Host URL ごとの WebSocket 接続先。旧形式の移行にだけ読む。
+  legacyEndpoint: "snowfairy.endpoint.",
 };
 const LEGACY_WARNING =
   "旧形式の URL に含まれる接続先・token は使用しません。接続先を選ぶか、保存済みの接続から開き直してください。";
-// ????? Workspace ????????? registry ??????
-let connectedUrl: string | null = null;
 
 type ConnectionInfo = {
   host_name: string;
@@ -32,53 +65,19 @@ type ConnectionInfo = {
   workspaces: Array<{ id: string; name: string }>;
 };
 
-type WorkspaceChoice = { id: string; name: string };
+type Candidate = { host: SavedHost; workspace: WorkspaceChoice };
 
-type SavedHost = {
-  url: string;
-  host_name: string;
-  host_id?: string | null;
-  workspaces: WorkspaceChoice[];
-  updated_at: number;
+type FragmentState = { invite?: InviteFragment };
+
+type Target = {
+  address: string;
+  endpoint: HostEndpoint;
+  /** 保存済み接続から開く場合の `host_id`。招待からは未確定なので null。 */
+  hostId: string | null;
 };
 
-type AliasEntry = {
-  kind: "host" | "workspace";
-  host_url: string;
-  workspace_id?: string;
-  label: string;
-  created_at: number;
-};
-
-type PathSelection = {
-  path: string;
-  host_url: string;
-  workspace_id: string;
-};
-
-type Registry = {
-  hosts: SavedHost[];
-  aliases: AliasEntry[];
-  selections: PathSelection[];
-};
-
-type Candidate = {
-  host: SavedHost;
-  workspace: WorkspaceChoice;
-};
-
-type Endpoint = {
-  host: string;
-};
-
-type FragmentState = {
-  invite?: InviteFragment;
-};
-
-type ResolvedPath =
-  | { kind: "resolved"; candidate: Candidate }
-  | { kind: "ambiguous"; candidates: Candidate[] }
-  | { kind: "unresolved"; candidates: Candidate[] };
+let connectedUrl: string | null = null;
+let connectedHostId: string | null = null;
 
 function createClientId(): string {
   if (typeof crypto.randomUUID === "function") {
@@ -89,7 +88,9 @@ function createClientId(): string {
   bytes[6] = (bytes[6] & 0x0f) | 0x40;
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
   const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join(
+    "-",
+  );
 }
 
 function escapeHtml(value: string): string {
@@ -109,11 +110,21 @@ function readLocal(key: string): string | null {
   }
 }
 
-function writeLocal(key: string, value: string) {
+function writeLocal(key: string, value: string): boolean {
   try {
     localStorage.setItem(key, value);
+    return true;
   } catch {
     // 保存領域へアクセスできない場合は、その場の接続だけを続ける。
+    return false;
+  }
+}
+
+function removeLocalItem(key: string) {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // 保存領域へアクセスできない場合は何もしない。
   }
 }
 
@@ -125,34 +136,6 @@ function readSession(key: string): string | null {
   }
 }
 
-function saveEndpoint(hostUrl: string, invite: { host: string }) {
-  writeLocal(`${STORAGE.endpoint}${hostUrl}`, JSON.stringify({ host: invite.host }));
-}
-
-function readEndpoint(hostUrl: string): Endpoint | null {
-  const raw = readLocal(`${STORAGE.endpoint}${hostUrl}`);
-  if (raw === null) {
-    return null;
-  }
-  try {
-    const value = JSON.parse(raw) as Partial<Endpoint>;
-    if (typeof value.host !== "string") {
-      return null;
-    }
-    return { host: value.host };
-  } catch {
-    return null;
-  }
-}
-
-function removeEndpoint(hostUrl: string) {
-  try {
-    localStorage.removeItem(`${STORAGE.endpoint}${hostUrl}`);
-  } catch {
-    // 保存領域へアクセスできない場合は何もしない。
-  }
-}
-
 function removeSession(key: string) {
   try {
     sessionStorage.removeItem(key);
@@ -161,8 +144,89 @@ function removeSession(key: string) {
   }
 }
 
-function normalizeLabel(value: string): string {
-  return value.trim().normalize("NFC").toLocaleLowerCase();
+function isEndpoint(value: unknown): value is HostEndpoint {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const record = value as Record<string, unknown>;
+  return typeof record.host === "string";
+}
+
+function readLegacyEndpoint(hostUrl: string): HostEndpoint | null {
+  const raw = readLocal(`${STORAGE.legacyEndpoint}${hostUrl}`);
+  if (raw === null) {
+    return null;
+  }
+  try {
+    const value = JSON.parse(raw) as unknown;
+    return isEndpoint(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** URL 単位で保存していた旧 registry を読む。形が崩れた項目は捨てる。 */
+function loadLegacyRegistry(): LegacyRegistry | null {
+  const raw = readLocal(STORAGE.legacyRegistry);
+  if (raw === null) {
+    return null;
+  }
+  try {
+    const value = JSON.parse(raw) as Partial<LegacyRegistry>;
+    return {
+      hosts: Array.isArray(value.hosts)
+        ? value.hosts.filter(
+            (host) =>
+              typeof host?.url === "string" &&
+              typeof host?.host_name === "string" &&
+              Array.isArray(host?.workspaces),
+          )
+        : [],
+      aliases: Array.isArray(value.aliases) ? value.aliases.filter(isLegacyAlias) : [],
+      selections: Array.isArray(value.selections)
+        ? value.selections.filter(isLegacySelection)
+        : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+function loadRegistry(): Registry {
+  const stored = readLocal(STORAGE.registry);
+  if (stored !== null) {
+    return parseRegistry(stored);
+  }
+  const legacy = loadLegacyRegistry();
+  if (legacy === null) {
+    return parseRegistry(null);
+  }
+  // 端末 ID は Host ごとに持つ。旧形式は 1 つの Host だけを保存していた。
+  const legacyClientId = readLocal(STORAGE.legacyClientId) ?? createClientId();
+  const registry = migrateRegistry(legacy, (url) => {
+    const endpoint = readLegacyEndpoint(url);
+    if (endpoint === null) {
+      return null;
+    }
+    return { endpoint, credential: readLocal(url), client_id: legacyClientId };
+  });
+  // 保存に失敗した場合、旧形式は残して次回もう一度移行する。
+  if (!saveRegistry(registry)) {
+    return registry;
+  }
+  removeLocalItem(STORAGE.legacyClientId);
+  removeLocalItem(STORAGE.legacyRegistry);
+  removeLocalItem(STORAGE.legacyUrl);
+  removeLocalItem(STORAGE.legacyWorkspace);
+  for (const host of legacy.hosts) {
+    removeLocalItem(host.url);
+    removeLocalItem(`${STORAGE.legacyEndpoint}${host.url}`);
+  }
+  return registry;
+}
+
+function saveRegistry(registry: Registry): boolean {
+  return writeLocal(STORAGE.registry, serializeRegistry(registry));
 }
 
 function decodePathSegment(part: string): string {
@@ -216,125 +280,7 @@ function pathFromSegments(segments: string[]): string {
 }
 
 function pathFromCandidate(candidate: Candidate): string {
-  return pathFromSegments([candidate.host.host_name, candidate.workspace.name]);
-}
-
-function normalizePathKey(path: string): string {
-  return path.replace(/\/+$/, "") || "/";
-}
-
-function emptyRegistry(): Registry {
-  return { hosts: [], aliases: [], selections: [] };
-}
-
-function isWorkspaceChoice(value: unknown): value is WorkspaceChoice {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  const record = value as Record<string, unknown>;
-  return typeof record.id === "string" && typeof record.name === "string";
-}
-
-function isSavedHost(value: unknown): value is SavedHost {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  const record = value as Record<string, unknown>;
-  return (
-    typeof record.url === "string" &&
-    typeof record.host_name === "string" &&
-    Array.isArray(record.workspaces) &&
-    record.workspaces.every(isWorkspaceChoice)
-  );
-}
-
-function isAlias(value: unknown): value is AliasEntry {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  const record = value as Record<string, unknown>;
-  return (
-    (record.kind === "host" || record.kind === "workspace") &&
-    typeof record.host_url === "string" &&
-    typeof record.label === "string"
-  );
-}
-
-function isSelection(value: unknown): value is PathSelection {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  const record = value as Record<string, unknown>;
-  return (
-    typeof record.path === "string" &&
-    typeof record.host_url === "string" &&
-    typeof record.workspace_id === "string"
-  );
-}
-
-function loadRegistry(): Registry {
-  const raw = readLocal(STORAGE.registry);
-  if (raw === null) {
-    return emptyRegistry();
-  }
-  try {
-    const value = JSON.parse(raw) as Partial<Registry>;
-    return {
-      hosts: Array.isArray(value.hosts) ? value.hosts.filter(isSavedHost) : [],
-      aliases: Array.isArray(value.aliases) ? value.aliases.filter(isAlias) : [],
-      selections: Array.isArray(value.selections) ? value.selections.filter(isSelection) : [],
-    };
-  } catch {
-    return emptyRegistry();
-  }
-}
-
-function saveRegistry(registry: Registry) {
-  writeLocal(STORAGE.registry, JSON.stringify(registry));
-}
-
-// 改名時の alias をいつまで解決するか。古い名前から新しい接続先への橋渡しが
-// 目的なので、保持は 7 日に限定する（長期に残すと別物の接続先へ誤って解決しうるため）。
-const ALIAS_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
-
-function pruneAliases(registry: Registry) {
-  const cutoff = Date.now() - ALIAS_RETENTION_MS;
-  registry.aliases = registry.aliases.filter((alias) => alias.created_at >= cutoff);
-}
-
-function addAlias(
-  registry: Registry,
-  kind: AliasEntry["kind"],
-  hostUrl: string,
-  workspaceId: string | undefined,
-  label: string,
-) {
-  const trimmed = label.trim();
-  if (trimmed === "") {
-    return;
-  }
-  const exists = registry.aliases.some(
-    (alias) =>
-      alias.kind === kind &&
-      alias.host_url === hostUrl &&
-      alias.workspace_id === workspaceId &&
-      normalizeLabel(alias.label) === normalizeLabel(trimmed),
-  );
-  if (!exists) {
-    registry.aliases.push({
-      kind,
-      host_url: hostUrl,
-      workspace_id: workspaceId,
-      label: trimmed,
-      created_at: Date.now(),
-    });
-  }
-}
-
-function rememberSelection(registry: Registry, path: string, hostUrl: string, workspaceId: string) {
-  const key = normalizePathKey(path);
-  registry.selections = registry.selections.filter((selection) => selection.path !== key);
-  registry.selections.push({ path: key, host_url: hostUrl, workspace_id: workspaceId });
+  return pathFromSegments([displayHostName(candidate.host), candidate.workspace.name]);
 }
 
 function workspaceChoices(info: ConnectionInfo): WorkspaceChoice[] {
@@ -349,120 +295,6 @@ function workspaceChoices(info: ConnectionInfo): WorkspaceChoice[] {
     }
   }
   return [...unique.values()];
-}
-
-function saveConnection(info: ConnectionInfo, url: string): { path: string; registry: Registry } {
-  const registry = loadRegistry();
-  const previous = registry.hosts.find(
-    (host) =>
-      (info.host_id !== null &&
-        info.host_id !== undefined &&
-        host.host_id === info.host_id) ||
-      host.url === url,
-  );
-  if (previous !== undefined) {
-    if (
-      previous.host_name.trim() !== "" &&
-      info.host_name.trim() !== "" &&
-      normalizeLabel(previous.host_name) !== normalizeLabel(info.host_name)
-    ) {
-      addAlias(registry, "host", url, undefined, previous.host_name);
-    }
-    for (const workspace of previous.workspaces) {
-      const current = info.workspaces.find((choice) => choice.id === workspace.id);
-      if (
-        current !== undefined &&
-        workspace.name.trim() !== "" &&
-        current.name.trim() !== "" &&
-        normalizeLabel(workspace.name) !== normalizeLabel(current.name)
-      ) {
-        addAlias(registry, "workspace", url, workspace.id, workspace.name);
-      }
-    }
-  }
-  pruneAliases(registry);
-  const entry: SavedHost = {
-    url,
-    host_name: info.host_name,
-    host_id: info.host_id,
-    workspaces: workspaceChoices(info),
-    updated_at: Date.now(),
-  };
-  registry.hosts = registry.hosts.filter(
-    (host) =>
-      host.url !== url &&
-      !(
-        entry.host_id !== null &&
-        entry.host_id !== undefined &&
-        host.host_id === entry.host_id
-      ),
-  );
-  registry.hosts.push(entry);
-  saveRegistry(registry);
-  writeLocal(STORAGE.url, url);
-  writeLocal(STORAGE.workspace, info.workspace_id);
-  return {
-    path: pathFromSegments([info.host_name, info.workspace_name]),
-    registry,
-  };
-}
-
-function lastHost(registry: Registry): SavedHost | undefined {
-  return [...registry.hosts].sort((left, right) => right.updated_at - left.updated_at)[0];
-}
-
-function allCandidates(registry: Registry): Candidate[] {
-  return registry.hosts.flatMap((host) =>
-    host.workspaces.map((workspace) => ({ host, workspace })),
-  );
-}
-
-function resolveSavedPath(segments: string[], registry: Registry): ResolvedPath {
-  const path = normalizePathKey(pathFromSegments(segments));
-  const selection = registry.selections.find((entry) => entry.path === path);
-  if (selection !== undefined) {
-    const host = registry.hosts.find((candidate) => candidate.url === selection.host_url);
-    const workspace = host?.workspaces.find(
-      (candidate) => candidate.id === selection.workspace_id,
-    );
-    if (host !== undefined && workspace !== undefined) {
-      return { kind: "resolved", candidate: { host, workspace } };
-    }
-  }
-  const hostLabel = normalizeLabel(segments[0] ?? "");
-  const workspaceLabel = normalizeLabel(segments[1] ?? "");
-  const candidates = allCandidates(registry).filter((candidate) => {
-    const hostMatch =
-      normalizeLabel(candidate.host.host_name) === hostLabel ||
-      registry.aliases.some(
-        (alias) =>
-          alias.kind === "host" &&
-          alias.host_url === candidate.host.url &&
-          normalizeLabel(alias.label) === hostLabel,
-      );
-    const workspaceMatch =
-      normalizeLabel(candidate.workspace.name) === workspaceLabel ||
-      registry.aliases.some(
-        (alias) =>
-          alias.kind === "workspace" &&
-          alias.host_url === candidate.host.url &&
-          alias.workspace_id === candidate.workspace.id &&
-          normalizeLabel(alias.label) === workspaceLabel,
-      );
-    return hostMatch && workspaceMatch;
-  });
-  const unique = new Map<string, Candidate>();
-  for (const candidate of candidates) {
-    unique.set(`${candidate.host.url}\n${candidate.workspace.id}`, candidate);
-  }
-  const values = [...unique.values()];
-  if (values.length === 1) {
-    return { kind: "resolved", candidate: values[0] };
-  }
-  if (values.length > 1) {
-    return { kind: "ambiguous", candidates: values };
-  }
-  return { kind: "unresolved", candidates: allCandidates(registry) };
 }
 
 function shortWorkspaceLabel(info: ConnectionInfo): string {
@@ -489,8 +321,7 @@ function clearFragment() {
 
 function stripLegacyQuery(): boolean {
   const params = new URLSearchParams(location.search);
-  const legacy =
-    params.has("url") || params.has("workspace") || params.has("token");
+  const legacy = params.has("url") || params.has("workspace") || params.has("token");
   if (!legacy) {
     return false;
   }
@@ -538,9 +369,7 @@ function setLoginBusy(busy: boolean) {
   }
 }
 
-type ConnectionInfoPayload = ConnectionInfo | null;
-
-function readConnectionInfo(): ConnectionInfoPayload {
+function readConnectionInfo(): ConnectionInfo | null {
   const raw = connectionInfo();
   if (raw === undefined || raw === null) {
     return null;
@@ -552,46 +381,46 @@ function readConnectionInfo(): ConnectionInfoPayload {
   }
 }
 
+/**
+ * Host へ接続して UI を起動する。
+ *
+ * 認証情報は `host_id` 単位で保存しているため、招待からの初回接続だけが
+ * 空の状態から始まる。
+ */
 async function launch(
   backend: string,
-  url: string | null,
-  workspace: string | null,
+  target: Target,
+  workspace: string,
   token: string | null,
   idToken: string | null,
 ) {
   // 新しい招待は端末の再登録でも使う。失敗時に既存 credential の ID を壊さない。
-  const clientId = selectClientId(token, localStorage.getItem(STORAGE.clientId), createClientId);
-  // 切り替え可能な credential は Workspace に固定されないため、Host 単位で保存する。
-  const credentialKey = url ?? "";
-  const credential = credentialKey === "" || token !== null ? null : localStorage.getItem(credentialKey);
-  const endpoint = url === null ? null : readEndpoint(url);
-  if (url !== null && endpoint === null) {
-    throw new Error("接続先が保存されていません。Desktop から新しい招待リンクを開いてください");
-  }
-  if (url !== null) {
-    localStorage.setItem(STORAGE.url, url);
-    localStorage.setItem(STORAGE.workspace, workspace ?? "");
-  }
+  const saved = target.hostId === null ? undefined : findHostById(loadRegistry(), target.hostId);
+  const clientId = selectClientId(token, saved?.client_id ?? null, createClientId);
+  const credential = token === null && saved !== undefined ? saved.credential : null;
 
   await init();
   const fresh = await start(
     backend,
-    url,
+    target.address,
     workspace,
     token,
     credential,
     idToken,
     clientId,
-    endpoint?.host ?? null,
+    target.endpoint.host,
   );
   if (token !== null && (fresh === undefined || fresh === null || fresh === "")) {
     throw new Error("招待から credential を保存できませんでした");
   }
-  if (fresh !== undefined && fresh !== null && credentialKey !== "") {
-    localStorage.setItem(credentialKey, fresh);
+  if (token !== null) clearOidcToken(target.address);
+
+  // 端末トークンは pairing の応答でしか得られないため、描画の完了を待たずに保存する。
+  connectedUrl = target.address;
+  const info = readConnectionInfo();
+  if (info !== null) {
+    applyConnectedInfo(target, info, fresh ?? null, clientId);
   }
-  localStorage.setItem(STORAGE.clientId, clientId);
-  if (token !== null && url !== null) clearOidcToken(url);
 
   const deadline = performance.now() + 20_000;
   while (!is_ready()) {
@@ -605,63 +434,118 @@ async function launch(
   }
   root!.hidden = true;
   document.body.dataset.snowfairy = "ready";
-  if (url === null) {
-    document.title = APP_NAME;
-    return;
-  }
-  connectedUrl = url;
-  const info = readConnectionInfo();
-  if (info !== null) {
-    applyConnectedInfo(url, info);
-  }
+  // Host 表示は ready 後にだけ置く。接続直後の applyConnectedInfo ではまだ外れている。
+  refreshHostSwitcher();
 }
 
-function applyConnectedInfo(url: string, info: ConnectionInfo) {
-  const { path, registry } = saveConnection(info, url);
-  rememberSelection(registry, path, url, info.workspace_id);
+/**
+ * 接続結果を `host_id` 単位で保存し、URL と Host 表示を追従させる。
+ *
+ * 同じ `host_id` へ別のアドレスで接続した場合は、この 1 件を更新する。
+ */
+function applyConnectedInfo(
+  target: Target,
+  info: ConnectionInfo,
+  credential: string | null,
+  clientId: string,
+) {
+  const registry = loadRegistry();
+  const hostId = info.host_id ?? target.hostId ?? target.address;
+  adoptHostId(registry, target.hostId, hostId);
+  // 新しい credential を発行していない接続では、保存済みの credential に紐付く
+  // 端末 ID を書き換えない。別タブの再登録で credential と ID の組がずれるため。
+  const saved = findHostById(registry, hostId);
+  const storedClientId = credential === null && saved !== undefined ? saved.client_id : clientId;
+  upsertHost(
+    registry,
+    {
+      host_id: hostId,
+      host_name: info.host_name,
+      address: target.address,
+      endpoint: target.endpoint,
+      credential,
+      client_id: storedClientId,
+      workspaces: workspaceChoices(info),
+    },
+    Date.now(),
+  );
+  const path = pathFromSegments([info.host_name, info.workspace_name]);
+  rememberSelection(registry, path, hostId, info.workspace_id);
   saveRegistry(registry);
+  connectedHostId = hostId;
   history.replaceState(null, "", `${path}${location.search}`);
   document.title = windowTitle(info);
+  refreshHostSwitcher();
 }
 
 // アプリ内で Workspace を切り替えたとき、ページを遷移せず URL と保存済み選択を追従させる。
 function applySwitchedInfo(info: ConnectionInfo) {
-  if (connectedUrl === null) {
+  if (connectedUrl === null || connectedHostId === null) {
     return;
   }
-  const { path, registry } = saveConnection(info, connectedUrl);
-  rememberSelection(registry, path, connectedUrl, info.workspace_id);
+  const registry = loadRegistry();
+  const saved = findHostById(registry, connectedHostId);
+  if (saved === undefined) {
+    return;
+  }
+  upsertHost(
+    registry,
+    {
+      host_id: saved.host_id,
+      host_name: info.host_name,
+      address: saved.address,
+      endpoint: saved.endpoint,
+      credential: null,
+      client_id: saved.client_id,
+      workspaces: workspaceChoices(info),
+    },
+    Date.now(),
+  );
+  const path = pathFromSegments([info.host_name, info.workspace_name]);
+  rememberSelection(registry, path, saved.host_id, info.workspace_id);
   saveRegistry(registry);
   history.replaceState(null, "", `${path}${location.search}${location.hash}`);
   document.title = windowTitle(info);
+  refreshHostSwitcher();
 }
 
 async function connect(
-  url: string,
+  backend: string,
+  target: Target,
   workspace: string,
   token: string,
-  backend: string,
 ) {
-  if (url !== hostIdentity(location.href)) {
-    throw new Error("以前の接続先は使用できません。新しい招待リンクを開いてください");
-  }
-  const idToken = token === "" ? readOidcToken(url) : null;
+  const idToken = token === "" ? readOidcToken(target.address) : null;
   try {
-    await launch(backend, url, workspace, token === "" ? null : token, idToken);
+    await launch(backend, target, workspace, token === "" ? null : token, idToken);
   } catch (error) {
     if (idToken === null) {
       throw error;
     }
-    clearOidcToken(url);
-    if (token === "" && !hasCredential(url)) {
+    clearOidcToken(target.address);
+    if (token === "" && (target.hostId === null || !hasCredential(target.hostId))) {
       throw error;
     }
-    await launch(backend, url, workspace, token === "" ? null : token, null);
+    await launch(backend, target, workspace, token === "" ? null : token, null);
   }
 }
 
 async function launchDemo(backend: string) {
-  await launch(backend, null, null, null, null);
+  await init();
+  await start(backend, null, null, null, null, null, createClientId(), null);
+  const deadline = performance.now() + 20_000;
+  while (!is_ready()) {
+    if (document.body.dataset.snowfairy === "error") {
+      return;
+    }
+    if (performance.now() > deadline) {
+      throw new Error("描画の初期化がtimeoutしました");
+    }
+    await new Promise(requestAnimationFrame);
+  }
+  root!.hidden = true;
+  document.body.dataset.snowfairy = "ready";
+  document.title = APP_NAME;
 }
 
 function bridgeOrigin(hostUrl: string): string | null {
@@ -714,16 +598,17 @@ function clearOidcToken(hostUrl: string) {
   removeSession(key);
 }
 
-function hasCredential(url: string): boolean {
-  return readLocal(url) !== null;
+function hasCredential(hostId: string): boolean {
+  const host = findHostById(loadRegistry(), hostId);
+  return host?.credential !== null && host?.credential !== undefined;
 }
 
 function defaultLoginUrl(registry: Registry): string {
-  return lastHost(registry)?.url ?? readLocal(STORAGE.url) ?? hostIdentity(location.href);
+  return mostRecentHost(registry)?.address ?? hostIdentity(location.href);
 }
 
 function defaultLoginWorkspace(registry: Registry): string {
-  return readLocal(STORAGE.workspace) ?? lastHost(registry)?.workspaces[0]?.id ?? "";
+  return mostRecentHost(registry)?.workspaces[0]?.id ?? "";
 }
 
 function noticeHtml(notice: string | null): string {
@@ -731,10 +616,12 @@ function noticeHtml(notice: string | null): string {
 }
 
 function showLogin(
-  _defaultUrl: string,
+  defaultUrl: string,
   defaultWorkspace: string,
   notice: string | null,
   error?: unknown,
+  /** 保存済み接続から来た場合の Host。同じページ URL に複数の Host があるため。 */
+  hostId?: string,
 ) {
   root!.classList.remove("error");
   root!.hidden = false;
@@ -794,13 +681,24 @@ function showLogin(
   });
 
   form.querySelector<HTMLButtonElement>("#oidc-login")?.addEventListener("click", () => {
-    const url = hostIdentity(location.href);
+    const registry = loadRegistry();
+    // 再ログインは表示中の接続先に対して行う。未指定の場合だけ最近の Host を使う。
+    const url = defaultUrl === "" ? defaultLoginUrl(registry) : defaultUrl;
     // boot() が保存済みパスから渡した Workspace を再ログインでも維持する。
     const workspace = defaultWorkspace;
     const token = "";
     const origin = bridgeOrigin(url);
     if (origin === null) {
       showLoginError("Host URL が不正です");
+      return;
+    }
+    // 同じページ URL に複数の Host があるため、指定があればその Host を使う。
+    const saved =
+      hostId === undefined
+        ? registry.hosts.find((host) => host.address === url)
+        : findHostById(registry, hostId);
+    if (saved === undefined) {
+      showLoginError("保存済みの Host がありません。招待リンクを開いてください");
       return;
     }
     const popup = window.open(
@@ -813,14 +711,11 @@ function showLogin(
       return;
     }
     setLoginBusy(true);
+    const target = { address: url, endpoint: saved.endpoint, hostId: saved.host_id };
 
     let settled = false;
     let closedTimer = 0;
-    const cleanup = () => {
-      window.removeEventListener("message", onMessage);
-      window.clearInterval(closedTimer);
-    };
-    function onMessage(event: MessageEvent) {
+    const onMessage = (event: MessageEvent) => {
       if (event.origin !== origin || event.source !== popup) {
         return;
       }
@@ -846,11 +741,15 @@ function showLogin(
         }
         return;
       }
-      void connect(url, workspace, token, backend()).catch((connectError) => {
+      void connect(backend(), target, workspace, token).catch((connectError) => {
         setLoginBusy(false);
         showLoginError(connectError);
       });
-    }
+    };
+    const cleanup = () => {
+      window.removeEventListener("message", onMessage);
+      window.clearInterval(closedTimer);
+    };
     closedTimer = window.setInterval(() => {
       if (popup.closed && !settled) {
         settled = true;
@@ -865,12 +764,12 @@ function showLogin(
 
 function candidateMarkup(candidate: Candidate, index: number): string {
   const path = pathFromCandidate(candidate);
-  const hostName = candidate.host.host_name.trim() || "Host";
+  const hostName = displayHostName(candidate.host);
   const workspaceName = candidate.workspace.name.trim() || "Workspace";
   return `
     <li>
       <a href="${escapeHtml(path)}" class="workspace-link"
-        data-url="${escapeHtml(candidate.host.url)}"
+        data-host-id="${escapeHtml(candidate.host.host_id)}"
         data-workspace="${escapeHtml(candidate.workspace.id)}"
         data-index="${index}">
         <span>${escapeHtml(workspaceName)}</span>
@@ -878,6 +777,10 @@ function candidateMarkup(candidate: Candidate, index: number): string {
       </a>
     </li>
   `;
+}
+
+function targetForHost(host: SavedHost): Target {
+  return { address: host.address, endpoint: host.endpoint, hostId: host.host_id };
 }
 
 function attachCandidateLinks(notice: string | null) {
@@ -894,14 +797,15 @@ function attachCandidateLinks(notice: string | null) {
       ) {
         return;
       }
-      const url = link.dataset.url;
+      const hostId = link.dataset.hostId;
       const workspace = link.dataset.workspace;
-      if (url === undefined || workspace === undefined) {
+      const host = hostId === undefined ? undefined : findHostById(loadRegistry(), hostId);
+      if (host === undefined || workspace === undefined) {
         return;
       }
       event.preventDefault();
-      void connect(url, workspace, "", backend).catch((error) => {
-        showLogin(url, workspace, notice, error);
+      void connect(backend, targetForHost(host), workspace, "").catch((error) => {
+        showLogin(host.address, workspace, notice, error, host.host_id);
       });
     });
   }
@@ -925,11 +829,11 @@ function showWorkspaceList(registry: Registry, notice: string | null) {
           .map(
             (host) => `
           <li class="workspace-group">
-            <strong>${escapeHtml(host.host_name.trim() || "Host")}</strong>
+            <strong>${escapeHtml(displayHostName(host))}</strong>
             <ul>
               ${host.workspaces.map((workspace, index) => candidateMarkup({ host, workspace }, index)).join("")}
             </ul>
-            <button type="button" class="secondary forget-host" data-url="${escapeHtml(host.url)}">このブラウザーから接続情報を削除</button>
+            <button type="button" class="secondary forget-host" data-host-id="${escapeHtml(host.host_id)}">このブラウザーから接続情報を削除</button>
           </li>
         `,
           )
@@ -941,27 +845,21 @@ function showWorkspaceList(registry: Registry, notice: string | null) {
   attachCandidateLinks(notice);
   for (const button of root!.querySelectorAll<HTMLButtonElement>(".forget-host")) {
     button.addEventListener("click", () => {
-      const url = button.dataset.url;
-      if (url === undefined) return;
-      try {
-        localStorage.removeItem(url);
-        removeEndpoint(url);
-        const oidcKey = oidcStorageKey(url);
-        if (oidcKey !== null) sessionStorage.removeItem(oidcKey);
-        if (localStorage.getItem(STORAGE.url) === url) {
-          localStorage.removeItem(STORAGE.url);
-          localStorage.removeItem(STORAGE.workspace);
-        }
-        const updated: Registry = {
-          hosts: registry.hosts.filter((host) => host.url !== url),
-          aliases: registry.aliases.filter((alias) => alias.host_url !== url),
-          selections: registry.selections.filter((selection) => selection.host_url !== url),
-        };
-        localStorage.setItem(STORAGE.registry, JSON.stringify(updated));
-        showWorkspaceList(updated, "このブラウザーの接続情報を削除しました。Host の端末失効は Desktop で行えます。");
-      } catch {
-        showWorkspaceList(loadRegistry(), "接続情報を削除できません。ブラウザーの保存領域を確認してください。");
+      const hostId = button.dataset.hostId;
+      if (hostId === undefined) return;
+      const current = loadRegistry();
+      const removed = findHostById(current, hostId);
+      const updated = removeHost(current, hostId);
+      // 保存に失敗したら消えていない。削除済みとして一覧を作り直さない。
+      if (!saveRegistry(updated)) {
+        showWorkspaceList(current, "接続情報を削除できませんでした。ブラウザーの保存領域を確認してください。");
+        return;
       }
+      const removedKey = removed === undefined ? null : oidcStorageKey(removed.address);
+      if (removedKey !== null) {
+        removeSession(removedKey);
+      }
+      showWorkspaceList(updated, "このブラウザーの接続情報を削除しました。Host の端末失効は Desktop で行えます。");
     });
   }
   root!.querySelector<HTMLButtonElement>("#show-login")?.addEventListener("click", () => {
@@ -995,23 +893,139 @@ function showPicker(
   attachCandidateLinks(reason);
 }
 
-/// fragment の招待を処理する。同じ文書からの再実行でも冪等に動く。
+/** fragment の招待を処理する。同じ文書からの再実行でも冪等に動く。 */
 async function handleInviteFragment(backend: string): Promise<void> {
   const invite = parseInviteFragment(location.hash);
   if (invite === null) {
     return;
   }
   clearFragment();
-  const url = hostIdentity(location.href);
+  const address = hostIdentity(location.href);
   if (!invite.valid) {
-    showLogin(url, "", "招待リンクの形式が正しくありません。Desktop から新しい招待を発行してください。");
+    showLogin(address, "", "招待リンクの形式が正しくありません。Desktop から新しい招待を発行してください。");
     return;
   }
-  saveEndpoint(url, invite);
+  const endpoint: HostEndpoint = { host: invite.host };
   try {
-    await connect(url, "", invite.token, backend);
+    await connect(backend, { address, endpoint, hostId: null }, "", invite.token);
   } catch (error) {
-    showLogin(url, "", "招待リンクで接続できませんでした。token は URL から削除済みです。", error);
+    showLogin(address, "", "招待リンクで接続できませんでした。token は URL から削除済みです。", error);
+  }
+}
+
+/**
+ * 新規接続はページを開き直す。
+ *
+ * GPUI の接続はページの寿命と一体なので、接続先の異なる Host へは
+ * 文書を読み直して `#/connect` からやり直す。
+ */
+function openConnectFragment(fragment: string): void {
+  const url = new URL("/", location.origin);
+  url.search = location.search;
+  url.hash = fragment;
+  location.assign(url.href);
+}
+
+/** 手入力から招待 fragment を組み立てる。検証は fragment の parser に任せる。 */
+function manualFragment(host: string, token: string): string | null {
+  const fragment = `#/connect?host=${encodeURIComponent(host)}&token=${encodeURIComponent(token)}`;
+  return parseInviteFragment(fragment)?.valid === true ? fragment : null;
+}
+
+function refreshHostSwitcher() {
+  if (document.body.dataset.snowfairy !== "ready") {
+    unmountHostSwitcher();
+    return;
+  }
+  const registry = loadRegistry();
+  mountHostSwitcher({
+    hosts: [...registry.hosts].sort((left, right) => right.updated_at - left.updated_at),
+    currentHostId: connectedHostId,
+    onAction: handleHostSwitcherAction,
+  });
+}
+
+function handleHostSwitcherAction(action: HostSwitcherAction) {
+  switch (action.kind) {
+    case "switch": {
+      const registry = loadRegistry();
+      const host = findHostById(registry, action.hostId);
+      const workspace = host?.workspaces[0];
+      if (host === undefined || workspace === undefined) {
+        showHostSwitcherError("この Host には開ける Workspace がありません");
+        return;
+      }
+      if (host.host_id === connectedHostId) {
+        return;
+      }
+      // 表示名が同じ Host があっても、遷移先の解決が別 Host を選ばないよう先に記録する。
+      const path = pathFromSegments([displayHostName(host), workspace.name]);
+      rememberSelection(registry, path, host.host_id, workspace.id);
+      // 保存できていない選択で開き直すと別の Host に繋ぐため、成功した時だけ遷移する。
+      if (!saveRegistry(registry)) {
+        showHostSwitcherError("切替先の保存に失敗しました。ブラウザーの保存領域を確認してください");
+        return;
+      }
+      location.assign(`${path}${location.search}`);
+      return;
+    }
+    case "invite": {
+      let invitation: URL;
+      try {
+        invitation = new URL(action.value);
+      } catch {
+        showHostSwitcherError("招待リンクを入力してください");
+        return;
+      }
+      if (!["http:", "https:"].includes(invitation.protocol)) {
+        showHostSwitcherError("招待リンクの形式が正しくありません");
+        return;
+      }
+      if (parseInviteFragment(invitation.hash)?.valid !== true) {
+        showHostSwitcherError("招待リンクの形式が正しくありません");
+        return;
+      }
+      // 同一 origin・同一パスなら fragment だけの遷移になり、接続済みの GPUI が残る。
+      // 別 origin は replaceState できないため、そのまま location.assign へ渡す。
+      if (
+        invitation.origin === location.origin &&
+        invitation.pathname === location.pathname &&
+        invitation.search === location.search
+      ) {
+        history.replaceState(null, "", invitation.href);
+        location.reload();
+        return;
+      }
+      location.assign(invitation.href);
+      return;
+    }
+    case "manual": {
+      const fragment = manualFragment(action.host, action.token);
+      if (fragment === null) {
+        showHostSwitcherError("接続先は host:port、招待トークンは 64 桁の hex で入力してください");
+        return;
+      }
+      openConnectFragment(fragment);
+      return;
+    }
+    case "forget": {
+      const current = loadRegistry();
+      const removed = findHostById(current, action.hostId);
+      const registry = removeHost(current, action.hostId);
+      if (!saveRegistry(registry)) {
+        showHostSwitcherError("接続情報を削除できませんでした。ブラウザーの保存領域を確認してください");
+        return;
+      }
+      const oidcKey = removed === undefined ? null : oidcStorageKey(removed.address);
+      if (oidcKey !== null) {
+        removeSession(oidcKey);
+      }
+      if (action.hostId === connectedHostId) {
+        connectedHostId = null;
+      }
+      refreshHostSwitcher();
+      return;
+    }
   }
 }
 
@@ -1043,17 +1057,22 @@ async function boot() {
       );
       return;
     }
-    const resolved = resolveSavedPath(segments, registry);
+    // 選択は復号済みセグメントから作る。`/l%61b/project` と `/lab/project` を同じ扱いにする。
+    const resolved = resolveSavedPath(
+      segments,
+      registry,
+      normalizePathKey(pathFromSegments(segments)),
+    );
     if (resolved.kind === "resolved") {
       const { host, workspace } = resolved.candidate;
-      if (!hasCredential(host.url) && readOidcToken(host.url) === null) {
-        showLogin(host.url, workspace.id, legacy ? LEGACY_WARNING : null);
+      if (host.credential === null && readOidcToken(host.address) === null) {
+        showLogin(host.address, workspace.id, legacy ? LEGACY_WARNING : null, undefined, host.host_id);
         return;
       }
       try {
-        await connect(host.url, workspace.id, "", backend);
+        await connect(backend, targetForHost(host), workspace.id, "");
       } catch (error) {
-        showLogin(host.url, workspace.id, legacy ? LEGACY_WARNING : null, error);
+        showLogin(host.address, workspace.id, legacy ? LEGACY_WARNING : null, error, host.host_id);
       }
       return;
     }

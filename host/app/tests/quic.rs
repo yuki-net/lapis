@@ -102,7 +102,7 @@ impl Fixture {
             .await
             .unwrap()
     }
-    async fn pair(&self, id: &str) -> (QuicClient, PairedResponse) {
+    async fn pair(&self, id: &str) -> (QuicClient, AcceptedResponse) {
         let mut client = self.connect().await;
         let token = self
             .auth
@@ -111,13 +111,14 @@ impl Fixture {
             .begin_pairing(self.workspace.clone())
             .unwrap();
         client
-            .send(&ClientMessage::Pair(PairRequest::new(
+            .send(&ClientMessage::Auth(AuthRequest::pairing_token(
                 hello(id),
+                None,
                 token.secret_bytes(),
             )))
             .await
             .unwrap();
-        let ServerMessage::Paired(paired) = receive(&mut client).await else {
+        let ServerMessage::Accepted(paired) = receive(&mut client).await else {
             panic!("pairing failed")
         };
         (client, paired)
@@ -197,15 +198,19 @@ async fn connect_workspace(client: &mut QuicClient, workspace: &WorkspaceId) -> 
 async fn quic_connect_authenticate_and_one_request_round_trip() {
     let fixture = Fixture::new().await;
     let (client, mut paired) = fixture.pair("smoke").await;
-    let credential = paired.credential_id().unwrap();
-    let secret = zeroize::Zeroizing::new(paired.take_secret().unwrap());
+    let mut issued = paired
+        .credential
+        .take()
+        .expect("pairing issues a credential");
+    let credential = issued.credential_id().unwrap();
+    let secret = zeroize::Zeroizing::new(issued.take_secret().unwrap());
     drop(client);
 
     let mut client = fixture.connect().await;
     client
-        .send(&ClientMessage::Authenticate(AuthenticateRequest::new(
+        .send(&ClientMessage::Auth(AuthRequest::device_token(
             hello("smoke"),
-            fixture.workspace.clone(),
+            Some(fixture.workspace.clone()),
             &credential,
             &secret,
         )))
@@ -213,7 +218,7 @@ async fn quic_connect_authenticate_and_one_request_round_trip() {
         .unwrap();
     assert!(matches!(
         receive(&mut client).await,
-        ServerMessage::Authenticated(_)
+        ServerMessage::Accepted(_)
     ));
     assert!(matches!(
         request(

@@ -192,7 +192,7 @@ pub async fn connect_workspace(client: &mut QuicClient, workspace: &WorkspaceId)
     };
 }
 
-pub async fn pair(live: &Live, address: SocketAddr, id: &str) -> (QuicClient, PairedResponse) {
+pub async fn pair(live: &Live, address: SocketAddr, id: &str) -> (QuicClient, AcceptedResponse) {
     let mut client = QuicClient::connect(
         address,
         "localhost",
@@ -208,13 +208,14 @@ pub async fn pair(live: &Live, address: SocketAddr, id: &str) -> (QuicClient, Pa
         .begin_pairing(live.workspace.clone())
         .unwrap();
     client
-        .send(&ClientMessage::Pair(PairRequest::new(
+        .send(&ClientMessage::Auth(AuthRequest::pairing_token(
             hello(id),
+            None,
             token.secret_bytes(),
         )))
         .await
         .unwrap();
-    let ServerMessage::Paired(paired) = recv(&mut client).await else {
+    let ServerMessage::Accepted(paired) = recv(&mut client).await else {
         panic!("pairing failed")
     };
     (client, paired)

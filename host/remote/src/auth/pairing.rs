@@ -116,10 +116,14 @@ impl<C: Clock, R: RandomSource> RemoteAuth<C, R> {
     }
 
     /// Pairing tokenに結び付いたWorkspaceでcredential発行とsession確立を一体で行う。
+    ///
+    /// `workspace_id` は Client が明示した接続先。切り替えられる credential はこれを
+    /// 使い、pairing 先に固定された credential は一致しない要求を拒否する。
     pub fn complete_pairing_and_authenticate(
         &mut self,
         token: &PairingToken,
         hello: &HelloRequest,
+        workspace_id: Option<&WorkspaceId>,
         requested_capabilities: &CapabilitySet,
     ) -> Result<(CredentialHandle, SessionGrant), AuthError> {
         let credential = self.complete_pairing(token, &hello.client_id, requested_capabilities)?;
@@ -127,7 +131,13 @@ impl<C: Clock, R: RandomSource> RemoteAuth<C, R> {
             self.revoke(credential.id());
             return Err(error);
         }
-        match self.authenticate_auto(&credential, &hello.client_id) {
+        let authenticated = match workspace_id {
+            Some(workspace_id) => {
+                self.authenticate_with_host(&credential, &hello.client_id, workspace_id, None)
+            }
+            None => self.authenticate_auto(&credential, &hello.client_id),
+        };
+        match authenticated {
             Ok(grant) => {
                 if let Err(error) = self.persist_state() {
                     self.revoke(credential.id());

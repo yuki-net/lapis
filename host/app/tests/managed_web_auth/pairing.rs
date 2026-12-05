@@ -23,25 +23,31 @@ async fn managed_host_persists_web_pairing_and_revocation_across_crashes() {
         *byte = u8::from_str_radix(&invite.token[i * 2..i * 2 + 2], 16).unwrap();
     }
     let mut web = host.connect().await;
-    web.send(&ClientMessage::Pair(PairRequest::new(
+    web.send(&ClientMessage::Auth(AuthRequest::pairing_token(
         hello("web-restart-test"),
+        None,
         &token,
     )))
     .await
     .unwrap();
-    let ServerMessage::Paired(mut paired) = receive(&mut web).await else {
+    let ServerMessage::Accepted(mut paired) = receive(&mut web).await else {
         panic!("pair")
     };
-    let credential = paired.credential_id().unwrap();
-    let secret = zeroize::Zeroizing::new(paired.take_secret().unwrap());
+    let mut issued = paired
+        .credential
+        .take()
+        .expect("pairing issues a credential");
+    let credential = issued.credential_id().unwrap();
+    let secret = zeroize::Zeroizing::new(issued.take_secret().unwrap());
     drop(web);
     drop(owner);
     drop(host);
 
     let host = ManagedHost::start(root.path(), state.path());
     let mut web = host.connect().await;
-    web.send(&ClientMessage::Authenticate(AuthenticateRequest::new_auto(
+    web.send(&ClientMessage::Auth(AuthRequest::device_token(
         hello("web-restart-test"),
+        None,
         &credential,
         &secret,
     )))
@@ -49,7 +55,7 @@ async fn managed_host_persists_web_pairing_and_revocation_across_crashes() {
     .unwrap();
     assert!(matches!(
         receive(&mut web).await,
-        ServerMessage::Authenticated(_)
+        ServerMessage::Accepted(_)
     ));
     let mut owner = host.owner().await;
     let ResponseBody::HostDeviceList(list) = request(
@@ -83,8 +89,9 @@ async fn managed_host_persists_web_pairing_and_revocation_across_crashes() {
 
     let host = ManagedHost::start(root.path(), state.path());
     let mut web = host.connect().await;
-    web.send(&ClientMessage::Authenticate(AuthenticateRequest::new_auto(
+    web.send(&ClientMessage::Auth(AuthRequest::device_token(
         hello("web-restart-test"),
+        None,
         &credential,
         &secret,
     )))
@@ -107,14 +114,15 @@ async fn managed_host_persists_web_pairing_and_revocation_across_crashes() {
     }
     let mut replacement = host.connect().await;
     replacement
-        .send(&ClientMessage::Pair(PairRequest::new(
+        .send(&ClientMessage::Auth(AuthRequest::pairing_token(
             hello("web-new-device"),
+            None,
             &token,
         )))
         .await
         .unwrap();
     assert!(matches!(
         receive(&mut replacement).await,
-        ServerMessage::Paired(_)
+        ServerMessage::Accepted(_)
     ));
 }

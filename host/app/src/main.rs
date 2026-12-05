@@ -170,6 +170,7 @@ fn run() -> Result<(), Error> {
                     .unwrap_or_default()
                     .to_string_lossy()
                     .into_owned(),
+                host_name: host_platform::host_name().to_owned(),
                 token: token.secret_bytes().to_vec(),
             };
             host_app::write_invitation_replacing(path, &invitation)?;

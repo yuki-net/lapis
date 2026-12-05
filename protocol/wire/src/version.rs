@@ -3,7 +3,7 @@ use std::{error::Error, fmt};
 use serde::{Deserialize, Serialize};
 
 /// 開発中のpre-release protocol。互換性を壊すwire変更ごとにminorを進める。
-pub const CURRENT_PROTOCOL: ProtocolVersion = ProtocolVersion::new(0, 15);
+pub const CURRENT_PROTOCOL: ProtocolVersion = ProtocolVersion::new(0, 16);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct ProtocolVersion {

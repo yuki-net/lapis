@@ -31,11 +31,14 @@
 - WebSocket（ブラウザー）は単一の TCP 接続へ両方を流します。サーバーは制御（要求応答）とイベントを別の queue に分け、制御を先に書きます。大きな frame は 16 KiB の WebSocket メッセージへ分割し、区切りごとに制御 queue を先に掃くため、イベントが多くても応答が待たされません。分割した断片と制御 frame を取り違えないよう、Host から送るメッセージは先頭 1 byte の kind（`0` = 完全な frame、`1` = 分割中の frame の続き）で区別します。イベントの queue 上限を超えた接続は閉じ、snapshot 復帰へ委ねます。送信 task は Session の終了で abort し、close の書き込みだけは完了を待ってから打ち切ります。
 - 長さを検証してからpayloadを読み、受信の途中でイベント配信へ切り替わってもcodecに部分frameを保持します。message上限・認証timeout・idle timeout・送信timeoutと、endpointあたり128接続の上限を設けます。
 - Clientは利用者が信頼して渡した公開証明書とServer名を検証し、不一致を拒否します。証明書検証の省略や0-RTTでの認証・更新は行いません。
+- 接続開始時のネゴシエーションは `hello` → `auth.required` → `auth` → `auth.accepted` の 1 本の枠だけで進めます。認証方式を増やすときは `AuthMethod` と `AuthProof` の variant を足し、Session・要求・イベントの本体は方式を判別しません。OIDC の削除も variant の削除だけで済みます。
+  - `auth.required` は Host が受け付ける方式（`pairing_token` = 初回ペアリング招待トークン、`device_token` = 登録済み端末トークン、`oidc`）と、`host_id`（内部識別子）・`host_name`（表示用）を返します。
+  - `auth` は `hello`・`workspace_id`・`host_id` と、方式ごとの材料 `auth.method` / `auth.proof` を運びます。
+  - `auth.accepted` は認証済み `hello` を返し、ペアリングで新しい端末トークンを発行した場合だけ `credential` を含めます。
 - 切断時は認証sessionとattachmentのみを解除します。RuntimeのDocument・PTYはHostが所有し、再認証とWorkspace接続後にsnapshotから復元します。送信失敗後のstreamは再利用しません。
 - ウィンドウの生存・アクティブ判定は Client の UI が所有し、Host へ送りません。Host は接続（Session）の生存だけを見て、切断時に attachment と owner を解放します。同じ接続を共有する複数ウィンドウは同じ購読へ一斉配信を受け、再接続後の `snapshot.required` でまとめて復帰します。
 - Hostの秘密鍵と証明書は、`--state-directory` 指定時に `<state>/identity` へOSのユーザー保護で保存し、再起動後も同じ身元で待ち受けます。state directory未指定ではメモリ内に限ります。credential検証情報は state directory 指定時に保存し、再起動を跨ぐ実行資源の復元は実装していません。保存済みの同一性を読めない場合は作り直し、その場合だけ証明書が変わるため再接続にはペアリングを要します。
-- Hostは任意で、待受開始後に招待ファイル（接続先・server_name・Workspace ID・公開証明書DERに加えて1回限りのtoken）を書き出せます。tokenを含む機密として扱い、他の利用者が読めない場所へだけ置きます。Webへ渡す場合は、ページ URL のホスト・WebSocket の `host:port`・token を1つの invite v2 URL の fragment にまとめ、ページサーバーへは接続先を問い合わせません。`0.0.0.0` / `::` で待ち受けた場合は `--advertise` または NIC の非 loopback アドレスを案内し、bind アドレスを広告しません。
-
+- Hostは任意で、待受開始後に招待ファイル（接続先・server_name・表示用の`host_name`・Workspace ID・公開証明書DERに加えて1回限りのtoken）を書き出せます。`host_name` は `SNOWFAIRY_HOST_NAME` があればその値、無ければOSのホスト名です。tokenを含む機密として扱い、他の利用者が読めない場所へだけ置きます。Desktop へ渡す場合は接続先・server_name・公開証明書DERを含めます。Webへ渡す場合は、ページ URL のホスト・WebSocket の `host:port`・token を1つの invite v2 URL の fragment にまとめ、ページサーバーへは接続先を問い合わせません。`0.0.0.0` / `::` で待ち受けた場合は `--advertise` または NIC の非 loopback アドレスを案内し、bind アドレスを広告しません。
 Desktopは招待ファイルから証明書と一回限りのtokenを取り込み、以後は証明書とcredentialを保存したprofileを使います。Windowsではユーザー単位DPAPI、Unixの開発・CIではprivate directory/fileで保護します。Local所有者情報は親子の匿名pipeだけで受け渡し、引数やログへ秘密を出しません。Local所有者の鍵はOSユーザーとHostの寿命に紐付き、Remote credentialとは期限を分けます。
 
 管理Local Hostは、起動した子プロセスのPIDとの一致と、Host自身が終了まで保持する`local-v1.lease`の排他ロックで起動と寿命を確認します。OSのprocess開始情報は取得できる場合のみ記録します。OSがロックを解放していれば、古いPIDの再利用先へアクセスできなくても起動し直せます。ロックが保持されている間は通信失敗だけで置換しません。ロック情報のない旧Local記録はPIDと開始情報で確認し、同一性を証明できない場合は誤置換を避けて明示的な再起動を案内します。
@@ -55,7 +58,8 @@ Web のブラウザーは Host の WebSocket（`ws://<host>:<port>/snowfairy`）
 
 - `client/core/src/connection/` は機能workerから呼び出し、再接続では保存済みの証明書・credentialを検証し、Workspace接続とsnapshot取得でattachmentを復元します。送信済み更新要求は自動再送しません。期限を過ぎた待機要求は実行しません。切断を検知したら指数backoff（1〜30秒）で自動再接続し、復帰後は同じ接続の全購読へ `snapshot.required`（`Reconnect`）を配って各ウィンドウへ一括復帰を促します。認証拒否は自動再接続せず購読を切断します。
 - Workspace を指定していない profile は、認証で Workspace を要求せず、Host が返す Workspace へ接続します。Host が返さない場合は resolver の primary Workspace、最後に `workspace.list` の先頭を使います。
-- Host は認証応答で永続化した `host_id` を返せます。Web / Desktop は保存済み credential の `host_id` と照合し、別 Host への誤接続を区別したエラーにします。
+- Host は認証応答で永続化した `host_id` と表示用の `host_name` を返せます。Web / Desktop は保存済み credential の `host_id` と照合し、別 Host への誤接続を区別したエラーにします。
+- Web は接続情報を「開いたページ URL」ではなく `host_id` 単位で保存します。同じ `host_id` へ別アドレス（LAN・Tailscale・ドメイン）で接続したら、その 1 件の接続先・端末トークンを更新します。端末トークンは端末 ID に結び付くため、端末 ID も Host ごとに保持し、Host を切り替えても別 Host の端末 ID を使いません。
 - Web と Desktop は接続後に Workspace 名を表示します。接続中 Workspace の名前と root ディレクトリ名は `workspace.connect` 応答の identity を正本とし、表示名の解決に `workspace.list` は使いません。`workspace.list` の用途は切替 UI の候補と、profile の Workspace が未解決のときの選択 fallback だけです。Web は `workspace.switch` が付与されていればアプリ内の Workspace メニューから切り替えられます。切替は同じ接続のまま `workspace.close` で attachment を解除してから `workspace.connect` を送り、ページ遷移・再接続はしません。Workspace ごとに credential を複製しません。Web の state 層は、ページの生存中だけ Workspace ごとのクライアント複製を保持します。保持は接続中の Workspace 一覧数を上限とし、超えた分は古いものから破棄して次回は snapshot から復帰します。戻った Workspace は保持した複製を復元した後、`snapshot.resync`（Reconnect）と `workbench.get` で差分を再同期します。再同期に失敗した複製は設置せず保持へ戻し、切替先を閉じて元の Workspace へ接続し直します。保持の永続化はしません。
 - Desktop は `workspace.connect` の identity を取得できなかった場合、root のディレクトリ名から表示名を推測しません。Remote の root は Host の実ディレクトリではなく profile の label から構成する仮想パスであり、推測した名前は接続先と一致しないためです。既に分かっている名前は保持し、無ければ Workspace ID だけを表示します。
 - イベント購読のqueue上限を超えた場合は購読を切断し、snapshotから回復します。

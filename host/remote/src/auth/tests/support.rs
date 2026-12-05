@@ -77,6 +77,10 @@ impl WorkspaceResolver for TestResolver {
         self.host_id.clone()
     }
 
+    fn host_name(&self) -> Option<String> {
+        Some("test-host".to_owned())
+    }
+
     fn primary_workspace(&self) -> Option<WorkspaceId> {
         self.primary.clone()
     }

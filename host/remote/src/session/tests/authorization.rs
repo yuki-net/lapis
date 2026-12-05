@@ -10,19 +10,27 @@ fn pairing_token_is_single_use() {
         let mut first = ConnectionSession::new();
         let paired = first
             .receive(
-                ClientMessage::Pair(PairRequest::new(hello(), token.secret_bytes())),
+                ClientMessage::Auth(AuthRequest::pairing_token(
+                    hello(),
+                    None,
+                    token.secret_bytes(),
+                )),
                 &auth,
                 &ListHandler,
                 Duration::from_secs(1),
             )
             .await;
-        assert!(matches!(paired.message, ServerMessage::Paired(_)));
+        assert!(matches!(paired.message, ServerMessage::Accepted(_)));
         assert!(!paired.close);
 
         let mut second = ConnectionSession::new();
         let reply = second
             .receive(
-                ClientMessage::Pair(PairRequest::new(hello(), token.secret_bytes())),
+                ClientMessage::Auth(AuthRequest::pairing_token(
+                    hello(),
+                    None,
+                    token.secret_bytes(),
+                )),
                 &auth,
                 &ListHandler,
                 Duration::from_secs(1),
@@ -48,17 +56,18 @@ fn revoked_credential_rejects_requests_and_reauthentication() {
         let mut session = ConnectionSession::new();
         let paired = session
             .receive(
-                ClientMessage::Pair(PairRequest::new(hello(), token.secret_bytes())),
+                ClientMessage::Auth(AuthRequest::pairing_token(hello(), None, token.secret_bytes())),
                 &auth,
                 &ListHandler,
                 Duration::from_secs(1),
             )
             .await;
-        let ServerMessage::Paired(mut paired) = paired.message else {
+        let ServerMessage::Accepted(mut paired) = paired.message else {
             panic!("expected paired response")
         };
-        let credential_id = paired.credential_id().unwrap();
-        let secret = paired.take_secret().unwrap();
+        let mut issued = paired.credential.take().unwrap();
+        let credential_id = issued.credential_id().unwrap();
+        let secret = issued.take_secret().unwrap();
         assert!(session.is_authenticated());
 
         assert!(auth.lock().unwrap().revoke(&credential_id));
@@ -76,12 +85,7 @@ fn revoked_credential_rejects_requests_and_reauthentication() {
         let mut reconnected = ConnectionSession::new();
         let reply = reconnected
             .receive(
-                ClientMessage::Authenticate(AuthenticateRequest::new(
-                    hello(),
-                    workspace,
-                    &credential_id,
-                    &secret,
-                )),
+                ClientMessage::Auth(AuthRequest::device_token(hello(), Some(workspace), &credential_id, &secret)),
                 &auth,
                 &ListHandler,
                 Duration::from_secs(1),
@@ -126,13 +130,13 @@ fn successful_workspace_switch_retargets_the_grant() {
         let mut session = ConnectionSession::new();
         let paired = session
             .receive(
-                ClientMessage::Pair(PairRequest::new(identity, token.secret_bytes())),
+                ClientMessage::Auth(AuthRequest::pairing_token(identity, None, token.secret_bytes())),
                 &auth,
                 &EchoHandler,
                 Duration::from_secs(1),
             )
             .await;
-        assert!(matches!(paired.message, ServerMessage::Paired(_)));
+        assert!(matches!(paired.message, ServerMessage::Accepted(_)));
 
         let switched = session
             .receive(
@@ -213,13 +217,17 @@ fn disconnect_removes_the_session_and_notifies_the_handler() {
         let mut session = ConnectionSession::new();
         let paired = session
             .receive(
-                ClientMessage::Pair(PairRequest::new(hello(), token.secret_bytes())),
+                ClientMessage::Auth(AuthRequest::pairing_token(
+                    hello(),
+                    None,
+                    token.secret_bytes(),
+                )),
                 &auth,
                 &handler,
                 Duration::from_secs(1),
             )
             .await;
-        let ServerMessage::Paired(paired) = paired.message else {
+        let ServerMessage::Accepted(paired) = paired.message else {
             panic!("expected paired response")
         };
         let session_id = paired.hello.session_id.clone();

@@ -185,6 +185,7 @@ fn oidc_invitation_without_token_is_readable_but_not_pairing_input() {
         certificate: vec![1, 2, 3],
         workspace_id: "workspace-1".to_owned(),
         name: "Remote".to_owned(),
+        host_name: "workstation".to_owned(),
         token: Vec::new(),
     };
     write_invitation(&path, &invitation).unwrap();
@@ -229,6 +230,7 @@ fn invitation(address: &str, certificate: Vec<u8>, token: Vec<u8>) -> HostInvita
         certificate,
         workspace_id: "workspace-1".to_owned(),
         name: "RemoteProject".to_owned(),
+        host_name: "workstation".to_owned(),
         token,
     }
 }

@@ -48,6 +48,15 @@ test("招待は host/token を持つ fragment だけを受け付ける", () => {
     parseInviteFragment(`#/connect?host=0.0.0.0:4787&token=${token}`).valid,
     false,
   );
+  // Wasm が u16 として読めないポート表記は、遷移前に拒否する。
+  assert.equal(
+    parseInviteFragment(`#/connect?host=127.0.0.1:1e3&token=${token}`).valid,
+    false,
+  );
+  assert.equal(
+    parseInviteFragment(`#/connect?host=127.0.0.1:0x10&token=${token}`).valid,
+    false,
+  );
   assert.equal(parseInviteFragment(`#/connect?host=127.0.0.1:0&token=${token}`).valid, false);
   assert.equal(
     parseInviteFragment(`#/connect?host=127.0.0.1:4787&token=short`).valid,

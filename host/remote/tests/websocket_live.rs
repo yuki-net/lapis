@@ -113,14 +113,18 @@ async fn websocket_pairing_and_requests_share_the_quic_session_processing() {
     // frame を複数の WebSocket メッセージへ分割して送っても組み立てられる。
     client
         .send_split(
-            &ClientMessage::Pair(PairRequest::new(hello("web-client"), token.secret_bytes())),
+            &ClientMessage::Auth(AuthRequest::pairing_token(
+                hello("web-client"),
+                None,
+                token.secret_bytes(),
+            )),
             3,
         )
         .await;
-    let ServerMessage::Paired(paired) = client.recv().await else {
+    let ServerMessage::Accepted(accepted) = client.recv().await else {
         panic!("pairing failed");
     };
-    assert_eq!(paired.hello.workspace_id, Some(live.workspace.clone()));
+    assert_eq!(accepted.hello.workspace_id, Some(live.workspace.clone()));
 
     client
         .send_split(

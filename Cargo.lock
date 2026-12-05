@@ -4337,6 +4337,7 @@ dependencies = [
  "rusqlite",
  "rustls",
  "serde_json",
+ "sysinfo",
  "tempfile",
  "time",
  "windows-sys 0.61.2",

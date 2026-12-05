@@ -56,19 +56,28 @@ impl<C: Clock, R: RandomSource> RemoteAuth<C, R> {
             .and_then(|resolver| resolver.host_id())
     }
 
+    /// 接続先 Client へ提示する表示用の Host 名。
+    pub fn host_name(&self) -> Option<String> {
+        self.resolver
+            .as_ref()
+            .and_then(|resolver| resolver.host_name())
+    }
+
     /// 現在の接続で提示する認証方式。
     pub fn methods(&self) -> Vec<AuthMethod> {
+        let mut methods = vec![AuthMethod::PairingToken, AuthMethod::DeviceToken];
         if self.oidc.is_some() {
-            vec![AuthMethod::Token, AuthMethod::Oidc]
-        } else {
-            vec![AuthMethod::Token]
+            methods.push(AuthMethod::Oidc);
         }
+        methods
     }
 
     /// 接続直後に Client へ返す認証要件。
     pub fn auth_required(&self) -> AuthRequired {
         AuthRequired {
             methods: self.methods(),
+            host_id: self.host_id(),
+            host_name: self.host_name(),
             oidc: self.oidc_client.clone(),
         }
     }

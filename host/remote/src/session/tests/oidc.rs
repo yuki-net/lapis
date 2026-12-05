@@ -19,7 +19,14 @@ fn hello_advertises_oidc_when_enabled() {
         let ServerMessage::AuthRequired(required) = reply.message else {
             panic!("expected auth required");
         };
-        assert_eq!(required.methods, vec![AuthMethod::Token, AuthMethod::Oidc]);
+        assert_eq!(
+            required.methods,
+            vec![
+                protocol_wire::AuthMethod::PairingToken,
+                protocol_wire::AuthMethod::DeviceToken,
+                protocol_wire::AuthMethod::Oidc
+            ]
+        );
         assert_eq!(required.oidc, Some(oidc_client()));
     });
 }
@@ -45,13 +52,13 @@ fn oidc_authentication_creates_session() {
             .await;
         let reply = session
             .receive(
-                ClientMessage::Oidc(OidcRequest::new(hello(), workspace, token)),
+                ClientMessage::Auth(AuthRequest::oidc(hello(), Some(workspace), token)),
                 &auth,
                 &ListHandler,
                 Duration::from_secs(1),
             )
             .await;
-        assert!(matches!(reply.message, ServerMessage::Authenticated(_)));
+        assert!(matches!(reply.message, ServerMessage::Accepted(_)));
         assert!(session.is_authenticated());
     });
 }
@@ -73,25 +80,31 @@ fn authenticate_without_workspace_uses_credential_workspace() {
         let mut session = ConnectionSession::new();
         let paired = session
             .receive(
-                ClientMessage::Pair(PairRequest::new(hello(), token.secret_bytes())),
+                ClientMessage::Auth(AuthRequest::pairing_token(
+                    hello(),
+                    None,
+                    token.secret_bytes(),
+                )),
                 &auth,
                 &ListHandler,
                 Duration::from_secs(1),
             )
             .await;
         let mut paired = match paired.message {
-            ServerMessage::Paired(response) => response,
+            ServerMessage::Accepted(response) => response,
             _ => panic!("expected paired response"),
         };
-        let credential_id = paired.credential_id().unwrap();
-        let secret = paired.take_secret().unwrap();
+        let mut issued = paired.credential.take().unwrap();
+        let credential_id = issued.credential_id().unwrap();
+        let secret = issued.take_secret().unwrap();
         session.disconnect(&auth, &ListHandler);
 
         let mut reconnected = ConnectionSession::new();
         let reply = reconnected
             .receive(
-                ClientMessage::Authenticate(AuthenticateRequest::new_auto(
+                ClientMessage::Auth(AuthRequest::device_token(
                     hello(),
+                    None,
                     &credential_id,
                     &secret,
                 )),
@@ -100,10 +113,10 @@ fn authenticate_without_workspace_uses_credential_workspace() {
                 Duration::from_secs(1),
             )
             .await;
-        let ServerMessage::Authenticated(hello) = reply.message else {
+        let ServerMessage::Accepted(accepted) = reply.message else {
             panic!("expected authenticated response");
         };
-        assert_eq!(hello.workspace_id, Some(workspace));
+        assert_eq!(accepted.hello.workspace_id, Some(workspace));
         reconnected.disconnect(&auth, &ListHandler);
     });
 }
@@ -120,17 +133,17 @@ fn oidc_without_workspace_uses_handler_default_workspace() {
         let mut session = ConnectionSession::new();
         let reply = session
             .receive(
-                ClientMessage::Oidc(OidcRequest::new_auto(hello(), token)),
+                ClientMessage::Auth(AuthRequest::oidc(hello(), None, token)),
                 &auth,
                 &DefaultWorkspaceHandler,
                 Duration::from_secs(1),
             )
             .await;
-        let ServerMessage::Authenticated(hello) = reply.message else {
+        let ServerMessage::Accepted(accepted) = reply.message else {
             panic!("expected authenticated response");
         };
         assert_eq!(
-            hello.workspace_id,
+            accepted.hello.workspace_id,
             Some(WorkspaceId::try_new("workspace-1").unwrap())
         );
     });
@@ -157,7 +170,7 @@ fn expired_oidc_token_is_rejected() {
             .await;
         let reply = session
             .receive(
-                ClientMessage::Oidc(OidcRequest::new(hello(), workspace, token)),
+                ClientMessage::Auth(AuthRequest::oidc(hello(), Some(workspace), token)),
                 &auth,
                 &ListHandler,
                 Duration::from_secs(1),
