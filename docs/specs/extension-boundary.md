@@ -31,7 +31,7 @@ R1〜R10 を、外部拡張を足すときに守る規則とする。
 
 ### 検査が強制している範囲
 
-`tools/check_architecture.py` の `ALLOWED` 行列が強制するのは R1 と R2 の一部だけである。`external-extensions/git-ui` は `ui` 層、`git-state` は `client_state` 層として扱われるため、R3〜R5（`ui` ↔ `ui`、`client_state` ↔ `client_state` の相互依存）は検査を通ってしまう。`host-app`（`host` 層）は `extension_contract` を参照できないため、R6 の違反は検査ではなく「Host が DTO を複製する」形で現れる。`tools/architecture-exceptions.json` の登録は `app-launcher -> protocol-types::app_identity` の 1 件だけである。
+`tools/check_architecture.py` の `ALLOWED` 行列が強制するのは R1 と R2 の一部だけである。`external-extensions/git-ui` は `ui` 層、`git-state` は `client_state` 層として扱われるため、R3〜R5（`ui` ↔ `ui`、`client_state` ↔ `client_state` の相互依存）は検査を通ってしまう。`host-app`（`host` 層）は `extension_contract` を参照できないため、R6 の違反は検査ではなく「Host が DTO を複製する」形で現れる。逆に `ALLOWED["host"]` は `infrastructure` を含むため、`host-*` から `ext-*-adapter` / `ext-*-native`（infrastructure 層）への依存は検査を通る（現在の 105 本に該当なし）。`tools/architecture-exceptions.json` の登録は `app-launcher -> protocol-types::app_identity` の 1 件だけである。
 
 したがって、逆流の有無は「検査が通ったか」ではなく次の一覧で判断する。
 
@@ -53,8 +53,19 @@ R1〜R10 を、外部拡張を足すときに守る規則とする。
 | 12 | 本体コードが特定の拡張 ID / content type を直書きする | `client/ui/src/root/background.rs` と `desktop_root.rs` の `snowfairy.terminal` / `snowfairy.content.terminal-grid.v1`、`protocol/types/src/settings/definition.rs` の `PAGE_VIEW_TERMINAL_GRID` | コード上の結合 | R4。content type と Feature ID は宣言（`StaticViews` / `FeatureDescriptor`）から引き、設定ページの表示条件も定数ではなく宣言を参照する |
 | 13 | Terminal の契約が 3 系統に分裂している | `protocol/wire/src/terminal_wire.rs`、`protocol/types/src/terminal_session_api.rs`、`protocol/types/src/process/pty.rs` と `protocol/extension-api/wit/pty-v1` | 契約の重複 | 次章の役割分担に従う。使われていない `terminal.v1.*` を wire へ一本化する |
 | 14 | `extension_ui` で宣言語彙・Client 状態・パネル内契約が同居する | `protocol/types/src/extension_ui/chrome.rs` に `CommandDeclaration` と `ChromeLayout` / `TabDisplay` / `SidebarColumns` / `CustomShortcut` が同居 | モジュール混在 | パネル UI の章の分離案に従う |
+| 15 | 拡張の検証が本体 crate に居候し、本体アプリのビルドを伴う | `apps/desktop/tests/git_extension_worktrees.rs` と `host/app/tests/git_extension_e2e.rs` を `tools/ci/routes/extensions.py` が実行する。step の timeout は 40 分と 20 分、route は 90 分 | テスト配置 | #577。拡張 crate の単体テストと薄い UI ラッパー接続テストへ分け、本体は代表スモークだけにする |
 
-とくに影響が大きいのは #1・#3・#6・#7・#8・#13・#14 である。#1 と #2 は組み立て位置の問題で、依存の向きを変えずに移せる。#3〜#5 は「外部拡張が本体の内部 API で書かれている」ことを意味し、外部拡張を別リポジトリへ出すときにそのままでは動かない。#6 と #7 は Host が切り離し可能な拡張の内部契約を知っている状態で、外部拡張に徹する判断（後述）と両立しない。
+とくに影響が大きいのは #1・#3・#6・#7・#8・#13・#14 である。#1 と #2 は組み立て位置の問題で、依存の向きを変えずに移せる。#3〜#5 は「外部拡張が本体の内部 API で書かれている」ことを意味し、外部拡張を別リポジトリへ出すときにそのままでは動かない。#6 と #7 は Host が切り離し可能な拡張の内部契約を知っている状態で、外部拡張に徹する判断（後述）と両立しない。#15 は CI 時間の原因そのもので、#577 で本体 crate から外す。
+
+### 親仕様（#574）の不変条件との対応
+
+| 親仕様の不変条件 | この文書の規則 | 該当する逆流 |
+| --- | --- | --- |
+| 本体ライブラリから外部拡張への逆流禁止（`client-*` / `host-*` / `protocol-*` は `ext-*` を参照しない） | R1・R2・R3・R5 | #1〜#4、#6〜#9 |
+| Host に個別拡張の固有名を持ち込まない | R6 | #6・#7 |
+| パネル外プロトコルの統一と中の切り分け | R8・R9・R10 | #14 |
+| 拡張の検証で本体アプリをフルビルドしない | この文書では扱わない（#577） | #15 |
+| 直す順序（境界定義 → ソース → テスト → CI） | この文書が最初の段階 | — |
 
 ## Terminal の役割分担
 
