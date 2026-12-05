@@ -430,6 +430,8 @@ async function launch(
   }
   root!.hidden = true;
   document.body.dataset.snowfairy = "ready";
+  // Host 表示は ready 後にだけ置く。接続直後の applyConnectedInfo ではまだ外れている。
+  refreshHostSwitcher();
 }
 
 /**
