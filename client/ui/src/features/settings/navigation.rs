@@ -126,16 +126,10 @@ impl SettingsFeature {
                     .find(|category| category.id == id)
             })
         });
-        let group = page.and_then(|page| {
-            page.group.and_then(|id| {
-                category.and_then(|category| category.groups.iter().find(|group| group.id == id))
-            })
-        });
         let mut fields = vec![
             category
                 .map(|value| self.t(value.label))
                 .unwrap_or_default(),
-            group.map(|value| self.t(value.label)).unwrap_or_default(),
             page.map(|value| self.t(value.label)).unwrap_or_default(),
             definition.key.as_str().to_owned(),
             self.t(definition.label),
@@ -158,14 +152,10 @@ impl SettingsFeature {
                 .iter()
                 .find(|category| category.id == id)
         });
-        let group = page.group.and_then(|id| {
-            category.and_then(|category| category.groups.iter().find(|group| group.id == id))
-        });
         self.matches_search(&[
             category
                 .map(|value| self.t(value.label))
                 .unwrap_or_default(),
-            group.map(|value| self.t(value.label)).unwrap_or_default(),
             self.t(page.label),
             page.description.map(|key| self.t(key)).unwrap_or_default(),
         ])
@@ -290,30 +280,10 @@ impl SettingsFeature {
                                 category
                                     .groups
                                     .iter()
-                                    .filter(|group| {
-                                        group.pages.iter().any(|id| visible.contains(id))
-                                    })
-                                    .map(|group| {
-                                        div()
-                                            .flex()
-                                            .flex_col()
-                                            .child(
-                                                div()
-                                                    .px_5()
-                                                    .py_1()
-                                                    .text_size(px(11.0))
-                                                    .text_color(theme::colors(cx).text_tertiary)
-                                                    .child(self.t(group.label)),
-                                            )
-                                            .children(
-                                                group
-                                                    .pages
-                                                    .iter()
-                                                    .filter_map(|id| catalog.page(id))
-                                                    .filter(|page| visible.contains(&page.id))
-                                                    .map(|page| self.render_nav_page(page, cx)),
-                                            )
-                                    }),
+                                    .flat_map(|group| group.pages.iter())
+                                    .filter_map(|id| catalog.page(id))
+                                    .filter(|page| visible.contains(&page.id))
+                                    .map(|page| self.render_nav_page(page, cx)),
                             )
                     }),
             )

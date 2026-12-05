@@ -10,7 +10,6 @@ pub(super) fn categories() -> Vec<SettingCategory> {
             label: "settings.category.appearance",
             groups: &[SettingGroup {
                 id: "appearance.colors",
-                label: "settings.group.appearance.colors",
                 pages: &["appearance.theme", "appearance.syntax"],
             }],
         },
@@ -20,12 +19,10 @@ pub(super) fn categories() -> Vec<SettingCategory> {
             groups: &[
                 SettingGroup {
                     id: "terminal.presentation",
-                    label: "settings.group.terminal.presentation",
                     pages: &["terminal.font"],
                 },
                 SettingGroup {
                     id: "terminal.launch",
-                    label: "settings.group.terminal.startup",
                     pages: &["terminal.startup"],
                 },
             ],
@@ -35,7 +32,6 @@ pub(super) fn categories() -> Vec<SettingCategory> {
             label: "settings.category.language",
             groups: &[SettingGroup {
                 id: "language.display",
-                label: "settings.group.language.display",
                 pages: &["language.locale"],
             }],
         },
@@ -45,7 +41,6 @@ pub(super) fn categories() -> Vec<SettingCategory> {
             label: "settings.category.connection",
             groups: &[SettingGroup {
                 id: "connection.local",
-                label: "settings.group.connection.web",
                 pages: &["connection.web"],
             }],
         },
@@ -54,7 +49,6 @@ pub(super) fn categories() -> Vec<SettingCategory> {
             label: "settings.category.update",
             groups: &[SettingGroup {
                 id: "update.install",
-                label: "settings.group.update.install",
                 pages: &["update.channel"],
             }],
         },
