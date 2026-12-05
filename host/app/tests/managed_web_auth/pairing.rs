@@ -19,9 +19,21 @@ async fn managed_host_persists_web_pairing_and_revocation_across_crashes() {
     else {
         panic!("invite")
     };
-    // 案内先は実際に待ち受けたアドレスで、証明書の指紋は提示した DER と一致する。
+    // 案内先の候補は実際に待ち受けたアドレスで、証明書の指紋は提示した DER と一致する。
+    let ResponseBody::HostAddressList(addresses) = request(
+        &mut owner,
+        "addresses",
+        RequestBody::HostAddressList(HostAddressListRequest {}),
+    )
+    .await
+    else {
+        panic!("addresses")
+    };
+    assert_eq!(addresses.addresses.len(), 1);
     assert_eq!(
-        invite.address.parse::<std::net::SocketAddr>().unwrap(),
+        addresses.addresses[0]
+            .parse::<std::net::SocketAddr>()
+            .unwrap(),
         host.web_address()
     );
     assert_eq!(

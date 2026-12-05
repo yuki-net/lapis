@@ -1,47 +1,61 @@
-//! 案内する接続先アドレスの決定。
+//! 招待に載せる接続先アドレスの候補。
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
 use crate::Error;
 
-/// 案内する接続先を決める。
+/// 招待に載せられる接続先を推奨順で返す。先頭を既定として使う。
 ///
 /// `--advertise` を優先し、無ければ待受アドレスを使う。`0.0.0.0` / `::` を
-/// そのまま案内するとブラウザーから到達できないため、NIC の非 loopback を選ぶ。
+/// そのまま案内するとブラウザーから到達できないため、NIC の非 loopback を並べる。
 pub(super) fn resolve_advertise(
     listening: SocketAddr,
     advertise: Option<SocketAddr>,
-) -> Result<SocketAddr, Error> {
+) -> Result<Vec<SocketAddr>, Error> {
     resolve_advertise_with(listening, advertise, non_loopback_ipv4())
 }
 
 pub(super) fn resolve_advertise_with(
     listening: SocketAddr,
     advertise: Option<SocketAddr>,
-    candidate: Option<Ipv4Addr>,
-) -> Result<SocketAddr, Error> {
+    interfaces: Vec<(String, Ipv4Addr)>,
+) -> Result<Vec<SocketAddr>, Error> {
     if let Some(advertise) = advertise {
-        return Ok(advertise);
+        return Ok(vec![advertise]);
     }
     if !listening.ip().is_unspecified() {
-        return Ok(listening);
+        return Ok(vec![listening]);
     }
-    let ip =
-        candidate.ok_or("wildcard 待受の接続先を選べません。--advertise を指定してください")?;
-    Ok(SocketAddr::new(IpAddr::V4(ip), listening.port()))
+    // Tailscale を優先し、次に名前順で安定させる。同じ IP は 1 つに畳む。
+    let mut interfaces = interfaces;
+    interfaces.sort_by_key(|(name, ip)| {
+        (
+            !name.to_ascii_lowercase().contains("tailscale"),
+            name.to_ascii_lowercase(),
+            *ip,
+        )
+    });
+    interfaces.dedup_by_key(|(_, ip)| *ip);
+    if interfaces.is_empty() {
+        return Err("wildcard 待受の接続先を選べません。--advertise を指定してください".into());
+    }
+    Ok(interfaces
+        .into_iter()
+        .map(|(_, ip)| SocketAddr::new(IpAddr::V4(ip), listening.port()))
+        .collect())
 }
 
-/// 同じ PC の LAN / Tailscale アドレスから、案内に使える IPv4 を 1 つ選ぶ。
-fn non_loopback_ipv4() -> Option<Ipv4Addr> {
+/// 同じ PC の LAN / Tailscale アドレスを列挙する。
+fn non_loopback_ipv4() -> Vec<(String, Ipv4Addr)> {
     let networks = sysinfo::Networks::new_with_refreshed_list();
-    let mut candidates = networks
+    networks
         .list()
         .iter()
         .flat_map(|(name, network)| {
             network
                 .ip_networks()
                 .iter()
-                .map(move |address| (name.as_str(), address.addr))
+                .map(move |address| (name.clone(), address.addr))
         })
         .filter_map(|(name, address)| {
             let IpAddr::V4(ip) = address else {
@@ -49,14 +63,5 @@ fn non_loopback_ipv4() -> Option<Ipv4Addr> {
             };
             (!ip.is_loopback() && !ip.is_link_local() && !ip.is_unspecified()).then_some((name, ip))
         })
-        .collect::<Vec<_>>();
-    // Tailscale を優先し、次に名前順で安定させる。
-    candidates.sort_by_key(|(name, ip)| {
-        (
-            !name.to_ascii_lowercase().contains("tailscale"),
-            name.to_ascii_lowercase(),
-            *ip,
-        )
-    });
-    candidates.first().map(|(_, ip)| *ip)
+        .collect()
 }

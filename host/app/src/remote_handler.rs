@@ -7,6 +7,8 @@ use host_runtime::{BackendServiceError, BackendSession, BackendStateError};
 use protocol_wire::*;
 use std::{path::Path, sync::Arc};
 
+mod invite;
+
 pub struct HostRemoteHandler {
     host: BackendHost,
     inner: BackendRemoteHandler,
@@ -67,6 +69,7 @@ impl RemoteRequestHandler for HostRemoteHandler {
             RequestBody::HostRegister(_)
                 | RequestBody::HostWorktree(_)
                 | RequestBody::HostInvite(_)
+                | RequestBody::HostAddressList(_)
                 | RequestBody::HostDeviceList(_)
                 | RequestBody::HostDeviceRevoke(_)
                 | RequestBody::HostExtensions(_)
@@ -194,26 +197,9 @@ impl RemoteRequestHandler for HostRemoteHandler {
                         }
                     }
                     RequestBody::HostInvite(_) => {
-                        let (Some(auth), Some(invitation)) = (auth, invitation) else {
-                            return error(UNSUPPORTED);
-                        };
-                        let Ok(mut auth) = auth.lock() else {
-                            return error(INTERNAL);
-                        };
-                        let Ok(token) =
-                            auth.begin_user_session_pairing(grant.workspace_id().clone())
-                        else {
-                            return error(INTERNAL);
-                        };
-                        let Some(expires_at) = auth.pairing_expires_at(&token) else {
-                            return error(INTERNAL);
-                        };
-                        match invitation.response(&token, grant.workspace_id().as_str(), expires_at)
-                        {
-                            Some(response) => ResponseBody::HostInvite(response),
-                            None => error(INTERNAL),
-                        }
+                        invite::invite(auth, invitation, grant.workspace_id())
                     }
+                    RequestBody::HostAddressList(_) => invite::addresses(invitation),
                     RequestBody::HostExtensions(_) => match host.extensions() {
                         Ok(list) => ResponseBody::HostExtensions(list),
                         Err(message) => web_error(message),
@@ -382,7 +368,7 @@ impl RemoteRequestHandler for HostRemoteHandler {
         self.inner.disconnect(grant);
     }
 }
-fn error(code: &str) -> ResponseBody {
+pub(super) fn error(code: &str) -> ResponseBody {
     ResponseBody::Error(ProtocolError::new(
         ErrorCode::try_new(code).expect("built-in error"),
     ))

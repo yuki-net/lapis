@@ -78,11 +78,15 @@ pub use files::{
 };
 pub use handshake::{ClientKind, HelloRequest, HelloResponse};
 pub use host::{
-    HostDevice, HostDeviceListRequest, HostDeviceListResponse, HostDeviceRevokeRequest,
-    HostDeviceRevokeResponse, HostInviteRequest, HostInviteResponse,
+    HostAddressListRequest, HostAddressListResponse, HostDevice, HostDeviceListRequest,
+    HostDeviceListResponse, HostDeviceRevokeRequest, HostDeviceRevokeResponse, HostInviteRequest,
+    HostInviteResponse,
 };
 pub use ids::{ClientId, DocumentId, InvalidResourceId, RequestId, SessionId, WorkspaceId};
-pub use invite::{INVITE_FRAGMENT_PREFIX, INVITE_TOKEN_HEX_LEN, InviteFragment};
+pub use invite::{
+    INVITE_FRAGMENT_PREFIX, INVITE_SCHEME, INVITE_SHA256_HEX_LEN, INVITE_TOKEN_HEX_LEN,
+    InviteFragment,
+};
 pub use operations::{WorkspaceOperation, WorkspaceOperationRequest, WorkspaceOperationResponse};
 pub use protocol_types::terminal::{
     TerminalDelta, TerminalEvent, TerminalId, TerminalInput, TerminalProfile, TerminalProfileId,

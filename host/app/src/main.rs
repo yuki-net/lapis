@@ -144,7 +144,11 @@ fn run() -> Result<(), Error> {
         let servers = RemoteServers::bind(options.listen, tls, auth.clone(), handler, limits).await?;
         // listenに失敗した起動が稼働中Hostの証明書を置き換えない。
         write_public_certificate(&options.certificate, identity.certificate.as_ref(), options.replace_certificate)?;
-        let address = resolve_advertise(servers.listening_address()?, options.advertise)?;
+        let addresses = resolve_advertise(servers.listening_address()?, options.advertise)?;
+        // resolve_advertise は空を返さない。
+        let Some(&address) = addresses.first() else {
+            return Err("案内先を決められません".into());
+        };
         println!("address={address} server_name=snowfairy-host workspace={}", workspace.as_str());
         // Desktop用の招待は1回限りのtokenを含むため、起動のたびに作り直す。
         if let Some(path) = &options.invitation {

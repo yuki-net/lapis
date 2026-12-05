@@ -88,7 +88,7 @@ impl Fixture {
         )
         .await
         .unwrap();
-        invitation.set_address(server.listening_address().unwrap());
+        invitation.settle(vec![server.listening_address().unwrap()]);
         Self {
             _root: root,
             _state: state,

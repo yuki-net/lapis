@@ -1,64 +1,76 @@
-//! ブラウザーへ渡す接続 URL（invite v2）の fragment。
+//! 招待リンク（`snowfairy://connect?…`）の query。
 //!
-//! fragment だけに接続先と一回限りの token を置き、ページサーバーへは送らない。
-//! Host の WebSocket 接続先（`host:port`）と token を 1 つの URL にまとめる。
+//! 発行するリンクは 1 本で、Desktop アプリは scheme として、Web クライアントは
+//! ページの `#/connect` fragment として同じ query を受ける。接続先は Host が返す
+//! 候補から選んだ 1 本。証明書は DER ではなく sha256 指紋で運ぶ。
 
 use std::fmt;
 
 use zeroize::Zeroize;
 
-/// invite v2 の fragment。ページ側の parser と一致させる。
+/// アプリ用リンクの scheme。Web 側の parser と一致させる。
+pub const INVITE_SCHEME: &str = "snowfairy://connect";
+/// ページの fragment。query は scheme のものと同一。
 pub const INVITE_FRAGMENT_PREFIX: &str = "#/connect";
 pub const INVITE_TOKEN_HEX_LEN: usize = 64;
+pub const INVITE_SHA256_HEX_LEN: usize = 64;
 
-/// Host の接続先と一回限りの token。
+/// 接続先と一回限りの token、証明書の指紋。
 ///
 /// token はデバッグ出力へ出さない。drop 時に消す。
 #[derive(Clone, PartialEq, Eq)]
 pub struct InviteFragment {
     host: String,
     token: String,
+    sha256: String,
 }
 
 impl InviteFragment {
-    /// 値を検証して作る。`host` は `host:port`、`token` は 64 桁 hex。
-    pub fn new(host: impl Into<String>, token: impl Into<String>) -> Result<Self, String> {
+    /// 値を検証して作る。`host` は `host:port`、`token` と `sha256` は 64 桁 hex。
+    pub fn new(
+        host: impl Into<String>,
+        token: impl Into<String>,
+        sha256: impl Into<String>,
+    ) -> Result<Self, String> {
         let host = host.into();
         if !valid_host_port(&host) {
             return Err("接続先の host:port が不正です".into());
         }
         let token = normalize_hex(&token.into(), INVITE_TOKEN_HEX_LEN, "token")?;
-        Ok(Self { host, token })
+        let sha256 = normalize_hex(&sha256.into(), INVITE_SHA256_HEX_LEN, "sha256")?;
+        Ok(Self {
+            host,
+            token,
+            sha256,
+        })
     }
 
-    /// `#/connect?...` を解析する。query や旧形式は受け付けない。
-    pub fn parse(hash: &str) -> Result<Self, String> {
-        let query = hash
-            .strip_prefix(INVITE_FRAGMENT_PREFIX)
+    /// `snowfairy://connect?…` と `#/connect?…` のどちらも解析する。
+    pub fn parse(input: &str) -> Result<Self, String> {
+        let query = input
+            .strip_prefix(INVITE_SCHEME)
+            .or_else(|| input.strip_prefix(INVITE_FRAGMENT_PREFIX))
             .and_then(|rest| rest.strip_prefix('?'))
-            .ok_or("招待 fragment の形式が不正です")?;
+            .ok_or("招待リンクの形式が不正です")?;
         let mut host = None;
         let mut token = None;
+        let mut sha256 = None;
         for pair in query.split('&') {
-            let (key, value) = pair
-                .split_once('=')
-                .ok_or("招待 fragment の項目が不正です")?;
+            let (key, value) = pair.split_once('=').ok_or("招待リンクの項目が不正です")?;
             let slot = match key {
                 "host" => &mut host,
                 "token" => &mut token,
-                _ => return Err("招待 fragment に未知の項目があります".into()),
+                "sha256" => &mut sha256,
+                _ => return Err("招待リンクに未知の項目があります".into()),
             };
             if slot.replace(value.to_owned()).is_some() {
-                return Err("招待 fragment の項目が重複しています".into());
+                return Err("招待リンクの項目が重複しています".into());
             }
         }
-        let host = host.ok_or("招待 fragment に host がありません")?;
-        let token = token.ok_or("招待 fragment に token がありません")?;
-        if !valid_host_port(&host) {
-            return Err("招待 fragment の host が不正です".into());
-        }
-        let token = normalize_hex(&token, INVITE_TOKEN_HEX_LEN, "token")?;
-        Ok(Self { host, token })
+        let host = host.ok_or("招待リンクに host がありません")?;
+        let token = token.ok_or("招待リンクに token がありません")?;
+        let sha256 = sha256.ok_or("招待リンクに sha256 がありません")?;
+        Self::new(host, token, sha256)
     }
 
     pub fn host(&self) -> &str {
@@ -69,11 +81,23 @@ impl InviteFragment {
         &self.token
     }
 
-    /// `#/connect?host=...&token=...` を組み立てる。
+    pub fn sha256(&self) -> &str {
+        &self.sha256
+    }
+
+    /// アプリ用リンク `snowfairy://connect?…`。
+    pub fn url(&self) -> String {
+        format!(
+            "{INVITE_SCHEME}?host={}&token={}&sha256={}",
+            self.host, self.token, self.sha256
+        )
+    }
+
+    /// ページの fragment `#/connect?…`。query は `url` と同一。
     pub fn fragment(&self) -> String {
         format!(
-            "{INVITE_FRAGMENT_PREFIX}?host={}&token={}",
-            self.host, self.token
+            "{INVITE_FRAGMENT_PREFIX}?host={}&token={}&sha256={}",
+            self.host, self.token, self.sha256
         )
     }
 }
@@ -84,6 +108,7 @@ impl fmt::Debug for InviteFragment {
             .debug_struct("InviteFragment")
             .field("host", &self.host)
             .field("token", &"[REDACTED]")
+            .field("sha256", &self.sha256)
             .finish()
     }
 }
@@ -159,51 +184,87 @@ mod tests {
     use super::*;
 
     fn sample() -> InviteFragment {
-        InviteFragment::new("100.64.1.2:4787", "ab".repeat(32)).unwrap()
+        InviteFragment::new("100.64.1.2:4787", "ab".repeat(32), "cd".repeat(32)).unwrap()
     }
 
     #[test]
-    fn fragment_round_trips() {
+    fn app_link_and_page_fragment_carry_the_same_query() {
         let invite = sample();
-        let encoded = invite.fragment();
         assert_eq!(
-            encoded,
-            format!("#/connect?host=100.64.1.2:4787&token={}", "ab".repeat(32))
+            invite.url(),
+            format!(
+                "snowfairy://connect?host=100.64.1.2:4787&token={}&sha256={}",
+                "ab".repeat(32),
+                "cd".repeat(32)
+            )
         );
-        let parsed = InviteFragment::parse(&encoded).unwrap();
-        assert_eq!(parsed.host(), invite.host());
-        assert_eq!(parsed.token(), invite.token());
+        assert_eq!(
+            invite.fragment(),
+            format!(
+                "#/connect?host=100.64.1.2:4787&token={}&sha256={}",
+                "ab".repeat(32),
+                "cd".repeat(32)
+            )
+        );
+        for encoded in [invite.url(), invite.fragment()] {
+            let parsed = InviteFragment::parse(&encoded).unwrap();
+            assert_eq!(parsed.host(), invite.host());
+            assert_eq!(parsed.token(), invite.token());
+            assert_eq!(parsed.sha256(), invite.sha256());
+        }
     }
 
     #[test]
-    fn only_a_fragment_with_all_fields_is_accepted() {
+    fn only_a_link_with_all_fields_is_accepted() {
         let token = "ab".repeat(32);
-        assert!(
-            InviteFragment::parse(&format!("#/connect?host=127.0.0.1:4787&token={token}")).is_ok()
-        );
-        // query は fragment ではない。
-        assert!(
-            InviteFragment::parse(&format!("/connect?host=127.0.0.1:4787&token={token}")).is_err()
-        );
-        // 旧形式と欠落・重複・未知項目。WebTransport 時代の sha256 / name は受け付けない。
-        assert!(InviteFragment::parse(&format!("#/invite?token={token}")).is_err());
-        assert!(InviteFragment::parse(&format!("#/connect?token={token}")).is_err());
+        let sha256 = "cd".repeat(32);
+        let full = format!("snowfairy://connect?host=127.0.0.1:4787&token={token}&sha256={sha256}");
+        assert!(InviteFragment::parse(&full).is_ok());
         assert!(
             InviteFragment::parse(&format!(
-                "#/connect?host=127.0.0.1:4787&host=127.0.0.1:4788&token={token}"
+                "#/connect?host=127.0.0.1:4787&token={token}&sha256={sha256}"
+            ))
+            .is_ok()
+        );
+        // scheme の無い query と旧形式は受け付けない。
+        assert!(
+            InviteFragment::parse(&format!(
+                "connect?host=127.0.0.1:4787&token={token}&sha256={sha256}"
+            ))
+            .is_err()
+        );
+        assert!(InviteFragment::parse(&format!("#/invite?token={token}")).is_err());
+        // 欠落・重複・未知項目。
+        assert!(
+            InviteFragment::parse(&format!(
+                "snowfairy://connect?host=127.0.0.1:4787&token={token}"
             ))
             .is_err()
         );
         assert!(
             InviteFragment::parse(&format!(
-                "#/connect?host=127.0.0.1:4787&name=snowfairy-host&token={token}"
+                "snowfairy://connect?token={token}&sha256={sha256}"
+            ))
+            .is_err()
+        );
+        assert!(
+            InviteFragment::parse(&format!(
+                "snowfairy://connect?host=127.0.0.1:4787&host=127.0.0.1:4788&token={token}&sha256={sha256}"
+            ))
+            .is_err()
+        );
+        assert!(
+            InviteFragment::parse(&format!(
+                "snowfairy://connect?host=127.0.0.1:4787&name=snowfairy-host&token={token}&sha256={sha256}"
             ))
             .is_err()
         );
     }
 
     #[test]
-    fn host_and_token_are_validated() {
+    fn host_token_and_fingerprint_are_validated() {
+        let token = "ab".repeat(32);
+        let sha256 = "cd".repeat(32);
         for host in [
             "0.0.0.0:4787",
             "[::]:4787",
@@ -213,11 +274,14 @@ mod tests {
             "bad name:4787",
         ] {
             assert!(
-                InviteFragment::new(host, "ab".repeat(32)).is_err(),
+                InviteFragment::new(host, token.clone(), sha256.clone()).is_err(),
                 "{host}"
             );
         }
-        assert!(InviteFragment::new("127.0.0.1:4787", "short").is_err());
-        assert!(!format!("{:?}", sample()).contains(&"ab".repeat(32)));
+        assert!(InviteFragment::new("127.0.0.1:4787", "short", sha256.clone()).is_err());
+        assert!(InviteFragment::new("127.0.0.1:4787", token.clone(), "short").is_err());
+        let debug = format!("{:?}", sample());
+        assert!(!debug.contains(&"ab".repeat(32)));
+        assert!(debug.contains(&"cd".repeat(32)));
     }
 }

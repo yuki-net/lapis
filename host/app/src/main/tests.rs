@@ -136,19 +136,34 @@ fn requires_explicit_workspace_and_new_certificate_path() {
 #[test]
 fn advertise_defaults_to_the_concrete_bind_address() {
     let listening: SocketAddr = "127.0.0.1:4787".parse().unwrap();
-    assert_eq!(resolve_advertise(listening, None).unwrap(), listening);
+    assert_eq!(resolve_advertise(listening, None).unwrap(), vec![listening]);
     let advertised: SocketAddr = "100.64.1.2:5000".parse().unwrap();
     assert_eq!(
         resolve_advertise(listening, Some(advertised)).unwrap(),
-        advertised
+        vec![advertised]
     );
 }
 
 #[test]
 fn wildcard_bind_never_advertises_itself() {
     let listening: SocketAddr = "0.0.0.0:4787".parse().unwrap();
-    assert!(resolve_advertise_with(listening, None, None).is_err());
-    let advertised =
-        resolve_advertise_with(listening, None, Some(Ipv4Addr::new(100, 64, 1, 2))).unwrap();
-    assert_eq!(advertised, "100.64.1.2:4787".parse().unwrap());
+    assert!(resolve_advertise_with(listening, None, Vec::new()).is_err());
+    let advertised = resolve_advertise_with(
+        listening,
+        None,
+        vec![
+            ("en0".to_owned(), Ipv4Addr::new(192, 168, 1, 5)),
+            ("tailscale0".to_owned(), Ipv4Addr::new(100, 64, 1, 2)),
+            ("en0".to_owned(), Ipv4Addr::new(192, 168, 1, 5)),
+        ],
+    )
+    .unwrap();
+    // Tailscale が先頭、重複は畳む。
+    assert_eq!(
+        advertised,
+        vec![
+            "100.64.1.2:4787".parse::<SocketAddr>().unwrap(),
+            "192.168.1.5:4787".parse().unwrap()
+        ]
+    );
 }

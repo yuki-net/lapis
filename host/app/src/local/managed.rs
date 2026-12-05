@@ -89,7 +89,7 @@ pub fn run_managed_host(root: &Path, directory: &Path) -> Result<(), Error> {
                 RemoteServers::bind("127.0.0.1:0".parse()?, tls, auth.clone(), handler, limits)
                     .await?;
             let address = servers.listening_address()?;
-            invitation.set_address(address);
+            invitation.settle(vec![address]);
             let record = Record {
                 version: 1,
                 key: LOCAL_KEY.to_owned(),

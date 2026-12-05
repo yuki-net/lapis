@@ -4,6 +4,7 @@ use std::{
 };
 
 use protocol_wire::*;
+use sha2::Digest;
 
 use super::support::*;
 
@@ -45,9 +46,14 @@ async fn browser_invitation_connects_and_reloads_on_tailscale_http() {
         .rsplit_once(':')
         .unwrap()
         .0;
+    let sha256 = format!("{:x}", sha2::Sha256::digest(host.certificate()));
     let invite_fragment = |token: &str| {
-        protocol_wire::InviteFragment::new(format!("{page_host}:{}", web_address.port()), token)
-            .unwrap()
+        protocol_wire::InviteFragment::new(
+            format!("{page_host}:{}", web_address.port()),
+            token,
+            &sha256,
+        )
+        .unwrap()
     };
     let url = zeroize::Zeroizing::new(format!(
         "{page_url}{}",

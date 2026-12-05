@@ -21,6 +21,8 @@ pub enum RequestBody {
     HostRegister(crate::HostRegisterRequest),
     #[serde(rename = "host.invite")]
     HostInvite(crate::HostInviteRequest),
+    #[serde(rename = "host.addresses.list")]
+    HostAddressList(crate::HostAddressListRequest),
     #[serde(rename = "host.devices.list")]
     HostDeviceList(crate::HostDeviceListRequest),
     #[serde(rename = "host.devices.revoke")]
@@ -101,6 +103,7 @@ impl RequestBody {
             Self::HostWorktree(_) => "host.worktree_path",
             Self::HostRegister(_) => "host.register_workspace",
             Self::HostInvite(_) => "host.invite",
+            Self::HostAddressList(_) => "host.addresses.list",
             Self::HostDeviceList(_) => "host.devices.list",
             Self::HostDeviceRevoke(_) => "host.devices.revoke",
             Self::HostExtensions(_) => "host.extensions.list",
@@ -144,9 +147,10 @@ impl RequestBody {
             Self::WorkbenchGet(_) => capability::WORKSPACE_SYNC,
             Self::WorkbenchPut(_) => capability::WORKBENCH_WRITE,
             Self::HostRegister(_) => capability::WORKSPACES_REGISTER,
-            Self::HostWorktree(_) | Self::HostInvite(_) | Self::DocumentRelocate(_) => {
-                capability::HOST_MANAGE
-            }
+            Self::HostWorktree(_)
+            | Self::HostInvite(_)
+            | Self::HostAddressList(_)
+            | Self::DocumentRelocate(_) => capability::HOST_MANAGE,
             Self::HostDeviceList(_) | Self::HostDeviceRevoke(_) => capability::HOST_MANAGE,
             Self::HostExtensionDispatch(_) | Self::HostExtensionEvent(_) => {
                 capability::EXTENSIONS_EXECUTE
@@ -192,6 +196,7 @@ impl RequestBody {
             Self::HostRegister(_)
             | Self::HostWorktree(_)
             | Self::HostInvite(_)
+            | Self::HostAddressList(_)
             | Self::HostDeviceList(_)
             | Self::HostDeviceRevoke(_)
             | Self::HostExtensions(_)
