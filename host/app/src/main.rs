@@ -158,21 +158,18 @@ fn run() -> Result<(), Error> {
                 .lock()
                 .map_err(|_| "authentication unavailable")?
                 .begin_pairing(workspace.clone())?;
-            let invitation = host_app::HostInvitation {
-                version: 1,
-                address,
-                server_name: "snowfairy-host".to_owned(),
-                certificate: identity.certificate.as_ref().to_vec(),
-                workspace_id: workspace.as_str().to_owned(),
-                name: options
-                    .workspace
-                    .file_name()
-                    .unwrap_or_default()
-                    .to_string_lossy()
-                    .into_owned(),
-                host_name: host_platform::host_name().to_owned(),
-                token: token.secret_bytes().to_vec(),
-            };
+            let invitation = host_app::InvitationMaterial::new(identity.certificate.as_ref())
+                .invitation(
+                    address,
+                    workspace.as_str(),
+                    options
+                        .workspace
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into_owned(),
+                    token.secret_bytes().to_vec(),
+                );
             host_app::write_invitation_replacing(path, &invitation)?;
             println!("invitation={}", path.display());
         }

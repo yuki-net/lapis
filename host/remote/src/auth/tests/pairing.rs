@@ -197,3 +197,16 @@ fn user_session_pairing_allows_switch_without_host_management() {
     assert!(auth.revoke(user.id()));
     assert!(auth.require_active_session(&grant).is_err());
 }
+
+#[test]
+fn issued_pairing_reports_its_expiry_until_it_is_used() {
+    let mut auth = setup();
+    auth.enable();
+    let (client, workspace) = ids();
+    let token = auth.begin_pairing(workspace).unwrap();
+    // pairing の期限は照合と同じ時計から取る（TestClock 100 + lifetime 10）。
+    assert_eq!(auth.pairing_expires_at(&token), Some(110));
+    auth.complete_pairing(&token, &client, &CapabilitySet::default())
+        .unwrap();
+    assert_eq!(auth.pairing_expires_at(&token), None);
+}

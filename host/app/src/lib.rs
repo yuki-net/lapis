@@ -1,10 +1,12 @@
 //! 実行資源を組み立て、接続とは独立して Runtime を所有する Host。
 mod client;
+mod invitation;
 mod local;
 mod oidc;
 mod profile;
 mod remote_handler;
 pub use host_platform::HostIdentity;
+pub use invitation::InvitationMaterial;
 pub use local::run_managed_host;
 pub use oidc::{HostOidc, configured as oidc_configured, from_env as oidc_from_env};
 pub use profile::{

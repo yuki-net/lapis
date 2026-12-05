@@ -88,21 +88,30 @@ pub fn run_managed_host(root: &Path, directory: &Path) -> Result<(), Error> {
         .build()?
         .block_on(async {
             let limits = RemoteLimits::default();
-            let handler =
-                Arc::new(crate::HostRemoteHandler::new(host.clone()).with_auth(auth.clone()));
+            // 案内先は待受開始後に確定するため、材料を先に作り bind 後に埋める。
+            let invitation = Arc::new(crate::InvitationMaterial::new(
+                identity.certificate.as_ref(),
+            ));
+            let handler = Arc::new(
+                crate::HostRemoteHandler::new(host.clone())
+                    .with_auth(auth.clone())
+                    .with_invitation(invitation.clone()),
+            );
             // Web も loopback の同じ port を TCP で待ち受ける。loopback 以外へ公開する
             // 場合は Host を独立起動し、`--listen` で待受アドレスを指定する。
             let servers =
                 RemoteServers::bind("127.0.0.1:0".parse()?, tls, auth.clone(), handler, limits)
                     .await?;
+            let address = servers.listening_address()?;
+            invitation.set_address(address);
             let record = Record {
                 version: 1,
                 key: LOCAL_KEY.to_owned(),
                 pid: std::process::id(),
                 started_at: process_started_at(std::process::id()).ok().flatten(),
                 managed_lease: true,
-                address: servers.listening_address()?,
-                server_name: "snowfairy-host".to_owned(),
+                address,
+                server_name: invitation.server_name().to_owned(),
                 label: root
                     .file_name()
                     .unwrap_or_default()
