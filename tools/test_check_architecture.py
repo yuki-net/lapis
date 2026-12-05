@@ -4,6 +4,7 @@ from pathlib import Path
 import unittest
 
 from check_architecture import (
+    FILE_LENGTH_LIMIT,
     check,
     check_crate_layout,
     check_desktop_layout,
@@ -11,7 +12,6 @@ from check_architecture import (
     check_duplicate_type_names,
     check_file_length,
     file_length_errors,
-    read_file_length_baseline,
     rust_line_counts,
 )
 
@@ -759,52 +759,17 @@ class LanguageDataTests(unittest.TestCase):
 
 
 class FileLengthTests(unittest.TestCase):
-    """ファイル行数 lint（上限は tools/lints/baseline.json の limit）のテスト。"""
+    """ファイル行数 lint（上限は `FILE_LENGTH_LIMIT`）のテスト。"""
 
-    def test_limit_is_read_from_baseline(self):
-        limit, files = read_file_length_baseline()
-        self.assertEqual(limit, 500)
-        # baseline は 0 件でもよい。記録がある場合はすべて上限超過であること。
-        self.assertTrue(all(lines > 500 for lines in files.values()))
+    def test_limit_is_500_lines(self):
+        self.assertEqual(FILE_LENGTH_LIMIT, 500)
 
-    def test_read_file_length_baseline_rejects_invalid_limit_and_files(self):
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "baseline.json"
-            for content in ('{"limit": 0, "files": {}}', '{"limit": "500", "files": {}}',
-                            '{"limit": 500, "files": {"a.rs": "600"}}', '{"limit": 500}'):
-                with self.subTest(content=content):
-                    path.write_text(content, encoding="utf-8")
-                    with self.assertRaises(ValueError):
-                        read_file_length_baseline(path)
+    def test_files_over_limit_are_errors(self):
+        errors = file_length_errors({"over.rs": 501, "edge.rs": 500}, 500)
+        self.assertEqual(errors, ["over.rs: 501 行は上限 500 行を超える（ファイルを分割する）"])
 
-    def test_ratchet_behavior_at_500_lines(self):
-        sizes = {"new.rs": 501, "grown.rs": 600, "shrank.rs": 550, "ok.rs": 500}
-        baseline = {"grown.rs": 550, "shrank.rs": 600, "gone.rs": 900}
-        errors = file_length_errors(sizes, baseline, 500)
-        joined = "\n".join(errors)
-        self.assertIn("new.rs: 501 行は上限 500 行を超える", joined)
-        self.assertIn("grown.rs: 550 行 -> 600 行に増えた（上限 500 行）", joined)
-        self.assertIn("shrank.rs: 600 行 -> 550 行に減った", joined)
-        self.assertIn("gone.rs: tools/lints/baseline.json にあるがファイルが無い", joined)
-        self.assertNotIn("ok.rs", joined)
-
-    def test_baseline_file_dropping_below_limit_must_be_removed(self):
-        errors = file_length_errors({"a.rs": 499}, {"a.rs": 600}, 500)
-        self.assertEqual(len(errors), 1)
-        self.assertIn("削除する", errors[0])
-
-    def test_limit_501_flags_exactly_the_files_over_500_lines(self):
-        """上限 501 なら 500 行超のファイルだけがエラーになることの確認。"""
-        synthetic = {"over.rs": 502, "edge.rs": 501}
-        errors = file_length_errors(synthetic, {}, 501)
-        self.assertEqual({error.split(":")[0] for error in errors}, {"over.rs"})
-
-        sizes = rust_line_counts(ROOT)
-        expected = {name for name, lines in sizes.items() if lines > 500}
-        errors = file_length_errors(sizes, {}, 501)
-        self.assertEqual({error.split(":")[0] for error in errors}, expected)
-
-    def test_current_tree_passes_with_the_committed_baseline(self):
+    def test_current_tree_passes(self):
+        self.assertTrue(rust_line_counts(ROOT))
         self.assertEqual(check_file_length(), [])
 
 

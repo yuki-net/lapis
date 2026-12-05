@@ -105,6 +105,5 @@ python -m tools.ci.watch --worktree
 - `AGENTS.md`
 - `.github/`
 - `tools/architecture-exceptions.json`
-- `clippy.toml`、`rust-toolchain.toml`、`rustfmt.toml`
 
 これらを変更する PR は `Policy` が notice を出し、`@yuki-net/reviews` の承認が必要になる。AI だけで承認・マージしない。`.agents/skills/` は現在 `repository` route で検証する。

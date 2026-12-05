@@ -151,7 +151,7 @@ PATH_RULES = [
     # launcher は tools/release/trusted-keys.json を build 時に埋め込む。
     (["tools/release/trusted-keys.json"], {"repository", "desktop"}),
     (["tools/release/"], {"repository"}),
-    # lint 基盤。カタログ・fixture・baseline の検査は repository が持つ。
+    # lint 基盤。カタログ・fixture の検査は repository が持つ。
     (["tools/lints/"], {"repository"}),
     (["tools/"], {"repository"}),
 

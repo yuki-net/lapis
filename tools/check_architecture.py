@@ -10,6 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # 行数上限の検査で走査しないディレクトリ（生成物・外部コード）。
 FILE_LENGTH_SKIP = {"target", "vendor", "node_modules", ".git"}
+# Rust ファイルの行数上限。例外は設けない（超過は分割で解消する）。
+FILE_LENGTH_LIMIT = 500
 # external-extensions/<機能>-<役割>/ の役割接尾辞とその層。
 # 未登録の役割は layer() がエラーにする（暗黙に models へ倒さない）。
 EXTENSION_ROLES = {
@@ -469,53 +471,13 @@ def check(metadata, exceptions, root=ROOT):
     return errors
 
 
-def read_file_length_baseline(path=None):
-    """`tools/lints/baseline.json` から上限と既存違反を読む。"""
-    path = Path(path) if path is not None else ROOT / "tools/lints/baseline.json"
-    data = json.loads(path.read_text(encoding="utf-8"))
-    limit = data.get("limit")
-    files = data.get("files")
-    if not isinstance(limit, int) or limit <= 0:
-        raise ValueError(f"{path}: limit は正の整数で指定する")
-    if not isinstance(files, dict) or not all(
-        isinstance(lines, int) for lines in files.values()
-    ):
-        # JSON の object の key は常に文字列なので、key の isinstance は検査しない。
-        raise ValueError(f"{path}: files は path -> 行数の object で指定する")
-    return limit, files
-
-
-def file_length_errors(sizes, baseline, limit):
-    """行数の上限と baseline のラチェットを判定する。
-
-    - 上限超過の新規ファイルはエラー（baseline への記録は人間の判断）
-    - baseline より増えたらエラー
-    - baseline より減ったら、baseline を下げるまでエラー（ラチェット）
-    - 上限以下になったファイルは baseline から削除する
-    """
-    errors = []
-    for name, lines in sorted(sizes.items()):
-        recorded = baseline.get(name)
-        if lines > limit:
-            if recorded is None:
-                errors.append(
-                    f"{name}: {lines} 行は上限 {limit} 行を超える"
-                    "（分割するか、人間が tools/lints/baseline.json に記録する）"
-                )
-            elif lines > recorded:
-                errors.append(f"{name}: {recorded} 行 -> {lines} 行に増えた（上限 {limit} 行）")
-            elif lines < recorded:
-                errors.append(
-                    f"{name}: {recorded} 行 -> {lines} 行に減った。"
-                    f"tools/lints/baseline.json を {lines} に下げる"
-                )
-        elif recorded is not None:
-            errors.append(
-                f"{name}: 上限 {limit} 行以下になったので tools/lints/baseline.json から削除する"
-            )
-    for name in sorted(set(baseline) - set(sizes)):
-        errors.append(f"{name}: tools/lints/baseline.json にあるがファイルが無い")
-    return errors
+def file_length_errors(sizes, limit):
+    """行数が上限を超えるファイルを列挙する。"""
+    return [
+        f"{name}: {lines} 行は上限 {limit} 行を超える（ファイルを分割する）"
+        for name, lines in sorted(sizes.items())
+        if lines > limit
+    ]
 
 
 def rust_line_counts(root=ROOT):
@@ -533,12 +495,9 @@ def rust_line_counts(root=ROOT):
     return sizes
 
 
-def check_file_length(root=ROOT, baseline_path=None):
-    """`tools/lints/baseline.json` を基準に、Rust ファイルの行数を検査する。"""
-    limit, baseline = read_file_length_baseline(
-        baseline_path if baseline_path is not None else Path(root) / "tools/lints/baseline.json"
-    )
-    return file_length_errors(rust_line_counts(root), baseline, limit)
+def check_file_length(root=ROOT):
+    """Rust ファイルの行数を `FILE_LENGTH_LIMIT` と比較する。"""
+    return file_length_errors(rust_line_counts(root), FILE_LENGTH_LIMIT)
 
 
 # `#[path = "..."]` の属性。値に `..` があれば crate の外への直接参照。
