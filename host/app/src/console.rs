@@ -77,6 +77,7 @@ pub(super) fn handle_command(context: &Console<'_>, line: &str) -> Result<bool, 
                     .unwrap_or_default()
                     .to_string_lossy()
                     .into_owned(),
+                host_name: host_platform::host_name().to_owned(),
                 token: token.secret_bytes().to_vec(),
             };
             match host_app::write_invitation(std::path::Path::new(path), &invitation) {

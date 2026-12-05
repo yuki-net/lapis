@@ -54,6 +54,17 @@ def resolve(reference):
     return value
 
 
+def resolve_rust(reference):
+    """`rust:<path>#<symbol>` を file と記号で検証する（dylint のルール用）。"""
+    path_text, _, symbol = reference.removeprefix("rust:").partition("#")
+    path = ROOT / path_text
+    if not path.is_file():
+        raise ValueError(f"'{reference}' の file が無い")
+    if not symbol or symbol not in path.read_text(encoding="utf-8"):
+        raise ValueError(f"'{reference}' の {path_text} に {symbol} が無い")
+    return path
+
+
 def read_paths(path):
     return [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
@@ -80,7 +91,8 @@ class CatalogTests(unittest.TestCase):
     def test_implementation_and_test_exist(self):
         for name, (fields, _) in catalog_entries().items():
             for key in ("implementation", "test"):
-                self.assertIsNotNone(resolve(fields[key]), f"{name}: {key}")
+                resolver = resolve_rust if fields[key].startswith("rust:") else resolve
+                self.assertIsNotNone(resolver(fields[key]), f"{name}: {key}")
 
     def test_non_design_rules_explain_why_not_design(self):
         for name, (fields, _) in catalog_entries().items():

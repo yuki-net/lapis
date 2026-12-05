@@ -43,7 +43,13 @@ fn hello_requests_supported_authentication_methods() {
         let ServerMessage::AuthRequired(required) = reply.message else {
             panic!("expected auth.required");
         };
-        assert_eq!(required.methods, vec![AuthMethod::Token]);
+        assert_eq!(
+            required.methods,
+            vec![
+                protocol_wire::AuthMethod::PairingToken,
+                protocol_wire::AuthMethod::DeviceToken
+            ]
+        );
     });
 }
 
@@ -68,14 +74,18 @@ fn hello_then_pair_authenticates() {
             .await;
         let paired = session
             .receive(
-                ClientMessage::Pair(PairRequest::new(hello(), token.secret_bytes())),
+                ClientMessage::Auth(AuthRequest::pairing_token(
+                    hello(),
+                    None,
+                    token.secret_bytes(),
+                )),
                 &auth,
                 &ListHandler,
                 Duration::from_secs(1),
             )
             .await;
 
-        assert!(matches!(paired.message, ServerMessage::Paired(_)));
+        assert!(matches!(paired.message, ServerMessage::Accepted(_)));
     });
 }
 
@@ -96,7 +106,11 @@ fn pairing_authenticates_then_dispatches_authorized_requests() {
         let mut session = ConnectionSession::new();
         let paired = session
             .receive(
-                ClientMessage::Pair(PairRequest::new(hello(), token.secret_bytes())),
+                ClientMessage::Auth(AuthRequest::pairing_token(
+                    hello(),
+                    None,
+                    token.secret_bytes(),
+                )),
                 &auth,
                 &ListHandler,
                 Duration::from_secs(1),
@@ -106,7 +120,7 @@ fn pairing_authenticates_then_dispatches_authorized_requests() {
         assert!(!paired.close);
         assert!(session.is_authenticated());
         let paired_json = serde_json::to_string(&paired.message).unwrap();
-        assert!(matches!(paired.message, ServerMessage::Paired(_)));
+        assert!(matches!(paired.message, ServerMessage::Accepted(_)));
 
         let response = session
             .receive(
@@ -142,17 +156,18 @@ fn pairing_authenticates_then_dispatches_authorized_requests() {
         session.disconnect(&auth, &ListHandler);
 
         let mut paired = match serde_json::from_str::<ServerMessage>(&paired_json).unwrap() {
-            ServerMessage::Paired(response) => response,
+            ServerMessage::Accepted(response) => response,
             _ => panic!("expected paired response"),
         };
-        let credential_id = paired.credential_id().unwrap();
-        let secret = paired.take_secret().unwrap();
+        let mut issued = paired.credential.take().unwrap();
+        let credential_id = issued.credential_id().unwrap();
+        let secret = issued.take_secret().unwrap();
         let mut reconnected = ConnectionSession::new();
         let authenticated = reconnected
             .receive(
-                ClientMessage::Authenticate(AuthenticateRequest::new(
+                ClientMessage::Auth(AuthRequest::device_token(
                     hello(),
-                    workspace,
+                    Some(workspace),
                     &credential_id,
                     &secret,
                 )),
@@ -162,10 +177,7 @@ fn pairing_authenticates_then_dispatches_authorized_requests() {
             )
             .await;
         assert!(!authenticated.close);
-        assert!(matches!(
-            authenticated.message,
-            ServerMessage::Authenticated(_)
-        ));
+        assert!(matches!(authenticated.message, ServerMessage::Accepted(_)));
         reconnected.disconnect(&auth, &ListHandler);
     });
 }
@@ -198,7 +210,11 @@ fn timed_out_workspace_switch_closes_the_session() {
         let mut session = ConnectionSession::new();
         session
             .receive(
-                ClientMessage::Pair(PairRequest::new(identity, token.secret_bytes())),
+                ClientMessage::Auth(AuthRequest::pairing_token(
+                    identity,
+                    None,
+                    token.secret_bytes(),
+                )),
                 &auth,
                 &ListHandler,
                 Duration::from_secs(1),
@@ -237,7 +253,11 @@ fn backend_request_timeout_returns_retryable_error() {
         let mut session = ConnectionSession::new();
         session
             .receive(
-                ClientMessage::Pair(PairRequest::new(hello(), token.secret_bytes())),
+                ClientMessage::Auth(AuthRequest::pairing_token(
+                    hello(),
+                    None,
+                    token.secret_bytes(),
+                )),
                 &auth,
                 &ListHandler,
                 Duration::from_secs(1),

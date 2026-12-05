@@ -8,6 +8,7 @@ fn invitation(address: &str, certificate: Vec<u8>, token: Vec<u8>) -> HostInvita
         certificate,
         workspace_id: "workspace-1".to_owned(),
         name: "RemoteProject".to_owned(),
+        host_name: "workstation".to_owned(),
         token,
     }
 }

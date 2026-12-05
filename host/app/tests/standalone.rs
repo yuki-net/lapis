@@ -170,10 +170,14 @@ fn independent_host_keeps_running_after_client_disconnect_and_rejects_certificat
         .await
         .unwrap();
         client
-            .send(&ClientMessage::Pair(PairRequest::new(hello(), &token)))
+            .send(&ClientMessage::Auth(AuthRequest::pairing_token(
+                hello(),
+                None,
+                &token,
+            )))
             .await
             .unwrap();
-        let ServerMessage::Paired(mut paired) =
+        let ServerMessage::Accepted(mut paired) =
             tokio::time::timeout(Duration::from_secs(5), client.recv())
                 .await
                 .unwrap()
@@ -215,12 +219,16 @@ fn independent_host_keeps_running_after_client_disconnect_and_rejects_certificat
         )
         .await
         .unwrap();
-        let credential = paired.credential_id().unwrap();
-        let secret = zeroize::Zeroizing::new(paired.take_secret().unwrap());
+        let mut issued = paired
+            .credential
+            .take()
+            .expect("pairing issues a credential");
+        let credential = issued.credential_id().unwrap();
+        let secret = zeroize::Zeroizing::new(issued.take_secret().unwrap());
         reconnected
-            .send(&ClientMessage::Authenticate(AuthenticateRequest::new(
+            .send(&ClientMessage::Auth(AuthRequest::device_token(
                 hello(),
-                workspace.clone(),
+                Some(workspace.clone()),
                 &credential,
                 &secret,
             )))
@@ -231,7 +239,7 @@ fn independent_host_keeps_running_after_client_disconnect_and_rejects_certificat
                 .await
                 .unwrap()
                 .unwrap(),
-            ServerMessage::Authenticated(_)
+            ServerMessage::Accepted(_)
         ));
         assert!(matches!(
             request(

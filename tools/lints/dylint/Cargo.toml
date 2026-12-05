@@ -1,0 +1,22 @@
+[package]
+# dylint は library 名と build された file 名（snowfairy_lints.dll）を突き合わせるため、
+# crate 名だけ snake_case にする。他の crate の命名規約（tool-*）とは別扱い。
+name = "snowfairy_lints"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[workspace]
+
+[features]
+constituent = []
+
+[dependencies]
+dylint_linting = "6.4.0"
+rustversion = "1.0"
+
+[dev-dependencies]
+dylint_testing = "6.4.0"

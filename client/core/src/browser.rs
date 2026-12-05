@@ -47,7 +47,6 @@ struct Shared {
     authentication: Option<Reply<ServerMessage>>,
     events: mpsc::Sender<EventEnvelope>,
     authenticated: bool,
-    pairing: bool,
     /// Host が認証応答で割り当てた Session。
     session_id: Option<protocol_wire::SessionId>,
 }
@@ -140,11 +139,9 @@ impl BrowserConnection {
         hello: Option<HelloRequest>,
         auth: ClientMessage,
     ) -> Result<(Self, ServerMessage), String> {
-        let pairing = match &auth {
-            ClientMessage::Pair(_) => true,
-            ClientMessage::Authenticate(_) => false,
-            _ => return Err("認証要求が必要です".into()),
-        };
+        if !matches!(&auth, ClientMessage::Auth(_)) {
+            return Err("認証要求が必要です".into());
+        }
         let socket = WebSocket::new(&endpoint.url).map_err(|_| "WebSocketのURLが不正です")?;
         // フレームは ArrayBuffer で受け取る。文字列として解釈させない。
         socket.set_binary_type(BinaryType::Arraybuffer);
@@ -161,7 +158,6 @@ impl BrowserConnection {
             authentication: Some(authentication),
             events: events_tx,
             authenticated: false,
-            pairing,
             session_id: None,
         }));
 
@@ -389,8 +385,7 @@ fn handle_message(shared: &mut Shared, message: ServerMessage) -> Result<(), Str
             return Ok(());
         }
         let hello = match &message {
-            ServerMessage::Paired(response) if shared.pairing => &response.hello,
-            ServerMessage::Authenticated(hello) if !shared.pairing => hello,
+            ServerMessage::Accepted(response) => &response.hello,
             ServerMessage::Error(error) => {
                 return Err(authentication_error(error.code.as_str()));
             }

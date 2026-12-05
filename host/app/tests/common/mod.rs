@@ -95,7 +95,7 @@ pub fn grant(
     };
     let mut identity = hello(client);
     identity.requested_capabilities = requested.clone();
-    auth.complete_pairing_and_authenticate(&token, &identity, requested)
+    auth.complete_pairing_and_authenticate(&token, &identity, None, requested)
         .unwrap()
 }
 

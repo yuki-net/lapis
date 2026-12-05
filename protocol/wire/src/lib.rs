@@ -89,8 +89,8 @@ pub use protocol_types::terminal::{
     TerminalProfiles, TerminalScreen, TerminalSize, TerminalSnapshot, TerminalStatus,
 };
 pub use remote_wire::{
-    AuthMethod, AuthRequired, AuthenticateRequest, ClientMessage, InvalidSecretHex, PairRequest,
-    PairedResponse, ServerMessage,
+    AcceptedResponse, AuthMethod, AuthProof, AuthRequest, AuthRequired, ClientMessage,
+    DeviceTokenProof, InvalidSecretHex, IssuedCredential, PairingTokenProof, ServerMessage,
 };
 pub use request::RequestBody;
 pub use response::ResponseBody;

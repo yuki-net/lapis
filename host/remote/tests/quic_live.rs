@@ -104,8 +104,13 @@ async fn revoked_client_stops_receiving_events_and_gets_unauthorized() {
     let server = live.bind_quic().await;
     let address = server.listening_address().unwrap();
 
-    let (mut revoked, paired) = pair(&live, address, "revoked").await;
-    let credential_id = paired.credential_id().unwrap();
+    let (mut revoked, mut paired) = pair(&live, address, "revoked").await;
+    let credential_id = paired
+        .credential
+        .take()
+        .expect("pairing issues a credential")
+        .credential_id()
+        .unwrap();
     connect_workspace(&mut revoked, &live.workspace).await;
 
     let (mut writer, _) = pair(&live, address, "writer").await;

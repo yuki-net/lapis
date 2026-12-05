@@ -45,8 +45,8 @@ pub use limits::{
 };
 pub use pairing::PairingToken;
 pub use protocol_wire::{
-    AuthMethod, AuthRequired, AuthenticateRequest, ClientMessage, HelloRequest, InvalidSecretHex,
-    PairRequest, PairedResponse, ServerMessage,
+    AcceptedResponse, AuthMethod, AuthProof, AuthRequest, AuthRequired, ClientMessage,
+    HelloRequest, InvalidSecretHex, IssuedCredential, ServerMessage,
 };
 pub use quic::{QUIC_PROTOCOL, QuicServer};
 pub use random::{OsRandom, RandomError, RandomSource};

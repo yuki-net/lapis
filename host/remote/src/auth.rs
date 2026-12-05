@@ -98,6 +98,9 @@ pub trait WorkspaceResolver: Send + Sync {
     /// 永続化された Host ID。state directory を持たない Host は `None`。
     fn host_id(&self) -> Option<String>;
 
+    /// 利用者へ表示する Host 名。`host_id` を持たない Host でも表示できる。
+    fn host_name(&self) -> Option<String>;
+
     /// 接続先を指定しなかった Client に提示する primary Workspace。
     fn primary_workspace(&self) -> Option<WorkspaceId>;
 

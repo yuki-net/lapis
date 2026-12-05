@@ -27,7 +27,8 @@ members = [
     "external-extensions/git-state",
     "external-extensions/git-ui",
 ]
-exclude = ["vendor/gpui", "vendor/portable-pty"]
+# dylint 用の独立 workspace。nightly と rustc-dev が要るため本体から切り離す。
+exclude = ["vendor/gpui", "vendor/portable-pty", "tools/lints/dylint"]
 resolver = "3"
 
 [workspace.package]

@@ -126,6 +126,10 @@ impl host_remote::WorkspaceResolver for BackendHost {
         BackendHost::host_id(self)
     }
 
+    fn host_name(&self) -> Option<String> {
+        BackendHost::host_name(self)
+    }
+
     fn primary_workspace(&self) -> Option<WorkspaceId> {
         self.default_workspace()
     }
@@ -254,6 +258,11 @@ impl BackendHost {
         let store = self.inner.store.as_ref()?;
         let store = store.lock().ok()?;
         store.host_id().ok()
+    }
+
+    /// 利用者へ表示する Host 名。
+    pub fn host_name(&self) -> Option<String> {
+        Some(host_platform::host_name().to_owned())
     }
 
     /// `workspace.git.read` を宣言した全 package id。イベント redaction の対象。

@@ -60,14 +60,14 @@ impl ManagedHost {
         let secret = zeroize::Zeroizing::new(<[u8; 32]>::try_from(bytes).unwrap());
         let hello = hello(self.bootstrap["client"].as_str().unwrap());
         client
-            .send(&ClientMessage::Authenticate(AuthenticateRequest::new_auto(
-                hello, &id, &secret,
+            .send(&ClientMessage::Auth(AuthRequest::device_token(
+                hello, None, &id, &secret,
             )))
             .await
             .unwrap();
         assert!(matches!(
             receive(&mut client).await,
-            ServerMessage::Authenticated(_)
+            ServerMessage::Accepted(_)
         ));
         client
     }

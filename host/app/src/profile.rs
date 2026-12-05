@@ -23,6 +23,9 @@ pub struct HostInvitation {
     pub certificate: Vec<u8>,
     pub workspace_id: String,
     pub name: String,
+    /// 表示用の Host 名。旧形式の招待には無い。
+    #[serde(default)]
+    pub host_name: String,
     pub token: Vec<u8>,
 }
 impl Drop for HostInvitation {

@@ -1,0 +1,10 @@
+warning: 描画中にブロッキング I/O std::fs::read を呼んでいる
+  --> $DIR/render_reads_file.rs:12:20
+   |
+LL |         let icon = fs::read("assets/icon.png").unwrap_or_default();
+   |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(ui_thread_blocking_io)]` on by default
+
+warning: 1 warning emitted
+

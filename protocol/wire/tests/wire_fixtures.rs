@@ -3,21 +3,22 @@
 //! wire DTO の serde 表現を JSON 文字列で固定し、契約の差分を検出する。
 
 use protocol_wire::{
-    AuthMethod, AuthRequired, AuthenticateRequest, CURRENT_PROTOCOL, ClientId, ClientKind,
-    ClientMessage, CredentialId, ErrorCode, EventBody, EventEnvelope, EventSequence, HelloRequest,
-    HelloResponse, INVALID_REQUEST, PairedResponse, ProtocolError, ProtocolRange, RequestBody,
-    RequestEnvelope, RequestId, ServerMessage, SessionId, WorkspaceId, WorkspaceListRequest,
+    AcceptedResponse, AuthMethod, AuthRequest, AuthRequired, CURRENT_PROTOCOL, ClientId,
+    ClientKind, ClientMessage, CredentialId, ErrorCode, EventBody, EventEnvelope, EventSequence,
+    HelloRequest, HelloResponse, INVALID_REQUEST, IssuedCredential, ProtocolError, ProtocolRange,
+    RequestBody, RequestEnvelope, RequestId, ServerMessage, SessionId, WorkspaceId,
+    WorkspaceListRequest,
 };
 
-const CLIENT_HELLO: &str = r#"{"protocol":{"major":0,"minimum_minor":15,"maximum_minor":15},"client_id":"mobile-1","client_name":"Mobile","client_kind":"android","requested_capabilities":[]}"#;
-const AUTHENTICATE: &str = r#"{"type":"auth.authenticate","payload":{"hello":{"protocol":{"major":0,"minimum_minor":15,"maximum_minor":15},"client_id":"mobile-1","client_name":"Mobile","client_kind":"android","requested_capabilities":[]},"workspace_id":"workspace-1","credential_id":"0123456789abcdef0123456789abcdef","secret":"abababababababababababababababababababababababababababababababab"}}"#;
-const AUTH_REQUIRED: &str = r#"{"type":"auth.required","payload":{"methods":["token"]}}"#;
+const CLIENT_HELLO: &str = r#"{"protocol":{"major":0,"minimum_minor":16,"maximum_minor":16},"client_id":"mobile-1","client_name":"Mobile","client_kind":"android","requested_capabilities":[]}"#;
+const AUTHENTICATE: &str = r#"{"type":"auth","payload":{"hello":{"protocol":{"major":0,"minimum_minor":16,"maximum_minor":16},"client_id":"mobile-1","client_name":"Mobile","client_kind":"android","requested_capabilities":[]},"workspace_id":"workspace-1","auth":{"method":"device_token","proof":{"credential_id":"0123456789abcdef0123456789abcdef","secret":"abababababababababababababababababababababababababababababababab"}}}}"#;
+const AUTH_REQUIRED: &str = r#"{"type":"auth.required","payload":{"methods":["pairing_token","device_token"],"host_id":"host-1","host_name":"workstation"}}"#;
 const REQUEST_ENVELOPE: &str = r#"{"request_id":"request-1","type":"workspace.list","payload":{}}"#;
 const EVENT_ENVELOPE: &str =
     r#"{"event_sequence":7,"type":"workspace.changed","payload":{"workspace_id":"workspace-1"}}"#;
 const PROTOCOL_ERROR: &str =
     r#"{"type":"error","payload":{"code":"invalid_request","retryable":false}}"#;
-const PAIRED_RESPONSE: &str = r#"{"type":"auth.paired","payload":{"hello":{"protocol":{"major":0,"minor":15},"session_id":"session-1","granted_capabilities":[]},"credential_id":"0123456789abcdef0123456789abcdef","secret":"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"}}"#;
+const PAIRED_RESPONSE: &str = r#"{"type":"auth.accepted","payload":{"hello":{"protocol":{"major":0,"minor":16},"session_id":"session-1","granted_capabilities":[]},"credential":{"credential_id":"0123456789abcdef0123456789abcdef","secret":"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"}}}"#;
 /// view state 共有の wire 形式。Rust 側だけで固定する。
 const VIEW_SUBSCRIBE: &str = r#"{"request_id":"request-2","type":"workspace.view.subscribe","payload":{"workspace_id":"workspace-1"}}"#;
 const VIEW_UPDATE: &str = r#"{"request_id":"request-3","type":"workspace.view.update","payload":{"workspace_id":"workspace-1","view":{"open_documents":[],"active_path":null,"active_document_id":null}}}"#;
@@ -40,27 +41,64 @@ fn client_hello_matches_wire_fixture() {
 }
 
 #[test]
-fn authenticate_message_matches_wire_fixture() {
+fn device_token_message_matches_wire_fixture() {
     let credential = CredentialId::parse("0123456789abcdef0123456789abcdef").unwrap();
-    let request = AuthenticateRequest::new(
+    let request = AuthRequest::device_token(
         hello(),
-        WorkspaceId::try_new("workspace-1").unwrap(),
+        Some(WorkspaceId::try_new("workspace-1").unwrap()),
         &credential,
         &[0xab; 32],
     );
-    let json = serde_json::to_string(&ClientMessage::Authenticate(request)).unwrap();
+    let json = serde_json::to_string(&ClientMessage::Auth(request)).unwrap();
     assert_eq!(json, AUTHENTICATE);
+}
+
+#[test]
+fn pairing_token_message_uses_the_same_frame() {
+    let request = AuthRequest::pairing_token(hello(), None, &[0x11; 32]);
+    let json = serde_json::to_string(&ClientMessage::Auth(request)).unwrap();
+    assert!(
+        json.starts_with(r#"{"type":"auth","payload":{"hello":"#),
+        "{json}"
+    );
+    assert!(
+        json.contains(r#""auth":{"method":"pairing_token","proof":"#),
+        "{json}"
+    );
 }
 
 #[test]
 fn auth_required_matches_wire_fixture() {
     let message = ServerMessage::AuthRequired(AuthRequired {
-        methods: vec![AuthMethod::Token],
+        methods: vec![AuthMethod::PairingToken, AuthMethod::DeviceToken],
+        host_id: Some("host-1".to_owned()),
+        host_name: Some("workstation".to_owned()),
     });
     let json = serde_json::to_string(&message).unwrap();
     assert_eq!(json, AUTH_REQUIRED);
     let decoded: ServerMessage = serde_json::from_str(&json).unwrap();
     assert_eq!(serde_json::to_string(&decoded).unwrap(), AUTH_REQUIRED);
+}
+
+#[test]
+fn auth_required_without_host_identity_is_still_readable() {
+    let message: ServerMessage = serde_json::from_str(
+        r#"{"type":"auth.required","payload":{"methods":["pairing_token","device_token"]}}"#,
+    )
+    .unwrap();
+    let ServerMessage::AuthRequired(required) = message else {
+        panic!("expected auth.required");
+    };
+    assert_eq!(
+        required.methods,
+        vec![AuthMethod::PairingToken, AuthMethod::DeviceToken]
+    );
+    assert_eq!(required.host_id, None);
+    assert_eq!(required.host_name, None);
+    assert_eq!(
+        serde_json::to_string(&ServerMessage::AuthRequired(required)).unwrap(),
+        r#"{"type":"auth.required","payload":{"methods":["pairing_token","device_token"]}}"#
+    );
 }
 
 #[test]
@@ -143,16 +181,18 @@ fn protocol_error_matches_wire_fixture() {
 }
 
 #[test]
-fn paired_response_matches_wire_fixture() {
+fn accepted_response_matches_wire_fixture() {
     let credential = CredentialId::parse("0123456789abcdef0123456789abcdef").unwrap();
     let server_hello = HelloResponse {
         protocol: CURRENT_PROTOCOL,
         session_id: SessionId::try_new("session-1").unwrap(),
         granted_capabilities: Default::default(),
         host_id: None,
+        host_name: None,
         workspace_id: None,
     };
-    let response = PairedResponse::new(server_hello, &credential, &[0xcd; 32]);
-    let json = serde_json::to_string(&ServerMessage::Paired(response)).unwrap();
+    let response = AcceptedResponse::new(server_hello)
+        .with_credential(IssuedCredential::new(&credential, &[0xcd; 32]));
+    let json = serde_json::to_string(&ServerMessage::Accepted(response)).unwrap();
     assert_eq!(json, PAIRED_RESPONSE);
 }

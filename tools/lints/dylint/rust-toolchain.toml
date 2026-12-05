@@ -1,0 +1,4 @@
+# dylint は rustc_private を使うため nightly と rustc-dev が要る。
+[toolchain]
+channel = "nightly-2026-08-20"
+components = ["llvm-tools", "rustc-dev"]

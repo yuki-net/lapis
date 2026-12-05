@@ -23,6 +23,8 @@
 | --- | --- | --- | --- |
 | [file-length](catalog/file-length.md) | design | rust | `tools/check_architecture.py` |
 | [protected-paths](catalog/protected-paths.md) | policy | repository | `tools/ci/policy.py` |
+| [ui-thread-blocking-io](catalog/ui-thread-blocking-io.md) | static | rust (HIR) | `tools/lints/dylint` |
+| [stale-async-write](catalog/stale-async-write.md) | static | rust (HIR) | `tools/lints/dylint` |
 
 ## 構成
 
@@ -33,7 +35,20 @@ tools/lints/
   baseline.json             # 行数上限の既存違反（ラチェット）
   fixtures/<id>/fail/       # 元のバグを再現する入力。必ず違反する
   fixtures/<id>/pass/       # 正しい入力。必ず違反しない
+  dylint/                   # HIR が要るルールの dylint ライブラリ（独立 workspace）
 ```
+
+fixture は `<id>.rs` と同名の `.stderr` を対で置く。dylint のルールは `dylint/` の
+UI テストがこの fixture をそのまま読み、`fail` は警告、`pass` は警告なしを検証する。
+`cargo dylint --all` の CI 配線は別 Issue。ローカルでは次の 2 つで検証できる。
+
+```sh
+cd tools/lints/dylint && cargo test   # UI テスト（fixture の fail/pass）
+cd tools/lints/dylint && cargo dylint --all
+```
+
+Windows で repo の path が長いと link が `LNK1104` で落ちる。その場合は
+`CARGO_TARGET_DIR` に短い path を渡す。
 
 `baseline` を JSON にしているのは、手元の Python 3.10 でも `check_architecture.py`
 を動かすため（`tomllib` は 3.11 以降）。既存の `tools/architecture-exceptions.json`
@@ -48,8 +63,11 @@ tools/lints/
    remedy: design | static | test | schema | policy | prose
    why_not_design: design 以外のとき必須
    scope: rust | python | repository | ...
-   implementation: <module>:<qualname>
+   implementation: <module>:<qualname>       # Python の検査
    test: <module>:<qualname>
+   # Rust（dylint）の検査は file と記号で指す
+   # implementation: rust:<path>#<symbol>
+   # test: rust:<path>#<symbol>
    added: YYYY-MM-DD
    ---
    ```

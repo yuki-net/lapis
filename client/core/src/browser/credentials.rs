@@ -1,7 +1,7 @@
 use protocol_wire::{
-    AuthenticateRequest, CREDENTIAL_EXPIRED, CURRENT_PROTOCOL, CapabilityId, CapabilitySet,
-    ClientId, ClientKind, ClientMessage, CredentialId, HOST_MISMATCH, HelloRequest, PairRequest,
-    ProtocolRange, ServerMessage, WORKSPACE_MISMATCH, WORKSPACE_UNAVAILABLE, WorkspaceId,
+    AuthRequest, CREDENTIAL_EXPIRED, CURRENT_PROTOCOL, CapabilityId, CapabilitySet, ClientId,
+    ClientKind, ClientMessage, CredentialId, HOST_MISMATCH, HelloRequest, ProtocolRange,
+    ServerMessage, WORKSPACE_MISMATCH, WORKSPACE_UNAVAILABLE, WorkspaceId,
 };
 use zeroize::Zeroize;
 
@@ -24,6 +24,8 @@ pub struct WebConnection {
     pub credential: Option<String>,
     pub workspace_id: Option<WorkspaceId>,
     pub host_id: Option<String>,
+    /// Host が表示用に返した名前。旧 Host では省略される。
+    pub host_name: Option<String>,
     pub capabilities: CapabilitySet,
 }
 
@@ -40,7 +42,7 @@ pub struct WebClientConnectOptions<'a> {
     pub capabilities: &'a [&'a str],
 }
 
-/// WebSocket 経由で Host へ接続し、credential または pairing token で認証を完了する。
+/// WebSocket 経由で Host へ接続し、credential / pairing のいずれかで認証を完了する。
 ///
 /// `credential` が失敗し `token` もある場合はpairingへフォールバックする。
 /// 返り値の `Some` はpairing直後のcredential JSON。
@@ -66,20 +68,18 @@ pub async fn connect_web_client(
             let id =
                 CredentialId::parse(stored.id).map_err(|_| "credential IDが不正です".to_owned())?;
             let mut secret = decode_hex(&stored.secret)?;
-            let request = match workspace.clone() {
-                Some(workspace) => AuthenticateRequest::new(hello.clone(), workspace, &id, &secret),
-                None => AuthenticateRequest::new_auto(hello.clone(), &id, &secret),
-            }
-            .with_host_id(stored.host_id);
+            let request = AuthRequest::device_token(hello.clone(), workspace.clone(), &id, &secret)
+                .with_host_id(stored.host_id);
             secret.zeroize();
-            ClientMessage::Authenticate(request)
+            ClientMessage::Auth(request)
         }
         None => {
             let token = token.ok_or_else(|| "pairing tokenが必要です".to_owned())?;
             let mut secret = decode_hex(token)?;
-            let request = PairRequest::new(hello.clone(), &secret);
+            // Workspace は token に結び付いて Host が決める。
+            let request = AuthRequest::pairing_token(hello.clone(), None, &secret);
             secret.zeroize();
-            ClientMessage::Pair(request)
+            ClientMessage::Auth(request)
         }
     };
     let (connection, response) =
@@ -89,25 +89,25 @@ pub async fn connect_web_client(
                 let token = token.ok_or_else(|| "pairing tokenが必要です".to_owned())?;
                 let mut secret = decode_hex(token)?;
                 let retry_hello = hello.clone();
-                let request = PairRequest::new(hello, &secret);
+                let request = AuthRequest::pairing_token(hello, None, &secret);
                 secret.zeroize();
                 BrowserConnection::connect_with_hello(
                     endpoint,
                     retry_hello,
-                    ClientMessage::Pair(request),
+                    ClientMessage::Auth(request),
                 )
                 .await?
             }
             Err(error) => return Err(error),
         };
-    let (credential, selected_workspace, host_id, capabilities) =
-        credential_from_response(response)?;
+    let accepted = accepted_identity(response)?;
     Ok(WebConnection {
         connection,
-        credential,
-        workspace_id: selected_workspace,
-        host_id,
-        capabilities,
+        credential: accepted.credential,
+        workspace_id: accepted.workspace_id,
+        host_id: accepted.host_id,
+        host_name: accepted.host_name,
+        capabilities: accepted.capabilities,
     })
 }
 
@@ -133,49 +133,51 @@ fn client_hello(
     })
 }
 
-fn credential_from_response(
-    response: ServerMessage,
-) -> Result<
-    (
-        Option<String>,
-        Option<WorkspaceId>,
-        Option<String>,
-        CapabilitySet,
-    ),
-    String,
-> {
+/// 認証応答から受け取る Host と Session の識別情報。
+struct AcceptedIdentity {
+    credential: Option<String>,
+    workspace_id: Option<WorkspaceId>,
+    host_id: Option<String>,
+    host_name: Option<String>,
+    capabilities: CapabilitySet,
+}
+
+fn accepted_identity(response: ServerMessage) -> Result<AcceptedIdentity, String> {
     match response {
-        ServerMessage::Paired(mut paired) => {
-            let workspace_id = paired.hello.workspace_id.clone();
-            let host_id = paired.hello.host_id.clone();
-            let capabilities = paired.hello.granted_capabilities.clone();
-            let id = paired
-                .credential_id()
-                .map_err(|_| "credential IDが不正です".to_owned())?;
-            let secret = paired
-                .take_secret()
-                .map_err(|_| "credential secretが不正です".to_owned())?;
-            let stored = SavedCredential {
-                id: id.as_str().to_owned(),
-                secret: encode_hex(&secret),
-                host_id: host_id.clone(),
+        ServerMessage::Accepted(mut accepted) => {
+            let workspace_id = accepted.hello.workspace_id.clone();
+            let host_id = accepted.hello.host_id.clone();
+            let host_name = accepted.hello.host_name.clone();
+            let capabilities = accepted.hello.granted_capabilities.clone();
+            // 新しく発行された端末トークンだけを保存用に返す。
+            let credential = match accepted.credential.take() {
+                Some(mut issued) => {
+                    let id = issued
+                        .credential_id()
+                        .map_err(|_| "credential IDが不正です".to_owned())?;
+                    let secret = issued
+                        .take_secret()
+                        .map_err(|_| "credential secretが不正です".to_owned())?;
+                    let stored = SavedCredential {
+                        id: id.as_str().to_owned(),
+                        secret: encode_hex(&secret),
+                        host_id: host_id.clone(),
+                    };
+                    Some(
+                        serde_json::to_string(&stored)
+                            .map_err(|_| "credentialを保存できません".to_owned())?,
+                    )
+                }
+                None => None,
             };
-            Ok((
-                Some(
-                    serde_json::to_string(&stored)
-                        .map_err(|_| "credentialを保存できません".to_owned())?,
-                ),
+            Ok(AcceptedIdentity {
+                credential,
                 workspace_id,
                 host_id,
+                host_name,
                 capabilities,
-            ))
+            })
         }
-        ServerMessage::Authenticated(hello) => Ok((
-            None,
-            hello.workspace_id,
-            hello.host_id,
-            hello.granted_capabilities,
-        )),
         _ => Err("認証応答が不正です".to_owned()),
     }
 }

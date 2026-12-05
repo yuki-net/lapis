@@ -143,6 +143,10 @@ impl crate::WorkspaceResolver for FixedResolver {
         Some("host-1".to_owned())
     }
 
+    fn host_name(&self) -> Option<String> {
+        Some("test-host".to_owned())
+    }
+
     fn primary_workspace(&self) -> Option<WorkspaceId> {
         Some(self.primary.clone())
     }
