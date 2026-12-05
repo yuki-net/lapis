@@ -108,8 +108,6 @@ impl WebPage {
         command
             .arg("--listen")
             .arg(format!("{bind}:{port}"))
-            .arg("--origin")
-            .arg(&page_url)
             .arg("--dist")
             .arg(&dist)
             .stdin(Stdio::null())

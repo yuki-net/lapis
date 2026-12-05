@@ -278,6 +278,10 @@ fn workspace_request(value: &str) -> Result<Option<WorkspaceId>, Error> {
 }
 
 /// 接続先と証明書から profile 名を作る。別 Host・別証明書の profile を混同しない。
+///
+/// 5 番目は OIDC 用の account。OIDC を削除したので常に `None` だが、ハッシュ入力を
+/// 変えると既存 profile のキーが変わり、Desktop の状態ディレクトリ（`views/<key>`）が
+/// 移って設定・セッション・会話が読めなくなる。互換のため `None` を残す。
 fn profile_key(
     address: SocketAddr,
     server_name: &str,
@@ -290,7 +294,8 @@ fn profile_key(
             address,
             server_name,
             workspace_id,
-            certificate
+            certificate,
+            Option::<&str>::None
         ))?)
     ))
 }

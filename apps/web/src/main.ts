@@ -327,6 +327,29 @@ function fail(error: unknown) {
   document.body.dataset.snowfairy = "error";
 }
 
+/**
+ * OIDC ログインを削除する前のタブに残った ID Token を消す。
+ *
+ * 旧版は `sessionStorage` の `snowfairy.oidc.*` に ID Token を置いていた。端末の
+ * credential は `localStorage` 側にあるため、ここでは触らない。
+ */
+function removeLegacyOidcTokens() {
+  try {
+    const keys: string[] = [];
+    for (let index = 0; index < sessionStorage.length; index += 1) {
+      const key = sessionStorage.key(index);
+      if (key !== null && key.startsWith("snowfairy.oidc.")) {
+        keys.push(key);
+      }
+    }
+    for (const key of keys) {
+      sessionStorage.removeItem(key);
+    }
+  } catch {
+    // 保存領域へアクセスできない場合は何もしない。
+  }
+}
+
 function showLoginError(error: unknown) {
   const element = document.querySelector<HTMLElement>("#login-error");
   if (element === null) {
@@ -821,6 +844,7 @@ function handleHostSwitcherAction(action: HostSwitcherAction) {
 
 async function boot() {
   try {
+    removeLegacyOidcTokens();
     const legacy = stripLegacyQuery();
     const params = new URLSearchParams(location.search);
     const backend = params.get("backend") ?? "auto";
