@@ -5,13 +5,13 @@
 use protocol_wire::{
     AcceptedResponse, AuthMethod, AuthRequest, AuthRequired, CURRENT_PROTOCOL, ClientId,
     ClientKind, ClientMessage, CredentialId, ErrorCode, EventBody, EventEnvelope, EventSequence,
-    HelloRequest, HelloResponse, HostInviteResponse, INVALID_REQUEST, IssuedCredential,
-    ProtocolError, ProtocolRange, RequestBody, RequestEnvelope, RequestId, ServerMessage,
-    SessionId, WorkspaceId, WorkspaceListRequest,
+    HelloRequest, HelloResponse, HostAddressListResponse, HostInviteResponse, INVALID_REQUEST,
+    IssuedCredential, ProtocolError, ProtocolRange, RequestBody, RequestEnvelope, RequestId,
+    ServerMessage, SessionId, WorkspaceId, WorkspaceListRequest,
 };
 
-const CLIENT_HELLO: &str = r#"{"protocol":{"major":0,"minimum_minor":17,"maximum_minor":17},"client_id":"mobile-1","client_name":"Mobile","client_kind":"android","requested_capabilities":[]}"#;
-const AUTHENTICATE: &str = r#"{"type":"auth","payload":{"hello":{"protocol":{"major":0,"minimum_minor":17,"maximum_minor":17},"client_id":"mobile-1","client_name":"Mobile","client_kind":"android","requested_capabilities":[]},"workspace_id":"workspace-1","auth":{"method":"device_token","proof":{"credential_id":"0123456789abcdef0123456789abcdef","secret":"abababababababababababababababababababababababababababababababab"}}}}"#;
+const CLIENT_HELLO: &str = r#"{"protocol":{"major":0,"minimum_minor":18,"maximum_minor":18},"client_id":"mobile-1","client_name":"Mobile","client_kind":"android","requested_capabilities":[]}"#;
+const AUTHENTICATE: &str = r#"{"type":"auth","payload":{"hello":{"protocol":{"major":0,"minimum_minor":18,"maximum_minor":18},"client_id":"mobile-1","client_name":"Mobile","client_kind":"android","requested_capabilities":[]},"workspace_id":"workspace-1","auth":{"method":"device_token","proof":{"credential_id":"0123456789abcdef0123456789abcdef","secret":"abababababababababababababababababababababababababababababababab"}}}}"#;
 const AUTH_REQUIRED: &str = r#"{"type":"auth.required","payload":{"methods":["pairing_token","device_token"],"host_id":"host-1","host_name":"workstation"}}"#;
 const REQUEST_ENVELOPE: &str = r#"{"request_id":"request-1","type":"workspace.list","payload":{}}"#;
 const EVENT_ENVELOPE: &str =
@@ -19,8 +19,10 @@ const EVENT_ENVELOPE: &str =
 const PROTOCOL_ERROR: &str =
     r#"{"type":"error","payload":{"code":"invalid_request","retryable":false}}"#;
 /// Host が認証済みの Local 接続へ返す招待。封筒（リンク）の組み立ては Client が行う。
-const HOST_INVITE: &str = r#"{"token":"abababababababababababababababababababababababababababababababab","address":"100.64.1.23:4787","server_name":"snowfairy-host","certificate_sha256":"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd","host_name":"workstation","workspace_id":"workspace-1","expires_at":1700000000}"#;
-const PAIRED_RESPONSE: &str = r#"{"type":"auth.accepted","payload":{"hello":{"protocol":{"major":0,"minor":17},"session_id":"session-1","granted_capabilities":[]},"credential":{"credential_id":"0123456789abcdef0123456789abcdef","secret":"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"}}}"#;
+const HOST_INVITE: &str = r#"{"token":"abababababababababababababababababababababababababababababababab","server_name":"snowfairy-host","certificate_sha256":"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd","host_name":"workstation","workspace_id":"workspace-1","expires_at":1700000000}"#;
+/// 招待に載せられる接続先の候補。先頭が推奨。
+const HOST_ADDRESSES: &str = r#"{"addresses":["100.64.1.23:4787","192.168.1.5:4787"]}"#;
+const PAIRED_RESPONSE: &str = r#"{"type":"auth.accepted","payload":{"hello":{"protocol":{"major":0,"minor":18},"session_id":"session-1","granted_capabilities":[]},"credential":{"credential_id":"0123456789abcdef0123456789abcdef","secret":"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"}}}"#;
 /// view state 共有の wire 形式。Rust 側だけで固定する。
 const VIEW_SUBSCRIBE: &str = r#"{"request_id":"request-2","type":"workspace.view.subscribe","payload":{"workspace_id":"workspace-1"}}"#;
 const VIEW_UPDATE: &str = r#"{"request_id":"request-3","type":"workspace.view.update","payload":{"workspace_id":"workspace-1","view":{"open_documents":[],"active_path":null,"active_document_id":null}}}"#;
@@ -186,7 +188,6 @@ fn protocol_error_matches_wire_fixture() {
 fn host_invite_matches_wire_fixture() {
     let response = HostInviteResponse {
         token: "ab".repeat(32),
-        address: "100.64.1.23:4787".to_owned(),
         server_name: "snowfairy-host".to_owned(),
         certificate_sha256: "cd".repeat(32),
         host_name: "workstation".to_owned(),
@@ -197,6 +198,14 @@ fn host_invite_matches_wire_fixture() {
     assert_eq!(json, HOST_INVITE);
     let decoded: HostInviteResponse = serde_json::from_str(&json).unwrap();
     assert_eq!(serde_json::to_string(&decoded).unwrap(), HOST_INVITE);
+
+    let addresses = HostAddressListResponse {
+        addresses: vec!["100.64.1.23:4787".to_owned(), "192.168.1.5:4787".to_owned()],
+    };
+    let json = serde_json::to_string(&addresses).unwrap();
+    assert_eq!(json, HOST_ADDRESSES);
+    let decoded: HostAddressListResponse = serde_json::from_str(&json).unwrap();
+    assert_eq!(serde_json::to_string(&decoded).unwrap(), HOST_ADDRESSES);
 }
 
 #[test]

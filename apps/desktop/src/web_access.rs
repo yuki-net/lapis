@@ -33,18 +33,16 @@ impl WebAccessControl for LocalWebAccess {
         let Some(connection) = self.0.local_connection(root) else {
             return Err("Local Host の接続情報がありません".into());
         };
-        let token = self
+        let invitation = self
             .0
             .issue_web_invitation(workspace)
             .map_err(|error| error.to_string())?;
         let invite = protocol_wire::InviteFragment::new(
             format!("{page_host}:{}", connection.address.port()),
-            token.as_str(),
+            invitation.token.as_str(),
+            &invitation.certificate_sha256,
         )?;
-        Ok(zeroize::Zeroizing::new(format!(
-            "{page_url}{}",
-            invite.fragment()
-        )))
+        Ok(zeroize::Zeroizing::new(invite.url()))
     }
 
     fn devices(&self, root: &Path) -> Result<Vec<HostDevice>, String> {

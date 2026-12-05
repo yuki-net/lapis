@@ -42,7 +42,10 @@ pub fn env() -> Env {
     let auth = Arc::new(Mutex::new(auth));
     // 待受を張らないため、案内先は実際に待ち受けた Host を模した値にする。
     let invitation = Arc::new(InvitationMaterial::new(b"certificate"));
-    invitation.set_address("100.64.1.23:4787".parse().unwrap());
+    invitation.settle(vec![
+        "100.64.1.23:4787".parse().unwrap(),
+        "192.168.1.5:4787".parse().unwrap(),
+    ]);
     let handler = HostRemoteHandler::new(host.clone())
         .with_auth(auth.clone())
         .with_invitation(invitation.clone());

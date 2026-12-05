@@ -315,6 +315,7 @@ mod tests {
         let reader = make_grant(&[capability::WORKSPACES, capability::FILES_READ]);
         let requests = [
             RequestBody::HostInvite(protocol_wire::HostInviteRequest {}),
+            RequestBody::HostAddressList(protocol_wire::HostAddressListRequest {}),
             RequestBody::HostDeviceList(protocol_wire::HostDeviceListRequest {}),
             RequestBody::HostDeviceRevoke(protocol_wire::HostDeviceRevokeRequest {
                 device_id: "device-1".into(),

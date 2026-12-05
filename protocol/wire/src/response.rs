@@ -21,6 +21,8 @@ pub enum ResponseBody {
     HostRegister(crate::WorkspaceSummary),
     #[serde(rename = "host.invite")]
     HostInvite(crate::HostInviteResponse),
+    #[serde(rename = "host.addresses.list")]
+    HostAddressList(crate::HostAddressListResponse),
     #[serde(rename = "host.devices.list")]
     HostDeviceList(crate::HostDeviceListResponse),
     #[serde(rename = "host.devices.revoke")]
@@ -103,6 +105,7 @@ impl ResponseBody {
             Self::HostWorktree(_) => Some("host.worktree_path"),
             Self::HostRegister(_) => Some("host.register_workspace"),
             Self::HostInvite(_) => Some("host.invite"),
+            Self::HostAddressList(_) => Some("host.addresses.list"),
             Self::HostDeviceList(_) => Some("host.devices.list"),
             Self::HostDeviceRevoke(_) => Some("host.devices.revoke"),
             Self::HostExtensions(_) => Some("host.extensions.list"),

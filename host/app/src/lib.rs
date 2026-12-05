@@ -13,7 +13,7 @@ pub use profile::{
 };
 pub use remote_handler::HostRemoteHandler;
 mod document;
-pub use client::{BackendClient, ExtensionConnection};
+pub use client::{BackendClient, ExtensionConnection, WebInvitation};
 mod extension_capabilities;
 mod extension_events;
 #[cfg(windows)]

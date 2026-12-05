@@ -261,6 +261,7 @@ impl BackendState {
             | RequestBody::HostRegister(_)
             | RequestBody::HostWorktree(_)
             | RequestBody::HostInvite(_)
+            | RequestBody::HostAddressList(_)
             | RequestBody::HostDeviceList(_)
             | RequestBody::HostDeviceRevoke(_)
             | RequestBody::HostExtensions(_)

@@ -9,6 +9,7 @@ use std::{
 
 mod connection;
 mod extensions;
+pub use extensions::WebInvitation;
 #[cfg(test)]
 mod tests;
 
