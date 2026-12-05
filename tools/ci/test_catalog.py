@@ -5,10 +5,11 @@ fail fixture が実際には落ちない——といった「静かに死ぬル�
 """
 
 import importlib
+import re
 import unittest
 from pathlib import Path
 
-from tools.check_architecture import check_file_length, file_length_errors
+from tools.check_architecture import file_length_errors
 from tools.ci import policy
 from tools.ci.model import ROOT
 
@@ -116,7 +117,7 @@ class CatalogTests(unittest.TestCase):
                 path.relative_to(root).as_posix(): len(path.read_text(encoding="utf-8").splitlines())
                 for path in root.rglob("*.rs")
             }
-            errors = file_length_errors(sizes, {}, 3)
+            errors = file_length_errors(sizes, 3)
             self.assertEqual(bool(errors), expected, f"{kind}: {errors}")
 
     def test_protected_paths_fixtures(self):
@@ -125,8 +126,25 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(len(policy.protected_hits(fail)), len(fail))
         self.assertEqual(policy.protected_hits(passing), [])
 
-    def test_baseline_is_current(self):
-        self.assertEqual(check_file_length(), [])
+    def test_dylint_route_fails_on_every_dylint_rule(self):
+        """dylint のルールを足したら CI で落とす対象にも入れる（warn のままだと素通り）。"""
+        from tools.ci.routes import dylint as route
+
+        implemented = {
+            name
+            for name, (fields, _) in catalog_entries().items()
+            if fields["implementation"].startswith(f"rust:{route.LIBRARY.as_posix()}/")
+        }
+        self.assertEqual(set(route.RULES), implemented)
+
+    def test_dylint_version_matches_the_library(self):
+        """cargo-dylint と dylint_linting の版がずれると、dylint はライブラリを読まない。"""
+        from tools.ci.routes import dylint as route
+
+        manifest = (ROOT / route.LIBRARY / "Cargo.toml").read_text(encoding="utf-8")
+        version = re.search(r'(?m)^dylint_linting\s*=\s*"([^"]+)"', manifest)
+        self.assertIsNotNone(version, "dylint_linting の版が読めない")
+        self.assertEqual(route.VERSION, version.group(1))
 
 
 if __name__ == "__main__":

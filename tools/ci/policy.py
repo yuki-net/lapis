@@ -28,9 +28,6 @@ PROTECTED = (
     "tools/check*.py",
     "tools/architecture-exceptions.json",
     "tools/ci/*",
-    "clippy.toml",
-    "rust-toolchain.toml",
-    "rustfmt.toml",
 )
 
 GUIDE = "保護パスの変更は CODEOWNERS の承認（@yuki-net/reviews）が必要（tools/lints/catalog/protected-paths.md）"

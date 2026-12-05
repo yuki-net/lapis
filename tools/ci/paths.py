@@ -151,8 +151,10 @@ PATH_RULES = [
     # launcher は tools/release/trusted-keys.json を build 時に埋め込む。
     (["tools/release/trusted-keys.json"], {"repository", "desktop"}),
     (["tools/release/"], {"repository"}),
-    # lint 基盤。カタログ・fixture・baseline の検査は repository が持つ。
-    (["tools/lints/"], {"repository"}),
+    # lint 基盤。カタログ・fixture の検査は repository が持つ。
+    # dylint のルール実装を変えたときは、本体 workspace に当てて違反の増減が
+    # 起きないことも確かめる必要がある（その解析は dylint route だけが持つ）。
+    (["tools/lints/"], {"repository", "dylint"}),
     (["tools/"], {"repository"}),
 
     # Cargo 設定。

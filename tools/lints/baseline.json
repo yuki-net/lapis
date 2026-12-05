@@ -1,5 +1,0 @@
-{
-  "rule": "file-length",
-  "limit": 500,
-  "files": {}
-}
