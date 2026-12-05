@@ -1,0 +1,10 @@
+warning: await の後に世代を確認せず状態を上書きしている
+  --> $DIR/awaited_reply_written.rs:14:9
+   |
+LL |         self.value = reply;
+   |         ^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(stale_async_write)]` on by default
+
+warning: 1 warning emitted
+

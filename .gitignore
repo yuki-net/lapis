@@ -6,6 +6,9 @@
 *.log
 # tools.ci.run のローカルログ
 /.ci/
+
+# dylint ライブラリ（独立 workspace）のビルド成果物
+/tools/lints/dylint/target/
 .idea/libraries
 .idea/modules
 
