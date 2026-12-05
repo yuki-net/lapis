@@ -218,6 +218,7 @@ impl SettingsFeature {
                 column.children(options.into_iter().enumerate().map(|(index, address)| {
                     let chosen = current.as_deref() == Some(address.as_str());
                     let label = address.clone();
+                    let pressed = address.clone();
                     div()
                         .id(("web-address-option", index))
                         .debug_selector(move || format!("web-address-option-{index}"))
@@ -231,9 +232,21 @@ impl SettingsFeature {
                         })
                         .hover(|style| style.bg(theme::colors(cx).button_background_hover))
                         .cursor_pointer()
+                        .focusable()
                         .text_size(px(12.0))
                         .text_color(theme::colors(cx).text_primary)
                         .child(label)
+                        .on_key_down(cx.listener(move |this, event: &gpui::KeyDownEvent, _, cx| {
+                            if !matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                                return;
+                            }
+                            cx.stop_propagation();
+                            if let Some(web) = &mut this.web {
+                                web.selected = Some(pressed.clone());
+                                web.open_addresses = false;
+                            }
+                            cx.notify();
+                        }))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if let Some(web) = &mut this.web {
                                 web.selected = Some(address.clone());
@@ -412,6 +425,7 @@ impl SettingsFeature {
                             .child(self.t(copy.label))
                             .when_some(value, |button, _value| {
                                 button
+                                    .focusable()
                                     .cursor_pointer()
                                     .hover(|style| {
                                         style.bg(theme::colors(cx).button_background_hover)

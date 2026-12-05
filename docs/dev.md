@@ -87,7 +87,7 @@ Tailscale アドレスの `http://` はブラウザー上では secure context �
 
 `?demo=1` を付けると Host なしのサンプル Workspace で UI だけを確認できます。
 
-Desktop からは設定 → 接続 → Web 接続で接続先の候補（`host.addresses.list` が返す推奨順）から 1 つ選び、「作成してコピー」で `snowfairy://connect?host=<host:port>&token=<token>&sha256=<指紋>` を取得します。Desktop アプリは URL スキームとして、Web クライアントは同じ query を入力欄へ貼り付けて受け取ります。発行する URL にページ URL は含めず、Host もページ URL を知りません。接続先の解決は受け取り側が行うため、Host URL の入力は不要です。
+Desktop からは設定ナビ末尾の「Web 接続」（`host.web`）で接続先の候補（`host.addresses.list` が返す推奨順）から 1 つ選び、「作成してコピー」で `snowfairy://connect?host=<host:port>&token=<token>&sha256=<指紋>` を取得します。Desktop アプリは URL スキームとして受け取ります。Web クライアントの入力欄はこの形式をまだ受け付けず、Web 側の対応は別の変更で入れます。発行する URL にページ URL は含めず、Host もページ URL を知りません。接続先の解決は受け取り側が行うため、Host URL の入力は不要です。
 
 ### 通信の経路
 
