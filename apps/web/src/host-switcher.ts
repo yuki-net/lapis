@@ -25,6 +25,9 @@ const ROOT_ID = "host-switcher";
 /** 表示を作り直すときに外す、直前の document リスナー。 */
 let detachPrevious: (() => void) | null = null;
 
+/** マウント中のパネルを開閉する。エラー表示もこの経路を通す。 */
+let setPanelOpen: ((open: boolean) => void) | null = null;
+
 function escapeHtml(value: string): string {
   return value
     .replaceAll("&", "&amp;")
@@ -127,6 +130,7 @@ export function mountHostSwitcher(options: HostSwitcherOptions): void {
     panel.hidden = !open;
     trigger.setAttribute("aria-expanded", String(open));
   };
+  setPanelOpen = setOpen;
   trigger.addEventListener("click", (event) => {
     event.stopPropagation();
     setOpen(panel.hidden);
@@ -187,7 +191,7 @@ export function mountHostSwitcher(options: HostSwitcherOptions): void {
     });
 }
 
-/** パネル内にエラーを出す。 */
+/** パネル内にエラーを出す。パネルを開く経路を通常の開閉と揃え、aria と表示を一致させる。 */
 export function showHostSwitcherError(message: string): void {
   const element = document.querySelector<HTMLElement>("#host-switcher-error");
   if (element === null) {
@@ -195,14 +199,12 @@ export function showHostSwitcherError(message: string): void {
   }
   element.hidden = false;
   element.textContent = message;
-  const panel = document.querySelector<HTMLElement>("#host-switcher-panel");
-  if (panel !== null) {
-    panel.hidden = false;
-  }
+  setPanelOpen?.(true);
 }
 
 export function unmountHostSwitcher(): void {
   detachPrevious?.();
   detachPrevious = null;
+  setPanelOpen = null;
   document.querySelector(`#${ROOT_ID}`)?.remove();
 }

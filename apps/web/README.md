@@ -22,7 +22,7 @@ Desktop と同じ Rust/GPUI の UI を WebAssembly でブラウザーに表示�
 ヘッダー中央の Workspace 名・ブランチ表示とは別に、右上の検索アイコンの左へ Host 名（`host_name`）を出す。表示と操作は `apps/web/src/host-switcher.ts`、保存は `apps/web/src/hosts.ts` が持つ。
 
 - ボタンには接続中の `host_name` を出す。値は Host のネゴシエーション応答（`auth.required` / `auth.accepted`）から受け取り、`host_id` は内部識別子としてだけ使う。
-- パネルには接続済み Host の一覧と新規接続の導線を出す。行を選ぶとその Host のページへ移動して、保存済みの端末トークンで再接続する。
+- パネルには接続済み Host の一覧と新規接続の導線を出す。行を選ぶとその Host のページへ移動し、保存済みの端末トークンで再接続する。端末トークンを持たない OIDC の Host は `sessionStorage` の ID Token で再接続し、どちらも無ければログインを求める。
 - 新規接続は「招待リンク」と「接続先・招待トークンの手入力」の 2 経路。手入力は `#/connect?host=<host:port>&token=<token>` を組み立てて同じ接続処理へ渡す。
 - 接続先の異なる Host へはページを読み直して接続する。GPUI の接続はページの寿命と一体のため、Host の切替は Workspace 切替と違ってアプリ内では行わない。
 

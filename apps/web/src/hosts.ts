@@ -370,17 +370,43 @@ export type LegacyHost = {
   updated_at: number;
 };
 
+export type LegacyAlias = {
+  kind: "host" | "workspace";
+  host_url: string;
+  workspace_id?: string;
+  label: string;
+  created_at: number;
+};
+
+export type LegacySelection = { path: string; host_url: string; workspace_id: string };
+
 export type LegacyRegistry = {
   hosts: LegacyHost[];
-  aliases: {
-    kind: "host" | "workspace";
-    host_url: string;
-    workspace_id?: string;
-    label: string;
-    created_at: number;
-  }[];
-  selections: { path: string; host_url: string; workspace_id: string }[];
+  aliases: LegacyAlias[];
+  selections: LegacySelection[];
 };
+
+/** 旧 registry の alias。移行では形の崩れた要素を除外する。 */
+export function isLegacyAlias(value: unknown): value is LegacyAlias {
+  return (
+    isRecord(value) &&
+    (value.kind === "host" || value.kind === "workspace") &&
+    typeof value.host_url === "string" &&
+    typeof value.label === "string" &&
+    typeof value.created_at === "number" &&
+    (value.workspace_id === undefined || typeof value.workspace_id === "string")
+  );
+}
+
+/** 旧 registry の path 選択。移行では形の崩れた要素を除外する。 */
+export function isLegacySelection(value: unknown): value is LegacySelection {
+  return (
+    isRecord(value) &&
+    typeof value.path === "string" &&
+    typeof value.host_url === "string" &&
+    typeof value.workspace_id === "string"
+  );
+}
 
 /**
  * URL 単位で保存していた旧 registry を `host_id` 単位へ移す。

@@ -62,6 +62,8 @@ function validHostPort(value: string): boolean {
     if (!validServerName(host)) return false;
     if (host === "0.0.0.0") return false;
   }
+  // Wasm 側は `host:port` を u16 として読むため、指数表記や符号は遷移前に弾く。
+  if (!/^[0-9]+$/.test(portText)) return false;
   const port = Number(portText);
   return Number.isInteger(port) && port > 0 && port <= 65535;
 }

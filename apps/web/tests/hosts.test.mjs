@@ -22,6 +22,7 @@ function registryWith(hostId, hostName, address, credential = null) {
     registry,
     {
       host_id: hostId,
+      client_id: `${hostId}-client`,
       host_name: hostName,
       address,
       endpoint: endpoint(`${hostId}.example:4787`),
@@ -39,6 +40,7 @@ test("同じ host_id へ別アドレスで接続すると接続先とトーク�
     registry,
     {
       host_id: "host-1",
+      client_id: "host-1-client",
       host_name: "workstation",
       address: "http://100.64.2.2:4747/",
       endpoint: endpoint("100.64.2.2:4787"),
@@ -62,6 +64,7 @@ test("別の host_id は別の Host として残る", () => {
     registry,
     {
       host_id: "host-2",
+      client_id: "host-2-client",
       host_name: "laptop",
       address: "http://100.64.1.1:4747/",
       endpoint: endpoint("100.64.1.2:4787"),
@@ -83,6 +86,7 @@ test("新しいトークンを渡さない更新では保存済みのトーク�
     registry,
     {
       host_id: "host-1",
+      client_id: "host-1-client",
       host_name: "workstation",
       address: "http://127.0.0.1:4747/",
       endpoint: endpoint("127.0.0.1:4787"),
@@ -92,7 +96,10 @@ test("新しいトークンを渡さない更新では保存済みのトーク�
     3_000,
   );
 
-  assert.equal(findHostById(registry, "host-1").credential, "kept");
+  // 保存して読み直しても、再接続に使うトークンと端末 ID の組が残る。
+  const [restored] = parseRegistry(serializeRegistry(registry)).hosts;
+  assert.equal(restored.credential, "kept");
+  assert.equal(restored.client_id, "host-1-client");
 });
 
 test("表示名の変更は旧名を alias として残す", () => {
@@ -101,6 +108,7 @@ test("表示名の変更は旧名を alias として残す", () => {
     registry,
     {
       host_id: "host-1",
+      client_id: "host-1-client",
       host_name: "new-name",
       address: "http://127.0.0.1:4747/",
       endpoint: endpoint("127.0.0.1:4787"),

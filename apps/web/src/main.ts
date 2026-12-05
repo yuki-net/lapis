@@ -4,6 +4,8 @@ import {
   allCandidates,
   displayHostName,
   findHostById,
+  isLegacyAlias,
+  isLegacySelection,
   mostRecentHost,
   normalizePathKey,
   parseRegistry,
@@ -180,8 +182,10 @@ function loadLegacyRegistry(): LegacyRegistry | null {
               Array.isArray(host?.workspaces),
           )
         : [],
-      aliases: Array.isArray(value.aliases) ? value.aliases : [],
-      selections: Array.isArray(value.selections) ? value.selections : [],
+      aliases: Array.isArray(value.aliases) ? value.aliases.filter(isLegacyAlias) : [],
+      selections: Array.isArray(value.selections)
+        ? value.selections.filter(isLegacySelection)
+        : [],
     };
   } catch {
     return null;
@@ -448,6 +452,10 @@ function applyConnectedInfo(
   const registry = loadRegistry();
   const hostId = info.host_id ?? target.hostId ?? target.address;
   adoptHostId(registry, target.hostId, hostId);
+  // 新しい credential を発行していない接続では、保存済みの credential に紐付く
+  // 端末 ID を書き換えない。別タブの再登録で credential と ID の組がずれるため。
+  const saved = findHostById(registry, hostId);
+  const storedClientId = credential === null && saved !== undefined ? saved.client_id : clientId;
   upsertHost(
     registry,
     {
@@ -456,7 +464,7 @@ function applyConnectedInfo(
       address: target.address,
       endpoint: target.endpoint,
       credential,
-      client_id: clientId,
+      client_id: storedClientId,
       workspaces: workspaceChoices(info),
     },
     Date.now(),
@@ -612,6 +620,8 @@ function showLogin(
   defaultWorkspace: string,
   notice: string | null,
   error?: unknown,
+  /** 保存済み接続から来た場合の Host。同じページ URL に複数の Host があるため。 */
+  hostId?: string,
 ) {
   root!.classList.remove("error");
   root!.hidden = false;
@@ -682,7 +692,11 @@ function showLogin(
       showLoginError("Host URL が不正です");
       return;
     }
-    const saved = registry.hosts.find((host) => host.address === url);
+    // 同じページ URL に複数の Host があるため、指定があればその Host を使う。
+    const saved =
+      hostId === undefined
+        ? registry.hosts.find((host) => host.address === url)
+        : findHostById(registry, hostId);
     if (saved === undefined) {
       showLoginError("保存済みの Host がありません。招待リンクを開いてください");
       return;
@@ -791,7 +805,7 @@ function attachCandidateLinks(notice: string | null) {
       }
       event.preventDefault();
       void connect(backend, targetForHost(host), workspace, "").catch((error) => {
-        showLogin(host.address, workspace, notice, error);
+        showLogin(host.address, workspace, notice, error, host.host_id);
       });
     });
   }
@@ -835,14 +849,16 @@ function showWorkspaceList(registry: Registry, notice: string | null) {
       if (hostId === undefined) return;
       const current = loadRegistry();
       const removed = findHostById(current, hostId);
-      if (removed !== undefined) {
-        const oidcKey = oidcStorageKey(removed.address);
-        if (oidcKey !== null) {
-          removeSession(oidcKey);
-        }
-      }
       const updated = removeHost(current, hostId);
-      saveRegistry(updated);
+      // 保存に失敗したら消えていない。削除済みとして一覧を作り直さない。
+      if (!saveRegistry(updated)) {
+        showWorkspaceList(current, "接続情報を削除できませんでした。ブラウザーの保存領域を確認してください。");
+        return;
+      }
+      const removedKey = removed === undefined ? null : oidcStorageKey(removed.address);
+      if (removedKey !== null) {
+        removeSession(removedKey);
+      }
       showWorkspaceList(updated, "このブラウザーの接続情報を削除しました。Host の端末失効は Desktop で行えます。");
     });
   }
@@ -945,7 +961,11 @@ function handleHostSwitcherAction(action: HostSwitcherAction) {
       // 表示名が同じ Host があっても、遷移先の解決が別 Host を選ばないよう先に記録する。
       const path = pathFromSegments([displayHostName(host), workspace.name]);
       rememberSelection(registry, path, host.host_id, workspace.id);
-      saveRegistry(registry);
+      // 保存できていない選択で開き直すと別の Host に繋ぐため、成功した時だけ遷移する。
+      if (!saveRegistry(registry)) {
+        showHostSwitcherError("切替先の保存に失敗しました。ブラウザーの保存領域を確認してください");
+        return;
+      }
       location.assign(`${path}${location.search}`);
       return;
     }
@@ -965,6 +985,12 @@ function handleHostSwitcherAction(action: HostSwitcherAction) {
         showHostSwitcherError("招待リンクの形式が正しくありません");
         return;
       }
+      // パスと query が同じなら fragment だけの遷移になり、接続済みの GPUI が残る。
+      if (invitation.pathname === location.pathname && invitation.search === location.search) {
+        history.replaceState(null, "", invitation.href);
+        location.reload();
+        return;
+      }
       location.assign(invitation.href);
       return;
     }
@@ -980,14 +1006,15 @@ function handleHostSwitcherAction(action: HostSwitcherAction) {
     case "forget": {
       const current = loadRegistry();
       const removed = findHostById(current, action.hostId);
-      if (removed !== undefined) {
-        const oidcKey = oidcStorageKey(removed.address);
-        if (oidcKey !== null) {
-          removeSession(oidcKey);
-        }
-      }
       const registry = removeHost(current, action.hostId);
-      saveRegistry(registry);
+      if (!saveRegistry(registry)) {
+        showHostSwitcherError("接続情報を削除できませんでした。ブラウザーの保存領域を確認してください");
+        return;
+      }
+      const oidcKey = removed === undefined ? null : oidcStorageKey(removed.address);
+      if (oidcKey !== null) {
+        removeSession(oidcKey);
+      }
       if (action.hostId === connectedHostId) {
         connectedHostId = null;
       }
@@ -1025,21 +1052,22 @@ async function boot() {
       );
       return;
     }
+    // 選択は復号済みセグメントから作る。`/l%61b/project` と `/lab/project` を同じ扱いにする。
     const resolved = resolveSavedPath(
       segments,
       registry,
-      normalizePathKey(location.pathname),
+      normalizePathKey(pathFromSegments(segments)),
     );
     if (resolved.kind === "resolved") {
       const { host, workspace } = resolved.candidate;
       if (host.credential === null && readOidcToken(host.address) === null) {
-        showLogin(host.address, workspace.id, legacy ? LEGACY_WARNING : null);
+        showLogin(host.address, workspace.id, legacy ? LEGACY_WARNING : null, undefined, host.host_id);
         return;
       }
       try {
         await connect(backend, targetForHost(host), workspace.id, "");
       } catch (error) {
-        showLogin(host.address, workspace.id, legacy ? LEGACY_WARNING : null, error);
+        showLogin(host.address, workspace.id, legacy ? LEGACY_WARNING : null, error, host.host_id);
       }
       return;
     }
