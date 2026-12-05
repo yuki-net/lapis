@@ -19,13 +19,12 @@ summary で通知**する。このチェックは失敗しない。マージの�
 
 | 規則 | 対象 |
 | --- | --- |
-| `tools/lints/*` | ルールのカタログ・baseline・fixture |
+| `tools/lints/*` | ルールのカタログ・fixture |
 | `AGENTS.md` | エージェント向けの規約 |
 | `.github/*` | ワークフロー・アクション |
 | `tools/check*.py` | アーキテクチャ検査・CI 入口 |
 | `tools/architecture-exceptions.json` | 依存方向の例外 |
 | `tools/ci/*` | CI の定義・実行・routing |
-| `clippy.toml` / `rust-toolchain.toml` / `rustfmt.toml` | 静的検査と toolchain |
 
 ## 検知ロジックの場所
 

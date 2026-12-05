@@ -9,7 +9,7 @@ import re
 import unittest
 from pathlib import Path
 
-from tools.check_architecture import check_file_length, file_length_errors
+from tools.check_architecture import file_length_errors
 from tools.ci import policy
 from tools.ci.model import ROOT
 
@@ -117,7 +117,7 @@ class CatalogTests(unittest.TestCase):
                 path.relative_to(root).as_posix(): len(path.read_text(encoding="utf-8").splitlines())
                 for path in root.rglob("*.rs")
             }
-            errors = file_length_errors(sizes, {}, 3)
+            errors = file_length_errors(sizes, 3)
             self.assertEqual(bool(errors), expected, f"{kind}: {errors}")
 
     def test_protected_paths_fixtures(self):
@@ -125,9 +125,6 @@ class CatalogTests(unittest.TestCase):
         passing = read_paths(FIXTURES / "protected-paths/pass/paths.txt")
         self.assertEqual(len(policy.protected_hits(fail)), len(fail))
         self.assertEqual(policy.protected_hits(passing), [])
-
-    def test_baseline_is_current(self):
-        self.assertEqual(check_file_length(), [])
 
     def test_dylint_route_fails_on_every_dylint_rule(self):
         """dylint のルールを足したら CI で落とす対象にも入れる（warn のままだと素通り）。"""

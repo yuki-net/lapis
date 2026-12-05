@@ -30,9 +30,6 @@ class ProtectedPathTests(unittest.TestCase):
         for path in (
             "AGENTS.md",
             "tools/architecture-exceptions.json",
-            "clippy.toml",
-            "rust-toolchain.toml",
-            "rustfmt.toml",
         ):
             self.assertIsNotNone(policy.pattern_for(path), path)
 

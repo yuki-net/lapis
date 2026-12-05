@@ -11,39 +11,31 @@ added: 2026-11-23
 
 ## 何を検知するか
 
-500 行を超える Rust ファイル。`target/`・`vendor/`・`node_modules/` は除く。
-
-- 上限を超える**新しい**ファイル → エラー（baseline への記録は人間の判断）
-- `tools/lints/baseline.json` より**増えた** → エラー
-- baseline より**減った** → baseline を下げるまでエラー（ラチェット）
-- 上限以下になったら baseline から削除する
+500 行を超える Rust ファイル。`target/`・`vendor/`・`node_modules/` は除く。500 行ちょうどは通る。
 
 ## 検知ロジックの場所
 
-`tools/check_architecture.py` の `check_file_length()`。上限は `tools/lints/baseline.json` の
-`limit` から読み、既存違反は `files` に実際の行数を記録する。
+`tools/check_architecture.py` の `check_file_length()`。上限は同ファイルの定数
+`FILE_LENGTH_LIMIT`（500）。例外を登録する場所は無い。
 
 ## エラーメッセージ
 
 ```
-extensions/terminal/ui/src/state/tests.rs: 2100 行 -> 2119 行に増えた（上限 500 行）
+client/ui/src/desktop/window_host/native_smoke.rs: 502 行は上限 500 行を超える（ファイルを分割する）
 ```
 
 ## 直し方
 
-1. まずファイルを分割する（test module・型・impl を別ファイルへ）。これが本来の修正
-2. どうしても今の PR で分割できない場合だけ、人間が `tools/lints/baseline.json` の値を
-   **実際の行数**に更新する。増やす更新はレビューで理由を確認する
+ファイルを分割する（test module・型・impl を別ファイルへ）。上限の引き上げや例外登録では
+解消しない。
 
 ## 例外
 
-なし。2026-12-03 時点で `tools/lints/baseline.json` の記録は 0 件。baseline は
-「増やさない」ためのラチェットであり、恒久的な免除ではない。
+なし。上限は定数で、超過の解消手段は分割だけ。
 
 ## 導入背景
 
 大きなファイルは、変更のたびにコンフリクトとレビュー負担を増やし、エージェントが
 全体を読み切れなくなる。3,000 行の上限では 1,000〜2,000 行規模の肥大化が放置されたため、
-上限を 500 行に引き下げて分割を促す。`AGENTS.md` の「不要な抽象化を作らない」と衝突しないよう、
-**まず増加を止める**ところから始める。既存の超過ファイルを baseline として記録し、
-触った PR で自然に分割が進むようにする。
+上限を 500 行に引き下げて分割を促す。既存違反を記録する baseline は持たず、
+超過は分割だけで解消する（Issue #570）。

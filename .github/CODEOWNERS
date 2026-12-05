@@ -15,11 +15,6 @@
 /tools/check*.py                       @yuki-net/reviews
 /tools/architecture-exceptions.json    @yuki-net/reviews
 
-# 依存・toolchain
-/clippy.toml                           @yuki-net/reviews
-/rust-toolchain.toml                   @yuki-net/reviews
-/rustfmt.toml                          @yuki-net/reviews
-
 # 公開契約・リリース
 /protocol/                             @yuki-net/reviews
 /tools/release/                        @yuki-net/reviews

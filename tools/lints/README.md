@@ -32,7 +32,6 @@
 tools/lints/
   README.md                 # このファイル（索引）
   catalog/<id>.md           # 1 ルール = 1 ファイル（先頭に front matter）
-  baseline.json             # 行数上限の既存違反（ラチェット）
   fixtures/<id>/fail/       # 元のバグを再現する入力。必ず違反する
   fixtures/<id>/pass/       # 正しい入力。必ず違反しない
   dylint/                   # HIR が要るルールの dylint ライブラリ（独立 workspace）
@@ -55,10 +54,6 @@ CI と同じ条件で本体 workspace に当てるには `python -m tools.ci.run
 
 Windows で repo の path が長いと link が `LNK1104` で落ちる。その場合は
 `CARGO_TARGET_DIR` に短い path を渡す。
-
-`baseline` を JSON にしているのは、手元の Python 3.10 でも `check_architecture.py`
-を動かすため（`tomllib` は 3.11 以降）。既存の `tools/architecture-exceptions.json`
-と同じ形式に揃えている。
 
 ## ルールを足す
 
@@ -88,12 +83,11 @@ Windows で repo の path が長いと link が `LNK1104` で落ちる。その�
 - `id` とファイル名の一致、README への掲載
 - `implementation` / `test` の参照先が実在すること
 - fail fixture が実際に違反し、pass fixture が違反しないこと
-- `tools/lints/baseline.json` が現状と一致すること
 
 fixture が無いルールは、半年後に静かに発火しなくなる。**fail が落ちることを
 CI で証明できないルールは入れない。**
 
 ## 保護パス
 
-`tools/lints/` 自体が保護パス。ルールを弱める変更（baseline の引き上げ、fixture の削除、
+`tools/lints/` 自体が保護パス。ルールを弱める変更（上限の引き上げ、fixture の削除、
 検査の無効化）は `Policy` が notice で通知し、`@yuki-net/reviews` の承認が必要になる。
