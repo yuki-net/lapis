@@ -985,8 +985,13 @@ function handleHostSwitcherAction(action: HostSwitcherAction) {
         showHostSwitcherError("招待リンクの形式が正しくありません");
         return;
       }
-      // パスと query が同じなら fragment だけの遷移になり、接続済みの GPUI が残る。
-      if (invitation.pathname === location.pathname && invitation.search === location.search) {
+      // 同一 origin・同一パスなら fragment だけの遷移になり、接続済みの GPUI が残る。
+      // 別 origin は replaceState できないため、そのまま location.assign へ渡す。
+      if (
+        invitation.origin === location.origin &&
+        invitation.pathname === location.pathname &&
+        invitation.search === location.search
+      ) {
         history.replaceState(null, "", invitation.href);
         location.reload();
         return;
