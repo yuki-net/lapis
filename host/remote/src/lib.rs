@@ -4,6 +4,7 @@ mod auth;
 mod authorization;
 mod backend_handler;
 mod clock;
+mod connection;
 mod credential;
 #[cfg(test)]
 mod git_event_tests;
@@ -14,11 +15,11 @@ mod quic;
 mod random;
 mod rate_limit;
 mod secret;
-mod server;
+mod servers;
 mod session;
 mod socket;
 mod tls;
-mod webtransport;
+mod websocket;
 
 pub use auth::{
     AccessError, AuthConfig, AuthConfigError, AuthError, AuthPersistence, AuthPersistenceError,
@@ -50,10 +51,10 @@ pub use protocol_wire::{
 pub use quic::{QUIC_PROTOCOL, QuicServer};
 pub use random::{OsRandom, RandomError, RandomSource};
 pub use rate_limit::{AuthenticationRateLimit, AuthenticationRateLimitError};
-pub use server::{RemoteServer, RemoteServerConfig, RemoteServerError};
+pub use servers::RemoteServers;
 pub use session::SharedRemoteAuth;
 pub use tls::{Tls13ServerConfig, tls13_server_config};
-pub use webtransport::SessionError;
+pub use websocket::WebSocketServer;
 
 impl From<RemoteLimits> for ClientLimits {
     fn from(limits: RemoteLimits) -> Self {

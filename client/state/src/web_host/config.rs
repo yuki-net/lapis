@@ -3,7 +3,7 @@
 use std::{cell::RefCell, rc::Rc};
 
 use client_core::browser::{WebClientConnectOptions, connect_web_client};
-use client_core::browser_endpoint::WebTransportEndpoint;
+use client_core::browser_endpoint::WebEndpoint;
 use futures_channel::mpsc;
 use protocol_types::editor_core::{SessionId, WorkspaceId};
 use protocol_types::workspace::WorkspaceIdentity;
@@ -40,8 +40,8 @@ pub struct WorkspaceChoice {
 pub struct HostConfig {
     /// 表示と保存に使う接続先の識別子。表示名の解決にだけ使う。
     pub url: String,
-    /// WebTransport の接続先と、信頼する証明書ハッシュ。
-    pub endpoint: WebTransportEndpoint,
+    /// Host の WebSocket の接続先。
+    pub endpoint: WebEndpoint,
     pub workspace: String,
     pub client_id: String,
     pub token: Option<String>,

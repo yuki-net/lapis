@@ -8,9 +8,6 @@
   "view.projects": "Project / 会話",
   "view.preview": "プレビュー",
   "view.terminal": "ターミナル",
-  "terminal.owner.notice": "{owner} が操作中です",
-  "terminal.owner.paused": "あなたの入力は一時停止されます。出力はストリーミングを続けます",
-  "terminal.owner.takeover": "操作を取り戻す",
   "view.resources": "プロセス",
   "view.notifications": "通知",
   "notification.empty": "通知はありません",
@@ -292,5 +289,8 @@
   "chrome.widget.status": "ステータス",
   "chrome.widget.cursor-position": "カーソル位置",
   "chrome.widget.line-ending": "改行コード",
-  "chrome.widget.encoding": "文字コード"
+  "chrome.widget.encoding": "文字コード",
+  "terminal.notice.disconnected": "Host から切断されました。再接続を待っています",
+  "terminal.notice.exited": "プロセスは終了しました",
+  "terminal.notice.failed": "ターミナルでエラーが発生しました"
 }

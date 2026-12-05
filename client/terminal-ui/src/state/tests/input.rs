@@ -95,7 +95,7 @@ fn terminal_input_failure_shows_error_resyncs_and_retries_without_duplicates(
             && settled.sent_inputs.lock().unwrap().len() == 1
     });
     assert!(
-        backend.polls.load(Ordering::Relaxed) >= 1,
+        backend.drains.load(Ordering::Relaxed) >= 1,
         "failure must resynchronize"
     );
     assert_eq!(
@@ -167,7 +167,7 @@ fn superseded_resync_clears_state_and_still_retries_pending_input(cx: &mut gpui:
     );
 
     // フラグが残っていないため、次の再同期も即座に実行できる。
-    let polls = backend.polls.load(Ordering::Relaxed);
+    let drains = backend.drains.load(Ordering::Relaxed);
     cx.update(|cx| {
         entity.update(cx, |feature, cx| {
             feature.resync_inputs(cx);
@@ -175,7 +175,7 @@ fn superseded_resync_clears_state_and_still_retries_pending_input(cx: &mut gpui:
     });
     drain_inputs(cx, &entity, |feature| !feature.resyncing_inputs);
     assert!(
-        backend.polls.load(Ordering::Relaxed) > polls,
+        backend.drains.load(Ordering::Relaxed) > drains,
         "再同期が再び実行される"
     );
 }

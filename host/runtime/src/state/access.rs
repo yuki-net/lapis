@@ -97,4 +97,35 @@ impl BackendState {
         }
         Ok(published)
     }
+
+    /// Host の Terminal が観測した状態変化を Workspace の event へ変換する。
+    ///
+    /// 要求への応答ではなく購読中の全 Session へ配る。Workspace が消えた後の
+    /// 遅れた出力は捨てる。
+    pub(crate) fn poll_terminal_output(&mut self) -> Vec<PublishedEvent> {
+        let Some(outputs) = &self.terminal_outputs else {
+            return Vec::new();
+        };
+        let mut published = Vec::new();
+        for output in outputs.try_iter().take(MAX_TERMINAL_OUTPUTS_PER_POLL) {
+            let Ok(workspace_id) = WorkspaceId::try_new(&output.workspace) else {
+                continue;
+            };
+            if self.require_available_workspace(&workspace_id).is_err() {
+                continue;
+            }
+            let Some(workspace) = self.workspaces.get_mut(&workspace_id) else {
+                continue;
+            };
+            let Ok(event) = workspace.publish(EventBody::TerminalOutput {
+                workspace_id: workspace_id.clone(),
+                terminal_id: output.terminal_id,
+                event: output.event,
+            }) else {
+                continue;
+            };
+            published.push(event);
+        }
+        published
+    }
 }

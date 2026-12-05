@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use protocol_wire::{
-    ResponseBody, SessionId, TerminalEvent, TerminalRequest, TerminalResponse, TerminalSnapshot,
-    WorkspaceId, WorkspaceRelativePath,
+    ResponseBody, SessionId, TerminalRequest, TerminalResponse, TerminalSnapshot, WorkspaceId,
+    WorkspaceRelativePath,
 };
 
 use crate::BackendHost;
@@ -45,7 +45,7 @@ pub(crate) fn dispatch(
             .list(name, &cwd)
             .map(|sessions| TerminalResponse::Sessions { sessions }),
         TerminalRequest::Attach { id, .. } => service
-            .attach(name, caller, &id)
+            .attach(name, &id)
             .map(|snapshot| TerminalResponse::Attached { snapshot }),
         TerminalRequest::Input { id, input, .. } => service
             .input(name, caller, &id, &input)
@@ -55,9 +55,6 @@ pub(crate) fn dispatch(
         } => service
             .resize(name, caller, &id, columns, rows)
             .map(|()| completed()),
-        TerminalRequest::Poll { id, .. } => service
-            .poll(name, caller, &id)
-            .map(|events| TerminalResponse::Events { events }),
         TerminalRequest::Terminate { id, .. } => {
             service.terminate(name, caller, &id).map(|()| completed())
         }
@@ -108,17 +105,6 @@ fn relative(response: TerminalResponse, root: &Path) -> TerminalResponse {
         },
         TerminalResponse::Attached { snapshot } => TerminalResponse::Attached {
             snapshot: relative_snapshot(snapshot),
-        },
-        TerminalResponse::Events { events } => TerminalResponse::Events {
-            events: events
-                .into_iter()
-                .map(|event| match event {
-                    TerminalEvent::Snapshot(snapshot) => {
-                        TerminalEvent::Snapshot(relative_snapshot(snapshot))
-                    }
-                    other => other,
-                })
-                .collect(),
         },
         TerminalResponse::Completed => TerminalResponse::Completed,
     }

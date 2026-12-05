@@ -89,6 +89,4 @@ pub fn resolve_profile<'a>(
 }
 
 #[cfg(test)]
-mod legacy;
-#[cfg(test)]
 mod tests;

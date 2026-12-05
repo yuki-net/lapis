@@ -8,9 +8,6 @@
   "view.projects": "Project / Conversation",
   "view.preview": "Preview",
   "view.terminal": "Terminal",
-  "terminal.owner.notice": "{owner} is operating",
-  "terminal.owner.paused": "Your input is paused; output keeps streaming",
-  "terminal.owner.takeover": "Take over",
   "view.resources": "Processes",
   "view.notifications": "Notifications",
   "notification.empty": "No notifications",
@@ -292,5 +289,8 @@
   "chrome.widget.status": "Status",
   "chrome.widget.cursor-position": "Cursor position",
   "chrome.widget.line-ending": "Line ending",
-  "chrome.widget.encoding": "Encoding"
+  "chrome.widget.encoding": "Encoding",
+  "terminal.notice.disconnected": "Disconnected from the Host. Waiting to reconnect",
+  "terminal.notice.exited": "The process has exited",
+  "terminal.notice.failed": "The terminal reported an error"
 }

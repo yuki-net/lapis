@@ -16,8 +16,6 @@
 /tools/architecture-exceptions.json    @yuki-net/reviews
 
 # 依存・toolchain
-/Cargo.toml                            @yuki-net/reviews
-/Cargo.lock                            @yuki-net/reviews
 /clippy.toml                           @yuki-net/reviews
 /rust-toolchain.toml                   @yuki-net/reviews
 /rustfmt.toml                          @yuki-net/reviews

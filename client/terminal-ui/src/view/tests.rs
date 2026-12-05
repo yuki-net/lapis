@@ -1,19 +1,6 @@
 use super::*;
 use gpui::ScrollHandle;
-use protocol_types::terminal::TerminalStatus;
 use protocol_types::terminal::{TerminalCursor, TerminalId};
-
-#[test]
-fn status_labels_are_readable_strings_not_debug_names() {
-    for (status, label) in [
-        (TerminalStatus::Running, "実行中"),
-        (TerminalStatus::Disconnected, "未接続"),
-        (TerminalStatus::Exited, "終了"),
-        (TerminalStatus::Failed, "失敗"),
-    ] {
-        assert_eq!(status_label(status), label);
-    }
-}
 
 #[test]
 fn visible_row_range_clamps_old_offsets_and_keeps_overscan() {
@@ -216,7 +203,7 @@ mod declaration_tests {
         fn resize(&self, _: &TerminalId, _: u16, _: u16) -> Result<(), TerminalError> {
             Ok(())
         }
-        fn poll(&self, _: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
+        fn drain(&self, _: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
             Ok(Vec::new())
         }
         fn terminate(&self, _: &TerminalId) -> Result<(), TerminalError> {
@@ -272,7 +259,8 @@ mod declaration_tests {
         feature.update(cx, |feature, _| {
             let menu = super::super::menu::resolved(feature);
             assert!(menu.validate(CORE_OWNER).is_ok());
-            assert_eq!(menu.visible_items(&feature.menu_context()).len(), 7);
+            // 新しいタブ + 拡大/縮小/全体表示 + Host の端末を探す。
+            assert_eq!(menu.visible_items(&feature.menu_context()).len(), 10);
             let new = menu
                 .items
                 .iter()
@@ -414,4 +402,33 @@ mod declaration_tests {
             assert!(attach.order < terminate.order);
         });
     }
+}
+
+/// 全体フィットは画面全体が収まり、拡大すると横幅までに留まる。
+#[test]
+fn fit_scale_fits_the_whole_screen_and_stops_at_the_width() {
+    let metrics = TerminalMetrics {
+        cell_width: px(10.0),
+        row_height: px(20.0),
+        font_family: "Test".into(),
+        font_size: px(13.0),
+    };
+    // 800x480 の画面を、横 800・縦 100 の表示領域で見る。
+    let screen = protocol_types::terminal::TerminalScreen::empty(
+        protocol_types::terminal::TerminalSize::new(80, 24),
+    );
+    let viewport = gpui::size(px(800.0), px(100.0));
+    let fit = fit_scale(&metrics, viewport, &screen, 0);
+    assert!(
+        (fit - 100.0 / 480.0).abs() < 0.001,
+        "全体が収まる倍率: {fit}"
+    );
+    // 拡大は横幅いっぱいまで。それ以上は横スクロールになるため止める。
+    let widest = fit_scale(&metrics, viewport, &screen, MAX_ZOOM_STEP);
+    assert!((widest - 1.0).abs() < 0.001, "横幅と同じ倍率: {widest}");
+    let middle = fit_scale(&metrics, viewport, &screen, MAX_ZOOM_STEP / 2);
+    assert!(
+        fit < middle && middle < widest,
+        "段階的に拡大する: {middle}"
+    );
 }

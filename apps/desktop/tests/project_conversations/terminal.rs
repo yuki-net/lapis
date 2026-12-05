@@ -215,7 +215,7 @@ fn project_conversations_restore_primary_sub_drafts_and_keep_host_terminal_runni
         .unwrap();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     loop {
-        terminal.refresh().unwrap();
+        terminal.drain().unwrap();
         if terminal.terminals()[0]
             .screen
             .plain_text()

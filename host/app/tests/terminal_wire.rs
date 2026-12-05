@@ -1,4 +1,4 @@
-//! `BackendClient::terminals()` が in-process Host で Terminal を開始・読み取りできる。
+//! `BackendClient::terminals()` が in-process Host で Terminal を開始し、push された出力を受け取れる。
 
 use std::time::{Duration, Instant};
 
@@ -40,7 +40,7 @@ impl Screen {
 fn read_until(terminals: &dyn TerminalBackend, id: &TerminalId, screen: &mut Screen, needle: &str) {
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
-        screen.apply(terminals.poll(id).unwrap());
+        screen.apply(terminals.drain(id).unwrap());
         let text = screen.model.plain_text();
         if text.contains(needle) {
             return;
@@ -76,7 +76,7 @@ fn embedded_backend_client_terminals_start_and_read_a_session() {
     // ConPTY の初期化問い合わせが終わるまで待ってから入力する。
     let deadline = Instant::now() + Duration::from_secs(10);
     while screen.model.plain_text().trim().is_empty() {
-        screen.apply(terminals.poll(&id).unwrap());
+        screen.apply(terminals.drain(&id).unwrap());
         assert!(Instant::now() < deadline, "terminal did not become ready");
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -96,7 +96,7 @@ fn embedded_backend_client_terminals_start_and_read_a_session() {
 
     terminals.terminate(&id).unwrap();
     assert!(terminals.list(&root).unwrap().is_empty());
-    assert!(terminals.poll(&id).is_err());
+    assert!(terminals.drain(&id).unwrap_or_default().is_empty());
 }
 
 #[test]

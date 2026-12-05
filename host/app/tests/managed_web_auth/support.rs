@@ -72,13 +72,9 @@ impl ManagedHost {
         client
     }
 
-    /// Host の QUIC 接続先。invite fragment の組み立てに使う。
-    pub(super) fn quic_endpoint(&self) -> (SocketAddr, String, Vec<u8>) {
-        let address: SocketAddr = self.bootstrap["address"].as_str().unwrap().parse().unwrap();
-        let server_name = self.bootstrap["server_name"].as_str().unwrap().to_owned();
-        let certificate: Vec<u8> =
-            serde_json::from_value(self.bootstrap["certificate"].clone()).unwrap();
-        (address, server_name, protocol_wire::sha256(&certificate))
+    /// Host の待受アドレス。QUIC と WebSocket が同じ port を使う。
+    pub(super) fn web_address(&self) -> SocketAddr {
+        self.bootstrap["address"].as_str().unwrap().parse().unwrap()
     }
 }
 

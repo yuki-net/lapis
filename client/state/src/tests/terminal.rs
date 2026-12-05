@@ -21,7 +21,7 @@ fn restored_terminal_summaries_never_resume_processes_or_output() {
             .trim()
             .is_empty()
     );
-    assert!(!terminals.refresh().unwrap());
+    assert!(!terminals.drain().unwrap());
 
     terminals.restore_summaries(&[RestoredTerminal {
         id: Some(TerminalId::new("live-host-terminal")),
@@ -34,7 +34,7 @@ fn restored_terminal_summaries_never_resume_processes_or_output() {
         terminals.terminals()[0].status,
         TerminalStatus::Disconnected
     );
-    assert!(terminals.refresh().is_err());
+    assert!(terminals.drain().is_err());
     assert_eq!(
         terminals.terminals()[0].status,
         TerminalStatus::Disconnected
@@ -62,7 +62,7 @@ fn terminal_refresh_continues_after_one_attach_failure() {
     ]);
 
     let error = terminals
-        .refresh()
+        .drain()
         .expect_err("the failed attach is reported");
     assert_eq!(error.to_string(), "terminal is still unavailable");
     assert_eq!(
@@ -90,7 +90,7 @@ fn saved_terminal_identity_reattaches_without_starting_a_shell() {
         fn resize(&self, _: &TerminalId, _: u16, _: u16) -> Result<(), TerminalError> {
             unreachable!()
         }
-        fn poll(&self, _: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
+        fn drain(&self, _: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
             Ok(Vec::new())
         }
         fn terminate(&self, _: &TerminalId) -> Result<(), TerminalError> {
@@ -120,7 +120,7 @@ fn saved_terminal_identity_reattaches_without_starting_a_shell() {
         rows: 24,
     }]);
     assert_eq!(session.terminals()[0].status, TerminalStatus::Disconnected);
-    session.refresh().unwrap();
+    session.drain().unwrap();
     assert_eq!(session.terminals()[0].id.as_str(), "host-terminal");
     assert!(
         session.terminals()[0].screen.rows[0]
@@ -150,7 +150,7 @@ fn closing_a_terminal_terminates_the_pty_and_drops_it_from_the_session() {
         fn resize(&self, _: &TerminalId, _: u16, _: u16) -> Result<(), TerminalError> {
             Ok(())
         }
-        fn poll(&self, _: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
+        fn drain(&self, _: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
             Ok(Vec::new())
         }
         fn terminate(&self, id: &TerminalId) -> Result<(), TerminalError> {
@@ -200,7 +200,7 @@ fn terminal_input_batch_preserves_order_and_reports_applied_on_failure() {
         fn resize(&self, _: &TerminalId, _: u16, _: u16) -> Result<(), TerminalError> {
             Ok(())
         }
-        fn poll(&self, _: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
+        fn drain(&self, _: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
             Ok(Vec::new())
         }
         fn terminate(&self, _: &TerminalId) -> Result<(), TerminalError> {
@@ -250,7 +250,7 @@ fn terminal_session_applies_ordered_model_deltas_and_revision() {
     let mut terminals = TerminalSession::new(backend);
     terminals.start(Path::new("repo"), 120, 30).unwrap();
 
-    assert!(terminals.refresh().unwrap());
+    assert!(terminals.drain().unwrap());
     let terminal = &terminals.terminals()[0];
     assert_eq!(terminal.screen.rows[0].plain_text().trim_end(), "done");
     assert_eq!(terminal.revision, 6);
@@ -269,7 +269,7 @@ fn terminal_session_resyncs_from_a_snapshot_after_a_delta_gap() {
     let mut terminals = TerminalSession::new(backend);
     terminals.start(Path::new("repo"), 80, 24).unwrap();
 
-    assert!(terminals.refresh().unwrap());
+    assert!(terminals.drain().unwrap());
     assert_eq!(terminals.terminals()[0].revision, 2);
     assert_eq!(
         terminals.terminals()[0].screen.rows[0]
@@ -294,7 +294,7 @@ fn terminal_snapshot_atomically_replaces_cache_and_rejects_wrong_or_stale_resour
         .lock()
         .unwrap()
         .push(TerminalEvent::Snapshot(snapshot.clone()));
-    assert!(session.refresh().unwrap());
+    assert!(session.drain().unwrap());
     assert_eq!(
         session.terminals()[0].screen.rows[0].cells[0].text,
         "accepted"
@@ -307,7 +307,7 @@ fn terminal_snapshot_atomically_replaces_cache_and_rejects_wrong_or_stale_resour
         .lock()
         .unwrap()
         .push(TerminalEvent::Snapshot(snapshot.clone()));
-    assert!(!session.refresh().unwrap());
+    assert!(!session.drain().unwrap());
     snapshot.revision = 11;
     snapshot.id = TerminalId::new("foreign");
     backend
@@ -315,7 +315,7 @@ fn terminal_snapshot_atomically_replaces_cache_and_rejects_wrong_or_stale_resour
         .lock()
         .unwrap()
         .push(TerminalEvent::Snapshot(snapshot.clone()));
-    assert!(!session.refresh().unwrap());
+    assert!(!session.drain().unwrap());
     snapshot.id = id;
     snapshot.screen.rows[0].cells[0].text = "recovered".to_owned();
     snapshot.status = TerminalStatus::Exited;
@@ -324,7 +324,7 @@ fn terminal_snapshot_atomically_replaces_cache_and_rejects_wrong_or_stale_resour
         .lock()
         .unwrap()
         .push(TerminalEvent::Snapshot(snapshot));
-    assert!(session.refresh().unwrap());
+    assert!(session.drain().unwrap());
     assert_eq!(
         session.terminals()[0].screen.rows[0].cells[0].text,
         "recovered"

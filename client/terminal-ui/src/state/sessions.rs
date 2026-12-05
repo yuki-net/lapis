@@ -14,7 +14,7 @@ use protocol_types::terminal::TerminalStatus;
 /// 変更通知 1 回分の投影結果。
 ///
 /// 変化がないときに snapshot を複製しないため、投影の要否を型で表す。
-pub(super) enum PollProjection {
+pub(super) enum DrainProjection {
     /// 画面にも操作権にも変化がない。UI は投影も再描画もしない。
     Unchanged,
     /// 変化した、または取得に失敗した。現在の投影へ適用する。
@@ -34,7 +34,7 @@ pub(super) struct TerminalSessions {
     /// 画面の投影順を決める単調増加の版。worker 上で観測した順序を表す。
     version: u64,
     pub(super) live_sessions: Arc<AtomicBool>,
-    /// 投影 payload を作った回数。変化のない poll が複製しないことを検証する。
+    /// 投影 payload を作った回数。変化のない取り込みが複製しないことを検証する。
     #[cfg(test)]
     pub(super) payloads: usize,
 }
@@ -114,12 +114,13 @@ impl TerminalSessions {
         self.session.terminals().to_vec()
     }
 
-    pub fn refresh(&mut self) -> Result<bool, TerminalError> {
+    /// push された状態変化を全 Session から取り込む。
+    pub fn drain(&mut self) -> Result<bool, TerminalError> {
         let mut changed = false;
         let mut first_error = None;
         for session in std::iter::once(&mut self.session).chain(self.inactive_sessions.values_mut())
         {
-            match session.refresh() {
+            match session.drain() {
                 Ok(updated) => changed |= updated,
                 Err(error) if first_error.is_none() => first_error = Some(error),
                 Err(_) => {}
@@ -133,22 +134,22 @@ impl TerminalSessions {
 
     /// 変更通知 1 回分の確認。
     ///
-    /// 変化がなければ snapshot を複製しない。`refresh` が `Ok(true)` を返したか
+    /// 変化がなければ snapshot を複製しない。`drain` が `Ok(true)` を返したか
     /// 失敗したときだけ、投影用の一覧と操作権を作る。
-    pub fn poll_projection(&mut self) -> PollProjection {
-        match self.refresh() {
-            Ok(false) => PollProjection::Unchanged,
+    pub fn drain_projection(&mut self) -> DrainProjection {
+        match self.drain() {
+            Ok(false) => DrainProjection::Unchanged,
             Ok(true) => self.projection(None),
             Err(error) => self.projection(Some(error.to_string())),
         }
     }
 
-    fn projection(&mut self, error: Option<String>) -> PollProjection {
+    fn projection(&mut self, error: Option<String>) -> DrainProjection {
         #[cfg(test)]
         {
             self.payloads += 1;
         }
-        PollProjection::Changed {
+        DrainProjection::Changed {
             version: self.version(),
             terminals: self.session.terminals().to_vec(),
             owners: self.owners().clone(),

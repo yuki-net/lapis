@@ -21,7 +21,7 @@ impl TerminalBackend for UnavailableTerminalBackend {
         Err(TerminalError::new("unavailable"))
     }
 
-    fn poll(&self, _id: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
+    fn drain(&self, _id: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
         Err(TerminalError::new("unavailable"))
     }
 
@@ -47,7 +47,7 @@ impl TerminalBackend for ScriptedTerminalBackend {
         Ok(())
     }
 
-    fn poll(&self, _id: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
+    fn drain(&self, _id: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
         Ok(self.events.lock().unwrap().drain(..).collect())
     }
 
@@ -74,7 +74,7 @@ impl TerminalBackend for GapRecoveringTerminalBackend {
         Ok(())
     }
 
-    fn poll(&self, _id: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
+    fn drain(&self, _id: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
         Ok(self.events.lock().unwrap().drain(..).collect())
     }
 
@@ -115,7 +115,7 @@ impl TerminalBackend for SelectiveAttachBackend {
         unreachable!("refresh does not resize terminals")
     }
 
-    fn poll(&self, id: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
+    fn drain(&self, id: &TerminalId) -> Result<Vec<TerminalEvent>, TerminalError> {
         if id.as_str() == "recoverable" {
             Ok(vec![TerminalEvent::Delta(model_delta(
                 1,

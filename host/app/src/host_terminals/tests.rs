@@ -68,26 +68,21 @@ impl Screen {
     }
 }
 
-fn poll(
-    host: &BackendHost,
-    session: &SessionId,
-    workspace: &WorkspaceId,
+/// 購読中の event から Terminal の出力だけを取り出して画面へ適用する。
+fn drain(
+    events: &host_runtime::BackendEventReceiver,
     id: &TerminalId,
     screen: &mut Screen,
 ) -> String {
-    let response = dispatch(
-        host,
-        session,
-        workspace,
-        RequestBody::Terminal(TerminalRequest::Poll {
-            workspace_id: workspace.clone(),
-            id: id.clone(),
-        }),
-    );
-    let TerminalResponse::Events { events } = response else {
-        panic!("expected poll events");
-    };
-    screen.apply(events);
+    while let Ok(event) = events.recv_timeout(Duration::from_millis(50)) {
+        if let protocol_wire::EventBody::TerminalOutput {
+            terminal_id, event, ..
+        } = event.body
+            && &terminal_id == id
+        {
+            screen.apply(vec![event]);
+        }
+    }
     screen.model.plain_text()
 }
 
@@ -151,11 +146,15 @@ fn embedded_host_terminals_start_and_read_a_session_through_the_wire() {
         model: snapshot.screen,
         revision: snapshot.revision,
     };
+    // 出力は要求への応答ではなく Workspace の event として届く。
+    let events = crate::BackendClient::from(host.clone())
+        .subscribe_workspace(workspace.clone())
+        .unwrap();
 
     // ConPTY の初期化問い合わせが終わるまで待ってから入力する。
     let deadline = Instant::now() + Duration::from_secs(10);
     while screen.model.plain_text().trim().is_empty() {
-        poll(&host, &session, &workspace, &id, &mut screen);
+        drain(&events, &id, &mut screen);
         assert!(Instant::now() < deadline, "terminal did not become ready");
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -181,7 +180,7 @@ fn embedded_host_terminals_start_and_read_a_session_through_the_wire() {
     }
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
-        let text = poll(&host, &session, &workspace, &id, &mut screen);
+        let text = drain(&events, &id, &mut screen);
         if text.contains("snowfairy-wire") {
             break;
         }

@@ -27,7 +27,7 @@ thread_local! {
 }
 
 /// ブラウザーで開いているページから表示情報を作る。
-/// 接続先はページが WebTransport で直接取得するため、Host URL の表示は持たない。
+/// 接続先はページが WebSocket で直接取得するため、Host URL の表示は持たない。
 fn web_access() -> Option<client_state::WebAccess> {
     let page = web_sys::window()?.location().href().ok();
     let workspace = client_state::web_host::connection_info().map(|info| info.workspace_id);
@@ -72,8 +72,6 @@ pub async fn start(
     credential: Option<String>,
     client_id: String,
     host: Option<String>,
-    server_name: Option<String>,
-    certificate_sha256: Option<String>,
 ) -> Result<Option<String>, JsValue> {
     console_error_panic_hook::set_once();
     install_bridge();
@@ -84,9 +82,8 @@ pub async fn start(
         return start_without_host(backend_preference);
     }
     CONNECTED_HOST_URL.with(|current| *current.borrow_mut() = Some(url.clone()));
-    // 接続先と証明書ハッシュはページの invite fragment から渡される。
-    let endpoint = web_transport_endpoint(host, server_name, certificate_sha256)
-        .map_err(|error| JsValue::from_str(&error))?;
+    // 接続先はページの invite fragment から渡される。
+    let endpoint = web_endpoint(host).map_err(|error| JsValue::from_str(&error))?;
     let credential = client_state::web_host::connect(client_state::web_host::HostConfig {
         url,
         endpoint,
@@ -101,40 +98,11 @@ pub async fn start(
     Ok(credential)
 }
 
-fn web_transport_endpoint(
-    host: Option<String>,
-    server_name: Option<String>,
-    certificate_sha256: Option<String>,
-) -> Result<client_state::web_host::WebTransportEndpoint, String> {
+fn web_endpoint(host: Option<String>) -> Result<client_state::web_host::WebEndpoint, String> {
     let host = host
         .filter(|host| !host.trim().is_empty())
         .ok_or("接続先の host:port がありません")?;
-    if server_name.is_none_or(|name| name.trim().is_empty()) {
-        return Err("接続先の server name がありません".into());
-    }
-    let certificate_sha256 = certificate_sha256.ok_or("証明書ハッシュがありません")?;
-    let certificate_sha256 = decode_hex_32(&certificate_sha256)?;
-    client_state::web_host::WebTransportEndpoint::from_host(&host, &certificate_sha256)
-}
-
-fn decode_hex_32(value: &str) -> Result<[u8; 32], String> {
-    let value = value.trim();
-    if value.len() != 64 {
-        return Err("証明書ハッシュの長さが不正です".into());
-    }
-    let mut output = [0u8; 32];
-    for (index, pair) in value.as_bytes().chunks_exact(2).enumerate() {
-        let digit = |byte: u8| match byte {
-            b'0'..=b'9' => Some(byte - b'0'),
-            b'a'..=b'f' => Some(byte - b'a' + 10),
-            b'A'..=b'F' => Some(byte - b'A' + 10),
-            _ => None,
-        };
-        let high = digit(pair[0]).ok_or("証明書ハッシュが不正です")?;
-        let low = digit(pair[1]).ok_or("証明書ハッシュが不正です")?;
-        output[index] = (high << 4) | low;
-    }
-    Ok(output)
+    client_state::web_host::WebEndpoint::from_host(&host)
 }
 
 fn start_without_host(backend_preference: &str) -> Result<Option<String>, JsValue> {

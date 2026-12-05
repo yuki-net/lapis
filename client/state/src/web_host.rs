@@ -9,7 +9,7 @@ mod config;
 mod conversation;
 mod documents;
 mod extension_events;
-mod extension_terminal;
+pub(crate) mod extension_terminal;
 mod extensions;
 mod repository;
 mod search;
@@ -35,7 +35,7 @@ pub use session::{
 pub use switch::{finish_workspace_switch, rollback_workspace_switch, switch_workspace};
 
 pub use crate::web_replica::ROOT;
-pub use client_core::browser_endpoint::WebTransportEndpoint;
+pub use client_core::browser_endpoint::WebEndpoint;
 
 /// 子モジュールが `super::` 経由で共有する接続状態。
 use extensions::disconnect_extensions;

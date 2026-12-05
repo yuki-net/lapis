@@ -69,8 +69,8 @@ pub enum EventBody {
     },
     /// Terminal の画面差分など、量の多い出力。
     ///
-    /// Desktop の QUIC では要求応答と分離したイベント用 stream へ流し、WebTransport は
-    /// 単一 stream のため同じ stream へ流す。`is_high_frequency` で高頻度イベントを識別する。
+    /// Desktop の QUIC では要求応答と分離したイベント用 stream へ流し、WebSocket は
+    /// 優先度 queue で応答より後ろへ回す。`is_high_frequency` で高頻度イベントを識別する。
     #[serde(rename = "terminal.output")]
     TerminalOutput {
         workspace_id: WorkspaceId,

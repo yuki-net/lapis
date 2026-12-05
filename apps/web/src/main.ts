@@ -15,7 +15,7 @@ const STORAGE = {
   workspace: "snowfairy.workspace",
   clientId: "snowfairy.clientId",
   registry: "snowfairy.registry.v1",
-  // Host URL ごとの QUIC 接続先。ページの再読み込みでも invite の値を使い続ける。
+  // Host URL ごとの WebSocket 接続先。ページの再読み込みでも invite の値を使い続ける。
   endpoint: "snowfairy.endpoint.",
 };
 const LEGACY_WARNING =
@@ -69,8 +69,6 @@ type Candidate = {
 
 type Endpoint = {
   host: string;
-  name: string;
-  sha256: string;
 };
 
 type FragmentState = {
@@ -119,11 +117,8 @@ function writeLocal(key: string, value: string) {
   }
 }
 
-function saveEndpoint(hostUrl: string, invite: { host: string; name: string; sha256: string }) {
-  writeLocal(
-    `${STORAGE.endpoint}${hostUrl}`,
-    JSON.stringify({ host: invite.host, name: invite.name, sha256: invite.sha256 }),
-  );
+function saveEndpoint(hostUrl: string, invite: { host: string }) {
+  writeLocal(`${STORAGE.endpoint}${hostUrl}`, JSON.stringify({ host: invite.host }));
 }
 
 function readEndpoint(hostUrl: string): Endpoint | null {
@@ -133,14 +128,10 @@ function readEndpoint(hostUrl: string): Endpoint | null {
   }
   try {
     const value = JSON.parse(raw) as Partial<Endpoint>;
-    if (
-      typeof value.host !== "string" ||
-      typeof value.name !== "string" ||
-      typeof value.sha256 !== "string"
-    ) {
+    if (typeof value.host !== "string") {
       return null;
     }
-    return { host: value.host, name: value.name, sha256: value.sha256 };
+    return { host: value.host };
   } catch {
     return null;
   }
@@ -554,8 +545,6 @@ async function launch(
     credential,
     clientId,
     endpoint?.host ?? null,
-    endpoint?.name ?? null,
-    endpoint?.sha256 ?? null,
   );
   if (token !== null && (fresh === undefined || fresh === null || fresh === "")) {
     throw new Error("招待から credential を保存できませんでした");
@@ -642,7 +631,7 @@ function showLogin(notice: string | null, error?: unknown) {
       ${noticeHtml(notice)}
       <label>
         <span>招待リンク</span>
-        <input name="invite" type="url" required autocomplete="off" placeholder="http://.../#/connect?host=...&name=...&sha256=...&token=..." />
+        <input name="invite" type="url" required autocomplete="off" placeholder="http://.../#/connect?host=...&token=..." />
       </label>
       <button type="submit">接続</button>
       <p class="login-error" id="login-error" hidden></p>
@@ -688,6 +677,7 @@ function showLogin(notice: string | null, error?: unknown) {
     }
     location.assign(invitation.href);
   });
+
 }
 
 function candidateMarkup(candidate: Candidate, index: number): string {

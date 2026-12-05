@@ -20,58 +20,37 @@ test("招待による再登録だけ新しい端末 ID を使う", () => {
   assert.equal(selectClientId(null, null, () => "new-device"), "new-device");
 });
 
-test("招待は host/name/sha256/token をすべて持つ fragment だけを受け付ける", () => {
+test("招待は host/token を持つ fragment だけを受け付ける", () => {
   const token = "ab".repeat(32);
-  const sha256 = "07".repeat(32);
-  const valid = `#/connect?host=100.64.1.2:4787&name=snowfairy-host&sha256=${sha256}&token=${token}`;
+  const valid = `#/connect?host=100.64.1.2:4787&token=${token}`;
   assert.deepEqual(parseInviteFragment(valid), {
     host: "100.64.1.2:4787",
-    name: "snowfairy-host",
-    sha256,
     token,
     valid: true,
   });
-  assert.equal(
-    parseInviteFragment(`#/connect?host=[::1]:4787&name=snowfairy-host&sha256=${sha256}&token=${token}`)
-      .valid,
-    true,
-  );
+  assert.equal(parseInviteFragment(`#/connect?host=[::1]:4787&token=${token}`).valid, true);
   // 項目の順序は問わない。
-  assert.equal(
-    parseInviteFragment(`#/connect?token=${token}&sha256=${sha256}&name=snowfairy-host&host=127.0.0.1:4787`)
-      .valid,
-    true,
-  );
+  assert.equal(parseInviteFragment(`#/connect?token=${token}&host=127.0.0.1:4787`).valid, true);
   // fragment 以外、旧形式、欠落、重複、未知項目、値の不正は受け付けない。
-  assert.equal(
-    parseInviteFragment(`/connect?host=127.0.0.1:4787&name=snowfairy-host&sha256=${sha256}&token=${token}`),
-    null,
-  );
+  assert.equal(parseInviteFragment(`/connect?host=127.0.0.1:4787&token=${token}`), null);
   assert.equal(parseInviteFragment(`#/invite?token=${token}`), null);
-  assert.equal(parseInviteFragment(`#/connect?name=snowfairy-host&sha256=${sha256}&token=${token}`).valid, false);
+  assert.equal(parseInviteFragment(`#/connect?token=${token}`).valid, false);
   assert.equal(
-    parseInviteFragment(`#/connect?host=127.0.0.1:4787&host=127.0.0.1:4788&name=snowfairy-host&sha256=${sha256}&token=${token}`)
-      .valid,
+    parseInviteFragment(`#/connect?host=127.0.0.1:4787&host=127.0.0.1:4788&token=${token}`).valid,
+    false,
+  );
+  // WebTransport 時代の name / sha256 は受け付けない。
+  assert.equal(
+    parseInviteFragment(`#/connect?host=127.0.0.1:4787&name=snowfairy-host&token=${token}`).valid,
     false,
   );
   assert.equal(
-    parseInviteFragment(`#/connect?host=127.0.0.1:4787&name=snowfairy-host&sha256=${sha256}&token=${token}&workspace=old`)
-      .valid,
+    parseInviteFragment(`#/connect?host=0.0.0.0:4787&token=${token}`).valid,
     false,
   );
+  assert.equal(parseInviteFragment(`#/connect?host=127.0.0.1:0&token=${token}`).valid, false);
   assert.equal(
-    parseInviteFragment(`#/connect?host=0.0.0.0:4787&name=snowfairy-host&sha256=${sha256}&token=${token}`)
-      .valid,
-    false,
-  );
-  assert.equal(
-    parseInviteFragment(`#/connect?host=127.0.0.1:0&name=snowfairy-host&sha256=${sha256}&token=${token}`)
-      .valid,
-    false,
-  );
-  assert.equal(
-    parseInviteFragment(`#/connect?host=127.0.0.1:4787&name=snowfairy-host&sha256=${sha256}&token=short`)
-      .valid,
+    parseInviteFragment(`#/connect?host=127.0.0.1:4787&token=short`).valid,
     false,
   );
   assert.equal(parseInviteFragment("#/t/123"), null);
