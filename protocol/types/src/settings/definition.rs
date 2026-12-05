@@ -99,11 +99,10 @@ pub struct SettingCategory {
     pub groups: &'static [SettingGroup],
 }
 
-/// 分類の下に置く中間層。これも分類専用で、設定を持たない。
+/// 分類の下に置く中間層。ページの並び順をまとめるだけで、表示名も設定も持たない。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SettingGroup {
     pub id: &'static str,
-    pub label: &'static str,
     pub pages: &'static [&'static str],
 }
 
