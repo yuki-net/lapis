@@ -1,10 +1,11 @@
 //! 古い非同期結果で状態を上書きする箇所を検出する。
 
 use rustc_errors::DiagDecorator;
+use rustc_hir::def::Res;
 use rustc_hir::intravisit::{self, Visitor};
 use rustc_hir::{
-    self as hir, Body, ClosureKind, CoroutineDesugaring, CoroutineKind, Expr, ExprKind, IsAsync,
-    MatchSource, Node, QPath,
+    self as hir, Body, ClosureKind, CoroutineDesugaring, CoroutineKind, Expr, ExprKind, HirId,
+    IsAsync, LetStmt, MatchSource, Node, Pat, PatKind, QPath,
 };
 use rustc_lint::{LateContext, LateLintPass, LintContext};
 use rustc_span::Span;
@@ -29,11 +30,7 @@ impl<'tcx> LateLintPass<'tcx> for StaleAsyncWrite {
         if !is_async_body(cx, body) {
             return;
         }
-        let mut visitor = AwaitedWrites {
-            hits: Vec::new(),
-            awaited: false,
-            guarded: false,
-        };
+        let mut visitor = AwaitedWrites::default();
         visitor.visit_expr(body.value);
         for span in visitor.hits {
             cx.emit_span_lint(
@@ -65,17 +62,27 @@ fn is_async_body(cx: &LateContext<'_>, body: &Body<'_>) -> bool {
     }
 }
 
+#[derive(Default)]
 struct AwaitedWrites {
     hits: Vec<Span>,
-    awaited: bool,
+    /// await の結果を受けた変数。この変数を書くと、古い結果を書く可能性がある。
+    awaited: Vec<HirId>,
+    seen_await: bool,
     guarded: bool,
 }
 
 impl<'tcx> Visitor<'tcx> for AwaitedWrites {
+    fn visit_local(&mut self, local: &'tcx LetStmt<'tcx>) {
+        if local.init.is_some_and(contains_await) {
+            bindings(local.pat, &mut self.awaited);
+        }
+        intravisit::walk_local(self, local);
+    }
+
     fn visit_expr(&mut self, expr: &'tcx Expr<'tcx>) {
-        // .await は await の再開点を得るための match に desugar される。
+        // .await は再開点を得るための match に desugar される。
         if matches!(expr.kind, ExprKind::Match(_, _, MatchSource::AwaitDesugar)) {
-            self.awaited = true;
+            self.seen_await = true;
             self.guarded = false;
             return;
         }
@@ -83,14 +90,36 @@ impl<'tcx> Visitor<'tcx> for AwaitedWrites {
         if matches!(expr.kind, ExprKind::Closure(..)) {
             return;
         }
-        if self.awaited && mentions_guard(&expr.kind) {
+        if self.seen_await && mentions_guard(&expr.kind) {
             self.guarded = true;
         }
-        if self.awaited && !self.guarded && is_self_field_write(expr) {
+        if self.seen_await && !self.guarded && writes_awaited_value(expr, &self.awaited) {
             self.hits.push(expr.span);
         }
         intravisit::walk_expr(self, expr);
     }
+}
+
+/// `self.<field> = <await の結果>` の形だけを、古い結果による上書きとみなす。
+fn writes_awaited_value(expr: &Expr<'_>, awaited: &[HirId]) -> bool {
+    let ExprKind::Assign(lhs, rhs, _) = expr.kind else {
+        return false;
+    };
+    let ExprKind::Field(base, _) = lhs.kind else {
+        return false;
+    };
+    if !matches!(base.kind, ExprKind::Path(ref qpath) if is_self(qpath)) {
+        return false;
+    }
+    contains_await(rhs) || reads(rhs, awaited)
+}
+
+fn is_self(qpath: &QPath<'_>) -> bool {
+    matches!(
+        qpath,
+        QPath::Resolved(_, path)
+            if path.segments.len() == 1 && path.segments[0].ident.name.as_str() == "self"
+    )
 }
 
 /// `if` / `match` の条件が世代の確認になっているか。
@@ -114,7 +143,7 @@ struct Names {
 }
 
 impl<'tcx> Visitor<'tcx> for Names {
-    fn visit_path(&mut self, path: &hir::Path<'tcx>, _: hir::HirId) {
+    fn visit_path(&mut self, path: &hir::Path<'tcx>, _: HirId) {
         if let Some(segment) = path.segments.last() {
             self.found.push(segment.ident.name.as_str().to_lowercase());
         }
@@ -129,21 +158,65 @@ impl<'tcx> Visitor<'tcx> for Names {
     }
 }
 
-/// `self.<field> = ...` の形だけを状態の上書きとみなす。
-fn is_self_field_write(expr: &Expr<'_>) -> bool {
-    let ExprKind::Assign(lhs, _, _) = expr.kind else {
-        return false;
-    };
-    let ExprKind::Field(base, _) = lhs.kind else {
-        return false;
-    };
-    matches!(base.kind, ExprKind::Path(ref qpath) if is_self(qpath))
+fn contains_await(expr: &Expr<'_>) -> bool {
+    let mut finder = AwaitFinder { found: false };
+    finder.visit_expr(expr);
+    finder.found
 }
 
-fn is_self(qpath: &QPath<'_>) -> bool {
-    matches!(
-        qpath,
-        QPath::Resolved(_, path)
-            if path.segments.len() == 1 && path.segments[0].ident.name.as_str() == "self"
-    )
+#[derive(Default)]
+struct AwaitFinder {
+    found: bool,
+}
+
+impl<'tcx> Visitor<'tcx> for AwaitFinder {
+    fn visit_expr(&mut self, expr: &'tcx Expr<'tcx>) {
+        if matches!(expr.kind, ExprKind::Match(_, _, MatchSource::AwaitDesugar)) {
+            self.found = true;
+            return;
+        }
+        if matches!(expr.kind, ExprKind::Closure(..)) {
+            return;
+        }
+        intravisit::walk_expr(self, expr);
+    }
+}
+
+fn reads(expr: &Expr<'_>, awaited: &[HirId]) -> bool {
+    let mut finder = Reads {
+        awaited,
+        found: false,
+    };
+    finder.visit_expr(expr);
+    finder.found
+}
+
+struct Reads<'a> {
+    awaited: &'a [HirId],
+    found: bool,
+}
+
+impl<'tcx> Visitor<'tcx> for Reads<'_> {
+    fn visit_expr(&mut self, expr: &'tcx Expr<'tcx>) {
+        if let ExprKind::Path(QPath::Resolved(_, path)) = expr.kind
+            && let Res::Local(hir_id) = path.res
+            && self.awaited.contains(&hir_id)
+        {
+            self.found = true;
+            return;
+        }
+        if matches!(expr.kind, ExprKind::Closure(..)) {
+            return;
+        }
+        intravisit::walk_expr(self, expr);
+    }
+}
+
+fn bindings(pat: &Pat<'_>, out: &mut Vec<HirId>) {
+    pat.walk(&mut |pat: &Pat<'_>| {
+        if let PatKind::Binding(_, hir_id, ..) = pat.kind {
+            out.push(hir_id);
+        }
+        true
+    });
 }

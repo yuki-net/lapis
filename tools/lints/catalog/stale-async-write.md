@@ -12,9 +12,13 @@ added: 2026-12-05
 
 ## 何を検知するか
 
-async fn・async ブロック・async closure の中で、`.await` の後に `self.<field> = ...` で
-状態を書き、その間で世代を確認していない箇所。`if` / `match` の条件に `token`・
-`generation`・`epoch`・`sequence`・`applies` を含む名前が現れていれば、確認済みとして扱う。
+async fn・async ブロック・async closure の中で、`.await` の後に `self.<field> = <await の結果>`
+で状態を書き、その間で世代を確認していない箇所。
+
+- 「await の結果」は、`.await` を受けた変数を読んでいるか、右辺に `.await` を含むかで判定する
+- 引数や定数を書くだけの箇所は対象外（await の結果ではないため）
+- `if` / `match` の条件に `token`・`generation`・`epoch`・`sequence`・`applies` を
+  含む名前が現れていれば、確認済みとして扱う
 
 ## 直し方
 
@@ -32,3 +36,4 @@ await の前に世代（`generation`・`epoch`・要求の `token`）を控え�
   検出しない。
 - 世代の確認を名前で判定するため、別の名前で世代を持つと検出しない。新しい世代の型を
   足すときは `GUARD_NAMES` に名前を追加する。
+- 状態を書き換える関数へ await の結果を渡す形（`self.state.apply(reply)`）は検出しない。
