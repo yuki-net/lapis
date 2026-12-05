@@ -1,0 +1,3 @@
+# dylint の UI テストは rustc の出力と .stderr をそのまま比較する。
+# autocrlf で CRLF に変換されると Windows でだけ失敗するため、改行を固定する。
+tools/lints/fixtures/**/*.stderr text eol=lf
