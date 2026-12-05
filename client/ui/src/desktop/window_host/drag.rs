@@ -2,8 +2,11 @@
 use super::*;
 use crate::shell::DraggedPanelTab;
 pub(crate) use client_shell::ScreenPoint;
+pub(crate) use client_shell::screen::position_window;
 use client_shell::screen::{client_position, is_target};
-pub(crate) use client_shell::screen::{is_source_window, position_window, screen_position};
+// 画面座標の取得と送り元判定は、Win32 のメッセージを扱う smoke からのみ使う。
+#[cfg(target_os = "windows")]
+pub(crate) use client_shell::screen::{is_source_window, screen_position};
 
 impl DesktopRoot {
     /// Allows moves only for a document owned by a live host when the group is not closing
