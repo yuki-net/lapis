@@ -1,3 +1,0 @@
-apps/desktop/src/main.rs
-docs/ci.md
-clients/state/src/lib.rs

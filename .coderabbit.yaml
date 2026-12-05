@@ -16,7 +16,7 @@ reviews:
     - "!**/Cargo.lock"
     - "!**/package-lock.json"
     - "!**/*.snap"
-    - "!**/lints/fixtures/**"
+    - "!**/dylint/fixtures/**"
   pre_merge_checks:
     docstrings:
       # Rust の /// を検出できず常に 0% と判定されるため無効にする。

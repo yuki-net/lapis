@@ -1,44 +1,44 @@
-# lints — 一度直した指摘を、次からは機械で止める
+# lints — HIR が要る検査（dylint）
 
-レビューで見つけた実装ミスを、同じクラスごと再発しないようにするための置き場。
-**1 ルール = 1 カタログ**で、実装・テスト・fixture の 3 つを必ず揃える。
+ルールの正本は**コードと単体テスト**。検査の定義を Markdown で別に持たない（カタログ・
+三者一致テスト・それ専用の fixture は持たない）。
+
+- アーキテクチャ検査は `tools/checks/`（1 検査 1 ファイル）。直し方はエラーメッセージに書く。
+- rustc の解決結果（HIR）が要る検査だけ、このディレクトリの `dylint/` に置く。
 
 ## どの手段で止めるか（上から順に強い）
 
-| `remedy` | 手段 | 例 |
-| --- | --- | --- |
-| `design` | 型・境界・データ構造で、そのバグのクラス自体を消す | 不正な状態を表現できない型 |
-| `static` | 静的解析で検出する（clippy / 自作検査） | 禁止 API、依存方向、行数 |
-| `test` | 振る舞いの回帰をテストで止める | 並行性、状態遷移、タイムアウト |
-| `schema` | 契約・データの不変条件をスキーマで検査する | wire DTO、manifest |
-| `policy` | 人間の確認を必須にする | 保護パス（`AGENTS.md`、`tools/lints/`、CI 定義） |
-| `prose` | 文章で伝える（最後の手段） | 判断基準、命名の好み |
+| 手段 | 使いどころ |
+| --- | --- |
+| 型・境界・データ構造 | そのバグのクラス自体を消せるなら、設計で消す |
+| `tools/checks/` の検査 | path・依存方向・識別子・行数など、テキストと crate 構成で判定できるもの |
+| `tools/lints/dylint` | 名前ではなく rustc の解決結果で判定する必要があるもの |
+| 回帰テスト | 振る舞い・並行性・状態遷移・タイムアウト |
+| 人間の確認 | 検査・CI の仕組み自体の変更（`tools/checks/protected_paths.py`） |
 
-**設計で消せるものを lint で覆わない。** `remedy` が `design` 以外のルールは、
-カタログに「なぜ設計で消せないか」（`why_not_design`）を書く。
-
-## 一覧
-
-| id | remedy | 対象 | 実装 |
-| --- | --- | --- | --- |
-| [file-length](catalog/file-length.md) | design | rust | `tools/check_architecture.py` |
-| [protected-paths](catalog/protected-paths.md) | policy | repository | `tools/ci/policy.py` |
-| [ui-thread-blocking-io](catalog/ui-thread-blocking-io.md) | static | rust (HIR) | `tools/lints/dylint` |
-| [stale-async-write](catalog/stale-async-write.md) | static | rust (HIR) | `tools/lints/dylint` |
+**設計で消せるものを lint で覆わない。**
 
 ## 構成
 
 ```
 tools/lints/
-  README.md                 # このファイル（索引）
-  catalog/<id>.md           # 1 ルール = 1 ファイル（先頭に front matter）
-  fixtures/<id>/fail/       # 元のバグを再現する入力。必ず違反する
-  fixtures/<id>/pass/       # 正しい入力。必ず違反しない
-  dylint/                   # HIR が要るルールの dylint ライブラリ（独立 workspace）
+  README.md                       # このファイル
+  dylint/                         # 独立 workspace（nightly + rustc-dev）
+    src/<rule>.rs                 # 1 ルール 1 ファイル。file 名がそのまま lint 名になる
+    fixtures/<rule>/fail, pass/   # UI テストの入力（.rs と同名の .stderr を対で置く）
+    tests/ui.rs                   # fixtures を UI テストとして走らせる
 ```
 
-fixture は `<id>.rs` と同名の `.stderr` を対で置く。dylint のルールは `dylint/` の
-UI テストがこの fixture をそのまま読み、`fail` は警告、`pass` は警告なしを検証する。
+## ルールを足す
+
+1. `dylint/src/<rule>.rs` に `declare_lint!` と lint pass を書く
+2. `dylint/src/lib.rs` の `register_lints` に登録する
+3. `dylint/fixtures/<rule>/fail` と `pass` に `.rs` と同名の `.stderr` を対で置き、`dylint/tests/ui.rs` にテストを足す
+4. `tools/ci/routes/dylint.py` の `RULES` に足す（`tools/ci/test_routes_dylint.py` が実装との一致を検査する）
+
+`fail` が実際に落ちることを CI で証明できないルールは入れない。fixture が無いルールは、
+半年後に静かに発火しなくなる。
+
 CI では `dylint` route が本体 workspace 全体に `cargo dylint --all` を掛け、違反で落ちる
 （warn のままでは素通りするため、`DYLINT_RUSTFLAGS` で自作ルールだけ error に上げている）。
 ローカルでは次の 2 つで検証できる。
@@ -55,39 +55,8 @@ CI と同じ条件で本体 workspace に当てるには `python -m tools.ci.run
 Windows で repo の path が長いと link が `LNK1104` で落ちる。その場合は
 `CARGO_TARGET_DIR` に短い path を渡す。
 
-## ルールを足す
-
-1. `tools/lints/catalog/<id>.md` を作る。front matter は次の必須項目を埋める
-   ```markdown
-   ---
-   id: <id>
-   remedy: design | static | test | schema | policy | prose
-   why_not_design: design 以外のとき必須
-   scope: rust | python | repository | ...
-   implementation: <module>:<qualname>       # Python の検査
-   test: <module>:<qualname>
-   # Rust（dylint）の検査は file と記号で指す
-   # implementation: rust:<path>#<symbol>
-   # test: rust:<path>#<symbol>
-   added: YYYY-MM-DD
-   ---
-   ```
-2. `tools/lints/fixtures/<id>/fail/` と `pass/` を置く（`prose` 以外は必須）
-3. 実装とテストを足す
-4. `tools/lints/README.md` の一覧に 1 行足す
-5. `python -m unittest tools.ci.test_catalog` で三者一致を確認する
-
-`test_catalog.py` が検査するもの:
-
-- front matter の必須項目と `remedy` の値
-- `id` とファイル名の一致、README への掲載
-- `implementation` / `test` の参照先が実在すること
-- fail fixture が実際に違反し、pass fixture が違反しないこと
-
-fixture が無いルールは、半年後に静かに発火しなくなる。**fail が落ちることを
-CI で証明できないルールは入れない。**
-
 ## 保護パス
 
-`tools/lints/` 自体が保護パス。ルールを弱める変更（上限の引き上げ、fixture の削除、
-検査の無効化）は `Policy` が notice で通知し、`@yuki-net/reviews` の承認が必要になる。
+`tools/lints/`・`tools/checks/`・`tools/ci/` 自体が保護パス。ルールを弱める変更（上限の
+引き上げ、fixture の削除、検査の無効化）は `Policy` が notice で通知し、
+`@yuki-net/reviews` の承認が必要になる。

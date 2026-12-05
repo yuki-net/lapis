@@ -6,49 +6,17 @@
 （@yuki-net/reviews）**で、このチェックは失敗させない（CI の赤を本物の失敗だけ
 にするため）。
 
-判定を変えるにはこのファイルを変える必要があり、それ自体が保護パスなので
-必ず人間が差分を確認してマージする。
+保護パスの規則と直し方は `tools/checks/protected_paths.py` が持つ。
 """
 
 import argparse
-import fnmatch
 import os
 import sys
 
+from tools.checks.protected_paths import GUIDE, protected_hits
 from tools.ci import report
 from tools.ci.console import configure
 from tools.ci.paths import pr_paths
-
-# 変更されると「lint / CI の仕組み」自体が変わる path。fnmatch なので
-# `tools/lints/*` は配下のすべてに一致する。
-PROTECTED = (
-    "tools/lints/*",
-    "AGENTS.md",
-    ".github/*",
-    "tools/check*.py",
-    "tools/architecture-exceptions.json",
-    "tools/ci/*",
-)
-
-GUIDE = "保護パスの変更は CODEOWNERS の承認（@yuki-net/reviews）が必要（tools/lints/catalog/protected-paths.md）"
-
-
-def pattern_for(path: str) -> str | None:
-    """path が保護パスなら、一致した規則を返す。"""
-    for pattern in PROTECTED:
-        if fnmatch.fnmatchcase(path, pattern):
-            return pattern
-    return None
-
-
-def protected_hits(paths: list[str]) -> list[tuple[str, str]]:
-    """保護パスに触れた (path, 規則) を返す。"""
-    hits = []
-    for path in paths:
-        pattern = pattern_for(path)
-        if pattern is not None:
-            hits.append((path, pattern))
-    return hits
 
 
 def resolve_base(argument: str | None) -> str:

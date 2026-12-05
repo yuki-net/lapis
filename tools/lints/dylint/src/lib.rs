@@ -1,7 +1,8 @@
 #![feature(rustc_private)]
 #![warn(unused_extern_crates)]
 
-//! HIR が要る検査だけを置く dylint ライブラリ。ルールの正本は tools/lints/catalog。
+//! HIR が要る検査だけを置く dylint ライブラリ。実装（`src/`）と UI テスト（`fixtures/`）が
+//! ルールの正本で、カタログは持たない。
 
 extern crate rustc_errors;
 extern crate rustc_hir;

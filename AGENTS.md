@@ -50,10 +50,10 @@
     - **コミット**: 7桁SHA（例: `bffb2ab`）
 
 ## 保護パス（改変検知）
-- 次の path は **保護パス**。変更すると `Policy` が notice で通知し、`@yuki-net/reviews` の承認が必要になる：`tools/lints/`、`AGENTS.md`、`.github/`、`tools/check*.py`、`tools/ci/`、`tools/architecture-exceptions.json`
+- 次の path は **保護パス**。変更すると `Policy` が notice で通知し、`@yuki-net/reviews` の承認が必要になる：`tools/checks/`、`tools/lints/`、`AGENTS.md`、`.github/`、`tools/check*.py`、`tools/ci/`、`tools/architecture-exceptions.json`
 - 保護パスを変更する PR は `reviews` team の承認を得てマージする。`Policy` はサインで、**マージのゲートは CODEOWNERS**。ラベル・コメントによる免除は作らない（AI と人間が同じアカウントで動くため、AI が自分で免除できてしまう）。
 - bootstrap も同じ扱い。`reviews` の承認、または管理者の bypass でマージする。
-- 一度直した指摘をルールにするときは `tools/lints/README.md` の手順に従い、カタログ・実装・テスト・fail/pass の fixture を同じ PR で足す。
+- 一度直した指摘をルールにするときは、`tools/checks/` に検査と単体テスト（正常・違反ケース）を、HIR が要るものは `tools/lints/README.md` の手順で dylint ルールを同じ PR で足す。検査の定義を Markdown で別に持たない（正本はコードとテスト）。
 
 ## アーキテクチャ
 - 状態の所有・配置・依存方向は `docs/specs/architecture.md` を正本とし、領域固有の判断はその `README.md` を参照する。
