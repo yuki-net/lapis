@@ -26,8 +26,6 @@ pub enum AuthMethod {
     PairingToken,
     /// 登録済み端末の credential。
     DeviceToken,
-    /// OIDC Provider が発行した ID Token。
-    Oidc,
 }
 
 /// 接続直後に Host が返すネゴシエーション応答。
@@ -41,19 +39,6 @@ pub struct AuthRequired {
     /// 利用者へ表示する Host 名。`host_id` とは別で、表示のためだけに使う。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub host_name: Option<String>,
-    /// ネイティブ Client が OIDC ログインに使う公開設定。
-    /// 未設定・旧 Host では省略される。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub oidc: Option<OidcClientConfig>,
-}
-
-/// OIDC Provider の公開情報。秘密情報は含めない。
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-/// OIDC Device 承認に必要な Client 設定。
-pub struct OidcClientConfig {
-    pub issuer: String,
-    pub client_id: String,
-    pub scopes: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -114,11 +99,6 @@ impl AuthRequest {
         )
     }
 
-    /// OIDC Provider が発行した ID Token で接続する。
-    pub fn oidc(hello: HelloRequest, workspace_id: Option<WorkspaceId>, id_token: String) -> Self {
-        Self::new(hello, workspace_id, AuthProof::oidc(id_token))
-    }
-
     /// 保存済み credential が発行された Host を表明する。
     pub fn with_host_id(mut self, host_id: Option<String>) -> Self {
         self.host_id = host_id;
@@ -135,7 +115,6 @@ impl AuthRequest {
 pub enum AuthProof {
     PairingToken(PairingTokenProof),
     DeviceToken(DeviceTokenProof),
-    Oidc(OidcProof),
 }
 
 impl AuthProof {
@@ -150,10 +129,6 @@ impl AuthProof {
             credential_id: credential_id.as_str().to_owned(),
             secret: SecretHex::encode(secret),
         })
-    }
-
-    fn oidc(id_token: String) -> Self {
-        Self::Oidc(OidcProof { id_token })
     }
 }
 
@@ -184,24 +159,6 @@ impl DeviceTokenProof {
 
     pub fn take_secret(&mut self) -> Result<[u8; SECRET_BYTES], InvalidSecretHex> {
         self.secret.take_bytes()
-    }
-}
-
-#[derive(Serialize, Deserialize)]
-/// OIDC の ID Token。検証は Host が行う。
-pub struct OidcProof {
-    id_token: String,
-}
-
-impl OidcProof {
-    pub fn id_token(&self) -> &str {
-        &self.id_token
-    }
-}
-
-impl Drop for OidcProof {
-    fn drop(&mut self) {
-        self.id_token.zeroize();
     }
 }
 

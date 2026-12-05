@@ -6,12 +6,10 @@ mod backend_handler;
 mod clock;
 mod connection;
 mod credential;
-mod desktop_oidc;
 #[cfg(test)]
 mod git_event_tests;
 mod handler;
 mod limits;
-mod oidc;
 mod pairing;
 mod quic;
 mod random;
@@ -31,12 +29,11 @@ pub use auth::{
 pub use authorization::{AuthorizationError, SessionGrant};
 pub use backend_handler::BackendRemoteHandler;
 pub use client_core::connection::{
-    ClientLimits, ConnectionError as ClientConnectionError, CredentialHandle, QuicAuth, QuicClient,
+    ClientLimits, ConnectionError as ClientConnectionError, CredentialHandle, QuicClient,
     QuicConnection, QuicConnectionConfig,
 };
 pub use clock::{Clock, SystemClock};
 pub use credential::{CredentialId, InvalidCredentialId};
-pub use desktop_oidc::{DesktopOidcLogin, DesktopOidcSession, login_desktop_oidc};
 pub use handler::{
     RemoteEventReceiver, RemoteRequestHandler, RemoteResponseFuture, RemoteSubscriptionError,
     RemoteSubscriptionFuture,
@@ -46,7 +43,6 @@ pub use limits::{
     AuthenticationTimeout, IdleTimeout, LimitError, MaxConcurrentRequests, MaxFrameSize,
     MaxMessageSize, RemoteLimits, RequestTimeout,
 };
-pub use oidc::{OidcClaims, OidcConfig, OidcError, OidcVerifier};
 pub use pairing::PairingToken;
 pub use protocol_wire::{
     AcceptedResponse, AuthMethod, AuthProof, AuthRequest, AuthRequired, ClientMessage,

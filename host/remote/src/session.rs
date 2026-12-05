@@ -7,9 +7,9 @@ use std::{
 use protocol_wire::{
     AcceptedResponse, AuthProof, AuthRequest, CREDENTIAL_EXPIRED, CURRENT_PROTOCOL, ClientMessage,
     ErrorCode, FORBIDDEN, HOST_MISMATCH, HelloRequest, HelloResponse, INTERNAL, INVALID_REQUEST,
-    IssuedCredential, OidcProof, PROTOCOL_ERROR, ProtocolError, ProtocolRange, RATE_LIMITED,
-    RequestBody, RequestEnvelope, RequestId, ResponseBody, ResponseEnvelope, ServerMessage,
-    UNAUTHORIZED, WORKSPACE_MISMATCH, WORKSPACE_UNAVAILABLE, WorkspaceId,
+    IssuedCredential, PROTOCOL_ERROR, ProtocolError, ProtocolRange, RATE_LIMITED, RequestBody,
+    RequestEnvelope, RequestId, ResponseBody, ResponseEnvelope, ServerMessage, UNAUTHORIZED,
+    WORKSPACE_MISMATCH, WORKSPACE_UNAVAILABLE, WorkspaceId,
 };
 
 use crate::{
@@ -58,9 +58,7 @@ impl ConnectionSession {
     ) -> SessionReply {
         match (self.grant.is_some(), message) {
             (false, ClientMessage::Hello(hello)) => self.hello(hello, auth),
-            (false, ClientMessage::Auth(request)) => {
-                self.authenticate(request, auth, handler).await
-            }
+            (false, ClientMessage::Auth(request)) => self.authenticate(request, auth).await,
             (false, ClientMessage::Request(_)) => SessionReply {
                 message: protocol_error(UNAUTHORIZED),
                 close: true,
@@ -118,7 +116,6 @@ impl ConnectionSession {
         &mut self,
         request: AuthRequest,
         auth: &SharedRemoteAuth,
-        handler: &dyn RemoteRequestHandler,
     ) -> SessionReply {
         if !self.hello_matches(&request.hello) {
             return protocol_rejected();
@@ -154,9 +151,6 @@ impl ConnectionSession {
                 let credential = CredentialHandle::from_parts(credential_id, &mut secret);
                 self.complete_device_token(protocol, hello, credential, workspace_id, host_id, auth)
                     .await
-            }
-            AuthProof::Oidc(proof) => {
-                self.complete_oidc(protocol, hello, proof, workspace_id, handler, auth)
             }
         }
     }
@@ -248,47 +242,6 @@ impl ConnectionSession {
         }
     }
 
-    /// OIDC の ID Token。検証済み subject を応答に残す。
-    fn complete_oidc(
-        &mut self,
-        protocol: protocol_wire::ProtocolVersion,
-        hello: HelloRequest,
-        proof: OidcProof,
-        workspace_id: Option<WorkspaceId>,
-        handler: &dyn RemoteRequestHandler,
-        auth: &SharedRemoteAuth,
-    ) -> SessionReply {
-        let workspace_id = match workspace_id {
-            Some(workspace_id) => workspace_id,
-            None => match handler.default_workspace() {
-                Some(workspace_id) => workspace_id,
-                None => return authentication_rejected(),
-            },
-        };
-        let (grant, subject) = match auth
-            .lock()
-            .map_err(|_| AuthError::OidcUnavailable)
-            .and_then(|mut auth| {
-                auth.authenticate_oidc(
-                    proof.id_token(),
-                    &hello,
-                    &workspace_id,
-                    &hello.requested_capabilities,
-                )
-            }) {
-            Ok(result) => result,
-            Err(_) => return authentication_rejected(),
-        };
-        let mut response_hello = server_hello(protocol, &grant, auth);
-        response_hello.subject = Some(subject);
-        self.hello = None;
-        self.grant = Some(grant);
-        SessionReply {
-            message: ServerMessage::Accepted(AcceptedResponse::new(response_hello)),
-            close: false,
-        }
-    }
-
     async fn handle_request(
         &mut self,
         request: RequestEnvelope,
@@ -359,9 +312,6 @@ impl ConnectionSession {
             && let RequestBody::WorkspaceConnect(connect) = &request.body
         {
             self.grant = Some(grant.with_workspace(connect.workspace_id.clone()));
-            if let Ok(mut auth) = auth.lock() {
-                auth.commit_workspace_switch(grant.session_id(), &connect.workspace_id);
-            }
         }
         SessionReply {
             message: ServerMessage::Response(response),
@@ -403,7 +353,6 @@ fn server_hello(
         protocol,
         session_id: grant.session_id().clone(),
         granted_capabilities: grant.capabilities().clone(),
-        subject: None,
         host_id: host.0,
         host_name: host.1,
         workspace_id: Some(grant.workspace_id().clone()),

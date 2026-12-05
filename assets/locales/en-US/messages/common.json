@@ -250,7 +250,7 @@
   "settings.web.open": "Open in browser",
   "settings.web.opened": "Opened in the browser",
   "settings.web.workspace-id": "Workspace ID (enter on first connection)",
-  "settings.web.hint": "Open the page URL in a browser, then sign in with a pairing token or OIDC. The copied connection URL appends the connection fragment to the page URL.",
+  "settings.web.hint": "Open the page URL in a browser, then connect with the invitation link issued by the Desktop app. The copied connection URL appends the connection fragment to the page URL.",
   "command.open-document": "Open File…",
   "command.customize-chrome": "Customize Bars…",
   "command.cycle-tab-display": "Cycle Tab Display",

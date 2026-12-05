@@ -1,6 +1,6 @@
 use crate::{BackendClient, local::Record};
 use host_platform::protect;
-use host_remote::QuicConnectionConfig;
+use host_remote::{ClientConnectionError, QuicConnectionConfig};
 use protocol_wire::*;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -133,16 +133,11 @@ pub fn open_host_file(
         (read_profile(path)?, path.to_owned())
     } else {
         let invitation = parse_invitation(&bytes)?;
-        if invitation.token.is_empty() {
-            return Err("OIDC招待はDesktopのOIDCログインで処理してください".into());
-        }
         let key = profile_key(
-            "remote",
             invitation.address,
             &invitation.server_name,
             &invitation.workspace_id,
             &invitation.certificate,
-            None,
         )?;
         let existing = directory.join(format!("{key}.host"));
         // tokenは1回限り。同じHostへ接続済みなら保存済みprofileを再利用する。
@@ -150,7 +145,9 @@ pub fn open_host_file(
             // 保存済みprofileで繋げない場合は、新しい招待でのペアリングへ進む。
             let reused = read_profile(&existing).and_then(|record| {
                 let root = remote_root(directory, &record)?;
-                let backend = BackendClient::remote(root.clone(), record.config()?)?;
+                let config = record.config()?;
+                verify_saved_credential(&config)?;
+                let backend = BackendClient::remote(root.clone(), config)?;
                 Ok((backend, root))
             });
             match reused {
@@ -196,16 +193,12 @@ pub fn open_host_file(
             &token,
         ))?;
         let key = profile_key(
-            "remote",
             invitation.address,
             &invitation.server_name,
             &invitation.workspace_id,
             &invitation.certificate,
-            None,
         )?;
-        let credential = config
-            .credential()
-            .ok_or("ペアリング結果にcredentialがありません")?;
+        let credential = &config.credential;
         let record = Record {
             version: 1,
             key,
@@ -225,7 +218,6 @@ pub fn open_host_file(
             client,
             credential: Some(credential.id().as_str().to_owned()),
             secret: Some(credential.secret_bytes().to_vec()),
-            id_token: None,
         };
         let profile = write_profile(directory, &record)?;
         (record, profile)
@@ -235,7 +227,24 @@ pub fn open_host_file(
     Ok((backend, root, profile))
 }
 
-/// 招待ファイルを読み込み、検証する。Token が空なら OIDC 招待。
+/// 保存済み credential が Host に拒否された場合だけ失敗させる。
+///
+/// Host へ到達できないだけなら保存済み profile を使い続ける。招待からの
+/// ペアリングへ進むのは、credential の失効・期限切れが確定したときだけ。
+fn verify_saved_credential(config: &QuicConnectionConfig) -> Result<(), Error> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    match runtime.block_on(config.verify()) {
+        Ok(_) => Ok(()),
+        Err(ClientConnectionError::Rejected(reason)) => {
+            Err(format!("保存済みcredentialが拒否されました: {reason}").into())
+        }
+        Err(_) => Ok(()),
+    }
+}
+
+/// 招待ファイルを読み込み、検証する。
 pub fn read_invitation(path: &Path) -> Result<HostInvitation, Error> {
     let mut bytes = Zeroizing::new(Vec::new());
     fs::File::open(path)?
@@ -250,7 +259,7 @@ pub fn read_invitation(path: &Path) -> Result<HostInvitation, Error> {
 fn parse_invitation(bytes: &[u8]) -> Result<HostInvitation, Error> {
     let invitation: HostInvitation = serde_json::from_slice(bytes)?;
     if invitation.version != 1
-        || !matches!(invitation.token.len(), 0 | 32)
+        || invitation.token.len() != 32
         || invitation.certificate.len() > 64 * 1024
         || invitation.server_name.len() > 253
     {
@@ -268,22 +277,25 @@ fn workspace_request(value: &str) -> Result<Option<WorkspaceId>, Error> {
     }
 }
 
+/// 接続先と証明書から profile 名を作る。別 Host・別証明書の profile を混同しない。
+///
+/// 5 番目は OIDC 用の account。OIDC を削除したので常に `None` だが、ハッシュ入力を
+/// 変えると既存 profile のキーが変わり、Desktop の状態ディレクトリ（`views/<key>`）が
+/// 移って設定・セッション・会話が読めなくなる。互換のため `None` を残す。
 fn profile_key(
-    auth: &str,
     address: SocketAddr,
     server_name: &str,
     workspace_id: &str,
     certificate: &[u8],
-    account: Option<&str>,
 ) -> Result<String, Error> {
     Ok(format!(
-        "{auth}-{:x}",
+        "remote-{:x}",
         Sha256::digest(serde_json::to_vec(&(
             address,
             server_name,
             workspace_id,
             certificate,
-            account
+            Option::<&str>::None
         ))?)
     ))
 }
@@ -332,86 +344,6 @@ fn remote_root(directory: &Path, record: &Record) -> Result<PathBuf, Error> {
     } else {
         Ok(std::env::current_dir()?.join(root))
     }
-}
-
-/// OIDC で保存する接続プロファイル。
-pub struct OidcProfile {
-    pub address: SocketAddr,
-    pub server_name: String,
-    pub certificate: Vec<u8>,
-    pub workspace_id: String,
-    pub name: String,
-    pub host_id: Option<String>,
-    pub client: String,
-    /// Host が検証した ID Token の `sub`。保存先をアカウント別に分ける。
-    pub account: String,
-    pub id_token: String,
-}
-
-/// OIDC で認証したプロファイルを保護して保存し、Remote接続を作る。
-pub fn write_oidc_profile(
-    directory: &Path,
-    profile: OidcProfile,
-) -> Result<(BackendClient, PathBuf, PathBuf), Error> {
-    fs::create_dir_all(directory)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(directory, fs::Permissions::from_mode(0o700))?;
-    }
-    let OidcProfile {
-        address,
-        server_name,
-        certificate,
-        workspace_id,
-        name,
-        host_id,
-        client,
-        account,
-        id_token,
-    } = profile;
-    if certificate.len() > 64 * 1024 || server_name.len() > 253 {
-        return Err("Host情報が不正です".into());
-    }
-    ClientId::try_new(&client)?;
-    if !workspace_id.trim().is_empty() {
-        WorkspaceId::try_new(&workspace_id)?;
-    }
-    if account.is_empty() {
-        return Err("OIDC accountが空です".into());
-    }
-    if id_token.is_empty() {
-        return Err("OIDC ID Tokenが空です".into());
-    }
-    let key = profile_key(
-        "oidc",
-        address,
-        &server_name,
-        &workspace_id,
-        &certificate,
-        Some(&account),
-    )?;
-    let record = Record {
-        version: 1,
-        key,
-        pid: 0,
-        started_at: None,
-        managed_lease: false,
-        address,
-        server_name,
-        label: name,
-        host_id,
-        certificate,
-        workspace: workspace_id,
-        client,
-        credential: None,
-        secret: None,
-        id_token: Some(id_token),
-    };
-    let profile = write_profile(directory, &record)?;
-    let root = remote_root(directory, &record)?;
-    let backend = BackendClient::remote(root.clone(), record.config()?)?;
-    Ok((backend, root, profile))
 }
 
 #[cfg(test)]

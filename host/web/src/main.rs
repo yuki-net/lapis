@@ -1,12 +1,11 @@
 //! ビルド済みの Web UI を配信する。`--dev` では `.rs` の変更で Wasm を作り直し、ブラウザーを再読み込みさせる。
-//! ページ配信と OIDC の受け口だけを持ち、WebSocket の接続先はページの invite が持つ。
+//! ページ配信だけを持ち、WebSocket の接続先はページの invite が持つ。
 
 use std::{
     convert::Infallible,
     net::SocketAddr,
     path::{Path, PathBuf},
     process::Stdio,
-    sync::Arc,
     time::Duration,
 };
 
@@ -31,7 +30,6 @@ use tokio::{
 use tower_http::{services::ServeDir, set_header::SetResponseHeaderLayer};
 
 mod addresses;
-mod oidc;
 
 const DEFAULT_LISTEN: &str = "127.0.0.1:4747";
 const DEFAULT_DIST: &str = "apps/web/dist";
@@ -59,10 +57,6 @@ struct AppState {
     dist: PathBuf,
     dev: bool,
     reload: broadcast::Sender<()>,
-    /// OIDC ログインを使う場合だけ設定される。
-    oidc: Option<Arc<oidc::OidcBroker>>,
-    /// OIDC 完了ページが `postMessage` する Origin。
-    oidc_origin: String,
 }
 
 struct Options {
@@ -70,8 +64,6 @@ struct Options {
     dist: PathBuf,
     root: PathBuf,
     dev: bool,
-    /// OIDC 完了ページが `postMessage` する Origin。既定は 127.0.0.1 の待受。
-    origin: String,
 }
 
 impl Options {
@@ -83,7 +75,6 @@ impl Options {
             dist: PathBuf::from(DEFAULT_DIST),
             root: PathBuf::from("."),
             dev: false,
-            origin: "http://127.0.0.1:4747".to_owned(),
         };
         let mut values = arguments.iter();
         while let Some(argument) = values.next() {
@@ -104,9 +95,6 @@ impl Options {
                 }
                 "--root" => {
                     options.root = PathBuf::from(values.next().ok_or("--root に値がありません")?);
-                }
-                "--origin" => {
-                    options.origin = values.next().ok_or("--origin に値がありません")?.clone();
                 }
                 "--help" => return Err(usage()),
                 other => return Err(format!("unknown option: {other}")),
@@ -142,16 +130,10 @@ async fn run(options: Options) -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let (reload, _) = broadcast::channel(16);
-    let oidc = oidc::from_env()?;
-    if oidc.is_some() {
-        eprintln!("web OIDC login enabled");
-    }
     let state = AppState {
         dist: dist.clone(),
         dev: options.dev,
         reload: reload.clone(),
-        oidc: oidc.map(Arc::new),
-        oidc_origin: options.origin.clone(),
     };
 
     // 監視は配信の間ずっと生きている必要がある。
@@ -169,8 +151,6 @@ async fn run(options: Options) -> Result<(), Box<dyn std::error::Error>> {
         // `/host/workspace` は SPA の状態を表すため、リロードでも index.html を返す。
         .route("/{host}/{workspace}", get(index))
         .route("/{host}/{workspace}/", get(index))
-        .route("/auth/oidc/start", get(oidc::start))
-        .route("/auth/oidc/callback", get(oidc::callback))
         .route("/__reload", get(reload_events))
         .route("/__reload.js", get(reload_script))
         .with_state(state)

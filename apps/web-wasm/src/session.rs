@@ -70,7 +70,6 @@ impl WebSession {
                 client_kind: ClientKind::Web,
                 token: token.as_deref(),
                 credential: credential.as_deref(),
-                id_token: None,
                 capabilities: client_core::web_capabilities::CAPABILITIES,
             },
         )

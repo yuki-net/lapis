@@ -90,8 +90,7 @@ pub use protocol_types::terminal::{
 };
 pub use remote_wire::{
     AcceptedResponse, AuthMethod, AuthProof, AuthRequest, AuthRequired, ClientMessage,
-    DeviceTokenProof, InvalidSecretHex, IssuedCredential, OidcClientConfig, OidcProof,
-    PairingTokenProof, ServerMessage,
+    DeviceTokenProof, InvalidSecretHex, IssuedCredential, PairingTokenProof, ServerMessage,
 };
 pub use request::RequestBody;
 pub use response::ResponseBody;

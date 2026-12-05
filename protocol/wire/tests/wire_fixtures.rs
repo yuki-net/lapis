@@ -6,14 +6,13 @@ use protocol_wire::{
     AcceptedResponse, AuthMethod, AuthRequest, AuthRequired, CURRENT_PROTOCOL, ClientId,
     ClientKind, ClientMessage, CredentialId, ErrorCode, EventBody, EventEnvelope, EventSequence,
     HelloRequest, HelloResponse, HostInviteResponse, INVALID_REQUEST, IssuedCredential,
-    OidcClientConfig, ProtocolError, ProtocolRange, RequestBody, RequestEnvelope, RequestId,
-    ServerMessage, SessionId, WorkspaceId, WorkspaceListRequest,
+    ProtocolError, ProtocolRange, RequestBody, RequestEnvelope, RequestId, ServerMessage,
+    SessionId, WorkspaceId, WorkspaceListRequest,
 };
 
 const CLIENT_HELLO: &str = r#"{"protocol":{"major":0,"minimum_minor":17,"maximum_minor":17},"client_id":"mobile-1","client_name":"Mobile","client_kind":"android","requested_capabilities":[]}"#;
 const AUTHENTICATE: &str = r#"{"type":"auth","payload":{"hello":{"protocol":{"major":0,"minimum_minor":17,"maximum_minor":17},"client_id":"mobile-1","client_name":"Mobile","client_kind":"android","requested_capabilities":[]},"workspace_id":"workspace-1","auth":{"method":"device_token","proof":{"credential_id":"0123456789abcdef0123456789abcdef","secret":"abababababababababababababababababababababababababababababababab"}}}}"#;
-const OIDC: &str = r#"{"type":"auth","payload":{"hello":{"protocol":{"major":0,"minimum_minor":17,"maximum_minor":17},"client_id":"mobile-1","client_name":"Mobile","client_kind":"android","requested_capabilities":[]},"workspace_id":"workspace-1","auth":{"method":"oidc","proof":{"id_token":"test-token"}}}}"#;
-const AUTH_REQUIRED: &str = r#"{"type":"auth.required","payload":{"methods":["pairing_token","device_token","oidc"],"host_id":"host-1","host_name":"workstation","oidc":{"issuer":"https://idp.example","client_id":"snowfairy","scopes":["openid","profile"]}}}"#;
+const AUTH_REQUIRED: &str = r#"{"type":"auth.required","payload":{"methods":["pairing_token","device_token"],"host_id":"host-1","host_name":"workstation"}}"#;
 const REQUEST_ENVELOPE: &str = r#"{"request_id":"request-1","type":"workspace.list","payload":{}}"#;
 const EVENT_ENVELOPE: &str =
     r#"{"event_sequence":7,"type":"workspace.changed","payload":{"workspace_id":"workspace-1"}}"#;
@@ -57,17 +56,6 @@ fn device_token_message_matches_wire_fixture() {
 }
 
 #[test]
-fn oidc_message_matches_wire_fixture() {
-    let request = AuthRequest::oidc(
-        hello(),
-        Some(WorkspaceId::try_new("workspace-1").unwrap()),
-        "test-token".to_owned(),
-    );
-    let json = serde_json::to_string(&ClientMessage::Auth(request)).unwrap();
-    assert_eq!(json, OIDC);
-}
-
-#[test]
 fn pairing_token_message_uses_the_same_frame() {
     let request = AuthRequest::pairing_token(hello(), None, &[0x11; 32]);
     let json = serde_json::to_string(&ClientMessage::Auth(request)).unwrap();
@@ -84,18 +72,9 @@ fn pairing_token_message_uses_the_same_frame() {
 #[test]
 fn auth_required_matches_wire_fixture() {
     let message = ServerMessage::AuthRequired(AuthRequired {
-        methods: vec![
-            AuthMethod::PairingToken,
-            AuthMethod::DeviceToken,
-            AuthMethod::Oidc,
-        ],
+        methods: vec![AuthMethod::PairingToken, AuthMethod::DeviceToken],
         host_id: Some("host-1".to_owned()),
         host_name: Some("workstation".to_owned()),
-        oidc: Some(OidcClientConfig {
-            issuer: "https://idp.example".to_owned(),
-            client_id: "snowfairy".to_owned(),
-            scopes: vec!["openid".to_owned(), "profile".to_owned()],
-        }),
     });
     let json = serde_json::to_string(&message).unwrap();
     assert_eq!(json, AUTH_REQUIRED);
@@ -118,7 +97,6 @@ fn auth_required_without_host_identity_is_still_readable() {
     );
     assert_eq!(required.host_id, None);
     assert_eq!(required.host_name, None);
-    assert_eq!(required.oidc, None);
     assert_eq!(
         serde_json::to_string(&ServerMessage::AuthRequired(required)).unwrap(),
         r#"{"type":"auth.required","payload":{"methods":["pairing_token","device_token"]}}"#
@@ -228,7 +206,6 @@ fn accepted_response_matches_wire_fixture() {
         protocol: CURRENT_PROTOCOL,
         session_id: SessionId::try_new("session-1").unwrap(),
         granted_capabilities: Default::default(),
-        subject: None,
         host_id: None,
         host_name: None,
         workspace_id: None,
@@ -237,24 +214,4 @@ fn accepted_response_matches_wire_fixture() {
         .with_credential(IssuedCredential::new(&credential, &[0xcd; 32]));
     let json = serde_json::to_string(&ServerMessage::Accepted(response)).unwrap();
     assert_eq!(json, PAIRED_RESPONSE);
-}
-
-#[test]
-fn server_hello_subject_is_optional() {
-    let subject = HelloResponse {
-        protocol: CURRENT_PROTOCOL,
-        session_id: SessionId::try_new("session-1").unwrap(),
-        granted_capabilities: Default::default(),
-        subject: Some("alice".to_owned()),
-        host_id: None,
-        host_name: Some("workstation".to_owned()),
-        workspace_id: None,
-    };
-    let json = serde_json::to_string(&subject).unwrap();
-    assert!(json.contains("\"subject\":\"alice\""));
-    let without = HelloResponse {
-        subject: None,
-        ..subject
-    };
-    assert!(!serde_json::to_string(&without).unwrap().contains("subject"));
 }

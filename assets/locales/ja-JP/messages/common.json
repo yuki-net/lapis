@@ -250,7 +250,7 @@
   "settings.web.open": "ブラウザーで開く",
   "settings.web.opened": "ブラウザーで開きました",
   "settings.web.workspace-id": "Workspace ID（初回接続時に入力）",
-  "settings.web.hint": "ページ URL をブラウザーで開き、Pairing token または OIDC でログインしてください。ここでコピーする接続 URL は、ページ URL に接続情報の fragment を付けたものです。",
+  "settings.web.hint": "ページ URL をブラウザーで開き、Desktop が発行した招待リンクから接続してください。ここでコピーする接続 URL は、ページ URL に接続情報の fragment を付けたものです。",
   "command.open-document": "ファイルを開く…",
   "command.customize-chrome": "バーをカスタマイズ…",
   "command.cycle-tab-display": "タブ表示形式を切り替え",

@@ -2,16 +2,14 @@
 mod client;
 mod invitation;
 mod local;
-mod oidc;
 mod profile;
 mod remote_handler;
 pub use host_platform::HostIdentity;
 pub use invitation::InvitationMaterial;
 pub use local::run_managed_host;
-pub use oidc::{HostOidc, configured as oidc_configured, from_env as oidc_from_env};
 pub use profile::{
-    HostInvitation, HostProfileInfo, OidcProfile, host_profile_info, open_host_file,
-    read_invitation, write_invitation, write_invitation_replacing, write_oidc_profile,
+    HostInvitation, HostProfileInfo, host_profile_info, open_host_file, read_invitation,
+    write_invitation, write_invitation_replacing,
 };
 pub use remote_handler::HostRemoteHandler;
 mod document;

@@ -1,45 +1,40 @@
 use super::support::*;
 
 #[test]
-fn oidc_device_requires_approval_and_revocation_blocks_reconnect() {
+fn imported_pending_device_blocks_pairing_until_approved() {
     let mut auth = setup();
     auth.enable();
-    auth.enable_oidc(
-        std::sync::Arc::new(crate::oidc::test_verifier()),
-        OidcClientConfig {
-            issuer: "https://idp.example".to_owned(),
-            client_id: "snowfairy".to_owned(),
-            scopes: vec!["openid".to_owned()],
-        },
-    );
-    let hello = hello("web-1");
-    let (_, workspace) = ids();
-    let token = crate::oidc::test_token("alice", jsonwebtoken::get_current_timestamp() + 300);
+    let (client, workspace) = ids();
+    auth.import_devices(vec![pending_device(client.as_str())]);
 
+    let token = auth.begin_pairing(workspace.clone()).unwrap();
     assert!(matches!(
-        auth.authenticate_oidc(&token, &hello, &workspace, &CapabilitySet::default()),
+        auth.complete_pairing_and_authenticate(
+            &token,
+            &hello(client.as_str()),
+            None,
+            &CapabilitySet::default()
+        ),
         Err(AuthError::DeviceApprovalRequired)
     ));
     let device = auth
         .devices()
         .into_iter()
-        .find(|device| device.client_id == "web-1")
+        .find(|device| device.client_id == client.as_str())
         .unwrap();
     assert_eq!(device.status, DeviceStatus::Pending);
 
     assert!(auth.approve_device(&device.id));
+    let token = auth.begin_pairing(workspace).unwrap();
     assert!(
-        auth.authenticate_oidc(&token, &hello, &workspace, &CapabilitySet::default())
-            .is_ok()
+        auth.complete_pairing_and_authenticate(
+            &token,
+            &hello(client.as_str()),
+            None,
+            &CapabilitySet::default()
+        )
+        .is_ok()
     );
-
-    assert!(auth.revoke_device(&device.id));
-    assert!(matches!(
-        auth.authenticate_oidc(&token, &hello, &workspace, &CapabilitySet::default()),
-        Err(AuthError::DeviceRevoked)
-    ));
-    assert!(!auth.approve_device("missing"));
-    assert!(!auth.revoke_device("missing"));
 }
 
 #[test]
@@ -242,25 +237,10 @@ fn pairing_persists_before_returning_credential_and_failure_disables_auth() {
 fn devices_survive_restart_and_pending_remains_pending() {
     let mut auth = setup();
     auth.enable();
-    auth.enable_oidc(
-        std::sync::Arc::new(crate::oidc::test_verifier()),
-        OidcClientConfig {
-            issuer: "https://idp.example".to_owned(),
-            client_id: "snowfairy".to_owned(),
-            scopes: vec!["openid".to_owned()],
-        },
-    );
-    let hello = hello("web-2");
-    let (_, workspace) = ids();
-    let token = crate::oidc::test_token("alice", jsonwebtoken::get_current_timestamp() + 300);
-    assert!(
-        auth.authenticate_oidc(&token, &hello, &workspace, &CapabilitySet::default())
-            .is_err()
-    );
+    auth.import_devices(vec![pending_device("web-2")]);
 
     let exported = auth.export_devices();
     let mut restarted = setup();
-    restarted.enable();
     restarted.import_devices(exported);
 
     let device = restarted
@@ -269,6 +249,8 @@ fn devices_survive_restart_and_pending_remains_pending() {
         .find(|device| device.client_id == "web-2")
         .unwrap();
     assert_eq!(device.status, DeviceStatus::Pending);
+    assert!(!restarted.approve_device("missing"));
+    assert!(!restarted.revoke_device("missing"));
 }
 
 /// Web 招待（user scope）は ClientKind::Web でも host.* を一切与えない。

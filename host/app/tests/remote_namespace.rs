@@ -5,12 +5,11 @@
 use std::{net::SocketAddr, path::PathBuf, sync::Arc};
 
 use host_app::BackendClient;
-use host_remote::{QuicAuth, QuicConnectionConfig};
+use host_remote::{CredentialHandle, CredentialId, QuicConnectionConfig};
 use protocol_wire::{
     CURRENT_PROTOCOL, CapabilitySet, ClientId, ClientKind, HelloRequest, ProtocolRange, WorkspaceId,
 };
 use rustls::pki_types::CertificateDer;
-use zeroize::Zeroizing;
 
 /// 接続を張らずに Remote 接続の client を組み立てる（workspace 指定済みなら接続しない）。
 fn remote_client(root: PathBuf) -> BackendClient {
@@ -27,7 +26,10 @@ fn remote_client(root: PathBuf) -> BackendClient {
         },
         workspace_id: Some(WorkspaceId::try_new("workspace-1").unwrap()),
         host_id: None,
-        auth: QuicAuth::Oidc(Arc::new(Zeroizing::new("id-token".to_owned()))),
+        credential: Arc::new(CredentialHandle::from_parts(
+            CredentialId::parse("0123456789abcdef0123456789abcdef").unwrap(),
+            &mut [0xab; 32],
+        )),
     };
     BackendClient::remote(root, config).unwrap()
 }
@@ -64,7 +66,10 @@ fn remote_client_root_must_be_absolute_and_stay_inside() {
         },
         workspace_id: Some(WorkspaceId::try_new("workspace-1").unwrap()),
         host_id: None,
-        auth: QuicAuth::Oidc(Arc::new(Zeroizing::new("id-token".to_owned()))),
+        credential: Arc::new(CredentialHandle::from_parts(
+            CredentialId::parse("0123456789abcdef0123456789abcdef").unwrap(),
+            &mut [0xab; 32],
+        )),
     };
     assert!(BackendClient::remote(PathBuf::from("relative-root"), config()).is_err());
     let root = std::env::temp_dir().join("snowfairy-remote-namespace-test");

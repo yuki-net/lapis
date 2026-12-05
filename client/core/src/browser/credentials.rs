@@ -39,13 +39,11 @@ pub struct WebClientConnectOptions<'a> {
     pub client_kind: ClientKind,
     pub token: Option<&'a str>,
     pub credential: Option<&'a str>,
-    pub id_token: Option<&'a str>,
     pub capabilities: &'a [&'a str],
 }
 
-/// WebSocket 経由で Host へ接続し、OIDC / credential / pairing のいずれかで認証を完了する。
+/// WebSocket 経由で Host へ接続し、credential / pairing のいずれかで認証を完了する。
 ///
-/// OIDC Token が指定された場合は他の方式へ暗黙にフォールバックしない。
 /// `credential` が失敗し `token` もある場合はpairingへフォールバックする。
 /// 返り値の `Some` はpairing直後のcredential JSON。
 pub async fn connect_web_client(
@@ -59,39 +57,29 @@ pub async fn connect_web_client(
         client_kind,
         token,
         credential,
-        id_token,
         capabilities,
     } = options;
     let hello = client_hello(client_id, client_name, client_kind, capabilities)?;
-    let can_retry_pair = id_token.is_none() && credential.is_some() && token.is_some();
-    let auth = if let Some(id_token) = id_token {
-        ClientMessage::Auth(AuthRequest::oidc(
-            hello.clone(),
-            workspace.clone(),
-            id_token.to_owned(),
-        ))
-    } else {
-        match credential {
-            Some(credential) => {
-                let stored: SavedCredential = serde_json::from_str(credential)
-                    .map_err(|_| "credentialの形式が不正です".to_owned())?;
-                let id = CredentialId::parse(stored.id)
-                    .map_err(|_| "credential IDが不正です".to_owned())?;
-                let mut secret = decode_hex(&stored.secret)?;
-                let request =
-                    AuthRequest::device_token(hello.clone(), workspace.clone(), &id, &secret)
-                        .with_host_id(stored.host_id);
-                secret.zeroize();
-                ClientMessage::Auth(request)
-            }
-            None => {
-                let token = token.ok_or_else(|| "pairing tokenが必要です".to_owned())?;
-                let mut secret = decode_hex(token)?;
-                // Workspace は token に結び付いて Host が決める。
-                let request = AuthRequest::pairing_token(hello.clone(), None, &secret);
-                secret.zeroize();
-                ClientMessage::Auth(request)
-            }
+    let can_retry_pair = credential.is_some() && token.is_some();
+    let auth = match credential {
+        Some(credential) => {
+            let stored: SavedCredential = serde_json::from_str(credential)
+                .map_err(|_| "credentialの形式が不正です".to_owned())?;
+            let id =
+                CredentialId::parse(stored.id).map_err(|_| "credential IDが不正です".to_owned())?;
+            let mut secret = decode_hex(&stored.secret)?;
+            let request = AuthRequest::device_token(hello.clone(), workspace.clone(), &id, &secret)
+                .with_host_id(stored.host_id);
+            secret.zeroize();
+            ClientMessage::Auth(request)
+        }
+        None => {
+            let token = token.ok_or_else(|| "pairing tokenが必要です".to_owned())?;
+            let mut secret = decode_hex(token)?;
+            // Workspace は token に結び付いて Host が決める。
+            let request = AuthRequest::pairing_token(hello.clone(), None, &secret);
+            secret.zeroize();
+            ClientMessage::Auth(request)
         }
     };
     let (connection, response) =

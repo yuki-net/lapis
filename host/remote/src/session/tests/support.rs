@@ -4,9 +4,8 @@ pub(super) use crate::{
     AuthConfig, AuthPolicy, CredentialLifetime, PairingLifetime, RemoteResponseFuture,
 };
 pub(super) use protocol_wire::{
-    CapabilityId, CapabilitySet, ClientId, ClientKind, HelloRequest, OidcClientConfig,
-    ProtocolRange, RequestBody, RequestId, ResponseBody, WorkspaceId, WorkspaceListRequest,
-    WorkspaceListResponse, capability,
+    CapabilityId, CapabilitySet, ClientId, ClientKind, HelloRequest, ProtocolRange, RequestBody,
+    RequestId, ResponseBody, WorkspaceId, WorkspaceListRequest, WorkspaceListResponse, capability,
 };
 
 pub(super) use super::super::*;
@@ -42,29 +41,12 @@ impl RemoteRequestHandler for PendingHandler {
     }
 }
 
-pub(crate) struct DefaultWorkspaceHandler;
-
-impl RemoteRequestHandler for DefaultWorkspaceHandler {
-    fn handle(
-        &self,
-        session: SessionGrant,
-        request: RequestEnvelope,
-    ) -> crate::RemoteResponseFuture<'_> {
-        ListHandler.handle(session, request)
-    }
-
-    fn default_workspace(&self) -> Option<WorkspaceId> {
-        WorkspaceId::try_new("workspace-1").ok()
-    }
-}
-
 pub(super) fn auth() -> SharedRemoteAuth {
     let capability = CapabilityId::try_new(capability::WORKSPACES).unwrap();
     let config = AuthConfig::new(
         PairingLifetime::new(Duration::from_secs(30).as_secs()).unwrap(),
         CredentialLifetime::new(Duration::from_secs(300).as_secs()).unwrap(),
-    )
-    .with_auto_approve_oidc_devices(true);
+    );
     let mut auth = RemoteAuth::system(
         config,
         AuthPolicy::new(CapabilitySet::try_new([capability]).unwrap()),
@@ -85,22 +67,6 @@ pub(super) fn hello() -> HelloRequest {
         .unwrap()])
         .unwrap(),
     }
-}
-
-pub(super) fn oidc_client() -> OidcClientConfig {
-    OidcClientConfig {
-        issuer: "https://idp.example".to_owned(),
-        client_id: "snowfairy".to_owned(),
-        scopes: vec!["openid".to_owned(), "profile".to_owned()],
-    }
-}
-
-pub(super) fn oidc_auth() -> SharedRemoteAuth {
-    let auth = auth();
-    auth.lock()
-        .unwrap()
-        .enable_oidc(Arc::new(crate::oidc::test_verifier()), oidc_client());
-    auth
 }
 
 pub(super) fn list_request() -> RequestEnvelope {

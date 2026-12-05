@@ -37,7 +37,7 @@ Snowfairyの状態・実行・外部環境への接続を扱う実装領域で�
 
 既定では `127.0.0.1:4787` でQUICを受け付けます。同じ `ip:port` を TCP でも待ち受け、ブラウザーは `ws://<host>:<port>/snowfairy` へ WebSocket で直接接続します（UDP が QUIC、TCP が WebSocket）。Host は `wss://` の TLS 終端を持たないため、暗号化が必要な場合は前段の reverse proxy で終端してください。使用中なら `--listen <ip:port>` で変更し、`127.0.0.1:0` を渡すと空きポートを自動で選びます。`0.0.0.0` / `::` のように待受アドレスが未指定の場合、招待や表示には到達可能な NIC のアドレスを選びます。明示する場合は `--advertise <ip:port>` を使います。表示されたaddress・server_name・Workspace IDと、信頼できる経路で渡した公開証明書をClientで使用します。既存の証明書ファイルは上書きしません。
 
-Hostの標準入力で `invite <Clientから到達可能なip:port> <新規の招待.json>` を実行すると、公開証明書・Workspace・1時間で一回限りの招待をファイルにまとめます。信頼できる経路でClientごとに渡してください。`pair` はWorkspace限定の招待token、`pair-user` はWorkspaceの一覧・切替・登録を許可するユーザー用tokenをconsoleへ表示する低水準の操作です。ユーザー用tokenにはその他のHost管理権限はありません。Host所有者は `register <directory>` で別のWorkspaceを登録できます。`devices` は接続済みDeviceの一覧、`approve <device-id>` は承認待ちDeviceの許可、`revoke-device <device-id>` はDeviceとそのcredential / OIDC Sessionの失効、`revoke <credential-id>` は資格情報の失効、`quit` またはCtrl+CはHost自体を終了します。Client切断や標準入力のEOFではHostを終了しません。
+Hostの標準入力で `invite <Clientから到達可能なip:port> <新規の招待.json>` を実行すると、公開証明書・Workspace・1時間で一回限りの招待をファイルにまとめます。信頼できる経路でClientごとに渡してください。`pair` はWorkspace限定の招待token、`pair-user` はWorkspaceの一覧・切替・登録を許可するユーザー用tokenをconsoleへ表示する低水準の操作です。ユーザー用tokenにはその他のHost管理権限はありません。Host所有者は `register <directory>` で別のWorkspaceを登録できます。`devices` は接続済みDeviceの一覧、`approve <device-id>` は承認待ちDeviceの許可、`revoke-device <device-id>` はDeviceとそのcredentialの失効、`revoke <credential-id>` は資格情報の失効、`quit` またはCtrl+CはHost自体を終了します。Client切断や標準入力のEOFではHostを終了しません。
 
 `--state-directory` を指定したHostは、秘密鍵と証明書を `<state>/identity` に保存して再利用するため、再起動しても同じ証明書で接続できます。未指定の場合はメモリ内だけで保持するため、再起動後は新しい公開証明書とペアリングが必要です。保存済みの同一性を読めない場合は作り直し、その場合だけ証明書が変わります。credentialは状態ディレクトリの `credentials.sqlite3` に保存し、Host再起動後に復元します。単独起動 Host の credential の期限は100年です。状態ディレクトリを指定したHostは登録済みWorkspaceを再起動後に復元します。見つからないフォルダの登録情報は削除しません。旧形式には登録一覧がないため、既存Workspaceは次に開いたとき一覧へ記録し、従来のWorkbench状態を引き続き使います。Desktopは「ファイル → Hostに接続…」または `cargo run -p app-desktop -- --host <招待.jsonまたは保存済みprofile.host>` で接続します。取り込んだ証明書とcredentialはWindowsのユーザー単位DPAPIで保護して保存し、以後はprofileから接続します。同じHostへ接続済みなら、使用済みの招待を開いても保存済みprofileを使います。別のHost（証明書が違う）の招待は流用せず、認証・証明書の不一致時に自動で信頼し直しません。
 
@@ -54,24 +54,3 @@ Desktopの通常起動は `snowfairy-host.exe` の `--managed-host` modeを独�
 `snowfairy.exe`（Desktop Client）と `snowfairy-host.exe`（Host）は明確に分離されたbinaryです。Desktopは自身をHostとして起動せず、既定では同じ出力ディレクトリから `snowfairy-host.exe` を解決して起動します。`--local-host-executable <path>` を指定した場合はDesktopのComposition Rootがそのファイルを解決してLocal接続へ注入します。Hot Reload launcherはこの指定でdxの一時出力先とHostを分離します。
 
 実通信と別processの回帰検証は `cargo test -p host-app --test quic --test standalone --test managed_client` で実行します。QUIC の transport 検証（TLS検証・失効時のevent遮断・shutdown cleanup・再接続）は `cargo test -p host-remote --test quic_live` に置き、認可・失効・セッション境界の純粋ロジックは `host-remote` crate の単体テストと `host/app/tests/remote_auth.rs` が socket 無しで持ちます。Unixの開発・CI環境ではDPAPIの代わりにdirectory 0700・file 0600を使用します。
-
-## OIDC
-
-次の環境変数がすべて設定された場合だけ、Host は `AuthRequired.methods` に `Oidc` を追加します。
-
-- `SNOWFAIRY_OIDC_ISSUER`（HTTPS）
-- `SNOWFAIRY_OIDC_AUDIENCE`
-- `SNOWFAIRY_OIDC_CLIENT_ID`（任意、既定は audience）
-- `SNOWFAIRY_OIDC_SCOPES`（任意、既定 `openid profile`）
-- `SNOWFAIRY_OIDC_JWKS_FILE` または `SNOWFAIRY_OIDC_JWKS_URI`（どちらか一方）
-- `SNOWFAIRY_OIDC_CLOCK_SKEW_SECONDS`（任意、既定60秒）
-
-`SNOWFAIRY_OIDC_ISSUER` と `SNOWFAIRY_OIDC_CLIENT_ID`、`SNOWFAIRY_OIDC_SCOPES` は `AuthRequired.oidc` としてネイティブ Client へ提示します。ネイティブ Client は issuer の OIDC discovery で endpoint を解決します。OIDC 認証に成功すると、Host は `HelloResponse.subject` に検証済み `sub` を返します。
-
-Host の標準入力で `invite-oidc <Clientから到達可能なip:port> <新規の招待.json>` を実行すると、pairing token を含まない OIDC 用の招待を作成します。Desktop は `snowfairy --host <招待.json>` でこの招待を開き、システムブラウザーでログインします。
-
-OIDC で初めて接続した Device は既定で承認待ちになります。Host の標準入力で `devices` を実行して device ID を確認し、`approve <device-id>` で許可します。`revoke-device <device-id>` は Device とその credential / OIDC Session を失効させます。managed Host は OS ユーザーが所有するローカル実行環境のため自動承認します。独立 Host で自動承認する場合は `SNOWFAIRY_AUTO_APPROVE_OIDC_DEVICES=1` を設定します。承認待ちの Device は `UNAUTHORIZED` で接続を拒否され、Host のログに device ID が表示されます。
-
-Desktop の loopback redirect URI は既定で `http://127.0.0.1:53682/auth/callback` です。`SNOWFAIRY_DESKTOP_OIDC_REDIRECT_URI` で変更できます。IdP には `SNOWFAIRY_OIDC_CLIENT_ID` の public client として、この redirect URI を登録してください。
-
-`SNOWFAIRY_OIDC_JWKS_FILE` は起動時に読み込みます。`SNOWFAIRY_OIDC_JWKS_URI` は `https://` の URI を指定し、リダイレクト先も HTTPS に限定されます。起動時に取得し、以後5分ごとに更新します。初回取得に失敗した場合、独立 Host は起動しません。起動後の定期更新に失敗した場合は既存の鍵を保持します。HTTP はテスト専用です。設定の詳細は [認証とセッション](../docs/specs/auth.md) を参照してください。

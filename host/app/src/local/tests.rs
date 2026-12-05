@@ -53,18 +53,16 @@ fn record() -> Record {
         client: "test".to_owned(),
         credential: Some("00000000000000000000000000000000".to_owned()),
         secret: Some(vec![0; 32]),
-        id_token: None,
     }
 }
 
 #[test]
 fn bootstrap_error_prefix_is_preserved() {
-    let error = match super::storage::parse_bootstrap("error: OIDC設定エラー: JWKSを読めません\n")
-    {
+    let error = match super::storage::parse_bootstrap("error: 証明書を読めません\n") {
         Ok(_) => panic!("error line must fail"),
         Err(error) => error,
     };
-    assert!(error.to_string().contains("OIDC設定エラー"));
+    assert!(error.to_string().contains("証明書を読めません"));
     assert!(!error.to_string().contains("起動情報が一致しません"));
 }
 

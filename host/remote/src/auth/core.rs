@@ -7,8 +7,6 @@ impl<C: Clock, R: RandomSource> RemoteAuth<C, R> {
             random,
             config,
             policy,
-            oidc: None,
-            oidc_client: None,
             resolver: None,
             enabled: false,
             pairings: HashMap::new(),
@@ -18,12 +16,6 @@ impl<C: Clock, R: RandomSource> RemoteAuth<C, R> {
             persistence: None,
             _marker: PhantomData,
         }
-    }
-
-    /// OIDC を有効化する。Token 方式は引き続き利用できる。
-    pub fn enable_oidc(&mut self, verifier: Arc<OidcVerifier>, client: OidcClientConfig) {
-        self.oidc = Some(verifier);
-        self.oidc_client = Some(client);
     }
 
     /// 認証時に Workspace の既定値と存在確認を委譲する。
@@ -65,11 +57,7 @@ impl<C: Clock, R: RandomSource> RemoteAuth<C, R> {
 
     /// 現在の接続で提示する認証方式。
     pub fn methods(&self) -> Vec<AuthMethod> {
-        let mut methods = vec![AuthMethod::PairingToken, AuthMethod::DeviceToken];
-        if self.oidc.is_some() {
-            methods.push(AuthMethod::Oidc);
-        }
-        methods
+        vec![AuthMethod::PairingToken, AuthMethod::DeviceToken]
     }
 
     /// 接続直後に Client へ返す認証要件。
@@ -78,7 +66,6 @@ impl<C: Clock, R: RandomSource> RemoteAuth<C, R> {
             methods: self.methods(),
             host_id: self.host_id(),
             host_name: self.host_name(),
-            oidc: self.oidc_client.clone(),
         }
     }
 

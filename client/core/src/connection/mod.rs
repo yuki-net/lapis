@@ -25,7 +25,6 @@ use protocol_wire::{
     RequestBody, ResponseBody, ServerMessage, SessionId, WorkspaceId,
 };
 use rustls::pki_types::CertificateDer;
-use zeroize::Zeroizing;
 
 /// Client 側の接続処理が返す失敗。Host の runtime の error 型とは分離する。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -49,13 +48,6 @@ impl fmt::Display for ConnectionError {
 
 impl std::error::Error for ConnectionError {}
 
-/// Host へ提示する認証材料。
-#[derive(Clone)]
-pub enum QuicAuth {
-    Credential(Arc<CredentialHandle>),
-    Oidc(Arc<Zeroizing<String>>),
-}
-
 #[derive(Clone)]
 pub struct QuicConnectionConfig {
     pub address: SocketAddr,
@@ -66,7 +58,8 @@ pub struct QuicConnectionConfig {
     pub workspace_id: Option<WorkspaceId>,
     /// 接続先 Host の永続 ID。認証応答または保存済み profile から得る。
     pub host_id: Option<String>,
-    pub auth: QuicAuth,
+    /// 認証に使う発行済み credential。
+    pub credential: Arc<CredentialHandle>,
 }
 
 impl QuicConnectionConfig {
@@ -118,42 +111,8 @@ impl QuicConnectionConfig {
             hello,
             workspace_id,
             host_id,
-            auth: QuicAuth::Credential(credential),
+            credential,
         })
-    }
-
-    /// 保存済みの OIDC ID Token で再接続する設定を作る。
-    pub fn oidc(
-        address: SocketAddr,
-        server_name: String,
-        certificate: CertificateDer<'static>,
-        hello: HelloRequest,
-        workspace_id: Option<WorkspaceId>,
-        id_token: String,
-    ) -> Self {
-        Self {
-            address,
-            server_name,
-            certificate,
-            hello,
-            workspace_id,
-            host_id: None,
-            auth: QuicAuth::Oidc(Arc::new(Zeroizing::new(id_token))),
-        }
-    }
-
-    pub fn credential(&self) -> Option<&Arc<CredentialHandle>> {
-        match &self.auth {
-            QuicAuth::Credential(credential) => Some(credential),
-            QuicAuth::Oidc(_) => None,
-        }
-    }
-
-    pub fn id_token(&self) -> Option<&str> {
-        match &self.auth {
-            QuicAuth::Credential(_) => None,
-            QuicAuth::Oidc(id_token) => Some(id_token.as_str()),
-        }
     }
 
     /// 指定された認証材料で Host に接続し、検証済みの HelloResponse を返す。
@@ -173,19 +132,12 @@ impl QuicConnectionConfig {
         )
         .await
         .map_err(|error| ConnectionError::Connection(error.to_string()))?;
-        let message = match &self.auth {
-            QuicAuth::Credential(credential) => ClientMessage::Auth(AuthRequest::device_token(
-                self.hello.clone(),
-                self.workspace_id.clone(),
-                credential.id(),
-                credential.secret_bytes(),
-            )),
-            QuicAuth::Oidc(id_token) => ClientMessage::Auth(AuthRequest::oidc(
-                self.hello.clone(),
-                self.workspace_id.clone(),
-                id_token.to_string(),
-            )),
-        };
+        let message = ClientMessage::Auth(AuthRequest::device_token(
+            self.hello.clone(),
+            self.workspace_id.clone(),
+            self.credential.id(),
+            self.credential.secret_bytes(),
+        ));
         client
             .send(&message)
             .await

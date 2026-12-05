@@ -1,7 +1,7 @@
 use crate::HostProfileInfo;
 use host_remote::{
-    AuthPersistence, AuthPersistenceError, CredentialHandle, CredentialId, QuicAuth,
-    QuicConnectionConfig, StoredCredential, StoredDevice,
+    AuthPersistence, AuthPersistenceError, CredentialHandle, CredentialId, QuicConnectionConfig,
+    StoredCredential, StoredDevice,
 };
 use protocol_wire::*;
 use serde::{Deserialize, Serialize};
@@ -48,16 +48,11 @@ pub(super) struct Record {
     pub(super) credential: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) secret: Option<Vec<u8>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) id_token: Option<String>,
 }
 impl Drop for Record {
     fn drop(&mut self) {
         if let Some(secret) = &mut self.secret {
             secret.zeroize();
-        }
-        if let Some(id_token) = &mut self.id_token {
-            id_token.zeroize();
         }
     }
 }
@@ -66,17 +61,14 @@ impl Record {
         if self.version != 1 {
             return Err("Local Host情報が不正です".into());
         }
-        let auth = match (&self.id_token, &self.credential, &self.secret) {
-            (Some(id_token), None, None) if !id_token.is_empty() => {
-                QuicAuth::Oidc(Arc::new(Zeroizing::new(id_token.clone())))
-            }
-            (None, Some(credential), Some(secret)) if secret.len() == 32 => {
+        let credential = match (&self.credential, &self.secret) {
+            (Some(credential), Some(secret)) if secret.len() == 32 => {
                 let mut secret_bytes = [0; 32];
                 secret_bytes.copy_from_slice(secret);
-                QuicAuth::Credential(Arc::new(CredentialHandle::from_parts(
+                Arc::new(CredentialHandle::from_parts(
                     CredentialId::parse(credential)?,
                     &mut secret_bytes,
-                )))
+                ))
             }
             _ => return Err("Host情報の認証方式が不正です".into()),
         };
@@ -91,7 +83,7 @@ impl Record {
                 Some(WorkspaceId::try_new(&self.workspace)?)
             },
             host_id: self.host_id.clone(),
-            auth,
+            credential,
         })
     }
 }

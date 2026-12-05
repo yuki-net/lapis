@@ -41,15 +41,6 @@ UIの共通の意図は [Design](../../docs/DESIGN.md)、手動検証の扱い�
 - 信頼済み公開鍵は `tools/release/trusted-keys.json` を build 時に埋め込みます。鍵の追加・失効は launcher の再配布を伴います。
 - 更新の検出・download・検証・staging は `src/updater.rs` が行い、状態だけを UI へ流します。軸A は次回起動で無言適用し、軸B は同意画面を出してから新しい data 世代を並置します。失敗しても起動・編集・接続を止めません。
 
-## OIDC ログイン
-
-Host が OIDC を設定している場合、Host の `invite-oidc` で作成した招待を `snowfairy --host <招待.json>` で開くと、システムブラウザーで IdP にログインします。Host は `AuthRequired.oidc` で issuer / client_id / scopes を提示し、Desktop は issuer の discovery で endpoint を解決します。
-
-- loopback redirect URI の既定は `http://127.0.0.1:53682/auth/callback`。`SNOWFAIRY_DESKTOP_OIDC_REDIRECT_URI` で変更できます。
-- IdP には `SNOWFAIRY_OIDC_CLIENT_ID` の public client と redirect URI を登録してください。
-- ID Token は Host が検証し、Desktop は検証済み `sub` ごとに DPAPI 保護プロファイルへ保存します。
-- Token を URL・ログ・Cookie へ出しません。
-
 ## 開発コマンド
 
 起動手順・ポート・保存先・Hot Reload の起動方法は [開発時の起動](../../docs/dev.md) を参照してください。

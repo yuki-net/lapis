@@ -38,14 +38,6 @@ impl<C: Clock, R: RandomSource> RemoteAuth<C, R> {
             .map_err(AccessError::Authorization)
     }
 
-    /// 切替が成功した後に、Session の接続先を新しい Workspace へ確定する。
-    pub fn commit_workspace_switch(&mut self, session_id: &SessionId, workspace_id: &WorkspaceId) {
-        // OIDC Session は失効確認で Workspace を照合するため、切替先へ合わせる。
-        if let Some(SessionOwner::Oidc(session)) = self.sessions.get_mut(session_id) {
-            session.workspace_id = workspace_id.clone();
-        }
-    }
-
     pub(super) fn require_enabled(&self) -> Result<(), AuthError> {
         if self.enabled {
             Ok(())
@@ -64,27 +56,13 @@ impl<C: Clock, R: RandomSource> RemoteAuth<C, R> {
             .sessions
             .get(grant.session_id())
             .ok_or(AuthError::CredentialUnavailable)?;
-        match owner {
-            SessionOwner::Credential(credential_id) => {
-                let record = self
-                    .credentials
-                    .get(credential_id)
-                    .ok_or(AuthError::CredentialUnavailable)?;
-                if self.clock.now_unix_seconds() >= record.expires_at {
-                    return Err(AuthError::CredentialExpired);
-                }
-            }
-            SessionOwner::Oidc(session) => {
-                if self.clock.now_unix_seconds() >= session.expires_at {
-                    return Err(AuthError::CredentialExpired);
-                }
-                if &session.workspace_id != grant.workspace_id()
-                    || &session.capabilities != grant.capabilities()
-                {
-                    return Err(AuthError::CredentialBindingMismatch);
-                }
-                let _ = &session.subject;
-            }
+        let SessionOwner::Credential(credential_id) = owner;
+        let record = self
+            .credentials
+            .get(credential_id)
+            .ok_or(AuthError::CredentialUnavailable)?;
+        if self.clock.now_unix_seconds() >= record.expires_at {
+            return Err(AuthError::CredentialExpired);
         }
         Ok(())
     }
@@ -93,9 +71,9 @@ impl<C: Clock, R: RandomSource> RemoteAuth<C, R> {
         let now = self.clock.now_unix_seconds();
         self.credentials
             .retain(|_, credential| credential.expires_at > now);
-        self.sessions.retain(|_, owner| match owner {
-            SessionOwner::Credential(credential_id) => self.credentials.contains_key(credential_id),
-            SessionOwner::Oidc(session) => session.expires_at > now,
+        self.sessions.retain(|_, owner| {
+            let SessionOwner::Credential(credential_id) = owner;
+            self.credentials.contains_key(credential_id)
         });
     }
 
