@@ -71,11 +71,36 @@ fn write_git_package(directory: &Path, image: &[u8], key: &SigningKey) -> PathBu
             {"contract": "snowfairy.extension.lifecycle", "minimum": "1.0.0", "maximum": "1.0.0"},
             {"contract": "snowfairy.extension.dispatch", "minimum": "1.0.0", "maximum": "1.0.0"},
             {"contract": "snowfairy.extension.native-abi", "minimum": "1.0.0", "maximum": "1.0.0"},
+            {"contract": "snowfairy.extension.paths", "minimum": "1.0.0", "maximum": "1.0.0"},
         ],
         "capabilities": [
             {"id": "workspace.git.read", "version": "1.0.0"},
             {"id": "workspace.git.write", "version": "1.0.0"},
         ],
+        "dispatch": {
+            "default": "workspace.git.write",
+            "operations": {
+                "git.v1.repositories": "workspace.git.read",
+                "git.v1.status": "workspace.git.read",
+                "git.v1.diff": "workspace.git.read",
+                "git.v1.worktrees": "workspace.git.read",
+                "git.v1.worktree": "workspace.git.read",
+                "git.v1.action": "workspace.git.write",
+                "git.v1.create_worktree": "workspace.git.write",
+                "git.v1.import_file": "workspace.git.write",
+                "git.v1.discard_worktree": "workspace.git.write",
+                "host.path.v1.resolve": "workspace.git.read"
+            },
+            "payload_capabilities": [
+                {
+                    "operation": "git.v1.action",
+                    "pointer": "/request/action/action",
+                    "values": ["diff", "history", "branches", "stashes"],
+                    "capability": "workspace.git.read"
+                }
+            ],
+            "resource_fields": {"git.v1.discard_worktree": "worktree_id"}
+        },
         "files": [{
             "path": "native/windows-x86_64.dll",
             "sha256": format!("{:x}", sha2::Sha256::digest(image)),
@@ -91,6 +116,7 @@ fn write_git_package(directory: &Path, image: &[u8], key: &SigningKey) -> PathBu
         "version": manifest["version"],
         "requires": manifest["requires"],
         "capabilities": manifest["capabilities"],
+        "dispatch": manifest["dispatch"],
         "files": manifest["files"],
         "key_id": manifest["key_id"],
         "signature": STANDARD.encode(signature.to_bytes()),

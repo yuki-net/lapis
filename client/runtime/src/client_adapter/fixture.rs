@@ -52,7 +52,7 @@ impl Fixture {
             editor.new_document();
         }
         let conversation = ConversationSession::new(port.clone(), editor.snapshot());
-        DocumentClient::new(editor, conversation, port.clone(), None)
+        DocumentClient::new(editor, conversation, Some(port.clone()), None)
     }
     pub fn view() -> PersistedView {
         PersistedView {

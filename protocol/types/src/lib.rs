@@ -6,6 +6,7 @@
 pub mod app_identity;
 pub mod document;
 pub mod editor_core;
+pub mod extension_paths;
 pub mod extension_ui;
 pub mod language;
 pub mod localization;
@@ -13,7 +14,6 @@ pub mod process;
 pub mod project;
 pub mod settings;
 pub mod terminal;
-pub mod terminal_session_api;
 pub mod text;
 pub mod workbench;
 pub mod workspace;

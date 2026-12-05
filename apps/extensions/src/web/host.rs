@@ -1,20 +1,25 @@
-//! Web の Composition Root。Desktop と同じ Git 拡張の契約を Host 接続で満たす。
+//! Web の Git 接続。Desktop と同じ拡張操作を Host 接続で満たす。
 //!
-//! 同期 port は `git_bridge` の cache が返し、dispatch と event 購読は認証済みの
-//! Host 接続をそのまま使う。Web 専用の Git 状態や UI は持たない。
+//! 同期 port は `bridge` の cache が返し、dispatch と event 購読は認証済みの
+//! Host 接続をそのまま使う。
 
 use std::{cell::RefCell, rc::Rc};
 
 use client_state::web_host;
-use ext_git_contract::{GitError, GitErrorKind};
+use client_ui::composition::ClientExtension;
 use futures_channel::mpsc;
 use protocol_types::editor_core::WorkspaceId;
 use protocol_wire::{EventEnvelope, HostExtensionDispatchRequest};
 
-use crate::git_bridge::{BoxFuture, WebGitBridge, WebGitEvents, WebGitStream, WebGitWire};
+use super::bridge::{BoxFuture, WebGitBridge, WebGitEvents, WebGitStream, WebGitWire};
 
 thread_local! {
     static BRIDGE: RefCell<Option<Rc<WebGitBridge>>> = const { RefCell::new(None) };
+}
+
+/// ブラウザーの Git 接続。Window ごとに 1 度作り直す。
+pub fn web_git() -> Box<dyn ClientExtension> {
+    crate::git::git(std::sync::Arc::new(WebGitHost))
 }
 
 struct ClientWire;
@@ -89,28 +94,36 @@ fn ensure_bridge(workspace: &WorkspaceId) -> Result<Rc<WebGitBridge>, String> {
     Ok(bridge)
 }
 
-impl ext_git_state::GitHost for WebGitHost {
+impl client_state::ExtensionDispatch for WebGitHost {
     fn dispatch(
         &self,
         workspace: &WorkspaceId,
+        _: &str,
         operation: &str,
         payload: String,
-    ) -> Result<String, GitError> {
+    ) -> Result<String, client_state::ExtensionDispatchError> {
         ensure_bridge(workspace)
-            .map_err(|message| GitError::new(GitErrorKind::Unavailable, message))?
+            .map_err(client_state::ExtensionDispatchError::unavailable)?
             .dispatch(operation, &payload)
+            .map_err(|error| match error.kind() {
+                ext_git_contract::GitErrorKind::Unavailable => {
+                    client_state::ExtensionDispatchError::unavailable(error.to_string())
+                }
+                _ => client_state::ExtensionDispatchError::failed(error.to_string()),
+            })
     }
 
     fn subscribe(
         &self,
         workspace: &WorkspaceId,
-    ) -> Result<Box<dyn ext_git_state::GitEventStream>, String> {
+        _: &str,
+    ) -> Result<Box<dyn client_state::ExtensionEventStream>, String> {
         let bridge = ensure_bridge(workspace)?;
         let (events, resync) = bridge.subscribe();
         Ok(Box::new(WebGitStream::new(events, resync)))
     }
 
-    fn allows_worktree_paths(&self) -> bool {
+    fn allows_host_paths(&self) -> bool {
         false
     }
 }

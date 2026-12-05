@@ -14,11 +14,19 @@ Git の契約、拡張プロセスの実装、Client の画面と状態を配置
 
 Git は **native 拡張** とする。git は fs と process（git CLI）に触れるため、wasm component（wasip2）からは実行できない。native なら platform ごと（win / linux / mac）に image をビルドして動かせる。現状 Host が読み込む image は `native/windows-x86_64.dll` のみ（`host/extension-runtime` の native path は windows-x86_64 のみ対応）で、他 platform は ABI 自体は共通だが image の配置規約をこれから増やす。
 
+## 能力と path 解決の宣言（#576）
+
+manifest は `dispatch` で操作ごとの能力と、Host が実行前に予約する resource を宣言する。Host は操作名を解釈せず、この宣言だけを読む。
+
+- `operations`: 操作 → capability。`payload_capabilities` は payload の JSON pointer が `values` に一致するときだけ別の capability を要求する（`git.v1.action` の read-only 判定）。宣言に無い操作は `default`（`workspace.git.write`）へ倒す。
+- `resource_fields`: 実行前に Host が使用中を確認する resource。`git.v1.discard_worktree` の `worktree_id` を宣言する。
+- `requires` に `snowfairy.extension.paths` を宣言し、`host.path.v1.resolve` を実装する。Host はこれだけを使って worktree の path を解決・検証する（repository root が Workspace と一致するか、実在するか、破棄済みでないか）。
+
 ## 能力の写像（#446 part 3）
 
 `workspace.git.read` / `workspace.git.write` は拡張 package の能力承認として扱う（既定は未承認）。
 
-- 読み取り操作（`git.v1.repositories` / `status` / `diff` / `worktrees` / `worktree`）は package の `workspace.git.read` 承認と、呼び出し元 Session の `workspace.git.read` を要する。`git.v1.worktree` は Host の絶対 path を返すため、Remote ではさらに `host.manage` を要する。
+- 読み取り操作（`git.v1.repositories` / `status` / `diff` / `worktrees` / `worktree`）は package の `workspace.git.read` 承認と、呼び出し元 Session の `workspace.git.read` を要する。`git.v1.worktree` は Host の絶対 path を返すため、Remote ではさらに `host.manage` を要する。この要件は Host のコードではなく package の `dispatch.manage_operations`（`git.v1.worktree` / `host.path.v1.resolve`）で宣言する。
 - 書き込み操作（`git.v1.action` / `create_worktree` / `import_file` / `discard_worktree`）は package と Session の `workspace.git.write` を要し、「承認済みコマンド実行」として扱う。`git.v1.action` は payload の action が read-only（`diff` / `history` / `branches` / `stashes`）なら `workspace.git.read`、それ以外は `workspace.git.write` を要求する。
 - 実行時の確認は `host-app` の `dispatch_extension` で行い、未承認なら `{"kind":"forbidden"}` で拒否する（client には固定文言だけ返す）。承認の保存・照合は `host/extensions-entry` の `CapabilityApprovals` が持つ。
 - worktree の path を返す応答は Host が task ID・`repository_root`・破棄状態・実在するディレクトリであることを検証し、拡張の生のエラー詳細は Host のログだけに残す。
@@ -28,15 +36,15 @@ Git は **native 拡張** とする。git は fs と process（git CLI）に触�
 - `git-contract/`（crate `ext-git-contract`）: Git の値・操作・状態 DTO と `GitConnection` port の正本。
 - `git-adapter/`（crate `ext-git-adapter`）: `GitConnection` port の CLI 実装とリポジトリ監視。git 拡張プロセス（`git-native/`）が組み立てる。
 - `git-native/`（crate `ext-git-native`）: native 実行コードと package 宣言。
-- `git-ui/`（crate `ext-git-ui`）: Git / Changes Feature の画面と表示状態。`client-ui` は内部で `features::git` として参照する。
-- `git-state/`（crate `ext-git-state`）: Git の Client 状態（`GitSession` と差分選択）と、汎用 `host.extensions.dispatch` / `extension.event` を `GitConnection` へ写す adapter。`client-ui` は `ext-git-ui` 経由で参照する。
+- `git-ui/`（crate `ext-git-ui`）: Git / Changes Feature の画面と表示状態。本体はこの crate を参照しない（#576）。組み立ては `apps/extensions`（crate `app-extensions`）が行い、`client-ui` の `composition::ClientExtension` へ Feature の宣言・画面・購読だけを渡す。
+- `git-state/`（crate `ext-git-state`）: Git の Client 状態（`GitSession` と差分選択）と、汎用 `host.extensions.dispatch` / `extension.event` を `GitConnection` へ写す adapter。接続は `client-state` の `ExtensionDispatch` port で受け取る。
 
 ## ディレクトリ規約の判断
 
 外部拡張も本体と同じ「1 ディレクトリ = 1 クレート、領域の直下 1 階層」に揃え、拡張単位の中間フォルダを作らず `external-extensions/<拡張名>-<役割>/` に置きます。workspace の `members` を 1 階層の path で解決でき、クレート名も `<領域プレフィックス>-<フォルダ名>`（`ext-git-contract` など）で一致するためです。
 
 - `git-contract/` は `protocol/types/` と同じ「models」層由来だが、本体の wire 契約から参照させないため `extension_contract` 層として `tools/check_architecture.py` が依存を検査する。`git-adapter/` と `git-native/` は `host/*` と同じ「infrastructure」層。
-- `git-ui/` は「ui」層、`git-state/` は `client/state` と同じ「client_state」層として扱う。
+- `git-ui/` は「ui」層、`git-state/` は `client/state` と同じ「client_state」層として扱う。どちらも本体から参照しない。
 - `git-ui/` は `client-ui` の内部パスを参照せず、`client_ui_kit::*` / `client_runtime::*` / `client_shell::*` を直接使う。他 crate のソースを `#[path]` で読み込まない。
 
 ## 検証

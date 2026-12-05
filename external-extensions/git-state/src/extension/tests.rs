@@ -31,13 +31,14 @@ fn worktree_json() -> serde_json::Value {
     })
 }
 
-impl GitHost for FakeHost {
+impl client_state::ExtensionDispatch for FakeHost {
     fn dispatch(
         &self,
         _: &protocol_types::editor_core::WorkspaceId,
+        _: &str,
         operation: &str,
         payload: String,
-    ) -> Result<String, GitError> {
+    ) -> Result<String, client_state::ExtensionDispatchError> {
         self.calls
             .lock()
             .unwrap()
@@ -66,7 +67,8 @@ impl GitHost for FakeHost {
     fn subscribe(
         &self,
         _: &protocol_types::editor_core::WorkspaceId,
-    ) -> Result<Box<dyn GitEventStream>, String> {
+        _: &str,
+    ) -> Result<Box<dyn client_state::ExtensionEventStream>, String> {
         Ok(Box::new(FakeStream {
             events: std::mem::take(&mut *self.events.lock().unwrap()),
         }))
@@ -77,7 +79,7 @@ struct FakeStream {
     events: VecDeque<EventEnvelope>,
 }
 
-impl GitEventStream for FakeStream {
+impl client_state::ExtensionEventStream for FakeStream {
     fn recv_timeout(&mut self, _: Duration) -> Result<Option<EventEnvelope>, String> {
         Ok(self.events.pop_front())
     }

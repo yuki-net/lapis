@@ -1,7 +1,7 @@
 use super::*;
 
-fn output(bytes: &[u8], next: u64, lost_before: Option<u64>) -> v1::ReadResponse {
-    v1::ReadResponse {
+fn output(bytes: &[u8], next: u64, lost_before: Option<u64>) -> ReadResponse {
+    ReadResponse {
         bytes: bytes.to_vec(),
         next,
         lost_before,
@@ -61,7 +61,7 @@ fn output_cursor_rejects_stale_lost_and_malformed_output() {
     assert_eq!(cursor.offset(), 5);
     assert!(matches!(cursor.begin(0, 0), Err(ReadError::InvalidRequest)));
     assert!(matches!(
-        cursor.begin(1, v1::MAX_READ_WAIT_MS + 1),
+        cursor.begin(1, MAX_READ_WAIT_MS + 1),
         Err(ReadError::InvalidRequest)
     ));
     let (sixth, _) = cursor.begin(1, 0).unwrap();
@@ -85,7 +85,7 @@ fn native_renderer_applies_only_contiguous_extension_output() {
         "pty-1".into(),
         protocol_types::terminal::TerminalSize::new(20, 3),
         Box::new(std::io::sink()),
-        v1::PtyFlavor::Posix,
+        PtyFlavor::Posix,
     );
     let (ticket, request) = renderer.begin(32, 0).unwrap();
     assert_eq!(request.offset, 0);
@@ -231,7 +231,7 @@ fn native_renderer_answers_remote_pty_cursor_queries() {
         "pty-1".into(),
         protocol_types::terminal::TerminalSize::new(20, 3),
         Box::new(Capture(sender)),
-        v1::PtyFlavor::Conpty,
+        PtyFlavor::Conpty,
     );
     let (ticket, _) = renderer.begin(32, 0).unwrap();
     renderer

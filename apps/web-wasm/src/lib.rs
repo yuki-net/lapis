@@ -9,10 +9,6 @@ extern crate gpui_preview as gpui;
 #[cfg(target_arch = "wasm32")]
 mod entry;
 #[cfg(any(target_arch = "wasm32", test))]
-mod git_bridge;
-#[cfg(target_arch = "wasm32")]
-mod git_host;
-#[cfg(any(target_arch = "wasm32", test))]
 mod prototype;
 #[cfg(target_arch = "wasm32")]
 mod session;

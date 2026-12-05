@@ -223,6 +223,30 @@ class PackageTests(unittest.TestCase):
             # bundled は署名対象に含まれる。
             self.assertTrue(ed25519.verify(ed25519.public_key(seed), canonical_bytes(manifest), signature))
 
+    def test_dispatch_is_carried_into_the_signed_manifest(self):
+        self.metadata["dispatch"] = {
+            "default": "workspace.git.write",
+            "operations": {"git.v1.status": "workspace.git.read"},
+            "manage_operations": ["git.v1.worktree"],
+        }
+        self.write_metadata()
+        seed = bytes(range(32))
+        output = self.root / "out.snowfairy"
+        package(self.root, output, seed=seed, key_id="publisher")
+        with zipfile.ZipFile(output) as archive:
+            manifest = json.loads(archive.read("manifest.json"))
+            # Host は package の宣言だけを読むため、署名対象の manifest に写す必要がある。
+            self.assertEqual(manifest["dispatch"], self.metadata["dispatch"])
+            signature = base64.b64decode(manifest.pop("signature"))
+            self.assertTrue(ed25519.verify(ed25519.public_key(seed), canonical_bytes(manifest), signature))
+
+    def test_manage_operations_must_be_a_unique_array(self):
+        for bad in ("git.v1.worktree", ["git.v1.worktree", "git.v1.worktree"], [1]):
+            self.metadata["dispatch"] = {"manage_operations": bad}
+            self.write_metadata()
+            with self.assertRaises(ValueError):
+                package(self.root, self.root / "out.snowfairy", seed=None, key_id=None)
+
     def test_bundled_accepts_only_true_and_unknown_keys_are_rejected(self):
         for bad in (False, "yes", 1):
             self.metadata["bundled"] = bad

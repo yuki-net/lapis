@@ -1,0 +1,29 @@
+[package]
+name = "app-extensions"
+version.workspace = true
+edition.workspace = true
+description.workspace = true
+license.workspace = true
+
+[dependencies]
+protocol-types = { path = "../../protocol/types" }
+protocol-wire = { path = "../../protocol/wire" }
+client-state = { path = "../../client/state" }
+client-shell = { path = "../../client/shell" }
+client-ui = { path = "../../client/ui" }
+ext-git-contract = { path = "../../external-extensions/git-contract" }
+ext-git-state = { path = "../../external-extensions/git-state" }
+ext-git-ui = { path = "../../external-extensions/git-ui" }
+futures-channel = "0.3"
+futures-util.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+gpui.workspace = true
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+gpui_preview = { package = "gpui-pre", version = "=0.3.9", default-features = false }
+wasm-bindgen-futures = "0.4.79"
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }

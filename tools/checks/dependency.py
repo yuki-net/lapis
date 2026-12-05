@@ -29,6 +29,8 @@ EXTENSION_ROLES = {
 CRATE_LAYERS = {
     "apps": {
         "desktop": "desktop_entry",
+        # 導入する外部拡張の Client 実装の組み立て。entry の代わりに ext-* を参照する。
+        "extensions": "app_extensions",
         "launcher": "desktop_launcher",
         "persistence": "desktop_persistence",
         "web-wasm": "web_entry",
@@ -79,9 +81,12 @@ ALLOWED = {
     "ui": {"ui", "client_shell", "client_runtime", "ui_kit", "client_state", "models", "protocol", "extension_contract"},
     "client_state": {"client_state", "models", "protocol", "client_core", "extension_contract"},
     "desktop_persistence": {"desktop_persistence", "client_state", "models"},
-    "desktop_entry": {"desktop_entry", "ui", "client_state", "client_runtime", "client_shell", "ui_kit", "desktop_persistence", "desktop_launcher", "host", "runtime", "application", "infrastructure", "transport", "models", "protocol", "extension_contract"},
+    "desktop_entry": {"desktop_entry", "app_extensions", "ui", "client_state", "client_runtime", "client_shell", "ui_kit", "desktop_persistence", "desktop_launcher", "host", "runtime", "application", "infrastructure", "transport", "models", "protocol", "extension_contract"},
     "desktop_launcher": {"desktop_launcher"},
-    "web_entry": {"web_entry", "ui", "client_state", "models", "protocol", "client_core", "extension_contract"},
+    # 外部拡張の Client 実装の組み立て。UI の継ぎ目と拡張の契約だけを参照し、
+    # Host の実装や wire 契約へは依存しない（#576）。
+    "app_extensions": {"app_extensions", "ui", "client_state", "client_runtime", "client_shell", "ui_kit", "models", "protocol", "extension_contract"},
+    "web_entry": {"web_entry", "app_extensions", "ui", "client_state", "models", "protocol", "client_core", "extension_contract"},
     "client_core": {"client_core", "models", "protocol"},
     "ui_kit": {"ui_kit", "models", "protocol"},
     "client_runtime": {"client_runtime", "client_state", "ui_kit", "models", "protocol", "extension_contract"},

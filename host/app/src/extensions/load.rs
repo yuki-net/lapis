@@ -76,6 +76,13 @@ impl HostExtensions {
             semver::Version::parse(protocol_types::extension_ui::STATIC_CHROME_VERSION)
                 .expect("valid contract version"),
         );
+        // path 解決は Host が拡張へ dispatch する。worker の有無に関わらず Host が提供する。
+        contracts.add_version(
+            ContractId::try_new(protocol_types::extension_paths::CONTRACT)
+                .expect("valid contract id"),
+            semver::Version::parse(protocol_types::extension_paths::VERSION)
+                .expect("valid contract version"),
+        );
         if worker_executable.is_some() {
             if supports_native {
                 contracts.add_version(

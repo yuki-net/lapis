@@ -1,7 +1,7 @@
 //! Git Feature の画面と表示状態。
 //!
-//! `client-ui` は従来のモジュールパス `features::git` を保つため
-//! この crate を再エクスポートする。
+//! 本体はこの crate の型を参照しない。Composition Root が組み立て、Feature の
+//! 宣言・画面・購読だけを `client-ui` の継ぎ目へ渡す。
 
 #[cfg(target_family = "wasm")]
 extern crate gpui_preview as gpui;
@@ -20,14 +20,14 @@ mod view;
 
 pub use branch_picker::BranchPicker;
 pub use changes::ChangesFeature;
-pub use ext_git_state::{ExtensionGit, GitHost, GitSession};
+pub use ext_git_state::{ExtensionGit, GitSession};
 pub use state::{GitEvent, GitFeature, GitInputRequest};
 
-/// 接続から Git Feature の Client 状態を作る。本体は Git の型を持たない。
-pub fn session(host: std::sync::Arc<dyn GitHost>) -> GitSession {
+/// 汎用 dispatch から Git Feature の Client 状態を作る。
+pub fn session(dispatch: std::sync::Arc<dyn client_state::ExtensionDispatch>) -> GitSession {
     GitSession::new(std::sync::Arc::new(ExtensionGit::new(
         ext_git_state::GIT_EXTENSION_ID,
-        host,
+        dispatch,
     )))
 }
 

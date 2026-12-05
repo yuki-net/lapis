@@ -20,10 +20,9 @@ host-app = { path = "../../host/app" }
 host-runtime = { path = "../../host/runtime" }
 zeroize.workspace = true
 client-state = { path = "../../client/state" }
+app-extensions = { path = "../extensions" }
 client-ui = { path = "../../client/ui" }
 client-shell = { path = "../../client/shell" }
-ext-git-state = { path = "../../external-extensions/git-state" }
-ext-git-contract = { path = "../../external-extensions/git-contract" }
 client-terminal-state = { path = "../../client/terminal-state" }
 futures-channel = "0.3"
 app-launcher = { path = "../launcher" }

@@ -47,21 +47,21 @@ impl DesktopRoot {
         self.resources.update(cx, |resources, cx| {
             resources.set_workspace(snapshot.workspace.clone(), cx)
         });
-        self.git.update(cx, |git, cx| {
-            git.set_workspace(snapshot.workspace.clone(), cx);
-            let role = record
+        // 拡張は Workspace と表示文脈だけを受け取り、意味は自分で決める。
+        let context_label = format!(
+            "{} · {}",
+            record
                 .map(|record| format!("{:?}", record.source_role))
-                .unwrap_or_default();
-            git.set_context_label(format!(
-                "{} · {}",
-                role,
-                snapshot
-                    .root
-                    .as_ref()
-                    .map(|root| root.display().to_string())
-                    .unwrap_or_default()
-            ));
-        });
+                .unwrap_or_default(),
+            snapshot
+                .root
+                .as_ref()
+                .map(|root| root.display().to_string())
+                .unwrap_or_default()
+        );
+        for extension in self.extensions.iter_mut() {
+            extension.set_workspace(snapshot.workspace.clone(), context_label.clone(), cx);
+        }
         self.search.update(cx, |search, cx| {
             search.set_workspace(snapshot.root.clone(), cx)
         });

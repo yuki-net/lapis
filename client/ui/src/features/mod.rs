@@ -11,14 +11,19 @@ pub(crate) mod search;
 pub(crate) mod settings;
 pub(crate) use client_runtime::{settings_coordinator, settings_sources};
 pub(crate) use client_terminal_ui as terminal;
-pub(crate) use ext_git_ui as git;
 pub(crate) mod update;
 
 pub mod id {
     pub use client_shell::ids::*;
 }
 
+/// 本体の組み込み宣言だけを登録した目録。
 pub fn bundled_registry() -> FeatureRegistry {
+    registry([])
+}
+
+/// 組み込み宣言と、Composition Root が組み立てた拡張の宣言を登録する。
+pub fn registry(extensions: impl IntoIterator<Item = FeatureDescriptor>) -> FeatureRegistry {
     let mut registry = FeatureRegistry::default();
     let shell = FeatureDescriptor::core(id::FEATURE_SHELL)
         .contributes(
@@ -73,7 +78,6 @@ pub fn bundled_registry() -> FeatureRegistry {
         conversation::descriptor(),
         files::descriptor(),
         search::descriptor(),
-        git::descriptor(),
         preview::descriptor(),
         terminal::descriptor(),
         resource_manager::descriptor(),
@@ -94,7 +98,7 @@ pub fn bundled_registry() -> FeatureRegistry {
         ));
         descriptors
     };
-    for descriptor in descriptors {
+    for descriptor in descriptors.into_iter().chain(extensions) {
         registry
             .register(descriptor)
             .expect("built-in feature IDs are unique");
@@ -115,20 +119,16 @@ mod tests {
         let mut registry = bundled_registry();
         assert!(registry.state(id::FEATURE_EDITOR).running);
         assert!(!registry.state(id::FEATURE_FILES).loaded);
-        assert!(!registry.state(id::FEATURE_GIT).running);
+        assert!(!registry.state(id::FEATURE_RESOURCES).running);
 
         registry.activate(ActivationEvent::WorkspaceOpened);
         assert!(registry.state(id::FEATURE_FILES).running);
-        assert!(!registry.state(id::FEATURE_GIT).running);
+        assert!(!registry.state(id::FEATURE_RESOURCES).running);
 
-        registry.set_active_view(UiSlot::ToolDock, Some(ViewId::new(id::VIEW_GIT)));
-        assert!(registry.state(id::FEATURE_GIT).running);
-        registry.set_active_view(UiSlot::ToolDock, Some(ViewId::new(id::VIEW_FILES)));
-        assert!(!registry.state(id::FEATURE_GIT).running);
-        registry.set_active_view(UiSlot::ToolDock, Some(ViewId::new(id::VIEW_CHANGES)));
-        assert!(registry.state(id::FEATURE_GIT).running);
-        registry.set_active_view(UiSlot::ToolDock, Some(ViewId::new(id::VIEW_FILES)));
-        assert!(!registry.state(id::FEATURE_GIT).running);
+        registry.set_active_view(UiSlot::BottomDock, Some(ViewId::new(id::VIEW_RESOURCES)));
+        assert!(registry.state(id::FEATURE_RESOURCES).running);
+        registry.set_active_view(UiSlot::BottomDock, Some(ViewId::new(id::VIEW_TERMINAL)));
+        assert!(!registry.state(id::FEATURE_RESOURCES).running);
 
         registry.activate(ActivationEvent::CommandInvoked(CommandId::new(
             id::COMMAND_FIND_WORKSPACE,
@@ -164,8 +164,6 @@ mod tests {
         );
         for view in [
             id::VIEW_FILES,
-            id::VIEW_GIT,
-            id::VIEW_CHANGES,
             id::VIEW_RESOURCES,
             id::VIEW_SEARCH,
             id::VIEW_PROJECT_TASKS,
@@ -229,8 +227,6 @@ mod tests {
         for view in [
             id::VIEW_FILES,
             id::VIEW_SEARCH,
-            id::VIEW_GIT,
-            id::VIEW_CHANGES,
             id::VIEW_PROJECT_TASKS,
             id::VIEW_PREVIEW,
             id::VIEW_RESOURCES,
@@ -242,6 +238,30 @@ mod tests {
             );
         }
     }
+    /// Git のような外部拡張の宣言は本体の目録に含めず、Composition Root が渡す。
+    #[test]
+    fn extension_descriptors_join_the_registry_without_being_built_in() {
+        let view = ViewId::new("ext.example.view");
+        let mut registry = registry([FeatureDescriptor::bundled(
+            "ext.example",
+            [protocol_types::extension_ui::ActivationCondition::OnView(
+                view.clone(),
+            )],
+        )
+        .contributes(protocol_types::extension_ui::UiContribution::view(
+            view.as_str(),
+            UiSlot::ToolDock,
+            "view.git",
+            "git",
+            10,
+        ))]);
+        assert!(registry.descriptor("ext.example").is_some());
+        assert!(!registry.state("ext.example").running);
+
+        registry.set_active_view(UiSlot::ToolDock, Some(view));
+        assert!(registry.state("ext.example").running);
+    }
+
     #[test]
     fn settings_view_is_available_only_in_main_panel() {
         let registry = bundled_registry();

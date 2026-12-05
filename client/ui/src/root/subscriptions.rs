@@ -7,7 +7,6 @@ pub(super) fn root_subscriptions(
     shell: &Entity<Shell>,
     files: &Entity<FilesFeature>,
     search: &Entity<SearchFeature>,
-    git: &Entity<GitFeature>,
     conversation: &Entity<ConversationFeature>,
     editor: &Entity<Editor>,
     window: &mut Window,
@@ -59,75 +58,6 @@ pub(super) fn root_subscriptions(
         }),
         cx.subscribe_in(search, window, |root, _, command, window, cx| {
             root.command(command.clone(), window, cx)
-        }),
-        cx.subscribe_in(git, window, |root, _, event, window, cx| match event {
-            GitEvent::DiscardWorktree {
-                workspace,
-                worktree,
-            } => {
-                let workspace = workspace.clone();
-                let worktree = worktree.clone();
-                let view = root.persisted_view(cx);
-                root.editor.update(cx, |editor, cx| {
-                    editor.submit(
-                        false,
-                        move |client| {
-                            if client.editor.workspace_id() != Some(&workspace) {
-                                return Err("Worktreeの操作対象が変わっています".into());
-                            }
-                            client.persist_view(view)?;
-                            client
-                                .conversation
-                                .discard_worktree(
-                                    &mut client.editor,
-                                    client.git.as_ref(),
-                                    &worktree,
-                                )
-                                .map_err(|error| error.to_string())
-                        },
-                        cx,
-                    )
-                });
-            }
-            GitEvent::OpenWorktree {
-                workspace,
-                worktree,
-            } => {
-                let workspace = workspace.clone();
-                let worktree = worktree.clone();
-                let view = root.persisted_view(cx);
-                root.editor.update(cx, |editor, cx| {
-                    editor.submit(
-                        false,
-                        move |client| {
-                            if client.editor.workspace_id() != Some(&workspace) {
-                                return Err(
-                                    "会話の操作対象が変わっています。選び直してください".into()
-                                );
-                            }
-                            client.persist_view(view)?;
-                            client
-                                .conversation
-                                .set_worktree(
-                                    &mut client.editor,
-                                    client.git.as_ref(),
-                                    worktree.as_ref(),
-                                )
-                                .map_err(|error| error.to_string())
-                        },
-                        cx,
-                    )
-                });
-            }
-            GitEvent::Input(request) => {
-                root.git_input = Some(request.clone());
-                root.quick_search
-                    .update(cx, |search, cx| search.open_input(request.title(), "", cx));
-                root.shell.update(cx, |shell, cx| {
-                    shell.open_view_in_zone(ZonePosition::Right, id::VIEW_COMMAND_SEARCH.into(), cx)
-                });
-                crate::gpui_compat::focus(window, &root.quick_search.read(cx).focus_handle(), cx);
-            }
         }),
         cx.subscribe_in(editor, window, |root, _, event, _window, cx| match event {
             EditorEvent::Snapshot(snapshot) => {

@@ -21,7 +21,7 @@ fn terminal_output_is_redacted_without_workspace_terminal_capability() {
         can_read_git: true,
         can_read_view: true,
         can_read_terminal: false,
-        git_extensions: Vec::new(),
+        path_extensions: Vec::new(),
     };
     assert!(redacting.try_send(event.clone()));
     let received = receiver.try_recv().unwrap();
@@ -36,7 +36,7 @@ fn terminal_output_is_redacted_without_workspace_terminal_capability() {
         can_read_git: true,
         can_read_view: true,
         can_read_terminal: true,
-        git_extensions: Vec::new(),
+        path_extensions: Vec::new(),
     };
     assert!(passing.try_send(event.clone()));
     assert_eq!(receiver.try_recv().unwrap().body, event.body);
@@ -60,7 +60,7 @@ fn view_events_are_redacted_without_workspace_sync_capability() {
         can_read_git: true,
         can_read_view: false,
         can_read_terminal: true,
-        git_extensions: Vec::new(),
+        path_extensions: Vec::new(),
     };
     assert!(redacting.try_send(event.clone()));
     let received = receiver.try_recv().unwrap();
@@ -82,7 +82,7 @@ fn view_events_are_redacted_without_workspace_sync_capability() {
         can_read_git: true,
         can_read_view: true,
         can_read_terminal: true,
-        git_extensions: Vec::new(),
+        path_extensions: Vec::new(),
     };
     assert!(passing.try_send(event));
     let received = receiver.try_recv().unwrap();

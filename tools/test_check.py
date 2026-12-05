@@ -41,8 +41,9 @@ class CheckTests(unittest.TestCase):
                     self.assertIn("--locked", command)
                     if surface == "backend":
                         self.assertIn("--workspace", command)
-                        self.assertEqual(command.count("--exclude"), 7)
+                        self.assertEqual(command.count("--exclude"), 8)
                         self.assertIn("app-desktop", command)
+                        self.assertIn("app-extensions", command)
                         self.assertIn("client-ui", command)
                         self.assertIn("ext-git-ui", command)
                         self.assertIn("client-ui-kit", command)
@@ -52,6 +53,7 @@ class CheckTests(unittest.TestCase):
                     else:
                         self.assertNotIn("--exclude", command)
                         self.assertIn("app-desktop", command)
+                        self.assertIn("app-extensions", command)
                         self.assertIn("ext-git-ui", command)
                         self.assertIn("client-ui-kit", command)
                         self.assertIn("client-runtime", command)

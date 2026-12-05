@@ -153,7 +153,7 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
         can_read_git: false,
         can_read_view: true,
         can_read_terminal: true,
-        git_extensions: vec!["resolved.git".into()],
+        path_extensions: vec!["resolved.git".into()],
     };
     assert!(sink.try_send(event));
     let received = receiver.try_recv().unwrap();
@@ -169,7 +169,7 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
         can_read_git: false,
         can_read_view: true,
         can_read_terminal: true,
-        git_extensions: vec!["resolved.git".into()],
+        path_extensions: vec!["resolved.git".into()],
     };
     assert!(
         sink.try_send(EventEnvelope {
@@ -197,7 +197,7 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
         can_read_git: false,
         can_read_view: true,
         can_read_terminal: true,
-        git_extensions: vec!["snowfairy.git".into(), "other.git".into()],
+        path_extensions: vec!["snowfairy.git".into(), "other.git".into()],
     };
     assert!(
         sink.try_send(EventEnvelope {
@@ -225,7 +225,7 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
         can_read_git: false,
         can_read_view: true,
         can_read_terminal: true,
-        git_extensions: Vec::new(),
+        path_extensions: Vec::new(),
     };
     assert!(
         sink.try_send(EventEnvelope {
@@ -244,8 +244,8 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
     let received = receiver.try_recv().unwrap();
     assert_eq!(received.event_sequence.value(), 9);
     assert!(
-        matches!(received.body, EventBody::WorkspaceChanged { workspace_id: id } if id == workspace_id),
-        "id を解決できなくても git.* は伏せる"
+        matches!(received.body, EventBody::ExtensionEvent { .. }),
+        "宣言が無い拡張の topic は伏せない（宣言ベースの redaction）"
     );
 
     // git 以外の topic はそのまま届く。
@@ -255,7 +255,7 @@ fn git_extension_events_are_redacted_without_git_read_capability() {
         can_read_git: false,
         can_read_view: true,
         can_read_terminal: true,
-        git_extensions: Vec::new(),
+        path_extensions: Vec::new(),
     };
     assert!(
         sink.try_send(EventEnvelope {

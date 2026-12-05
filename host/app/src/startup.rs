@@ -98,11 +98,11 @@ impl BackendHost {
         }
         // 拡張イベントの発行を許すのは、起動時に検証した導入済み・有効化済みの拡張だけ。
         state.set_extension_publishers(extension_runtime_ids.iter().cloned());
-        let git_extensions = extensions.git_extensions().map_err(|message| {
+        let path_extensions = extensions.path_extensions().map_err(|message| {
             BackendServiceError::State(host_runtime::BackendStateError::Operation(message))
         })?;
-        let git_extension = git_extensions.primary;
-        let git_extension_ids = git_extensions.declared;
+        let path_resolver = path_extensions.resolver;
+        let path_extension_ids = path_extensions.declared;
         // Terminal の出力は、要求への応答ではなく Workspace の event として
         // 接続中の全 Client へ配る。Runtime がこの受信口を毎ループで汲み出す。
         let (terminal_outputs, terminal_events) = std::sync::mpsc::channel();
@@ -193,8 +193,8 @@ impl BackendHost {
                 state_directory,
                 store,
                 extensions,
-                git_extension,
-                git_extension_ids,
+                path_resolver,
+                path_extension_ids,
                 extension_host,
                 #[cfg(windows)]
                 extension_pty,

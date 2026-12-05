@@ -1,3 +1,5 @@
+// この module の中身は Win32 のメッセージ送信だけで、他の OS では何も持たない。
+#[cfg(target_os = "windows")]
 use super::*;
 
 #[cfg(target_os = "windows")]

@@ -9,6 +9,7 @@ pub use protocol_wire::{
 mod connection_display;
 mod declaration_cache;
 mod extension_contributions;
+mod extension_dispatch;
 #[cfg(any(target_arch = "wasm32", test))]
 mod extension_management;
 mod notifications;
@@ -31,6 +32,7 @@ pub use declaration_cache::{
     DeclarationCacheRecord, DeclarationCacheRepository, RestoredDeclarations,
 };
 pub use extension_contributions::{ExtensionContributionSession, ExtensionContributionSnapshot};
+pub use extension_dispatch::{ExtensionDispatch, ExtensionDispatchError, ExtensionEventStream};
 pub use notifications::{SessionViewHandle, SyncEvent, SyncNotifications};
 pub use process::ProcessSession;
 pub use protocol_wire::WEB_PAGE_PORT;

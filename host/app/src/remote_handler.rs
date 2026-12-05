@@ -17,8 +17,8 @@ pub struct HostRemoteHandler {
 }
 impl HostRemoteHandler {
     pub fn new(host: BackendHost) -> Self {
-        let inner =
-            BackendRemoteHandler::new(host.service()).with_git_extensions(host.git_extension_ids());
+        let inner = BackendRemoteHandler::new(host.service())
+            .with_path_extensions(host.path_extension_ids());
         Self {
             host,
             inner,
@@ -220,8 +220,7 @@ impl RemoteRequestHandler for HostRemoteHandler {
                         // 拡張 package の能力承認に加え、呼び出し元 Session がその能力を
                         // 持つことを要求する。read 無しの Session に status、write 無しの
                         // Session に変更操作を許さない（イベント redaction と同じ境界）。
-                        if let Some(required) =
-                            crate::extension_capabilities::required_capability(&request)
+                        if let Ok(Some(required)) = host.dispatch_capability(&request)
                             && !grant
                                 .capabilities()
                                 .iter()
@@ -229,8 +228,9 @@ impl RemoteRequestHandler for HostRemoteHandler {
                         {
                             return web_error(format!("{required} is not granted to this session"));
                         }
-                        // worktree の絶対 path は Host の管理操作だけが取得できる。
-                        if request.operation == crate::extension_capabilities::WORKTREE_OPERATION
+                        // 絶対 path を返す操作は package の宣言（manage_operations）から読み、
+                        // Session に `host.manage` まで要求する。Host は操作名を持たない。
+                        if let Ok(true) = host.requires_manage(&request.id, &request.operation)
                             && !grant
                                 .capabilities()
                                 .iter()
@@ -244,14 +244,7 @@ impl RemoteRequestHandler for HostRemoteHandler {
                             grant.workspace_id(),
                         ) {
                             Ok(response) => ResponseBody::HostExtensionDispatch(response),
-                            Err(message) => {
-                                let public = if request.operation.starts_with("git.v1.") {
-                                    public_git_error(&request.operation, &message)
-                                } else {
-                                    public_dispatch_error(&message)
-                                };
-                                web_error(public)
-                            }
+                            Err(message) => web_error(public_dispatch_error(&message)),
                         }
                     }
                     RequestBody::Terminal(request) => crate::host_terminals::dispatch(
@@ -394,28 +387,9 @@ fn service_error(problem: BackendServiceError) -> ResponseBody {
     }
 }
 
-/// Git 拡張のエラー文字列を remote の wire 向けの固定文言へ写す。
-///
-/// message は Host 内部の診断にだけ使い、wire の detail には出さない。
-/// embedded/local の呼び出しはこの関数を通らず、詳細をそのまま受け取る。
-fn public_git_error(operation: &str, message: &str) -> String {
-    eprintln!("Git 拡張のエラー ({operation}): {message}");
-    let kind = serde_json::from_str::<serde_json::Value>(message)
-        .ok()
-        .and_then(|value| value.get("kind")?.as_str().map(str::to_owned));
-    match kind.as_deref() {
-        Some("not_repository") => "Git リポジトリではありません",
-        Some("conflict") => "Git の操作が競合しています",
-        Some("invalid_output") => "Git 拡張の応答が不正です",
-        Some("forbidden") => "Git 操作が許可されていません",
-        _ => "Git 操作に失敗しました",
-    }
-    .to_owned()
-}
-
 /// 拡張のエラー文字列を client 向けの固定文言へ写す。
 ///
-/// 拡張は `{"kind": "...", "message": "<git stderr や絶対 path>"}` を返す。
+/// 拡張は `{"kind": "...", "message": "<拡張の stderr や絶対 path>"}` を返す。
 /// message は Host 内部の診断にだけ使い、wire の detail には出さない。
 fn public_dispatch_error(message: &str) -> String {
     let kind = serde_json::from_str::<serde_json::Value>(message)
@@ -427,20 +401,38 @@ fn public_dispatch_error(message: &str) -> String {
                 .map(str::to_owned)
         });
     match kind.as_deref() {
-        Some("not_repository") => "対象は Git リポジトリではありません".to_owned(),
+        Some("not_repository") => "対象はリポジトリではありません".to_owned(),
         Some("conflict") => "操作が競合しています".to_owned(),
         Some("invalid_output") => "拡張の応答が不正です".to_owned(),
         Some("forbidden") => "この操作は承認されていません".to_owned(),
         Some("io") => "操作に失敗しました".to_owned(),
         Some(_) => "拡張の操作に失敗しました".to_owned(),
-        // Host が作った固定文言（未登録・未接続など）はそのまま返す。
-        None => message.to_owned(),
+        // Host が作った固定文言だけをそのまま返す。拡張が返した kind の無い文言には
+        // 診断情報が混ざり得るため、Client へは渡さない。
+        None if HOST_MESSAGES.contains(&message) => message.to_owned(),
+        None => "拡張の操作に失敗しました".to_owned(),
     }
 }
 
+/// Host 自身が作る dispatch の失敗文言。拡張の応答はここに含めない。
+const HOST_MESSAGES: &[&str] = &[
+    "path を解決できる拡張がありません",
+    "拡張の resource 応答が不正です",
+    "拡張の resource path が不正です",
+    "拡張の resource path がディレクトリではありません",
+    "拡張が Workspace 外の resource を返しました",
+    "拡張が Workspace そのものを resource として返しました",
+    "resource を破棄する拡張が path を解決できません",
+    "拡張が dispatch 契約を宣言していません",
+    "拡張ホストが停止しています",
+    "reserved extension operation",
+    "invalid extension payload",
+    "workspace not registered",
+];
+
 #[cfg(test)]
 mod tests {
-    use super::{public_dispatch_error, public_git_error};
+    use super::public_dispatch_error;
 
     #[test]
     fn extension_error_details_are_not_forwarded() {
@@ -460,18 +452,8 @@ mod tests {
             public_dispatch_error("拡張が dispatch 契約を宣言していません"),
             "拡張が dispatch 契約を宣言していません"
         );
-    }
-
-    #[test]
-    fn git_extension_error_details_are_not_forwarded_to_remote_clients() {
-        let leaked = r#"{"kind":"io","message":"C:\\secret\\repo: fatal: not a git repository"}"#;
-        let public = public_git_error("git.v1.status", leaked);
-        assert_eq!(public, "Git 操作に失敗しました");
-        assert!(!public.contains("secret"));
-        // 非 JSON の詳細も remote には出さない。
-        assert_eq!(
-            public_git_error("git.v1.action", "fatal: C:\\secret\\repo"),
-            "Git 操作に失敗しました"
-        );
+        // 拡張が返した kind の無い文言は、診断情報ごと伏せる。
+        let leaked = r"extension trapped at C:\secret\repo";
+        assert_eq!(public_dispatch_error(leaked), "拡張の操作に失敗しました");
     }
 }

@@ -10,9 +10,11 @@ impl ConversationSession {
     pub fn discard_worktree(
         &mut self,
         editor: &mut EditorSession,
-        environments: &dyn WorktreeEnvironments,
+        environments: Option<&dyn WorktreeEnvironments>,
         id: &TaskId,
     ) -> Result<(), WorkspaceError> {
+        let environments = environments
+            .ok_or_else(|| WorkspaceError::new("Worktree を提供する拡張がありません"))?;
         let workspace = editor
             .workspace_id()
             .cloned()
@@ -107,7 +109,7 @@ impl ConversationSession {
     pub fn set_worktree(
         &mut self,
         editor: &mut EditorSession,
-        environments: &dyn WorktreeEnvironments,
+        environments: Option<&dyn WorktreeEnvironments>,
         worktree: Option<&TaskId>,
     ) -> Result<(), WorkspaceError> {
         let record = self
@@ -130,6 +132,7 @@ impl ConversationSession {
             .ok_or_else(|| WorkspaceError::new("Workspaceがありません"))?;
         let root = match worktree {
             Some(id) => environments
+                .ok_or_else(|| WorkspaceError::new("Worktree を提供する拡張がありません"))?
                 .open_worktree(&workspace, id)
                 .map_err(|error| WorkspaceError::new(error.to_string()))?,
             None => {
