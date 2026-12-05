@@ -82,7 +82,7 @@ function panelMarkup(options: HostSwitcherOptions): string {
           <label>
             <span>招待リンク</span>
             <input name="invite" type="text" autocomplete="off"
-              placeholder="http://.../#/connect?host=...&token=..." />
+              placeholder="snowfairy://connect?host=...&token=...&sha256=..." />
           </label>
           <button type="submit" data-testid="host-switcher-invite-submit">招待で接続</button>
         </form>
