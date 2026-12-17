@@ -1,0 +1,75 @@
+# Gradle / Kotlin / JVM
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
+kotlin-js-store/
+.kotlin/
+
+# IntelliJ IDEA (keep shared .run/ configurations tracked!)
+.idea/
+*.iws
+*.iml
+*.ipr
+out/
+!.run/
+!.run/*.run.xml
+
+# Android
+local.properties
+*.apk
+*.aab
+*.keystore
+*.jks
+captures/
+
+# iOS / Xcode
+xcuserdata/
+*.xcworkspace/xcuserdata/
+DerivedData/
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+Pods/
+
+# Rust (crdt-bridge / yrs)
+target/
+Cargo.lock.bak
+*.so
+*.dylib
+*.dll
+
+# Web / Node
+node_modules/
+dist/
+.wasm/
+
+# Lapis local runtime data & secrets
+.env
+.env.local
+.env.*.local
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+*.db
+*.db-shm
+*.db-wal
+data/
+uploads/
+backups/
+.lapis/trash/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs & temp
+*.log
+*.tmp
+*.swp
+*~

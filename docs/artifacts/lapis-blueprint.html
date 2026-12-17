@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Lapis 設計ブループリント</title>
+<style>
+  :root {
+    --bg: #f6f8fc;
+    --surface: #ffffff;
+    --surface-2: #edf2fb;
+    --text: #182032;
+    --muted: #58657f;
+    --line: #d6e0f0;
+    --accent: #2e5bff;
+    --accent-soft: #e6edff;
+    --ok: #137a52;
+    --ok-soft: #e3f6ee;
+    --warn: #9b5b00;
+    --warn-soft: #fff2db;
+    --radius: 16px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1420;
+      --surface: #171e2e;
+      --surface-2: #1f293e;
+      --text: #edf2fb;
+      --muted: #9aa7c2;
+      --line: #2c3852;
+      --accent: #6c90ff;
+      --accent-soft: #1f2d59;
+      --ok: #4ad09b;
+      --ok-soft: #163529;
+      --warn: #f4b252;
+      --warn-soft: #3a2b14;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+  }
+  header {
+    padding: 28px 24px 16px;
+    max-width: 1120px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  h1 { margin: 0; font-size: 1.65rem; letter-spacing: -0.02em; }
+  .subtitle { color: var(--muted); font-size: 0.95rem; margin-top: 4px; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  .badge.ok { background: var(--ok-soft); color: var(--ok); }
+  main { max-width: 1120px; margin: 0 auto; padding: 0 24px 48px; }
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 12px 0 20px;
+  }
+  .tab {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--text);
+    padding: 9px 16px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+  .tab.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 14px;
+  }
+  h2 { margin: 0 0 12px; font-size: 1.15rem; }
+  h3 { margin: 0 0 8px; font-size: 1rem; }
+  p { margin: 0 0 10px; color: var(--muted); }
+  ul { margin: 6px 0 0; padding-left: 18px; }
+  li { margin-bottom: 4px; font-size: 0.93rem; }
+  .svg-wrap { overflow-x: auto; }
+  .wireframe {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px;
+    white-space: pre;
+    overflow-x: auto;
+    font-size: 0.82rem;
+    line-height: 1.45;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: var(--surface-2);
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-size: 0.85em;
+  }
+  .phase-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  footer {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 24px 32px;
+    color: var(--muted);
+    font-size: 0.82rem;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Lapis 設計ブループリント</h1>
+    <div class="subtitle">Obsidian 型 Vault × リアルタイム共同編集（yrs）× 外部 AI 開放（MCP）× KMP / CMP / Ktor</div>
+  </div>
+  <span class="badge ok">SSOT: docs/ · 確定デフォルト済み</span>
+</header>
+
+<main>
+  <nav class="tabs" aria-label="表示切替">
+    <button class="tab active" data-tab="arch">全体アーキテクチャ</button>
+    <button class="tab" data-tab="phases">Phase ロードマップ</button>
+    <button class="tab" data-tab="screens">5 画面ワイヤーフレーム</button>
+    <button class="tab" data-tab="auth">認証・権限フロー</button>
+  </nav>
+
+  <section id="arch" class="panel active">
+    <div class="card">
+      <h2>システム構成（Standalone Docker 〜 k8s 1〜N 台）</h2>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 920 340" width="100%" height="auto" role="img" aria-label="Lapis アーキテクチャ図">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#2e5bff" />
+            </marker>
+          </defs>
+          <!-- Clients -->
+          <rect x="20" y="24" width="230" height="90" rx="14" fill="var(--surface-2)" stroke="var(--line)" stroke-width="1.5"/>
+          <text x="135" y="54" text-anchor="middle" fill="var(--text)" font-size="14" font-weight="700">KMP / CMP Clients</text>
+          <text x="135" y="76" text-anchor="middle" fill="var(--muted)" font-size="12">Desktop / Android / iOS / Web</text>
+          <text x="135" y="96" text-anchor="middle" fill="var(--accent)" font-size="11">M3E · LocalVault / RemoteVault</text>
+
+          <rect x="20" y="138" width="230" height="72" rx="14" fill="var(--surface-2)" stroke="var(--line)" stroke-width="1.5"/>
+          <text x="135" y="168" text-anchor="middle" fill="var(--text)" font-size="14" font-weight="700">External AI Agents</text>
+          <text x="135" y="190" text-anchor="middle" fill="var(--muted)" font-size="12">MCP (Streamable HTTP / SSE)</text>
+
+          <rect x="20" y="234" width="230" height="72" rx="14" fill="var(--surface-2)" stroke="var(--line)" stroke-width="1.5"/>
+          <text x="135" y="264" text-anchor="middle" fill="var(--text)" font-size="14" font-weight="700">Other Lapis Instances</text>
+          <text x="135" y="286" text-anchor="middle" fill="var(--muted)" font-size="12">Peer Share · Ed25519 署名</text>
+
+          <!-- Edge -->
+          <rect x="305" y="78" width="130" height="175" rx="14" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5"/>
+          <text x="370" y="136" text-anchor="middle" fill="var(--accent)" font-size="13" font-weight="700">Cloudflare</text>
+          <text x="370" y="156" text-anchor="middle" fill="var(--accent)" font-size="13" font-weight="700">Tunnel &amp;</text>
+          <text x="370" y="176" text-anchor="middle" fill="var(--accent)" font-size="13" font-weight="700">Access</text>
+          <text x="370" y="204" text-anchor="middle" fill="var(--muted)" font-size="10">Web: JWT</text>
+          <text x="370" y="220" text-anchor="middle" fill="var(--muted)" font-size="10">App/MCP: ST</text>
+
+          <!-- Server -->
+          <rect x="490" y="54" width="190" height="225" rx="14" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/>
+          <text x="585" y="88" text-anchor="middle" fill="var(--text)" font-size="14" font-weight="700">Lapis Server (Ktor)</text>
+          <text x="585" y="108" text-anchor="middle" fill="var(--muted)" font-size="11">1〜N Pods (Stateless)</text>
+          <rect x="510" y="126" width="150" height="34" rx="8" fill="var(--surface-2)"/>
+          <text x="585" y="148" text-anchor="middle" fill="var(--text)" font-size="12">REST /api/v1/*</text>
+          <rect x="510" y="168" width="150" height="34" rx="8" fill="var(--surface-2)"/>
+          <text x="585" y="190" text-anchor="middle" fill="var(--text)" font-size="12">WS /ws/v1/ + yrs</text>
+          <rect x="510" y="210" width="150" height="34" rx="8" fill="var(--surface-2)"/>
+          <text x="585" y="232" text-anchor="middle" fill="var(--text)" font-size="12">MCP POST /mcp</text>
+          <text x="585" y="264" text-anchor="middle" fill="var(--muted)" font-size="10">AI 非内蔵 / /healthz /readyz</text>
+
+          <!-- Data / Storage -->
+          <rect x="735" y="24" width="165" height="82" rx="14" fill="var(--surface-2)" stroke="var(--line)" stroke-width="1.5"/>
+          <text x="817" y="56" text-anchor="middle" fill="var(--text)" font-size="13" font-weight="700">Redis Pub/Sub</text>
+          <text x="817" y="76" text-anchor="middle" fill="var(--muted)" font-size="11">cluster 同期中継</text>
+          <text x="817" y="92" text-anchor="middle" fill="var(--muted)" font-size="10">(単体時はインメモリ)</text>
+
+          <rect x="735" y="128" width="165" height="82" rx="14" fill="var(--surface-2)" stroke="var(--line)" stroke-width="1.5"/>
+          <text x="817" y="160" text-anchor="middle" fill="var(--text)" font-size="13" font-weight="700">PostgreSQL / SQLite</text>
+          <text x="817" y="180" text-anchor="middle" fill="var(--muted)" font-size="11">Exposed + Flyway</text>
+          <text x="817" y="196" text-anchor="middle" fill="var(--muted)" font-size="10">crdt_state + content_text</text>
+
+          <rect x="735" y="232" width="165" height="82" rx="14" fill="var(--surface-2)" stroke="var(--line)" stroke-width="1.5"/>
+          <text x="817" y="264" text-anchor="middle" fill="var(--text)" font-size="13" font-weight="700">S3 / R2 / WebDAV</text>
+          <text x="817" y="284" text-anchor="middle" fill="var(--muted)" font-size="11">添付 &amp; 定期バックアップ</text>
+          <text x="817" y="300" text-anchor="middle" fill="var(--muted)" font-size="10">readable/ + restore/</text>
+
+          <!-- Arrows -->
+          <line x1="250" y1="69" x2="305" y2="128" stroke="#2e5bff" stroke-width="2" marker-end="url(#arr)"/>
+          <line x1="250" y1="174" x2="305" y2="168" stroke="#2e5bff" stroke-width="2" marker-end="url(#arr)"/>
+          <line x1="250" y1="270" x2="305" y2="210" stroke="#2e5bff" stroke-width="2" marker-end="url(#arr)"/>
+          <line x1="435" y1="166" x2="490" y2="166" stroke="#2e5bff" stroke-width="2" marker-end="url(#arr)"/>
+          <line x1="680" y1="115" x2="735" y2="66" stroke="#2e5bff" stroke-width="2" marker-end="url(#arr)"/>
+          <line x1="680" y1="166" x2="735" y2="169" stroke="#2e5bff" stroke-width="2" marker-end="url(#arr)"/>
+          <line x1="680" y1="224" x2="735" y2="272" stroke="#2e5bff" stroke-width="2" marker-end="url(#arr)"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3>二層データ保存</h3>
+        <p>実行時の高速同期と、将来にわたる汎用性を分離します。</p>
+        <ul>
+          <li>DB 内部: <code>crdt_state</code>（<code>yrs</code>）＋ <code>content_text</code></li>
+          <li>バックアップ / Local Vault: プレーン <code>.md</code> + <code>.excalidraw</code>（+ <code>.svg</code>）+ <code>assets/</code></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>モジュール境界</h3>
+        <ul>
+          <li><code>shared</code>: KMP 共通ドメイン / VaultRepository / 通信 / State</li>
+          <li><code>composeApp</code>: M3E UI（<code>jvm("desktop")</code> / Android / Web / iOS）</li>
+          <li><code>server</code>: Ktor API・WS・MCP・バックアップ</li>
+          <li><code>crdt-bridge</code>: Rust <code>yrs</code> ラッパー</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>IntelliJ IDEA 連携</h3>
+        <ul>
+          <li><code>.run/Lapis Desktop (Hot Reload).run.xml</code></li>
+          <li><code>:composeApp:hotRunDesktop --auto</code></li>
+          <li>Server / Android / Web / Tests / Docker もワンクリック</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="phases" class="panel">
+    <div class="grid">
+      <div class="card">
+        <div class="phase-head"><h3>Phase 0: 基盤・仕様整備</h3><span class="badge ok">完了</span></div>
+        <ul>
+          <li><code>docs/</code> 正本ドキュメント（00〜04・goal-prompts）</li>
+          <li><code>AGENTS.md</code>・<code>.run/</code>・<code>.gitignore</code>・<code>.editorconfig</code></li>
+          <li>Roadmap + 4 Phase Issue 構成</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="phase-head"><h3>Phase 1: Local Vault クライアント</h3><span class="badge">Desktop / Android</span></div>
+        <ul>
+          <li><code>shared</code> / <code>composeApp</code> 骨格 + Compose Hot Reload</li>
+          <li>Local Vault 登録・切替・ツリー CRUD・ゴミ箱</li>
+          <li><code>.md</code>（YAML 保持・画像・相対/Wiki リンク）</li>
+          <li><code>+</code> ローカルインデックス検索（日本語対応）</li>
+          <li><code>.excalidraw</code> Compose Canvas 基本編集・ロスレス保存</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="phase-head"><h3>Phase 2: サーバー・yrs 同期・認証</h3><span class="badge">Docker / k8s</span></div>
+        <ul>
+          <li>Ktor <code>/api/v1/</code>・Dockerfile・<code>docker-compose.yml</code></li>
+          <li>Exposed + Flyway（SQLite / PostgreSQL）+ Storage</li>
+          <li><code>crdt-bridge</code>（<code>yrs</code>）+ WS <code>/ws/v1/</code> + Remote Vault UI</li>
+          <li>k8s 1〜N 台（Redis Pub/Sub・Helm・Flush 終了）</li>
+          <li>ローカル認証 + Cloudflare Access（JWT / Service Token）</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="phase-head"><h3>Phase 3: MCP・権限・保護</h3><span class="badge">外部 AI 開放</span></div>
+        <ul>
+          <li><code>human</code> / <code>agent</code> / <code>remote_peer</code>・PAT（SHA-256）</li>
+          <li>ノード継承 ACL・Agent <code>allow_delete=false</code></li>
+          <li>MCP <code>POST /mcp</code>（6 ツール・CRDT 即時配信・カーソル）</li>
+          <li>リビジョン・ロールバック・監査ログ（90 日）</li>
+          <li>定期バックアップ（S3 / WebDAV / ローカル・二重出力）</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="phase-head"><h3>Phase 4: Web・iOS・横連携</h3><span class="badge">拡張</span></div>
+        <ul>
+          <li>Web クライアント（Remote Vault 専用・Playwright E2E）</li>
+          <li>iOS CMP ビルド検証 + XCFramework 差し替え境界確認</li>
+          <li>Lapis 間共有（<code>/.well-known/lapis-peer</code>・Ed25519・3 モード）</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="screens" class="panel">
+    <div class="grid">
+      <div class="card">
+        <h3>① Vault セレクター</h3>
+        <div class="wireframe">+----------------------------------------+
+| [Lapis]                        [設定]  |
++----------------------------------------+
+| [Local] 個人メモ    [Remote] チーム    |
+| ~/Documents/Lapis   lapis.example.com  |
++----------------------------------------+
+| [+ ローカルフォルダを開く]             |
+| [+ サーバーに接続する]                 |
+|   └ 展開: CF-Access-Client-Id / Secret |
++----------------------------------------+</div>
+      </div>
+      <div class="card">
+        <h3>② Desktop / iPad 横ワークスペース</h3>
+        <div class="wireframe">+----------+--------------------+--------+
+|[Vault v] | [メモ.md][図解.exc]|[共有] |
++----------+--------------------+--------+
+|[+ 検索]  | # メモ             |● 自分  |
+|v notes/  | 本文 + 画像        |● Agent |
+| メモ.md  | `+` でインライン   |        |
+|v assets/ |                    |更新:2m |
+| 図解.exc |                    |(既定閉)|
++----------+--------------------+--------+</div>
+      </div>
+      <div class="card">
+        <h3>③ Mobile 縦（Compact &lt; 600dp）</h3>
+        <div class="wireframe">+-------------------------+
+|[=]  メモ.md   [共有][..]|
++-------------------------+
+| # メモ                  |
+| 本文タップで編集        |
+| [画像 / 図解プレビュー] |
++-------------------------+
+|[ツリー][+ 検索][新規]   |
++-------------------------+</div>
+      </div>
+      <div class="card">
+        <h3>④ <code>+</code> 検索 ＆ ⑤ Excalidraw</h3>
+        <div class="wireframe">[+ キーワード...] (Ctrl/Cmd+K / 行頭・空白後+)
+[すべて][.md][.excalidraw][画像]
+> [MD]  notes/メモ.md
+> [DRW] assets/図解.excalidraw
+Enter: 開く / リンク挿入   Esc / ++: 解除
+
+[選択][ペン][図形][矢印][文字][消][色][Undo/Redo]</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="auth" class="panel">
+    <div class="card">
+      <h2>二層セキュリティモデル（入口 × 中）</h2>
+      <table>
+        <thead>
+          <tr><th>クライアント種別</th><th>入口（Cloudflare Access）</th><th>中（Lapis 認可）</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Web ブラウザ</td>
+            <td>ブラウザ認証 → <code>Cf-Access-Jwt-Assertion</code>（JWKS + <code>aud</code> 検証必須）</td>
+            <td>自動紐付け（Trust モード時）またはローカルログイン</td>
+          </tr>
+          <tr>
+            <td>Desktop / Mobile</td>
+            <td>Service Token（<code>CF-Access-Client-Id</code> / <code>Secret</code>、Keychain 保存）</td>
+            <td>ローカルログイン + リフレッシュトークン</td>
+          </tr>
+          <tr>
+            <td>外部 AI Agent / MCP</td>
+            <td>Service Token ヘッダー</td>
+            <td>PAT（<code>lapis_pat_*</code>、DB は SHA-256 のみ）+ ACL（<code>allow_delete=false</code> 既定）</td>
+          </tr>
+          <tr>
+            <td>他 Lapis インスタンス</td>
+            <td>任意で Service Token 併用</td>
+            <td>Ed25519 署名 + <code>peer_shares</code> 共有モード</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Lapis Blueprint — 外部依存ゼロの自己完結型 HTML。詳細は <code>docs/</code> を参照してください。
+</footer>
+
+<script>
+  document.querySelectorAll('.tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.tab).classList.add('active');
+    });
+  });
+</script>
+</body>
+</html>
