@@ -13,11 +13,11 @@
           <option value=":composeApp:assembleDebug" />
         </list>
       </option>
-      <option value="vmOptions" value="" />
+      <option name="vmOptions" />
     </ExternalSystemSettings>
     <ExternalSystemDebugServerProcess>true</ExternalSystemDebugServerProcess>
     <ExternalSystemReattachDebugProcess>true</ExternalSystemReattachDebugProcess>
-    <DebugAllEnabled>false</DebugAllEnabled>
+    <DebugAllEnabled>false</ExternalSystemDebugServerProcess>
     <RunAsTest>false</RunAsTest>
     <method v="2" />
   </configuration>
