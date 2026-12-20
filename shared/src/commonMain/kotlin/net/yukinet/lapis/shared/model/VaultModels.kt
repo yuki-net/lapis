@@ -2,6 +2,7 @@ package net.yukinet.lapis.shared.model
 
 import kotlinx.serialization.Serializable
 
+@Serializable
 enum class NodeType {
     FOLDER,
     MD,
@@ -21,6 +22,7 @@ enum class NodeType {
     }
 }
 
+@Serializable
 data class VaultNode(
     val id: String,
     val parentId: String?,
@@ -41,6 +43,7 @@ data class NoteContent(
     val mimeType: String? = null,
 )
 
+@Serializable
 data class AssetRef(
     val nodeId: String,
     val path: String,
@@ -61,6 +64,7 @@ enum class SearchFilter(val label: String) {
     }
 }
 
+@Serializable
 data class SearchHit(
     val nodeId: String,
     val name: String,
@@ -171,4 +175,13 @@ fun sanitizeFileName(name: String): String {
 fun hasExtension(name: String): Boolean {
     val lastSegment = name.substringAfterLast('/')
     return lastSegment.contains('.') && !lastSegment.startsWith('.')
+}
+
+fun normalizeRemoteUrl(raw: String): String {
+    val trimmed = raw.trim().trimEnd('/')
+    val withScheme = when {
+        trimmed.startsWith("http://") || trimmed.startsWith("https://") -> trimmed
+        else -> "http://$trimmed"
+    }
+    return withScheme.trimEnd('/')
 }

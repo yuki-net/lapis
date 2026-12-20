@@ -21,6 +21,7 @@ import net.yukinet.lapis.shared.model.TrashEntry
 import net.yukinet.lapis.shared.model.VaultKind
 import net.yukinet.lapis.shared.model.VaultNode
 import net.yukinet.lapis.shared.model.VaultRecord
+import net.yukinet.lapis.shared.model.normalizeRemoteUrl
 import net.yukinet.lapis.shared.platform.SettingsStore
 import net.yukinet.lapis.shared.platform.createSettingsStore
 import net.yukinet.lapis.shared.platform.createVaultBackend
@@ -28,6 +29,7 @@ import net.yukinet.lapis.shared.platform.currentTimeMillis
 import net.yukinet.lapis.shared.platform.defaultVaultName
 import net.yukinet.lapis.shared.platform.normalizeVaultLocation
 import net.yukinet.lapis.shared.repository.LocalVaultRepository
+import net.yukinet.lapis.shared.repository.RemoteVaultRepository
 import net.yukinet.lapis.shared.repository.VaultRepository
 import net.yukinet.lapis.shared.repository.VaultStorageBackend
 
@@ -84,6 +86,31 @@ class LapisAppController(
             name = name,
             location = normalized,
             kind = VaultKind.LOCAL,
+            lastUsedAt = now,
+        )
+        val updated = settingsRepository.upsertVault(record, makeActive = true)
+        _state.value = _state.value.copy(settings = updated)
+        scope.launch {
+            openVaultInternal(record)
+        }
+    }
+
+    fun registerRemoteVault(location: String, displayName: String? = null) {
+        if (location.isBlank()) {
+            reportError("サーバーURLを入力してください")
+            return
+        }
+        val normalized = normalizeRemoteUrl(location)
+        val now = currentTimeMillis()
+        val existing = settingsRepository.state.value.vaults.firstOrNull { it.id == normalized }
+        val name = displayName?.takeIf { it.isNotBlank() }
+            ?: existing?.name
+            ?: normalized.substringAfter("://").substringBefore('/').ifBlank { "Server" }
+        val record = VaultRecord(
+            id = normalized,
+            name = name,
+            location = normalized,
+            kind = VaultKind.REMOTE,
             lastUsedAt = now,
         )
         val updated = settingsRepository.upsertVault(record, makeActive = true)
@@ -252,14 +279,28 @@ class LapisAppController(
         activeRepository = null
         _state.value = _state.value.copy(loading = true, error = null)
         try {
-            val repository = LocalVaultRepository(
-                record = record,
-                backend = backendFactory(record.location),
-            )
+            val repository: VaultRepository
+            val initialTree: List<VaultNode>
+            when (record.kind) {
+                VaultKind.LOCAL -> {
+                    val local = LocalVaultRepository(
+                        record = record,
+                        backend = backendFactory(record.location),
+                    )
+                    repository = local
+                    initialTree = local.treeState.value
+                }
+                VaultKind.REMOTE -> {
+                    val remote = RemoteVaultRepository(record = record)
+                    remote.refresh()
+                    repository = remote
+                    initialTree = remote.treeState.value
+                }
+            }
             activeRepository = repository
             _state.value = _state.value.copy(
                 activeVault = record,
-                tree = repository.treeState.value,
+                tree = initialTree,
                 loading = false,
             )
             treeJob = scope.launch {
