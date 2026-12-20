@@ -17,3 +17,33 @@ subprojects {
         enabled = false
     }
 }
+
+// Rust crdt-bridge (yrs JNI). Requires cargo on PATH (~/.cargo/bin).
+val cargoExe = "${System.getProperty("user.home")}/.cargo/bin/cargo.exe"
+
+tasks.register<Exec>("crdtNativeDesktop") {
+    group = "build"
+    description = "Builds crdt-bridge cdylib for desktop JVM (Windows x86_64)"
+    workingDir = rootDir.resolve("crdt-bridge")
+    commandLine(cargoExe, "build", "--release")
+}
+
+tasks.register<Exec>("crdtNativeAndroidX86") {
+    group = "build"
+    description = "Builds crdt-bridge cdylib for Android x86_64 (emulator)"
+    workingDir = rootDir.resolve("crdt-bridge")
+    commandLine(cargoExe, "build", "--release", "--target", "x86_64-linux-android")
+}
+
+tasks.register<Exec>("crdtNativeAndroidArm64") {
+    group = "build"
+    description = "Builds crdt-bridge cdylib for Android arm64 (devices)"
+    workingDir = rootDir.resolve("crdt-bridge")
+    commandLine(cargoExe, "build", "--release", "--target", "aarch64-linux-android")
+}
+
+tasks.register("buildCrdtNative") {
+    group = "build"
+    description = "Builds crdt-bridge for all targets"
+    dependsOn("crdtNativeDesktop", "crdtNativeAndroidX86", "crdtNativeAndroidArm64")
+}

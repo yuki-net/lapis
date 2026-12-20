@@ -23,6 +23,7 @@ dependencies {
     implementation(libs.ktor.server.cio)
     implementation(libs.ktor.server.contentNegotiation)
     implementation(libs.ktor.server.statusPages)
+    implementation(libs.ktor.server.websockets)
     implementation(libs.ktor.serialization.kotlinxJson)
     implementation(libs.exposed.core)
     implementation(libs.exposed.dao)
@@ -40,4 +41,17 @@ dependencies {
 
 application {
     mainClass = "net.yukinet.lapis.server.MainKt"
+}
+
+// Native crdt-bridge (yrs JNI) for realtime sync tests and runs.
+val crdtDll = rootDir.resolve("crdt-bridge/target/release/lapis_crdt.dll").absolutePath
+
+tasks.named<Test>("test") {
+    dependsOn(rootProject.tasks.named("crdtNativeDesktop"))
+    systemProperty("lapis.crdt.path", crdtDll)
+}
+
+tasks.named<JavaExec>("run") {
+    dependsOn(rootProject.tasks.named("crdtNativeDesktop"))
+    systemProperty("lapis.crdt.path", crdtDll)
 }

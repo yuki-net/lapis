@@ -16,12 +16,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import net.yukinet.lapis.shared.crdt.RealtimeSync
 import net.yukinet.lapis.shared.markdown.MarkdownFrontMatter
 import net.yukinet.lapis.shared.model.AssetRef
 import net.yukinet.lapis.shared.model.NodeType
@@ -42,6 +47,9 @@ import net.yukinet.lapis.shared.remote.WriteContentRequest
 import net.yukinet.lapis.shared.search.IndexedDocument
 import net.yukinet.lapis.shared.search.VaultSearchIndex
 
+/** A realtime text update for a specific note path. */
+data class RemoteTextUpdate(val nodePath: String, val text: String)
+
 class RemoteVaultRepository(
     override val record: VaultRecord,
     private val client: HttpClient = createRemoteHttpClient(),
@@ -52,6 +60,13 @@ class RemoteVaultRepository(
     private val indexedSignatures = HashMap<String, Pair<Long, Long>>()
     private val _tree = MutableStateFlow<List<VaultNode>>(emptyList())
     private var closed = false
+
+    private var realtime: RealtimeSync? = null
+    // replay=1 so a subscriber that attaches after the handshake emission
+    // (e.g. the UI subscribing right after readNote) still receives the
+    // latest text; consumers must filter by nodePath.
+    private val _remoteTextUpdates = MutableSharedFlow<RemoteTextUpdate>(replay = 1, extraBufferCapacity = 8)
+    val remoteTextUpdates: SharedFlow<RemoteTextUpdate> = _remoteTextUpdates
 
     override val rootName: String = record.name
 
@@ -86,6 +101,9 @@ class RemoteVaultRepository(
         }
         requireSuccess(response)
         val note = response.body<NoteResponse>()
+        if (note.node.type == NodeType.MD) {
+            startRealtime(nodeId)
+        }
         return NoteContent(
             node = note.node,
             text = note.text,
@@ -94,16 +112,51 @@ class RemoteVaultRepository(
         )
     }
 
+    private fun startRealtime(nodeId: String) {
+        val current = realtime
+        if (current != null && current.nodePath == nodeId) {
+            // Reconnect with the existing doc so offline edits merge on handshake.
+            if (!current.isConnected) current.start()
+            return
+        }
+        current?.stop()
+        val rt = RealtimeSync(client, baseUrl, nodeId)
+        realtime = rt
+        rt.start()
+        scope.launch {
+            rt.remoteText.collect { text ->
+                _remoteTextUpdates.emit(RemoteTextUpdate(nodeId, text))
+            }
+        }
+    }
+
     override suspend fun writeNote(nodeId: String, content: String) {
         mutex.withLock {
-            val response = client.put("$baseUrl/api/v1/nodes/node") {
-                url.parameters.append("path", nodeId)
-                contentType(ContentType.Application.Json)
-                setBody(WriteContentRequest(content))
+            val rt = realtime
+            if (rt != null && rt.nodePath == nodeId) {
+                // Local doc always (offline queue); WS broadcast when connected.
+                rt.sendLocalEdit(content)
+                // Durability: REST merges into the server hub doc (idempotent after WS).
+                runCatching { restPut(nodeId, content) }
+                // Re-index after the server's debounced flush lands in the DB.
+                scope.launch {
+                    delay(2_500)
+                    runCatching { reloadNow() }
+                }
+                return@withLock
             }
-            requireSuccess(response)
+            restPut(nodeId, content)
             reloadNow()
         }
+    }
+
+    private suspend fun restPut(nodeId: String, content: String) {
+        val response = client.put("$baseUrl/api/v1/nodes/node") {
+            url.parameters.append("path", nodeId)
+            contentType(ContentType.Application.Json)
+            setBody(WriteContentRequest(content))
+        }
+        requireSuccess(response)
     }
 
     override suspend fun createNode(parentId: String?, name: String, type: NodeType): VaultNode {
@@ -195,6 +248,8 @@ class RemoteVaultRepository(
 
     override fun close() {
         closed = true
+        realtime?.stop()
+        realtime = null
         scope.cancel()
         client.close()
     }

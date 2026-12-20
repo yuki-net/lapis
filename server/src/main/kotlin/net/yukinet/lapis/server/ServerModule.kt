@@ -5,6 +5,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.ApplicationStopping
 import io.ktor.server.application.install
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.statuspages.StatusPages
@@ -19,6 +20,11 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
+import io.ktor.server.websocket.WebSockets
+import io.ktor.server.websocket.webSocket
+import io.ktor.websocket.CloseReason
+import io.ktor.websocket.close
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import net.yukinet.lapis.shared.model.NodeType
 import net.yukinet.lapis.shared.model.normalizeRelativePath
@@ -33,10 +39,12 @@ import net.yukinet.lapis.shared.remote.WriteContentRequest
 fun Application.module(config: ServerConfig) {
     initDatabase(config.databaseUrl)
     val service = NodeService(LocalStorageProvider(config.storageDir))
+    val hub = RealtimeHub(service)
 
     install(ContentNegotiation) {
         json(Json { ignoreUnknownKeys = true })
     }
+    install(WebSockets)
     install(StatusPages) {
         exception<IllegalArgumentException> { call, cause ->
             call.respondText(cause.message ?: "Bad request", ContentType.Text.Plain, HttpStatusCode.BadRequest)
@@ -67,7 +75,12 @@ fun Application.module(config: ServerConfig) {
             put("/nodes/node") {
                 val path = pathParam(call)
                 val request = call.receive<WriteContentRequest>()
-                call.respond(service.writeContent(path, request.content))
+                if (hub.hasDoc(path)) {
+                    hub.applyExternalWrite(path, request.content)
+                    call.respond(service.getNode(path))
+                } else {
+                    call.respond(service.writeContent(path, request.content))
+                }
             }
             post("/nodes") {
                 val request = call.receive<CreateNodeRequest>()
@@ -110,6 +123,22 @@ fun Application.module(config: ServerConfig) {
                 val (bytes, mime) = service.readAsset(pathParam(call))
                 call.respondBytes(bytes, ContentType.parse(mime))
             }
+            webSocket("/ws/nodes") {
+                val raw = call.request.queryParameters["path"]
+                val node = raw?.let { runCatching { service.getNode(normalizeRelativePath(it)) }.getOrNull() }
+                if (raw == null || node == null || node.type != NodeType.MD) {
+                    close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "realtime sync is for existing .md notes"))
+                    return@webSocket
+                }
+                hub.handle(this, normalizeRelativePath(raw))
+            }
+        }
+    }
+
+    monitor.subscribe(ApplicationStopping) {
+        runBlocking {
+            hub.flushAll()
+            hub.close()
         }
     }
 }
