@@ -50,6 +50,9 @@ fun VaultSelectorScreen(
         }
     }
     var removeCandidate by remember { mutableStateOf<String?>(null) }
+    var showServerDialog by remember { mutableStateOf(false) }
+    var serverUrl by remember { mutableStateOf("") }
+    var serverName by remember { mutableStateOf("") }
     val sortedVaults = remember(state.settings.vaults) {
         state.settings.vaults.sortedByDescending { it.lastUsedAt }
     }
@@ -212,11 +215,10 @@ fun VaultSelectorScreen(
                             Text("＋ ローカルフォルダを開く")
                         }
                         OutlinedButton(
-                            onClick = {},
-                            enabled = false,
+                            onClick = { showServerDialog = true },
                             shape = MaterialTheme.shapes.large,
                         ) {
-                            Text("＋ サーバーに接続する（Phase 2）")
+                            Text("＋ サーバーに接続する")
                         }
                     }
                     Text(
@@ -246,6 +248,44 @@ fun VaultSelectorScreen(
             },
             dismissButton = {
                 TextButton(onClick = { removeCandidate = null }) { Text("キャンセル") }
+            },
+        )
+    }
+
+    if (showServerDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showServerDialog = false },
+            title = { Text("サーバーに接続") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = serverUrl,
+                        onValueChange = { serverUrl = it },
+                        label = { Text("サーバーURL") },
+                        placeholder = { Text("http://localhost:8080") },
+                        singleLine = true,
+                    )
+                    androidx.compose.material3.OutlinedTextField(
+                        value = serverName,
+                        onValueChange = { serverName = it },
+                        label = { Text("表示名（任意）") },
+                        singleLine = true,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        controller.registerRemoteVault(serverUrl, serverName)
+                        showServerDialog = false
+                        serverUrl = ""
+                        serverName = ""
+                    },
+                    enabled = serverUrl.isNotBlank(),
+                ) { Text("接続") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showServerDialog = false }) { Text("キャンセル") }
             },
         )
     }

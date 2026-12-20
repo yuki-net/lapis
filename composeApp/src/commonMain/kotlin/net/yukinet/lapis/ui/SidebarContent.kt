@@ -34,11 +34,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import net.yukinet.lapis.shared.model.NodeType
+import net.yukinet.lapis.shared.model.VaultKind
 import net.yukinet.lapis.shared.model.VaultNode
 
 @Composable
 fun SidebarContent(
     vaultName: String,
+    vaultKind: VaultKind,
     tree: List<VaultNode>,
     trashCount: Int,
     selectedNodeId: String?,
@@ -72,7 +74,7 @@ fun SidebarContent(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        "Local Vault",
+                        if (vaultKind == VaultKind.LOCAL) "Local Vault" else "Remote Vault",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.primary,
                     )
@@ -82,7 +84,7 @@ fun SidebarContent(
                     color = colors.primaryContainer,
                 ) {
                     Text(
-                        "Local",
+                        if (vaultKind == VaultKind.LOCAL) "Local" else "Remote",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.onPrimaryContainer,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),

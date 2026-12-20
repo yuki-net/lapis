@@ -3,6 +3,11 @@ package net.yukinet.lapis.shared.platform
 import android.content.Context
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.serialization.json.Json
 import net.yukinet.lapis.shared.model.mimeTypeFor
 import net.yukinet.lapis.shared.model.normalizeRelativePath
 import net.yukinet.lapis.shared.repository.StorageEntry
@@ -169,3 +174,9 @@ actual fun defaultVaultName(location: String): String {
 }
 
 actual fun currentTimeMillis(): Long = System.currentTimeMillis()
+
+actual fun createRemoteHttpClient(): HttpClient = HttpClient(OkHttp) {
+    install(ContentNegotiation) {
+        json(Json { ignoreUnknownKeys = true })
+    }
+}

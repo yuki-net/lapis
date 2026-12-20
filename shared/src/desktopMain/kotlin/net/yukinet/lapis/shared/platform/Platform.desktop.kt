@@ -1,5 +1,10 @@
 package net.yukinet.lapis.shared.platform
 
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.serialization.json.Json
 import net.yukinet.lapis.shared.repository.StorageEntry
 import net.yukinet.lapis.shared.repository.VaultStorageBackend
 import net.yukinet.lapis.shared.model.mimeTypeFor
@@ -114,3 +119,9 @@ actual fun defaultVaultName(location: String): String =
     Paths.get(location.trim()).toAbsolutePath().normalize().fileName?.toString() ?: location
 
 actual fun currentTimeMillis(): Long = System.currentTimeMillis()
+
+actual fun createRemoteHttpClient(): HttpClient = HttpClient(CIO) {
+    install(ContentNegotiation) {
+        json(Json { ignoreUnknownKeys = true })
+    }
+}

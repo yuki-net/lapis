@@ -291,6 +291,7 @@ fun WorkspaceScreen(
                         ) {
                             SidebarContent(
                                 vaultName = vault.name,
+                                vaultKind = vault.kind,
                                 tree = tree,
                                 trashCount = state.trash.size,
                                 selectedNodeId = selectedNodeId,
@@ -368,6 +369,7 @@ fun WorkspaceScreen(
                         if (breakpoint == Breakpoint.EXPANDED && state.settings.sidebarVisible) {
                             SidebarContent(
                                 vaultName = vault.name,
+                                vaultKind = vault.kind,
                                 tree = tree,
                                 trashCount = state.trash.size,
                                 selectedNodeId = selectedNodeId,
