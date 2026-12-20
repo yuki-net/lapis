@@ -92,3 +92,36 @@ compose.desktop {
         }
     }
 }
+
+// Native crdt-bridge (yrs JNI): package Android .so files and set the load
+// path for desktop runs/tests.
+val crdtDll = rootDir.resolve("crdt-bridge/target/release/lapis_crdt.dll").absolutePath
+
+tasks.register<Copy>("copyCrdtNativeAndroid") {
+    dependsOn(rootProject.tasks.named("buildCrdtNative"))
+    from(rootDir.resolve("crdt-bridge/target/x86_64-linux-android/release")) {
+        include("*.so")
+        into("x86_64")
+    }
+    from(rootDir.resolve("crdt-bridge/target/aarch64-linux-android/release")) {
+        include("*.so")
+        into("arm64-v8a")
+    }
+    into(file("src/androidMain/jniLibs"))
+}
+
+tasks.named("preBuild") {
+    dependsOn("copyCrdtNativeAndroid")
+}
+
+tasks.named<Test>("desktopTest") {
+    dependsOn(rootProject.tasks.named("crdtNativeDesktop"))
+    systemProperty("lapis.crdt.path", crdtDll)
+}
+
+tasks.matching { it.name == "run" || it.name == "hotRunDesktop" }.configureEach {
+    dependsOn(rootProject.tasks.named("crdtNativeDesktop"))
+    if (this is JavaExec) {
+        systemProperty("lapis.crdt.path", crdtDll)
+    }
+}

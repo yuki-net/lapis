@@ -7,6 +7,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -29,6 +30,7 @@ import net.yukinet.lapis.shared.platform.currentTimeMillis
 import net.yukinet.lapis.shared.platform.defaultVaultName
 import net.yukinet.lapis.shared.platform.normalizeVaultLocation
 import net.yukinet.lapis.shared.repository.LocalVaultRepository
+import net.yukinet.lapis.shared.repository.RemoteTextUpdate
 import net.yukinet.lapis.shared.repository.RemoteVaultRepository
 import net.yukinet.lapis.shared.repository.VaultRepository
 import net.yukinet.lapis.shared.repository.VaultStorageBackend
@@ -265,6 +267,10 @@ class LapisAppController(
 
     fun search(query: String, typeFilter: SearchFilter = SearchFilter.ALL, pathPrefix: String? = null): List<SearchHit> =
         activeRepository?.search(query, typeFilter, pathPrefix).orEmpty()
+
+    /** Remote realtime text updates for the currently open note (null for local vaults). */
+    fun remoteTextUpdates(): SharedFlow<RemoteTextUpdate>? =
+        (activeRepository as? RemoteVaultRepository)?.remoteTextUpdates
 
     private suspend fun refreshTrash() {
         val repo = activeRepository ?: return

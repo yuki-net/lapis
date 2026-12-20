@@ -1,0 +1,12 @@
+[package]
+name = "lapis-crdt"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "lapis_crdt"
+crate-type = ["cdylib"]
+
+[dependencies]
+yrs = "0.17"
+jni = "0.21"

@@ -179,4 +179,5 @@ actual fun createRemoteHttpClient(): HttpClient = HttpClient(OkHttp) {
     install(ContentNegotiation) {
         json(Json { ignoreUnknownKeys = true })
     }
+    install(io.ktor.client.plugins.websocket.WebSockets)
 }

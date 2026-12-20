@@ -88,6 +88,14 @@ fun MarkdownEditorPane(
     val focusRequester = remember { FocusRequester() }
     val editorScroll = rememberScrollState()
     var fieldValue by remember { mutableStateOf(TextFieldValue(initialText)) }
+    // Push external text changes (e.g. realtime remote edits) into the field.
+    // While the user types, onTextChange keeps initialText == fieldValue.text,
+    // so this effect no-ops and never disturbs the cursor mid-edit.
+    LaunchedEffect(initialText) {
+        if (initialText != fieldValue.text) {
+            fieldValue = TextFieldValue(initialText)
+        }
+    }
     var inlineState by remember { mutableStateOf<InlineSearchTriggerState?>(null) }
     var inlineFilter by remember { mutableStateOf(SearchFilter.ALL) }
     var statusMessage by remember { mutableStateOf<String?>(null) }

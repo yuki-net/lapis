@@ -1,0 +1,5 @@
+[target.x86_64-linux-android]
+linker = "C:/Users/yukid/AppData/Local/Android/Sdk/ndk/27.1.12297006/toolchains/llvm/prebuilt/windows-x86_64/bin/x86_64-linux-android24-clang.cmd"
+
+[target.aarch64-linux-android]
+linker = "C:/Users/yukid/AppData/Local/Android/Sdk/ndk/27.1.12297006/toolchains/llvm/prebuilt/windows-x86_64/bin/aarch64-linux-android24-clang.cmd"

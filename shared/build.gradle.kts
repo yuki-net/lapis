@@ -25,6 +25,7 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             api(libs.ktor.client.core)
             implementation(libs.ktor.client.contentNegotiation)
+            implementation(libs.ktor.client.websockets)
             implementation(libs.ktor.serialization.kotlinxJson)
         }
         commonTest.dependencies {

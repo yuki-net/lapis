@@ -190,6 +190,17 @@ fun WorkspaceScreen(
         }
     }
 
+    // Remote realtime updates: apply when the editor is clean (not mid-edit).
+    LaunchedEffect(loadedNodeId, vault.id) {
+        val updates = controller.remoteTextUpdates() ?: return@LaunchedEffect
+        updates.collect { update ->
+            if (update.nodePath == loadedNodeId && !dirty && update.text != currentText) {
+                currentText = update.text
+                currentBytes = null
+            }
+        }
+    }
+
     LaunchedEffect(tree, selectedNodeId) {
         val id = selectedNodeId
         if (id != null && id == loadedNodeId && tree.none { it.id == id }) {
